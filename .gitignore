@@ -1,0 +1,50 @@
+projects/*/ghidra_proj/
+projects/*/out/
+projects/*/bin
+projects/*/decomp.c
+projects/*/listing.asm
+
+# the per-module split of decomp.c (tools/split_decomp.py), derived like it
+projects/*/decomp/
+**/.DS_Store
+**/__pycache__/
+*.pyc
+# pytest's per-run cache
+.pytest_cache/
+# clang debug bundles next to a built .so/binary
+*.dSYM/
+.idea/
+projects/*/recreate/.venv
+projects/*/recreate/build/
+projects/*/recreate/render/atari/build/
+projects/*/recreate/render/atari/disk/
+projects/*/recreate/render/atari/disk_orig/
+projects/*/recreate/atari/build/
+projects/*/recreate/atari/disk/
+projects/*/recreate/atari/disk_orig/
+
+# the full Hatari log of the last smoke run (an inline # is NOT a comment in .gitignore)
+projects/*/recreate/atari/out/
+*.so
+*.o
+
+# the shared kit's oracle: vendored MAME 68000 core + its generated opcode tables / liboracle.so
+tools/recreate_kit/oracle/musashi/
+tools/recreate_kit/oracle/build
+
+# TOS ROM images — not redistributable (Atari copyright); supply your own locally
+tools/hatari/*.img
+**/TOS*.img
+.claude/worktrees/
+tools/recreate_kit/oracle/musashi
+projects/*/ghidra_proj_module/
+
+# any venv, link or directory (no trailing slash: a slash pattern misses a symlink)
+.venv
+
+# kept locally, never published: any archive/ folder (the root's, projects/fmp/archive/)
+archive/
+
+
+# the standalone's data: the original's bytes, written locally by extract_data.py
+/projects/fmp/recreate/atari/standalone/data.S

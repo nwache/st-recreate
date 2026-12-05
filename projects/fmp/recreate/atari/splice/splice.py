@@ -1,0 +1,426 @@
+#!/usr/bin/env python3
+"""Build a drop-in FULL.PRG: the original program with its verified functions replaced by the C.
+
+    python3 atari/splice/splice.py                # -> build/splice/FULL.PRG (+ splice.map)
+    python3 atari/splice/splice.py --out X.PRG    # somewhere else
+
+THE SPLICE. The original's TEXT and DATA are kept byte for byte, so every address, the a4 data base and
+every routine not yet reconstructed are the original's own. What changes:
+
+  1. DATA grows over the globals the header never declared. The program's 4-byte BSS ends at
+     $2A8D4, but its C globals run on to $2BB50 (screen_back_alloc, the highest, is a long at
+     $2BB4C; measured over every n(a4) access in the TEXT): they live in the bottom of the 0x2100
+     bytes crt0 keeps above the BSS for its stack. Those bytes become explicit zeros in DATA. crt0
+     keeps basepage + 0x2100 above the program (0x2000 above its end, the basepage being 0x100), so
+     the stack stays above the new end too, and no longer shares its bytes with the globals.
+  2. The compiled C and its stubs follow, from SPLICE_BASE ($2BB50).
+  3. Each replaced function's first six bytes become `jmp <its stub>`. The rest of the original body
+     stays in the file, dead.
+  4. The relocation table gains a fixup for each of those jumps and for every absolute longword in
+     the compiled code. GEMDOS relocates the new code like the old.
+
+THE C IS THE VERIFIED SOURCE, compiled unchanged with -DFMP_TARGET. The cores address memory as
+`image + <address>`. Here `image` is 0 and every address is the real one: arguments and stored
+pointers already are, and the constant addresses go through FMP_ADDR (include/addrs.h), which turns
+them into references to `fmp_ghidra_zero` (0 in the link). The link puts the code at its Ghidra
+address, so every absolute longword it holds is a Ghidra address, exactly like the original's own
+pointers, and becomes a fixup the same way (file value = address - $10000).
+
+THE STUBS bridge the calling conventions. The original (16-bit int C) passes words as 2 stack bytes
+and longs as 4; GCC passes every argument as 4 bytes. A stub pushes `image` = 0 and the arguments
+widened, calls the C, pops. Both compilers save d2-d7/a2-a6 (udivmod32 saves d2/d3; the original's
+functions save d4-d7/a2-a5 with movem); the stub also keeps d1/a0/a1 (SAVED_SCRATCH, below).
+
+THE ENTRY need not open with `link a5` (a hand-written leaf rarely does): it must start a names.txt
+function at least six bytes long, with no branch from outside the function into the six bytes
+(callsites.entry_problems). An original fixup under them (an opening `move.w $abs.l,d0`) is dropped: it
+relocated bytes that are dead once the entry jumps away, and would corrupt the jmp's operand.
+
+What is verified HERE is static: the new file against the original, byte by byte and fixup by fixup
+(`verify`). The program running on an ST is atari/splice/smoke.py's job.
+"""
+import argparse
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+RECREATE = HERE.parents[1]
+PROJECT = RECREATE.parent
+TOOLS = PROJECT.parents[1] / "tools"
+KIT_INCLUDE = TOOLS / "recreate_kit" / "include"
+sys.path.insert(0, str(TOOLS))
+import prg                                   # noqa: E402  the one PRG header / relocation parser
+from prg_relayout import encode_reloc_table      # noqa: E402  ...and its inverse
+sys.path.insert(0, str(RECREATE))
+sys.path.insert(0, str(HERE))
+import catalog                                   # noqa: E402  what is reconstructed, and how it is called
+import callsites                                 # noqa: E402  can its callers live with GCC code?
+ORIGINAL_PRG = PROJECT / "bin" / "FULL.PRG"
+BUILD = RECREATE / "build" / "splice"
+
+CROSS = "m68k-linux-gnu-"
+# -Os, not -O2: the C must end below the generators' scratch at 0x50000 when test_splice loads it 0x4000 up (-O2 ran
+# past it: 0x25b9a bytes against -Os's 0x1e560 then), and a smaller program leaves an ST more free memory
+CFLAGS = ["-mcpu=68000", "-Os", "-fomit-frame-pointer", "-ffreestanding", "-fno-builtin", "-fno-pic",
+          "-fno-delete-null-pointer-checks", "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Werror",
+          "-std=c99", "-DFMP_TARGET", f"-I{RECREATE / 'include'}", f"-I{KIT_INCLUDE}",
+          "-ffunction-sections", "-fdata-sections"]   # a section per function, so --gc-sections drops the host-only ones
+
+GHIDRA_TEXT = 0x10000            # names.txt / Ghidra addresses = text offset + this
+GLOBALS_END = 0x2bb50            # end of the undeclared globals (module docstring, point 1)
+SPLICE_BASE = GLOBALS_END        # where the compiled code starts
+ADDRESS_BASE_SYMBOL = "fmp_ghidra_zero"   # FMP_ADDR's symbol at 0 (include/addrs.h)
+JMP_ABS_L = 0x4ef9               # jmp (xxx).l
+JMP_BYTES = callsites.JMP_BYTES
+
+PRG_HEADER = struct.Struct(prg.PRG_HEADER_FORMAT)
+PRG_MAGIC = 0x601a
+
+# ELF (32-bit big-endian m68k): only what reading the linked splice needs
+SHT_SYMTAB, SHT_RELA = 2, 4
+R_68K_32, R_68K_PC32, R_68K_PC16, R_68K_PC8 = 1, 4, 5, 6
+
+
+SPLICES = tuple(f for f in catalog.FUNCTIONS if f.splice)
+C_SOURCES = sorted({RECREATE / "src" / f.source for f in catalog.FUNCTIONS})   # spliced C calls unspliced C too
+ARG_BYTES = catalog.ARG_BYTES
+# the target's own C and assembler beside the cores: the runtime helpers, the doorbell, the hardware doors, TOS traps
+TARGET_SOURCES = [HERE / "runtime.c", HERE / "sched_target.c", HERE / "hw_target.c", HERE / "tos_trap.S"]
+# a GEMDOS header's flags: none (the original's are 0 too: no fast-load, no TT RAM)
+PRG_FLAGS = 0
+
+
+def c_symbol(splice):
+    """the C function a row names (catalog `symbol` where the original's name cannot be one: main, _start)"""
+    return splice.symbol or splice.name
+
+
+def stub_symbol(splice):
+    return f"fmp_splice_{c_symbol(splice)}"
+
+
+# GCC may use d1/a0/a1 freely; an original function that never wrote them left them as its caller had
+# them, and hand-written callers count on that (build_move_graph keeps a0/a1 across hex_step_on_board).
+# The stub keeps them; callsites.py refuses only callers reading one the ORIGINAL wrote (an output).
+SAVED_SCRATCH = "%d1/%a0-%a1"
+SAVED_SCRATCH_BYTES = 12
+# THE INHERITED REGISTERS (include/regs.h): a few original functions read a d4-d7 their caller left, and the C reads
+# those from fmp_regs. The start stub loads it from the CPU (what TOS left); the stub of every function that can reach
+# such a read (atari/splice/inherited.py) loads the caller's d4-d7 for the call and puts the C's shadows back after.
+SHADOWS = "fmp_regs"
+SHADOW_REGISTERS = "%d4-%d7"
+SHADOW_LONGS = 4
+
+
+# THE START-UP: _start's and crt0's entries take one stub that does what C cannot, the original crt0's stack move
+# (basepage + text + data + BSS + CRT0_STACK_BYTES, even), a4 set to the small-data base as crt0_set_a4 does (no
+# original code should run, but any that did would need it), then the C crt0(image, basepage): the Mshrink, main and
+# Pterm0. Neither returns.
+START_STUBS = {"_start", "crt0"}
+START_C = "crt0"
+BASEPAGE_LENGTHS = (0x0c, 0x14, 0x1c)            # the basepage's text, data and BSS lengths
+CRT0_STACK_BYTES = 0x2100
+FMP_A4 = 0x30e6e                                 # include/addrs.h
+# AN INTERRUPT HANDLER (catalog irq=True) is entered through an exception frame and must keep every register: its
+# stub keeps the ones GCC may change (d0-d1/a0-a1; GCC keeps the rest), calls the C, and ends as the original
+# does -- `rte`, or for a handler that chains to the vector it replaced, a jump through that saved vector (whose own
+# `rte` ends the interrupt).
+IRQ_SAVED = "%d0-%d1/%a0-%a1"
+IRQ_CHAINS = {"timer_c_handler": 0x2b1a2}       # SAVED_TIMER_C_VECTOR (include/misc.h)
+
+
+def _start_stub(splice):
+    lines = [f"\tmovem.l {SHADOW_REGISTERS},{SHADOWS}\t| what TOS left in d4-d7 (include/regs.h)",
+             "\tmove.l 4(%sp),%a0\t\t| the basepage TOS hands the program",
+             f"\tmove.l {BASEPAGE_LENGTHS[0]:#x}(%a0),%d0"]
+    lines += [f"\tadd.l {at:#x}(%a0),%d0" for at in BASEPAGE_LENGTHS[1:]]
+    lines += [f"\tadd.l #{CRT0_STACK_BYTES:#x},%d0", "\tmove.l %d0,%d1", "\tadd.l %a0,%d1", "\tand.l #-2,%d1",
+              "\tmove.l %d1,%sp\t\t| the stack moved as the original crt0 moves it",
+              f"\tlea {ADDRESS_BASE_SYMBOL}+{FMP_A4:#x},%a4", "\tmove.l %a0,-(%sp)\t\t| basepage",
+              "\tclr.l -(%sp)\t\t| image = 0", f"\tjsr {START_C}", "\tbra.s .\t\t| crt0 ends in Pterm0"]
+    return lines
+
+
+def _irq_stub(splice):
+    lines = [f"\tmovem.l {IRQ_SAVED},-(%sp)", "\tclr.l -(%sp)\t\t| image = 0", f"\tjsr {c_symbol(splice)}",
+             "\taddq.l #4,%sp", f"\tmovem.l (%sp)+,{IRQ_SAVED}"]
+    chain = IRQ_CHAINS.get(splice.name)
+    if chain:
+        return lines + [f"\tmove.l {ADDRESS_BASE_SYMBOL}+{chain:#x},-(%sp)\t| the vector it replaced, its rte the end",
+                        "\trts"]
+    return lines + ["\trte"]
+
+
+def shadowed_entries():
+    """the entries whose call can reach a read of an inherited d4-d7"""
+    import inherited
+    found, _, _, _ = inherited.analyse()
+    return {entry for entry, registers in found.items() if set(registers) & {"d4", "d5", "d6", "d7"}}
+
+
+def stub_source(splices, shadowed=frozenset()):
+    """GNU as source for every stub: on entry the original's arguments sit at 4(%sp), or in the registers the catalog
+    row's `regs` names (a None entry is stacked, in order)."""
+    lines = ["| Generated by atari/splice/splice.py: original calling convention -> GCC's.", "\t.text"]
+    for splice in splices:
+        lines += ["", f"\t.globl {stub_symbol(splice)}", "\t.even", f"{stub_symbol(splice)}:"]
+        if splice.name in START_STUBS:
+            lines += _start_stub(splice)
+            continue
+        if splice.irq:
+            lines += _irq_stub(splice)
+            continue
+        registers = list(splice.regs) + [None] * (len(splice.args) - len(splice.regs))
+        if "d0" in registers:
+            raise SystemExit(f"{splice.name}: an argument in d0, which the stub uses to widen words")
+        offsets, at = [], 0
+        for kind, register in zip(splice.args, registers):
+            offsets.append(at if register is None else None)
+            if register is None:
+                at += ARG_BYTES.get(kind, 0)
+        lines += [f"\tmovem.l {SAVED_SCRATCH},-(%sp)\t| callers may count on these being kept"]
+        shadows = SHADOW_LONGS if splice.entry in shadowed else 0
+        lines += [f"\tmove.l {SHADOWS}+{4 * n},-(%sp)" for n in reversed(range(shadows))]
+        lines += [f"\tmovem.l {SHADOW_REGISTERS},{SHADOWS}\t| the caller's d4-d7, for the C that reads one"] if shadows else []
+        kept = SAVED_SCRATCH_BYTES + 4 * shadows
+        pushed = kept
+        for kind, offset, register in reversed(list(zip(splice.args, offsets, registers))):
+            if register is not None:               # glue: the argument in its register
+                if kind == "l":
+                    lines += [f"\tmove.l %{register},-(%sp)"]
+                else:
+                    lines += [f"\tmove.w %{register},%d0", "\text.l %d0", "\tmove.l %d0,-(%sp)"]
+                pushed += 4
+                continue
+            source = 4 + offset + pushed
+            if kind in catalog.VARARGS:            # on target both are the real address
+                lines += [f"\tlea {source}(%sp),%a0", "\tmove.l %a0,-(%sp)"]
+            elif kind == "l":
+                lines += [f"\tmove.l {source}(%sp),-(%sp)"]
+            else:
+                lines += [f"\tmove.w {source}(%sp),%d0", "\text.l %d0", "\tmove.l %d0,-(%sp)"]
+            pushed += 4
+        lines += ["\tclr.l -(%sp)\t\t| image = 0: every address is the real one", f"\tjsr {c_symbol(splice)}",
+                  f"\tlea {pushed - kept + 4}(%sp),%sp"]      # the arguments and image, not the saved
+        lines += [f"\tmove.l (%sp)+,{SHADOWS}+{4 * n}" for n in range(shadows)]   # move leaves d0 alone
+        if splice.returns_zero:
+            lines += ["\tmoveq #0,%d0"]
+        lines += [f"\tmovem.l (%sp)+,{SAVED_SCRATCH}", "\trts"]      # movem leaves d0 and the flags alone
+    return "\n".join(lines) + "\n"
+
+
+def linker_script(base):
+    return f"""/* Generated by atari/splice/splice.py. One output section at the splice base; -q keeps its
+   relocations so every absolute longword can become a GEMDOS fixup. The stubs are the only roots: --gc-sections
+   drops whatever they do not reach -- the host-only (splice=False) functions a source file also holds. */
+fmp_ghidra_zero = 0;
+SECTIONS
+{{
+  . = {base:#x};
+  .splice : {{ KEEP(*stubs.o(.text)) *(.text*) *(.rodata*) *(.data*) *(.bss*) *(COMMON) }}
+  /DISCARD/ : {{ *(.comment) *(.note*) *(.eh_frame*) *(.debug*) }}
+}}
+"""
+
+
+def run(command):
+    result = subprocess.run([str(part) for part in command], capture_output=True, text=True)
+    if result.returncode:
+        raise SystemExit(f"{' '.join(map(str, command))}\n{result.stdout}{result.stderr}")
+    return result.stdout
+
+
+def compile_and_link(build):
+    build.mkdir(parents=True, exist_ok=True)
+    (build / "stubs.S").write_text(stub_source(SPLICES, shadowed_entries()))
+    (build / "splice.ld").write_text(linker_script(SPLICE_BASE))
+    objects = []
+    for source in [*C_SOURCES, *TARGET_SOURCES, build / "stubs.S"]:
+        obj = build / (source.stem + ".o")
+        run([CROSS + "gcc", *CFLAGS, "-c", source, "-o", obj])
+        objects.append(obj)
+    elf = build / "splice.elf"
+    run([CROSS + "ld", "-q", "-nostdlib", "--gc-sections", "-T", build / "splice.ld", "-Map", build / "splice.map", "-o", elf,
+         *objects])
+    return elf
+
+
+# ---- ELF -----------------------------------------------------------------------------------------
+
+def elf_sections(path):
+    """(the file's bytes, [(name, section header fields)]) of a 32-bit big-endian ELF, linked or relocatable"""
+    data = path.read_bytes()
+    if data[:4] != b"\x7fELF" or data[4] != 1 or data[5] != 2:
+        raise SystemExit(f"{path}: not a 32-bit big-endian ELF")
+    shoff, = struct.unpack_from(">I", data, 32)
+    shentsize, shnum, shstrndx = struct.unpack_from(">HHH", data, 46)
+    sections = [struct.unpack_from(">IIIIIIIIII", data, shoff + i * shentsize) for i in range(shnum)]
+    names_at = sections[shstrndx][4]
+    return data, [(data[names_at + s[0]:data.index(b"\0", names_at + s[0])].decode(), s) for s in sections]
+
+
+def read_elf(path, section=".splice"):
+    """The section's address and bytes (the splice's one output section), its R_68K relocations, the symbol table."""
+    data, named = elf_sections(path)
+    sections = [s for _, s in named]
+    by_name = dict(named)
+    text = by_name[section]
+    blob = data[text[4]:text[4] + text[5]]
+    symtab = next(s for s in sections if s[1] == SHT_SYMTAB)
+    strtab = sections[symtab[6]]
+    symbols, names = {}, []
+    for i in range(symtab[5] // 16):
+        st_name, value, _, _, _, _ = struct.unpack_from(">IIIBBH", data, symtab[4] + i * 16)
+        end = data.index(b"\0", strtab[4] + st_name)
+        names.append(data[strtab[4] + st_name:end].decode())
+        symbols[names[-1]] = value
+    relocations = []
+    for s in sections:
+        if s[1] == SHT_RELA and s[7] == sections.index(text):
+            for i in range(s[5] // 12):
+                offset, info, _ = struct.unpack_from(">IIi", data, s[4] + i * 12)
+                relocations.append((offset, info & 0xff, names[info >> 8]))
+    return text[3], blob, relocations, symbols
+
+
+# ---- PRG -----------------------------------------------------------------------------------------
+
+def load_prg(path):
+    """Header fields, TEXT+DATA and the sorted fixup offsets, through tools/prg.py."""
+    data = path.read_bytes()
+    head = prg.parse_header(data)
+    if head["magic"] != PRG_MAGIC or head["absf"]:
+        raise SystemExit(f"{path}: not a relocatable GEMDOS program")
+    body = data[prg.HEADER_LEN:prg.HEADER_LEN + head["tlen"] + head["dlen"]]
+    return {"tlen": head["tlen"], "dlen": head["dlen"], "blen": head["blen"], "flags": head["flags"], "body": body,
+            "fixups": sorted(prg.parse_reloc(data, head))}
+
+
+def make_fixups(body, relocations, program_end):
+    """Each absolute longword in `body` (the program's bytes from GHIDRA_TEXT, linked there) made text-relative, as a
+    GEMDOS fixup holds it: [the fixups' offsets]. PC-relative relocations need nothing."""
+    fixups = []
+    for address, kind, symbol in relocations:
+        if kind in (R_68K_PC32, R_68K_PC16, R_68K_PC8):
+            continue
+        if kind != R_68K_32:
+            raise SystemExit(f"relocation type {kind} at {address:#x}: only R_68K_32 can become a GEMDOS fixup")
+        at = address - GHIDRA_TEXT
+        value, = struct.unpack_from(">I", body, at)
+        # Against the address-space base, GCC may split `base + offset` into a relocated base and a plain
+        # offset (lea fmp_ghidra_zero,a4 ... then the offset added elsewhere): the value can be anything,
+        # and relocating it by the load shift is still right, because the code stays linear in the base.
+        if symbol != ADDRESS_BASE_SYMBOL and not GHIDRA_TEXT <= value < program_end:
+            raise SystemExit(f"absolute longword {value:#x} at {address:#x} ({symbol}) points outside the program")
+        struct.pack_into(">I", body, at, (value - GHIDRA_TEXT) & 0xffffffff)   # text-relative, wrapping
+        fixups.append(at)
+    return fixups
+
+
+def build_prg(original, elf):
+    base, blob, relocations, symbols = read_elf(elf)
+    if base != SPLICE_BASE:
+        raise SystemExit(f"the link put .splice at {base:#x}, not {SPLICE_BASE:#x}")
+    program_end = GHIDRA_TEXT + original["tlen"] + original["dlen"] + original["blen"]
+    if SPLICE_BASE < program_end:
+        raise SystemExit(f"splice base {SPLICE_BASE:#x} is inside the program (ends {program_end:#x})")
+    body = bytearray(original["body"])
+    body += bytes(SPLICE_BASE - GHIDRA_TEXT - len(body))       # the undeclared globals, now zeros
+    body += blob
+    fixups = set(original["fixups"])
+
+    blob_fixups = make_fixups(body, relocations, SPLICE_BASE + len(blob))
+
+    patched = []
+    for splice in SPLICES:
+        at = splice.entry - GHIDRA_TEXT
+        # an original fixup under the jmp relocated bytes that are dead once the entry jumps away (an opening
+        # `move.w $abs.l,d0`); it would corrupt the jmp's operand, so it goes, and the jmp's own takes its place
+        if any(at - 4 < f < at for f in fixups):
+            raise SystemExit(f"{splice.name}: a fixup before the entry reaches into the six bytes the jmp overwrites")
+        fixups -= {f for f in fixups if at <= f < at + JMP_BYTES}
+        stub = symbols[stub_symbol(splice)]
+        struct.pack_into(">HI", body, at, JMP_ABS_L, stub - GHIDRA_TEXT)
+        fixups.add(at + 2)
+        patched.append((splice, stub))
+
+    fixups.update(blob_fixups)
+    header = PRG_HEADER.pack(PRG_MAGIC, original["tlen"], len(body) - original["tlen"], 0, 0, 0, original["flags"], 0)
+    assert original["flags"] == PRG_FLAGS        # the standalone build writes PRG_FLAGS without the original
+    return header + bytes(body) + encode_reloc_table(sorted(fixups)), patched, blob_fixups, len(blob)
+
+
+def verify(original, new_path, patched, blob_fixups):
+    """The new file against the original: every byte and every fixup the splice did not mean to change."""
+    new = load_prg(new_path)
+    body, old_body = new["body"], original["body"]
+    if new["tlen"] != original["tlen"]:
+        raise SystemExit("TEXT length changed")
+    changed = {a for splice, _ in patched for a in range(splice.entry - GHIDRA_TEXT,
+                                                         splice.entry - GHIDRA_TEXT + JMP_BYTES)}
+    stray = [a for a in range(len(old_body)) if a not in changed and body[a] != old_body[a]]
+    if stray:
+        raise SystemExit(f"{len(stray)} original byte(s) changed outside the patched entries, first at "
+                         f"{stray[0] + GHIDRA_TEXT:#x}")
+    if any(body[len(old_body):SPLICE_BASE - GHIDRA_TEXT]):
+        raise SystemExit("the globals' band is not all zeros")
+    kept = {f for f in original["fixups"] if f not in changed}         # the ones under a jmp went (build_prg)
+    missing = kept - set(new["fixups"])
+    if missing:
+        raise SystemExit(f"{len(missing)} original fixup(s) lost, first at {min(missing) + GHIDRA_TEXT:#x}")
+    expected = kept | {splice.entry - GHIDRA_TEXT + 2 for splice, _ in patched} | set(blob_fixups)
+    if set(new["fixups"]) != expected:
+        raise SystemExit("the fixup table holds entries the splice did not make")
+    return new
+
+
+def text_end():
+    """The Ghidra address just past the original's TEXT: where the last names.txt function ends."""
+    return GHIDRA_TEXT + prg.parse_header(ORIGINAL_PRG.read_bytes())["tlen"]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--out", type=Path, default=BUILD / "FULL.PRG")
+    parser.add_argument("--define", action="append", default=[], metavar="NAME=VALUE",
+                        help="a build-time switch for the C (README.md: FMP_SKIP_COPY_PROTECTION=1)")
+    options = parser.parse_args()
+    CFLAGS.extend(f"-D{define}" for define in options.define)
+    ends = callsites.function_ends(PROJECT / "names.txt", text_end())
+    refused = {name: found for name, found in callsites.check_all(ORIGINAL_PRG.read_bytes(), SPLICES, GHIDRA_TEXT,
+                                                                  ends).items() if found}
+    targets = callsites.branch_targets(ORIGINAL_PRG.read_bytes(), ends, GHIDRA_TEXT)
+    spliced = {f.entry for f in SPLICES}
+    original_bytes = ORIGINAL_PRG.read_bytes()
+    bad_entries = {f.name: found for f in SPLICES
+                   if (found := callsites.entry_problems(f, ends, targets, spliced, original_bytes, GHIDRA_TEXT))}
+    if bad_entries:
+        raise SystemExit("entries that cannot take the jmp:\n"
+                         + "\n".join(f"  {name}: {'; '.join(found)}" for name, found in bad_entries.items()))
+    if refused:
+        raise SystemExit("callers that would break with GCC code in place (mark them splice=False in catalog.py):\n"
+                         + "\n".join(f"  {name}: {'; '.join(found)}" for name, found in refused.items()))
+    original = load_prg(ORIGINAL_PRG)
+    elf = compile_and_link(BUILD)
+    image, patched, blob_fixups, blob_bytes = build_prg(original, elf)
+    options.out.parent.mkdir(parents=True, exist_ok=True)
+    options.out.write_bytes(image)
+    new = verify(original, options.out, patched, blob_fixups)
+    import reach                                 # no original function left to run (reach.py)
+    unreached = reach.check(elf)
+    if unreached:
+        raise SystemExit("original code still reachable in the spliced program:\n" + "\n".join(unreached))
+    print(f"{options.out}: {len(image)} B (original {ORIGINAL_PRG.stat().st_size} B)")
+    print(f"  TEXT {new['tlen']:#x} unchanged; DATA {original['dlen']:#x} -> {new['dlen']:#x} "
+          f"(globals {GLOBALS_END - GHIDRA_TEXT - original['tlen'] - original['dlen']:#x} B + splice "
+          f"{blob_bytes:#x} B at ${SPLICE_BASE:X}); BSS {original['blen']} -> {new['blen']}")
+    print(f"  fixups {len(original['fixups'])} -> {len(new['fixups'])} "
+          f"({len(patched)} jumps + {len(blob_fixups)} in the C)")
+    for splice, stub in patched:
+        print(f"  ${splice.entry:X} {splice.name:28} -> stub ${stub:X}")
+
+
+if __name__ == "__main__":
+    main()

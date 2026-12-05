@@ -1,0 +1,65 @@
+/* Cargo and landing helpers (src/actions.c, src/ai_turn.c, src/ai_plan.c). */
+#ifndef FMP_CARGO_H
+#define FMP_CARGO_H
+
+#include <stdint.h>
+
+#include "fmp.h"
+
+#define PLAYER_LANDING_SITE FMP_ADDR(0x2abc8u)   /* word per player 1..4: the site each landed on */
+#define HEX_LIST_END_COL    0                    /* a hex list ends at a negative column */
+#define CRAB_SLOTS          2
+#define LAYER_SLOTS         1
+
+#define BARGE_FIRST         0x31                 /* the barges are units 0x31..0x34 */
+#define BARGE_END           0x35
+#define FACINGS             6
+#define LANDING_HULL        3                    /* draw_landing_marker: the hull and turret sprites (SHOT_SPRITES) */
+#define LANDING_TURRET      0
+#define LANDING_SWATCH_LO   15                   /* the owner's colour at the hull's centre, both axes */
+#define LANDING_SWATCH_HI   17
+#define LANDING_NEAR        16                   /* a turret's offsets from the hull */
+#define LANDING_FAR         32
+#define LANDING_ROW         24
+void draw_landing_marker(uint8_t *image, int16_t x, int16_t y, int16_t orientation, int16_t unit_no);   /* $16F10 */
+#define LANDING_ZONE_MAP_PTR FMP_ADDR(0x2b19cu)  /* pointer to a byte per hex: the player whose zone it is */
+#define HEX_OFF_BOARD       0x4000               /* hex_flags bit of the half hexes at odd columns' ends */
+
+int16_t barge_slots_for(uint8_t *image, uint32_t unit);                               /* $1A14E */
+void rotate_barge(uint8_t *image, int16_t unit_no);                                    /* $1B238 */
+#define TURRETS_LEFT        FMP_ADDR(0x2ab76u)   /* word per owner slot: the astronef's intact turrets */
+#define FLAGS_WRECK         (FLAG_DESTROYED | FLAG_STUCK)   /* 0x11: a destroyed turret, left on its hex */
+#define FLAGS_GONE          FLAG_STUCK                      /* 1: a destroyed unit */
+#define FACING_GONE         6
+void destroy_unit(uint8_t *image, int16_t unit_no);                                    /* $1A70E */
+#ifndef NEUTRAL_OWNER
+#define NEUTRAL_OWNER       5                    /* a pontoon taken from the reserve belongs to no player */
+#endif
+#define SAVED_COL           FMP_ADDR(0x2bb06u)   /* move_unit_temp's saved position (sign-extended words) */
+#define SAVED_ROW           FMP_ADDR(0x2bb08u)
+#define SAVED_COL2          FMP_ADDR(0x2bb0au)
+#define SAVED_ROW2          FMP_ADDR(0x2bb0cu)
+#define SHOOTER_COLS        FMP_ADDR(0x2b678u)   /* word per candidate: the hex it acts from */
+#define SHOOTER_ROWS        FMP_ADDR(0x2b876u)
+void move_unit_temp(uint8_t *image, uint32_t unit, int16_t index);                     /* $247EE */
+void restore_unit_pos(uint8_t *image, uint32_t unit);                                  /* $24876 */
+int16_t take_unit_from_reserve(uint8_t *image, int16_t type, uint32_t builder);        /* $1A566 */
+void clear_ore_in_zone(uint8_t *image, int16_t player);                                /* $171C2 */
+#define MAP_NORMAL_PTR      FMP_ADDR(0x2ab5cu)   /* pointer to the normal-tide terrain map, a byte per hex */
+#define TERRAIN_LAND        0
+#define TERRAIN_SEA         1
+#define TERRAIN_MOUNTAIN    3                    /* terrain classes as names.txt reads the 0x28fde table */
+#define TERRAIN_REEF        4
+#define ORE_SPACING         3                    /* ore on every third hex of every third column */
+#define ORE_ODD_FIRST_ROW   2                    /* odd columns start two rows down */
+void place_initial_ore(uint8_t *image);                                                /* $17138 */
+void init_hex_flags(uint8_t *image);                                                   /* $18AB8 */
+int16_t cargo_slot_of(uint8_t *image, uint32_t unit, int16_t item);                    /* $1AF66 */
+uint32_t hex_in_list(uint8_t *image, int16_t col, int16_t row, uint32_t list);        /* $1B27C */
+uint32_t landing_site_taken(uint8_t *image, int16_t site);                             /* $1F104 */
+#define SITE_CONFLICTS      FMP_ADDR(0x29780u)   /* word per site: the sites too close to land beside it */
+#define LANDING_SITES       15
+uint32_t nearby_site_taken(uint8_t *image, int16_t site);                              /* $1F136 */
+uint32_t transporter_full(uint8_t *image, uint32_t unit);                              /* $248A6 */
+
+#endif

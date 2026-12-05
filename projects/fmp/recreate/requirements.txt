@@ -1,0 +1,4 @@
+# Python dependencies for the Full Metal Planète reconstruction harness.
+# Install into the project venv:  make venv   (python -m venv .venv && .venv/bin/pip install -r requirements.txt)
+pytest>=8.0           # differential test suite (make test)
+pytest-xdist>=3.0     # parallel test execution (`make test` runs -n auto across cores)

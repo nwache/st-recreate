@@ -1,0 +1,110 @@
+# Full Metal Planète (Infogrames / HiTEC Software, 1989)
+
+Reverse-engineering in progress: every function of `FULL.PRG` is named (482; `# ctx` marks a name
+inferred from context, not a full body read), split into 39 source modules (`modules.txt`).
+
+## One application, two executables
+
+| Project | Binary | Role |
+|---|---|---|
+| `projects/fmp` | `AUTO\FULL.PRG` (110,812 bytes) | the game; auto-runs at boot |
+| `projects/fmp-emblemes` | `EMBLEMES.TOS` (22,588 bytes) | the emblem editor, started from the main menu: players draw a 25x21 emblem in a zoomed grid (pen, flood fill, undo) and save it as `*.EMB`; all 157 functions named, 15 modules |
+
+`FULL.PRG` launches `EMBLEMES.TOS` as a child from the main menu (case 3):
+`run_emblemes` (`0x1192a`) calls `set_trap6_vector`, then
+`Pexec(0, "emblemes.tos", A4-0x7f79, A4-0x7f7a)` through `gemdos_trap`.
+
+They are two Ghidra projects because they are two load images with their own addresses. The code
+they share (the OS-binding library, the AmigaDOS-style file layer, the `.PAK` loader) is named in
+`fmp` and ported to `fmp-emblemes` with `tools/port_names.py`:
+```bash
+python3 tools/port_names.py projects/fmp/bin/FULL.PRG projects/fmp/names.txt projects/fmp/decomp.c \
+    projects/fmp-emblemes/bin/EMBLEMES.TOS projects/fmp-emblemes/names.txt --shared
+```
+`port_names.py` carries `fn`/`var` only; the `proto` signatures of the ported names were copied by
+name from `fmp/names.txt` (the last block of `fmp-emblemes/names.txt`).
+`--shared` also lists the unnamed functions both binaries share byte-for-byte (50 at the first
+port, ~5.8 KB) — name those once in `fmp` and re-run.
+
+## Findings so far
+
+- **C runtime with trap stubs.** Every OS call goes through `gemdos_trap` / `bios_trap` /
+  `xbios_trap` (`0x27a10` / `0x27a38` / `0x27a60` in `FULL.PRG`): save A1, A2 and the return
+  address in globals, trap, restore. The caller pushes the function number. One-line wrappers
+  (`gemdos_fopen`, `xbios_setscreen`, …) sit on top; the file calls exist twice (`*_alt`), the
+  first set taking Unix argument order (`handle, buf, count`).
+- **Amiga port glue.** `dos_open` / `dos_close` / `dos_read` / `dos_write` (`0x28ba8`…) emulate
+  AmigaDOS: `Open` takes `MODE_OLDFILE` (1005) / `MODE_NEWFILE` (1006) and returns the GEMDOS
+  handle + 1, so 0 means failure. The ST version was very likely ported from the Amiga one.
+
+- **Small-model C, no relayout.** Globals are `n(a4)`. The crt0 moves nothing (BSS is 4 bytes)
+  and parks a4 at DATA + `0x7ffe` (`0x30e6e` in `FULL.PRG`, `0x1cca2` in `EMBLEMES.TOS`); `run.sh`
+  pins it with `SetRegisterValue.java`, so globals decompile as `DAT_<address>`.
+- **Startup.** `crt0` → `main` (`0x1013a`): `hide_text_cursor`, `disable_keyclick_sv`,
+  `init_screens` (two buffers flipped by a TRAP #5 handler, `swap_screens`), `ikbd_install_mode3`
+  (own ACIA interrupt + VBL routine), `install_timer_c` (200 Hz hook), `init_mouse_cursor`,
+  `fixup_font_glyphs`, `load_cadre`, then `main_menu` — F1–F6, keypad 1–6 or a click on
+  `main_menu_buttons`.
+- **Keyboard-layout handover.** `detect_keyboard_layout` sets `keyboard_remap` unless the keyboard is
+  AZERTY. Before the `Pexec`, `set_trap6_vector` parks that flag in the TRAP #6 vector, and
+  `EMBLEMES.TOS` reads it back with `Setexc(0x26, -1)` (`read_keyboard_remap`).
+- **Game structure.** `start_game` → `game_main` (`0x10a6e`): load `dir.spr`, allocate buffers for
+  players 1–4, then the 25-turn loop on `turn_number` — `turn_landing` (1), `turn_deployment` (2),
+  `play_turn` for 3–25 with `turn21_take_off_decision` able to end the game at 21 — and
+  `end_of_game`. Menu option 4 (`loading_saved_game`) asks for the save-game disk, loads, and resumes
+  at the saved turn. Every step branches on `player_is_computer`.
+- **Copy protection.** `copy_protection_check_sv` (`0x260a8`, via Supexec from `game_main`) drives
+  the floppy controller directly; on failure `game_main` silently clears the per-player buffer
+  pointers instead of stopping. The protected track 79 has a sector 0 and ~70 sector IDs, all with
+  CRC errors. `tools/protection_probe.py` runs the original under Hatari: the `.stx` passes, the same
+  `FULL.PRG` on a plain `.st` fails and the pointers are cleared. Rebuilt in `recreate/src/protection.c`
+  (the reaction and the check, both verified; the spliced program runs the check on the real controller);
+  `atari/splice/splice.py --define FMP_SKIP_COPY_PROTECTION=1` builds one that passes without a drive
+  (`atari/standalone/standalone.py` takes the same switch; it builds FULL.PRG from the C alone: `make standalone`).
+- **Which binary.** The reference is the Infogrames `.stx` (Pasti): the only image that keeps the
+  protection track, and the one the original check passes on. `bin/FULL.PRG` (SHA-1 `5a64c886…`) is
+  its `FULL.PRG`, byte-identical to the `[b2]` `.st`'s (a plain `.st` cannot hold track 79, hence
+  the TOSEC "bad dump" flag). The other two images are not originals: the HiTEC `.st`'s
+  `AUTO/FULL1.PRG` is this binary CRACKED (`copy_protection_check_sv` opens with `moveq #0,d0 / rts`,
+  plus single bytes changed at `$279F1` and `$29F89`), and the `[b]` `.st`'s is DAMAGED (4.6 KB of
+  corrupt bytes at `$27BE4..$28DE3`, and the signature compares at `$263A6`/`$263AC` nopped).
+  `EMBLEMES.TOS` is the same on all four.
+- **`.PAK` files.** File header: packed size, unpacked size (two big-endian longs), then blocks of a
+  byte-pair dictionary scheme with byte reuse (`decompress_pak_data`). The unpacked payload is a
+  container: `word count; long offset[count];` then the entries, and
+  `load_pak_resource(name, entries[])` turns the offsets into pointers. A full-screen entry is a
+  DEGAS `.PI1` (resolution word, 16-colour palette, 32000 bytes of pixels, 32-byte colour-cycle
+  block), which is why `show_pak_screen` reads the palette at +8 and the pixels at +0x28.
+  `tools/pak.py` decodes, splits and previews them (format spelled out in its docstring):
+  ```bash
+  python3 projects/fmp/tools/pak.py projects/fmp/bin/*.PAK -o /tmp/fmp_pak --png
+  ```
+  `tools/test_pak.py` pins the format on synthetic files and, where `bin/` is present, on all 13
+  game files.
+- **Board model.** 84 units of 16 bytes (`unit_table`: owner, type, shots, flags, hex, cargo) on
+  a 37x24 hex board kept column-major in byte/word maps (`unit_map`, `hex_flags`, `pontoon_map`); ore is a
+  `unit_map` value `>= 0xf0`. The board is drawn turned: a hex column runs across the screen. The tide
+  (`NORMALE` / `BASSE` / `HAUTE`) picks one of three terrain maps and is drawn per turn in advance
+  (`tide_schedule`); weather layers let a player see it coming (`tide_forecast_screen`).
+- **Rules in code.** A shot takes two units in range and 4 action points; unused action points carry
+  over in steps of 5 up to 10 (`human_turn`); two tanks on adjacent mountains are neutralised
+  (`check_mountain_tanks` → "PENALTY"); a pontoon must touch land or another pontoon or it sinks with its
+  load (`drop_unconnected_pontoons`); the super tank (type 2) shoots 3 hexes, a tank 3 from a mountain, else 2
+  (`hex_in_fire_range`); the score is units + 2 × ore aboard the astronef (`compute_scores`).
+- **Computer players** run a byte-coded command list per player (`ai_commands`, interpreter
+  `run_ai_command`) and read their turn-2 deployment from `deploiNN.dep` on the disk, NN = landing site.
+- **Sound** is digitised samples played through the YM2149 volume registers from an MFP Timer A
+  interrupt (`play_sample`), the effects from `sonful.pak`, the music a sample sequence from `musique.pak`.
+- **Save / load** share one routine (`transfer_game_file`, given Fopen/Fread or Fcreate/Fwrite) and one
+  ordered walk over the saved variables (`walk_game_state`), so the two cannot drift apart.
+- **Target.** The reconstruction must build to a program that runs on a 520 ST/STE (68000, 512 KB).
+
+## Layout
+
+`recreate/` is the C reconstruction, wired to the shared differential harness (`recreate/README.md`,
+`recreate/STATUS.md`; `make -C projects/fmp/recreate venv test`).
+`modules.txt` maps the binary back to its source files (address ranges, one line per module);
+`reapply.sh` then also writes `decomp/<module>.c/.h` (generated, not committed, like `decomp.c`).
+`bin/` (game files, not distributed — bring your own disk), `names.txt`, `run.sh` (bootstrap,
+wipes names), `reapply.sh` (apply `names.txt`, re-export `decomp.c`). The headless scripts need
+`GHIDRA_HOME` and `JAVA_HOME` set (see `tools/ghidra_env.sh`).

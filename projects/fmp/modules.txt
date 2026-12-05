@@ -1,0 +1,142 @@
+# Module map of FULL.PRG: one line per original source file, by start address (Ghidra address).
+# A compiler emits each .c as one contiguous run of functions, so a module runs up to the next
+# start. tools/split_decomp.py (run by reapply.sh) writes decomp/<module>.c/.h from this map.
+#
+# start     module        description
+0x10000    start         _start: the PRG entry, jumps to crt0's Mshrink/a4/main sequence
+0x10006    game          main, game_main and the 25-turn sequence (landing, deployment, play_turn)
+    The game's spine. main initialises the platform and runs main_menu; start_game builds the
+    settings record and calls game_main, which allocates every board map, the unit table and
+    the per-player AI buffers, runs the copy protection, then plays the turns: 1 landing,
+    2 deployment, 3-25 play_turn (take-off decision at 21), end_of_game.
+    A turn = begin_player_turn (view, timer, shots back), then human_turn or computer_turn,
+    then save_player_state. Tides come from tide_schedule, drawn at the start (randomize_tides).
+0x115e0    menu          main menu, credits, intro, EMBLEMES.TOS launch, keyboard layout
+    main_menu polls keys (F1-F6, keypad 1-6) and clicks (find_rect_at on main_menu_buttons):
+    intro + new game, new game, credits, EMBLEMES.TOS (Pexec, keyboard flag handed over in the
+    TRAP #6 vector), load a saved game, keyboard layout. fixup_font_glyphs thins the 8x8 font.
+0x11c72    human_turn    the human player's turn loop: select, move, fire, load, capture (7 KB)
+    One 7 KB loop. Each pass: hotkeys, then the key switch (Esc deselect, keys 1-6 step the
+    pointer a hex, J hangs on "ROBOT ?"), then the mouse: a click on a panel button
+    (panel_buttons) or on a hex. The selected unit (selected_unit) and action_mode pick which
+    handler in actions takes the click; firing collects two shooters (first_shooter,
+    second_shooter) before fire_at_target. The loop ends when the action points or the time run out, or the
+    player ends the turn.
+0x13810    combat        capture, turrets, firing checks (2 shooters, range, action points)
+    The rules of shooting and capture. A target is fired at by two of the player's units in
+    range (hex_in_fire_range: 2; 3 for a tank on a mountain or a super tank), each spending a shot and 2 action points.
+    An astronef whose three turrets are destroyed can be captured by moving onto it
+    (capture_astronef), handing over every unit of the loser.
+0x1465c    board_view    board drawing (terrain, units), dissolve transition, turn-loop hotkeys
+    redraw_board = draw_terrain (9 columns of hexes from the tide's map, into a buffer) +
+    draw_board_units + the status panel, then swap_screens. The board is drawn turned: hex
+    columns run across the screen. dissolve_screen is the transition between whole screens.
+0x15004    panels        unit info panels, status panel, timers, message bars, hex outline, tiles
+    The right-hand side: draw_status_panel (player, timer, action points, turn) and one info
+    panel per unit kind, all positioned from panel_x / panel_y so the panel can be dragged.
+0x163bc    pathfind      movement-cost maps and flood searches
+    Eleven 37x24 word maps; path_search floods costs from a start hex (32000 = unreached),
+    build_move_graph / update_move_graph_around turn them into the move range. Mostly hand-written asm.
+0x16756    hex           hex geometry: adjacency, step, distance, direction, screen <-> hex
+    Offset-column hex grid, 37 columns x 24 rows, odd columns half a hex lower. Directions 0-5;
+    hex_step / hex_step_on_board move one hex, screen_to_hex / hex_screen_x/y convert, all with
+    the view origin (view_col, view_row) of the turned board.
+0x16ace    landing       turn 1 landing, banners and messages, initial ore, rect hit-test
+    Turn 1: the human picks a site for the astronef on the board (human_choose_landing); shared
+    helpers for banners and messages, the initial ore pattern and the rectangle hit-test.
+0x17246    deploy        turn 2 deployment by a human player
+    Turn 2 for a human: the hold list of the astronef as a strip of unit sprites, picked with
+    the mouse and dropped on the hexes around the astronef (move masks from unit_terrain_masks).
+0x17a2c    units         cargo, items on the board, landing zones, unit lists
+    What transporters do with units and ore: cargo slots (+0xc..+0xf), picking up and dropping
+    (pick_up_at, can_drop_at), pontoons on the board (pontoon_map, drop_unconnected_pontoons: a pontoon must touch land or another pontoon), building new
+    units from the reserve (build_unit), and the landing-zone overlay of turns 1-2.
+0x18532    board_setup   unit table and hex flags set-up, tide applied to the board, fire range
+    Game set-up and per-turn board state: the unit table (types by index range, init_unit_table),
+    each player's hold list, hex_flags from the tide (apply_tide_to_board: tide_terrain_table),
+    and the shot-range helpers the AI and the turn loop share.
+0x192d4    platform      text cursor, keyclick, file load, timer C, select/press input
+    Small OS-level helpers: VT52 cursor off, keyclick off, whole-file load, the 200 Hz timer C
+    hook (turn timer), and the select / press waits over poll_select_input.
+0x196ee    actions       turn-loop click handlers per unit kind, move range, destroy / capture
+    The turn loop's load / unload click handlers, one per transporter type: crab
+    (handle_crab_click), layer (handle_layer_click), barge (handle_barge_click) and astronef
+    (unloading the hold). Each takes the selected unit and the carried item by reference and the
+    mouse position; place_item_at puts an item down or into a transporter at a hex. destroy_unit and change_unit_owner apply the results of shots and captures.
+0x1b38e    overview      overview screen and minimap, move animation
+    The overview screen (whole board, 5 px a hex, with a legend per player) and the move
+    animation, which draws over render_view_to_buffer's copy of the board.
+0x1c538    dialogs       tide forecast (weather layers), shutter dialogs: alliances, astronefs
+    Shutter dialogs: two sliding panels (shutter_sprites) open over a row of slots -- the tide
+    forecast (one coming turn per weather layer owned), alliances with computer players, the
+    take-off question at turn 21 and the choice among owned astronefs.
+0x1d29e    disk          disk prompts, save / load game (one state walker for both)
+    Disk swapping (game disk recognised by toutspr.pak) and save / load. Saving writes the
+    snapshot pack_game_state takes at the start of every turn; both directions go through
+    walk_game_state, so the order of the saved variables is defined once.
+0x1d81e    setup         player set-up screen: emblems, names, computer opponents
+    Player set-up before a new game: slots, names, emblems (stock from emblemes.spr or a *.EMB
+    file made with EMBLEMES.TOS), computer opponents (names at 0x2963c).
+0x1e28a    files         file selector (*.FUL saves, *.EMB emblems) and text input
+    The file selector shared by saving (*.FUL) and emblems (*.EMB), with an 8x8-cell text field.
+0x1eca4    ai_turn       computer turn: landing, deployment (deploiNN.dep), action points
+    The computer's turn: action points as for a human, landing on a free site from its kind's
+    site mask, deployment read from deploiNN.dep, the overview shown while it plays.
+0x1f670    ai_script     the computer's command list and its interpreter
+    Each computer player keeps a list of pending orders (ai_commands): variable-length entries
+    {opcode, unit, target col, target row, ...}, sizes from the table at 0x29e34, 0-terminated.
+    ai_layer_fetch_and_build / ai_ore_haul_step take the first order (or plan new ones: ore runs for the
+    weather layers) and move its unit a step; ai_run_action builds a one-off command and
+    executes it at once through run_ai_command.
+0x20acc    ai_tactics    computer tactics: moves, shots, captures, threat maps
+    Tactics over three working maps (cost, threat, reach) rebuilt per unit: shots need two
+    shooters (ai_find_shooters), captures an astronef without turrets; plans are records
+    {+2 unit, +4 action points to spend, +6 / +10 maps} carried out by the ai_exec_* routines.
+0x23bea    sprites       toutspr / cadre sprite banks
+    Loads toutspr.pak (every sprite bank of the game) and cadre.pak (message bars).
+0x23cb0    ai_plan       computer turn planning and position evaluation
+    Turn planning: candidate moves scored by ai_find_carriers, which moves a unit temporarily
+    (move_unit_temp) and puts it back (restore_unit_pos).
+0x24918    sound         sample player (YM volume registers, MFP Timer A), sonful sound effects
+    Digitised sound on the YM2149: each sample byte indexes a table of three channel volumes,
+    written at the Timer A rate by one of three IRQ routines (once, repeated, music). play_sample
+    saves the MFP, installs the IRQ and returns; the sfx_* helpers are its fixed calls.
+0x259ce    scores        end-of-game scores: units + 2 x ore
+    Scores: units + 2 x ore aboard the astronefs each player holds (those already lifted off
+    are in player_units_aboard / player_ore_aboard), sorted and drawn one row per player.
+0x25e88    end_game      end_of_game, reset message, music load/start/stop
+    The end-of-game screen and the music player (musique.pak as a looping sample sequence).
+0x260a8    protection    copy protection: direct FDC/DMA read of the protected track 79
+    Direct floppy-controller access (DMA chip, FDC, YM port A for drive select) to read the
+    sector IDs of track 79, whose CRC errors only the original disk has. See recreate/ for the
+    C version and tools/protection_probe.py for the run on Hatari.
+0x264c6    screen        double-buffered screens, LFSR random, .PAK resource loader
+    Two screen buffers (front = displayed, back = drawn), the LFSR random generator and the
+    .PAK loader (Fopen, read the packed size, decompress, turn the container's offsets into
+    pointers).
+0x266a2    ikbd          IKBD driver: ACIA interrupt, mouse / joystick / keyboard packets
+    Own keyboard / mouse driver: ACIA interrupt parses IKBD packets (mouse, joystick) and
+    keys into last_key / mouse_* / mouse_buttons; a VBL routine moves the pointer by joystick
+    or arrow keys.
+0x26a4a    screen_swap   TRAP #5 screen flip
+    TRAP #5 swaps front and back and reprograms the video base -- a trap so it runs in
+    supervisor mode from anywhere.
+0x26adc    cursor        mouse cursor sprite and its VBL routine
+    The mouse pointer is a 16-px sprite drawn by a VBL routine on the front screen, with the
+    background under it saved and restored each frame.
+0x26d66    text          gprintf and the 8x8 font renderer (asm)
+    gprintf: printf-like text on a 4-plane screen with the 8x8 font, colours and opacity
+    switched by % directives. Hand-written asm with register arguments.
+0x27682    pak           .PAK decompressor
+    The .PAK decompressor (asm).
+0x277a6    os_xbios      XBIOS / GEMDOS / BIOS bindings and the trap stubs
+    One-line OS bindings over three trap stubs that keep A1 / A2 across the trap.
+0x27a88    gfx           lines, spans, rectangles, sprites, pixel read, screen copies (asm)
+    Drawing on the back screen, clipped to clip_*: lines (Cohen-Sutherland + Bresenham), spans,
+    rectangles, sprites (mirrored on demand), pixel read, whole-screen copies. Hand-written asm.
+0x289ca    os_file       GEMDOS file bindings, floppy XBIOS, AmigaDOS-style file layer
+    File bindings in two argument orders, the floppy XBIOS calls, and an AmigaDOS-style layer
+    (dos_open / dos_read ...: handle + 1, 0 = failure) left from the Amiga version.
+0x28cb8    crt0          C start-up, 32-bit arithmetic helpers, string and memory routines
+    C start-up (Mshrink, a4, main, Pterm0), 32-bit multiply / divide helpers called with
+    register arguments, and the string / memory routines.

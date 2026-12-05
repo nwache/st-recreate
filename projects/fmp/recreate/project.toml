@@ -1,0 +1,50 @@
+# Binds the shared differential harness (tools/recreate_kit) to Full Metal Planète's FULL.PRG.
+# Read by recreate_kit.project.load(); paths are relative to this file's directory.
+name       = "fmp"
+prg        = "../bin/FULL.PRG"
+names      = "../names.txt"
+lib        = "build/libfmp.so"
+load_base  = 0x10000     # matches run.sh / PrgLoader, so image addresses are Ghidra addresses
+image_size = 0x100000
+
+# The program covers the kit's default Malloc arena (0x20000): TEXT+DATA run 0x10000..0x2a8d4, and
+# the globals the header's 4-byte BSS does not declare reach ~0x2bb50 (a4 = 0x30e6e; every n(a4) the
+# C code uses is negative). The arena starts well clear of both -- and of the spliced C appended from
+# $2BB50, which test_splice loads 0x4000 higher: at batch 35 it ended at $404C7 there, past the old
+# 0x40000; at batch 72 at $480D4, past 0x48000; at batch 91 past 0x4c000. Move this up again when the splice
+# nears it (the arena runs ~0x34000 bytes for MUSIQUE.PAK, to ~0x8c000 from here: the file-loading cases keep
+# their own buffers above that, test/gen_batch17.py). 0x50000 up also holds other generators' scratch buffers,
+# which only a case that loads a file could overrun.
+heap_base  = 0x58000
+
+# The AI's ore haul nests big frames: ai_ore_haul_step (124 bytes) -> ai_plan_ore_haul (538) -> ai_run_action ->
+# run_ai_command -> the put-down's sound reach ~0x406 bytes below the stack top, past the kit's 0x400 allowance.
+stack_scratch = 0x800
+
+# gprintf ($26D66) keeps its argument cursor at $272A6 (in TEXT): the address of its caller's varargs on the
+# stack, read back only by gprintf within the same call. A C caller's arguments are elsewhere, so the stored
+# cursor differs by construction; nothing reads it after gprintf returns.
+# The three TOS stubs (gemdos_trap $27A10, bios_trap $27A38, xbios_trap $27A60) park a1, a2 and their return
+# address here around the trap and read them straight back; no other code touches these 12 bytes. The C reaches
+# TOS through include/tos.h and never writes them, so the differential leaves them out.
+trap_save_bands = [[0x2a60c, 12], [0x272a6, 4]]
+
+# the seeded hardware model's opt-in MFP group (the kit's os.h, OS_HW_OPTIN_MFP): save_mfp_state reads the
+# interrupt enables and masks, VR and Timer A's control and data, and enable_timer_a read-modify-writes three of
+# them; a case declares their bytes with hw_seed (cases.HW_SEED)
+hw_mfp_registers = true
+# ...and that group keeps a run's byte stores (the kit's write-through): a second sample start in one run reads back
+# what the first stored in the MFP's enables, masks and Timer A, rather than being refused as stale
+hw_mfp_write_through = true
+# ...and the DMA/FDC group (OS_HW_OPTIN_FDC): the copy protection reads the FDC's word at $ff8604 and the DMA address
+# counter back, many times a run, through declared sequences (batch 114)
+hw_fdc_registers = true
+
+# The batch loop (tools/recreate_kit/batch): the facts its catalog suite, STATUS table and batch check need.
+[batch]
+functions_in_program = 482                   # the functions to reconstruct: listing.asm's 482 (names.txt's 481 fn lines +
+                                             # _start, which the loader names); swap_screens_trap5 is swap_screens' handler
+spliced_program = "build/splice/FULL.PRG"
+entry_regs = { a4 = 0x30e6e }                # small-model C: the crt0 parks a4 at DATA + 0x7ffe
+halt_flag = "g_game_halted"                  # src/scores.c: the C reached halt_reset_computer
+smoke = "atari/splice/smoke.py"

@@ -1,0 +1,13 @@
+# The binding of this reconstruction to tools/recreate_kit (its README, "Adding a game", lists every key).
+name       = "@NAME@"
+prg        = "../bin/@PRG@"
+names      = "../names.txt"
+lib        = "build/lib@NAME@.so"
+load_base  = @BASE@          # matches run.sh / PrgLoader, so image addresses are Ghidra addresses
+image_size = 0x100000
+
+# The batch loop (tools/recreate_kit/batch; the kit README, "The batch loop").
+[batch]
+functions_in_program = 0     # names.txt's function count, once the naming pass is done
+spliced_program = "build/splice/@PRG@"
+# entry_regs = { a4 = 0x0 }  # small-model C: the data base the crt0 parks in a4

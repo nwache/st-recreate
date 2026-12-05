@@ -1,0 +1,169 @@
+"""Case generators for a project's catalog functions, and the glue that runs one case on either side.
+
+A generator is `gen(rng, shift) -> iterable of (args, pokes)`: `args` the argument VALUES in the
+catalog's layout order (an int per 'w' / 'l', a list of words for 'rest'), `pokes` {address: bytes}.
+Addresses inside the program must already include `shift`; scratch addresses must not (world.py).
+The same generator feeds suite.py (the C vs the original, on the host) and the project's splice test (the
+spliced program vs the original, both on Musashi).
+
+A busy-wait on a byte an interrupt writes is driven by the kit's scheduled-write model (sched.h): the
+case puts the run's `schedule` and `wait_sites` (harness.differential's arguments) in `pokes` under
+SCHEDULE and WAIT_SITES, and split_schedule takes them out again; a read of a seeded hardware register likewise
+takes its byte from HW_SEED.
+
+Register one with @case("name", count=N, poison=...): `count` cases per run, `poison` whether the
+harness's attribution pass may run (not for a function that overwrites bytes it first reads, like a
+list terminator), `max_insns` the oracle's instruction cap for a function that walks the whole board, `shards`
+how many pytest items share a slow function's cases (suite.py: item k runs the cases numbered k, k + shards, ...,
+each item regenerating the whole stream, so xdist spreads them over the cores; worth it where running the cases
+costs much more than generating them).
+"""
+import ctypes
+import importlib
+import pkgutil
+import struct
+from dataclasses import dataclass
+
+import catalog                                   # the project's (recreate/ is on sys.path)
+
+from recreate_kit import project
+from recreate_kit.batch.schema import ARG_BYTES, VARARGS
+
+GENERATORS = {}
+ARG_PUSH = {"w": ">h", "l": ">I"}
+
+
+@dataclass(frozen=True)
+class Generator:
+    make: object
+    count: int
+    poison: bool
+    max_insns: int
+    shards: int
+
+
+MAX_INSNS = 200_000                  # the oracle's instruction cap per case (emu.run's default)
+CASE_CAP_VARIABLE = "RECREATE_MAX_CASES"   # mutate.py's fast first pass caps each function's cases; unset/0 = all
+SHARDS_VARIABLE = "RECREATE_CASE_SHARDS"   # set: every function's shard count (mutate.py: 1, its mutants are the
+                                           # parallel axis); unset/0 = each generator's own `shards`
+
+
+def case(name, count=200, poison=True, max_insns=MAX_INSNS, shards=1):
+    if name not in catalog.BY_NAME:
+        raise KeyError(f"{name} is not in catalog.py")
+    if not 1 <= shards <= count:
+        raise ValueError(f"{name}: shards={shards} must be 1..count ({count})")
+
+    def register(make):
+        GENERATORS[name] = Generator(make, count, poison, max_insns, shards)
+        return make
+    return register
+
+
+def in_shard(number, shard, shards):
+    """case `number` belongs to shard `shard` of `shards` (suite.test_function skips the others)"""
+    return number % shards == shard
+
+
+def shard_plan(name, generator, override=0):
+    """[(shard, shards, test id)] for one function: `override` (SHARDS_VARIABLE; capped at the case count) or the
+    generator's own `shards`. The id is the bare name when there is one shard (mutate.py selects by `[name]`)."""
+    shards = min(override, generator.count) if override else generator.shards
+    return [(shard, shards, name if shards == 1 else f"{name}-{shard + 1}-of-{shards}") for shard in range(shards)]
+
+
+SCHEDULE, WAIT_SITES = "schedule", "wait_sites"   # the pokes keys of a case's scheduled writes
+HW_SEED = "hw_seed"                              # ...and of its seeded hardware bytes ({address: byte})
+DECLARED_CALL = "declared_call"                  # ...and of its declared call ({trap, function, words, result}; os.h)
+PSG_SEED = "psg_seed"                            # ...and of the YM2149 registers its direct-port reads are served
+STOP = "case_stop"                               # ...and of its own stop PC (sched.h, "a CASE'S OWN STOP")
+
+
+def split_schedule(pokes):
+    """(pokes without the schedule, hardware, PSG, declared-call and stop keys, {schedule, wait_sites, hw_seed,
+    psg_seed, declared_call, case_stop} for harness.differential)"""
+    schedule = {key: pokes[key] for key in (SCHEDULE, WAIT_SITES, HW_SEED, PSG_SEED, DECLARED_CALL, STOP) if key in pokes}
+    return {key: value for key, value in pokes.items() if key not in schedule}, schedule
+
+
+def load_all():
+    """Import every test/gen_*.py of the bound project so its @case registrations run."""
+    here = project.current().dir / "test"
+    for module in pkgutil.iter_modules([str(here)]):
+        if module.name.startswith("gen_"):
+            importlib.import_module(module.name)
+    return GENERATORS
+
+
+def signed16(value):
+    return ((value + 0x8000) & 0xffff) - 0x8000
+
+
+def check_arity(function, args):
+    """A case must give exactly the catalog's arguments: zip() below would drop the extra ones silently."""
+    if len(args) != len(function.args):
+        raise ValueError(f"{function.name}: the case gives {len(args)} arguments, the catalog lists {len(function.args)}")
+
+
+def stack_bytes(function, args):
+    """The original's C arguments as it finds them on the stack (first argument lowest)."""
+    check_arity(function, args)
+    return _pushed(function.args, args)
+
+
+def _pushed(kinds, args):
+    out = b""
+    for kind, value in zip(kinds, args):
+        if kind in VARARGS:
+            out += b"".join(struct.pack(">H", v & 0xffff) for v in value)
+        else:
+            out += struct.pack(ARG_PUSH[kind], signed16(value) if kind == "w" else value & 0xffffffff)
+    return out
+
+
+def register_glue(function, args):
+    """A register-glue routine's arguments: ({register: value}, the stack bytes). `regs` lists one register per
+    argument; None leaves that argument on the stack, in order (FMP's human_turn: a word pushed, then the caller's
+    d4 / d5 that it hands its callee untouched). No varargs: c_arguments places `rest_at` past every fixed argument."""
+    check_arity(function, args)
+    named = [reg for reg in function.regs if reg is not None]
+    if len(function.regs) != len(function.args):
+        raise ValueError(f"{function.name}: regs names {len(function.regs)} registers for {len(function.args)} arguments")
+    if any(not reg for reg in named) or len(set(named)) != len(named):
+        raise ValueError(f"{function.name}: regs {function.regs}: each entry a distinct register name, or None")
+    if any(kind in VARARGS for kind in function.args):
+        raise ValueError(f"{function.name}: a register-glue routine takes no varargs words")
+    regs = {reg: value & 0xffffffff for reg, value in zip(function.regs, args) if reg is not None}
+    stacked = [(kind, value) for kind, reg, value in zip(function.args, function.regs, args) if reg is None]
+    return regs, _pushed([kind for kind, _ in stacked], [value for _, value in stacked])
+
+
+_CTYPE = {"w": ctypes.c_int16, "l": ctypes.c_uint32, "rest": ctypes.POINTER(ctypes.c_uint16), "rest_at": ctypes.c_uint32}
+_RESTYPE = {None: None, "w": ctypes.c_int16, "l": ctypes.c_uint32}
+
+
+def bind(lib, function):
+    """The candidate's entry point with its ctypes signature (image first)."""
+    fn = getattr(lib, function.symbol or function.name)
+    fn.argtypes = [ctypes.POINTER(ctypes.c_uint8)] + [_CTYPE[k] for k in function.args]
+    if function.outs:                            # the further result registers, through a trailing array
+        fn.argtypes.append(ctypes.POINTER(ctypes.c_uint32))
+    fn.restype = _RESTYPE[function.result] if not function.returns_zero else None
+    return fn
+
+
+def c_arguments(function, args):
+    check_arity(function, args)
+    import emu                                   # the kit's (project.load put oracle/ on sys.path)
+    out, at = [], emu.STACK_TOP + 4              # where both put the original's arguments
+    for kind, value in zip(function.args, args):
+        if kind == "rest_at":
+            out.append(at)                       # the words' image address, after the fixed arguments
+        elif kind == "rest":
+            out.append((ctypes.c_uint16 * max(1, len(value)))(*[v & 0xffff for v in value]))
+        elif kind == "w":
+            out.append(signed16(value))
+        else:
+            out.append(value & 0xffffffff)
+        at += ARG_BYTES.get(kind, 0)
+    return out
