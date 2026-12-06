@@ -13,7 +13,8 @@ disk image ──extract──▶ GAME.PRG ──Ghidra──▶ names.txt, deco
 
 `tools/stx_extract.py` (Pasti `.stx`) and `tools/st_extract.py` (plain `.st`) list and pull files off a
 floppy image. Keep the original disk image: a copy-protected game is only verifiable from the image that keeps
-its protection track (FMP's `.stx`; a plain `.st` cannot hold track 79). Put the program and its data files in
+its protection track (FMP's `.stx`; a plain `.st` cannot hold track 79), at least until the reconstruction drops
+the check (FMP's did: `projects/fmp/recreate/oracle_patches.py` skips it in the oracle too). Put the program and its data files in
 `projects/<game>/bin/` (gitignored: the binaries are not ours to publish).
 
 Check the program is a plain GEMDOS executable first (`binary-formats.md`). A packed or encrypted one has

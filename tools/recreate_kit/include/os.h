@@ -540,8 +540,9 @@ static inline void os_vsync(void) { g_os_event(OS_EVENT_VSYNC, 0); }
 #define OS_HW_MFP_TACR     0xfffa19u
 #define OS_HW_MFP_TADR     0xfffa1fu
 /* THE FLOPPY's DMA CHIP, a second OPT-IN group (project.toml `hw_fdc_registers = true`; TRAP_MODEL.md, "Hardware sequences"):
- * what a routine that drives the WD1772 itself reads back -- FMP's copy protection seeks a track, reads its sector
- * IDs by DMA and checks the controller's status and how far the DMA address counter got.
+ * what a routine that drives the WD1772 itself reads back -- FMP's copy protection (removed from FMP 2026-12-06; the group
+ * stays for the next such game) sought a track, read its sector IDs by DMA and checked the controller's status and
+ * how far the DMA address counter got.
  *
  * $ff8604 is a WORD register: the DMA chip routes it to the FDC register (or the sector count) the mode word at
  * $ff8606 selects, and the FDC's byte is the low half. Modeled as two byte slots (high, low) that a WORD read takes
@@ -815,7 +816,7 @@ static inline int os_hw_word_slot(uint32_t addr, uint32_t optin) {
  * Both sides install the case's lists through os_hw_seq_install and serve through os_hw_seq_next -- one
  * implementation, for os_hw_install_seed's reason. A slot with a sequence is KNOWN; its file byte is the last
  * byte served (0 before the first read), on both sides alike. */
-#define OS_HW_SEQ_MAX 128            /* bytes a sequence may hold: FMP's protection reads a counter byte 69 times */
+#define OS_HW_SEQ_MAX 128            /* bytes a sequence may hold: FMP's protection read a counter byte 69 times */
 typedef struct {
     uint8_t  vals[OS_HW_NSLOTS][OS_HW_SEQ_MAX];
     uint8_t  len[OS_HW_NSLOTS];

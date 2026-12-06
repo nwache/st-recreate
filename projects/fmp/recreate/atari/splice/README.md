@@ -3,10 +3,9 @@
 A drop-in `FULL.PRG`: the original's TEXT and DATA, byte for byte, except that every reachable function's
 entry now jumps to its C, reconstructed and verified in [`../../src`](../../src) and compiled for the
 68000. **No original function runs**: `reach.py` proves it on every build (below), and the build fails if
-any original code is still reachable. Besides the `jmp`s, two original instructions still run, neither of
-them in a function: the bare `rte` at `timer_a_idle_irq` ($24B00, which the C installs as the Timer A vector
-between sounds) and the `bra.w` at `copy_protection_check_sv` ($260A8, which game_main Supexec's, a jump to
-the body's `jmp`). The original bytes stay in the file because every address in the program (the `n(a4)`
+any original code is still reachable. Besides the `jmp`s, one original instruction still runs, outside any
+function: the bare `rte` at `timer_a_idle_irq` ($24B00, which the C installs as the Timer A vector between
+sounds). The original bytes stay in the file because every address in the program (the `n(a4)`
 globals, the data tables, the entry points) is still the original's; only the code behind them changed.
 [`../standalone`](../standalone) builds the program without them: the C, the data, and nothing of the
 original's code.
@@ -15,7 +14,7 @@ original's code.
 cd projects/fmp/recreate
 make splice                      # build/splice/FULL.PRG, then the spliced program vs the original on Musashi
 python3 atari/splice/reach.py    # the reachability report on its own (splice.py runs it too)
-python3 atari/splice/smoke.py    # both programs in Hatari: boot, protection, a computer turn (~10 min)
+python3 atari/splice/smoke.py    # both programs in Hatari: boot, load a game, a computer turn (~10 min)
 ```
 
 Needs `m68k-linux-gnu-gcc` / `-ld` (any GCC for m68k that targets `-mcpu=68000`) and, for the smoke,
@@ -91,13 +90,12 @@ fixups 1,915 -> 7,037.
   other function reached is original code that would run, and fails the build.
 
 What is left unspliced is unreachable by that proof: register glue only original code called (the 32-bit
-arithmetic, gprintf's digit helpers, `draw_char`, the Timer A setters, the FDC helpers, `crt0_set_a4`,
-`ikbd_send_byte`), the three TOS trap stubs (the C traps through `tos_trap.S`), `swap_screens` (four bytes;
-its C traps into the spliced handler), the copy protection's FDC glue (its spliced body's C drives the
-controller itself), and the protection's Supexec'd entry `copy_protection_check_sv`: a 4-byte `bra.w` to the
-body with the protection's header right after it, which a six-byte `jmp` would overwrite. It stays, a jump to
-a jump (`reach.py` follows it as one; `callsites.entry_problems` refuses any entry whose code stops inside the
-six bytes).
+arithmetic, gprintf's digit helpers, `draw_char`, the Timer A setters, `crt0_set_a4`, `ikbd_send_byte`), the
+three TOS trap stubs (the C traps through `tos_trap.S`) and `swap_screens` (four bytes; its C traps into the
+spliced handler). The copy protection (`copy_protection_check_sv` and its body, the FDC glue) is not
+reconstructed at all: game_main's C no longer calls it (`../../README.md`, "No copy protection"), so its original
+bytes stay in the file, reached by nothing. (`reach.py` still follows an entry that is a bare `bra` / `jmp` to a
+patched one, and `callsites.entry_problems` refuses any entry whose code stops inside the six bytes.)
 
 To splice another function: verify it under `make test` with its `Function(...)` line in
 `../../catalog.py` (original stack layout: `w` / `l` per argument, `rest` for varargs words). `SPLICES`
@@ -126,9 +124,9 @@ number compiles to an absolute address with no relocation, which no check in `sp
      cases run at the Ghidra base (losing only the bare-address check). Those draw `make test`'s own cases
      (its seed): a fresh scene can crash the host C where the original only draws wild. The others draw
      fresh ones (`crc32 ^ 0x5911`).
-2. **`smoke.py` (Hatari, 1 MB, EmuTOS).** Boots each program from `AUTO\` on a GEMDOS drive with the
-   original `.stx` in drive A: (the copy protection reads drive A:'s track 79 through the FDC). It reads
-   the entries back from RAM to prove which program ran, passes the protection check, loads PROBLEM2,
+2. **`smoke.py` (Hatari, 1 MB, EmuTOS).** Boots each program from `AUTO\` on a GEMDOS drive, drive A: empty
+   for the programs built from the C (the original's run has its `.stx` there, for its own copy check). It reads
+   the entries back from RAM to prove which program ran, loads PROBLEM2, requires the computer players' buffers,
    times out the human turns so the computer plays, and requires a computer turn to run and hand back
    to a human. It watches the spliced functions' entries in the original run and their C functions in the spliced
    one (C calls C there: no original entry or stub runs). It also
@@ -143,7 +141,6 @@ inputs is `test_splice.py`'s claim.
 - **1 MB, EmuTOS.** Under EmuTOS a 512 KB machine runs out of memory in `game_main` with the ORIGINAL
   program too; the spliced one is 138 KB larger. Running on a real 520 ST needs an original TOS ROM.
 - **Timing.** The C is not cycle-identical to the original. What depends on time is the interrupts'
-  (the Timer A sample player, the music, the VBL waits), and the copy protection's FDC delays keep the
-  original's iteration counts as volatile loops, never shorter.
+  (the Timer A sample player, the music, the VBL waits).
 - **EMBLEMES.TOS** has no reconstructed functions yet, so it has nothing to splice. The same pipeline
   applies once its shared library functions are written in C.

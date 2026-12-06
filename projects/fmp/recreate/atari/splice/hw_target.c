@@ -62,7 +62,8 @@ void psg_port_write(unsigned reg, uint8_t value)
     *(volatile uint8_t *)BUS(PSG_DATA) = value;
 }
 
-/* select, then the value back from the select port (the copy protection's port A read-modify-write) */
+/* select, then the value back from the select port (the kit's psg.h interface; no caller since the copy protection
+ * went) */
 uint8_t psg_port_read(unsigned reg)
 {
     *(volatile uint8_t *)BUS(PSG_SELECT) = (uint8_t)reg;

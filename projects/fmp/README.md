@@ -56,15 +56,15 @@ port, ~5.8 KB) — name those once in `fmp` and re-run.
 - **Copy protection.** `copy_protection_check_sv` (`0x260a8`, via Supexec from `game_main`) drives
   the floppy controller directly; on failure `game_main` silently clears the per-player buffer
   pointers instead of stopping. The protected track 79 has a sector 0 and ~70 sector IDs, all with
-  CRC errors. `tools/protection_probe.py` runs the original under Hatari: the `.stx` passes, the same
-  `FULL.PRG` on a plain `.st` fails and the pointers are cleared. Rebuilt in `recreate/src/protection.c`
-  (the reaction and the check, both verified; the spliced program runs the check on the real controller);
-  `atari/splice/splice.py --define FMP_SKIP_COPY_PROTECTION=1` builds one that passes without a drive
-  (`atari/standalone/standalone.py` takes the same switch; it builds FULL.PRG from the C alone: `make standalone`).
-- **Which binary.** The reference is the Infogrames `.stx` (Pasti): the only image that keeps the
+  CRC errors: on Hatari the `.stx` passes, the same `FULL.PRG` on a plain `.st` fails and the pointers are
+  cleared. **The reconstruction has no copy protection** (removed 2026-12-06: no new original floppies will be
+  made): game_main skips the check and its reaction, so the programs built from the C run from any disk, and
+  the tests run the original with the same slice skipped (`recreate/oracle_patches.py`). The check and its
+  reconstruction (verified, batch 114) are in the history before that date.
+- **Which binary.** The reference is the `.stx` (Pasti): the only image that keeps the
   protection track, and the one the original check passes on. `bin/FULL.PRG` (SHA-1 `5a64c886…`) is
   its `FULL.PRG`, byte-identical to the `[b2]` `.st`'s (a plain `.st` cannot hold track 79, hence
-  the TOSEC "bad dump" flag). The other two images are not originals: the HiTEC `.st`'s
+  the TOSEC "bad dump" flag). The other two images are not originals: the unflagged `.st`'s
   `AUTO/FULL1.PRG` is this binary CRACKED (`copy_protection_check_sv` opens with `moveq #0,d0 / rts`,
   plus single bytes changed at `$279F1` and `$29F89`), and the `[b]` `.st`'s is DAMAGED (4.6 KB of
   corrupt bytes at `$27BE4..$28DE3`, and the signature compares at `$263A6`/`$263AC` nopped).

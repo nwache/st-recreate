@@ -302,8 +302,7 @@ def entry_problems(function, ends, targets, spliced=(), data=None, load_base=0x1
     after the entry: the jmp overwrites them -- unless that code is itself a spliced function's (entries in
     `spliced`), which never runs once its own entry jumps away (strcat falls into strncat's body). With the
     program's `data`, the code from the entry must also run on through the six bytes: an unconditional transfer
-    ending inside them leaves bytes after it that may be data (copy_protection_check_sv is a 4-byte bra, then the
-    protection's header). (Fixups under the jmp are splice.py's check.)"""
+    ending inside them leaves bytes after it that may be data (a 4-byte bra, then a table). (Fixups under the jmp are splice.py's check.)"""
     entry = function.entry
     if entry not in ends:
         return [f"{entry:#x} starts no names.txt function"]

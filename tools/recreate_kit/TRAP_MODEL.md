@@ -2939,7 +2939,9 @@ the calls refused on purpose and a malformed declaration refused by the encoder.
 
 ## Hardware sequences and the DMA/FDC group (FMP batch 114, 2026-12-01)
 
-**The routine it is for.** FMP's copy protection (`copy_protection_check_body`, $262DC) drives the WD1772 itself:
+**The routine it was for.** (FMP removed its copy protection on 2026-12-06, and with it the group's only user; the
+model stays, tested by the kit's own tests, for the next game that drives the controller.) FMP's copy protection
+(`copy_protection_check_body`, $262DC) drives the WD1772 itself:
 it seeks track 79, then up to 69 times reads the track's sector IDs by DMA (`fdc_read_sector_ids`: the DMA address
 counter stored, the read command, the wait, then the counter read back, byte by byte) and the controller's status
 (`fdc_force_interrupt`: `move.w (a0),d1` at $ff8604). Each read is of a byte the drive changes between reads, and

@@ -9,8 +9,8 @@ the original. They hold what is not code and cannot be derived from the C:
 
   * data.S -- the data the C uses, byte for byte, each block in its own section `.fmp.data.<address>` that the
     standalone link places at its original address. The candidates are the blocks of the original's TEXT that
-    Ghidra's listing marks "not code" (strings, the font, the graphics and sound tables, the copy protection's
-    signature and sector buffer) and the DATA segment. A block is kept from the lowest address anything refers to:
+    Ghidra's listing marks "not code" (strings, the font, the graphics and sound tables) and the DATA
+    segment. A block is kept from the lowest address anything refers to:
     an address the compiled C holds (a relocation against fmp_ghidra_zero in the splice's link, which compiles the
     same C), or a pointer inside data already kept. What nothing refers to is left out: the switch tables of the
     original's own code, fragments of unreachable code Ghidra could not disassemble, the jump table at the head of

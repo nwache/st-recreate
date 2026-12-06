@@ -369,7 +369,7 @@ def load(recreate_dir):
         # run's own store is served it rather than refused as stale (a game that starts two samples in one run).
         hw_mfp_write_through=_bool_flag(raw, "hw_mfp_write_through", recreate_dir),
         # Optional: turn on the opt-in DMA/FDC group (os.h, OS_HW_OPTIN_FDC) -- $ff8604's word and the DMA address
-        # counter -- for a game that drives the floppy controller itself (FMP's copy protection). Off, as every other
+        # counter -- for a game that drives the floppy controller itself (FMP's copy protection, since removed). Off, as every other
         # project has them, they stay unmodeled.
         hw_fdc_registers=_bool_flag(raw, "hw_fdc_registers", recreate_dir),
         # Optional: the batch loop's facts (BATCH_KEYS); a project that has no catalog yet leaves it out.

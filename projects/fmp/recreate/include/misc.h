@@ -50,28 +50,7 @@ void remove_timer_c(uint8_t *image);                                            
 #define TIMER_C_ETV_SHIM    FMP_ADDR(0x2649eu)   /* timer_c_etv_shim: calls etv_timer as TOS's own Timer C does (asm) */
 #define SAVED_TIMER_C_ETV   FMP_ADDR(0x2a156u)   /* long: the vector it replaced */
 #define CURSOR_OFF_SEQUENCE FMP_ADDR(0x2905cu)   /* "\033f": VT52 cursor off */
-#define FDC_DELAY_COUNT     34                   /* fdc_delay's dbf count: 35 passes */
-void fdc_delay(uint8_t *image, uint32_t *out);                                         /* $26482 (glue) */
-void fdc_wait_done(uint8_t *image, uint32_t *out);                                     /* $26466 (glue) */
-/* the DMA chip (the kit's DMA/FDC hardware group): its data word reaches the FDC register the mode word selects */
-#define FDC_DATA            0xff8604u            /* the data word (a0 in the glue) ... */
-#define DMA_MODE_OFFSET     2                    /* ... and the mode word beside it, (2,a0) = $ff8606 */
-#define DMA_SELECT_FDC_COMMAND 0x80              /* write: the command register, read: the status */
-#define DMA_SELECT_FDC_TRACK 0x82
-#define DMA_SELECT_FDC_SECTOR 0x84
-#define DMA_SELECT_FDC_DATA 0x86
-#define DMA_SELECT_COUNT    0x90                 /* the DMA's sector count ... */
-#define DMA_WRITE_DIRECTION 0x100                /* ... toggled through write and back: the DMA's status and FIFO reset */
-#define DMA_ADDR_HIGH       0xff8609u            /* the DMA address counter, high to low */
-#define DMA_ADDR_MID        0xff860bu
-#define DMA_ADDR_LOW        0xff860du
-#define FDC_STATUS_CRC_ERROR        0x08
-#define FDC_STATUS_RECORD_NOT_FOUND 0x10
-void dma_select(uint8_t *image, uint32_t fdc, uint16_t mode);
-void fdc_read_sector_ids(uint8_t *image, uint32_t fdc, uint32_t buffer, uint16_t sector, uint32_t *out); /* $263F4 */
-void fdc_force_interrupt(uint8_t *image, uint32_t fdc, uint32_t d1, uint32_t *out);     /* $2645A (glue) */
-#define MFP_GPIP            0xfffa01u            /* the MFP's general-purpose inputs ... */
-#define GPIP_FDC_IRQ        0x20                 /* ... bit 5: the FDC / DMA interrupt line, high while a command runs */
+#define MFP_GPIP            0xfffa01u            /* the MFP's general-purpose inputs (ikbd.h: GPIP_ACIA_IRQ) */
 void hide_text_cursor(uint8_t *image);                                                 /* $192D4 */
 void install_timer_c_etv_sv(uint8_t *image);                                           /* $2648C */
 void timer_c_etv_shim(uint8_t *image);                                                 /* $2649E (IRQ) */

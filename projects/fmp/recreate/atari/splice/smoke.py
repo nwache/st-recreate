@@ -5,12 +5,12 @@
     python3 atari/splice/smoke.py --side spliced
     python3 atari/splice/smoke.py --side standalone   # the standalone build (atari/standalone/), same script
 
-THE MACHINE: an ST with EmuTOS (Hatari's own ROM) and 1 MB, the machine the protection probe uses (a
-512 KB EmuTOS machine runs out of memory in game_main before the game starts; a real 520 ST run needs an
-original TOS ROM). FULL.PRG runs from AUTO\\ on a GEMDOS drive C: holding the game's files, and the
-original .stx sits in drive A:, because the copy protection reads track 79 of drive A: through the
-FDC whatever drive the program came from. That is the drop-in claim being tested: the new FULL.PRG in
-place of the old, same files, same disk.
+THE MACHINE: an ST with EmuTOS (Hatari's own ROM) and 1 MB (a 512 KB EmuTOS machine runs out of memory in
+game_main before the game starts; a real 520 ST run needs an original TOS ROM). FULL.PRG runs from AUTO\\ on a
+GEMDOS drive C: holding the game's files. The programs built from the C have no copy protection and drive A: stays
+empty. The original still checks track 79 of drive A: through the FDC, so its run has the original .stx there
+(the one image in the folder that holds the repository). That is the drop-in claim being tested: the new FULL.PRG
+in place of the old, same files, no original disk needed.
 
 THE SCRIPT, identical for every program (the original, the spliced one, the standalone one):
   1. boot; find FULL.PRG in RAM (locate_by_signature), and read the six bytes at every spliced entry:
@@ -21,12 +21,13 @@ THE SCRIPT, identical for every program (the original, the spliced one, the stan
      click on no button, repeated until find_rect_at runs (and finds nothing), then F2 picks PROBLEM2 and Return
      loads it. Each step waits for a breakpoint marker (main_menu, a disk prompt, file_selector) and
      re-presses its key until it arrives -- the clock decides nothing;
-  3. game_main runs the copy-protection check: it must PASS and keep the computer players' buffers;
+  3. game_main allocates the computer players' buffers, and they must still be there after the load (the
+     original's own copy check passes on its disk; the C has none);
   4. every human turn is timed out by poking its countdown (0x2ae30, one long counted down by the
      timer-C handler; 2 = two ticks left), so the computer players play their turns, until a
      computer turn has handed back to a human AND every REQUIRED function has run (or the deadline).
 
-WHAT IS JUDGED, per program: the verdict and the pointers; that a computer turn ran (computer_turn's
+WHAT IS JUDGED, per program: the buffer pointers; that a computer turn ran (computer_turn's
 entry) and the game came back to a human turn after it; which spliced functions were entered: their original
 entries in the original run, their C functions in the spliced one (every function there is C calling C, so no
 original entry or stub runs), which is the proof that the C ran on the 68000. No
@@ -36,11 +37,12 @@ status.
 
 The C's RESULTS are not compared here: two emulator runs driven through a FIFO in wall-clock time are
 not cycle-identical, and the game's random numbers follow the clock. Equal results on equal inputs is
-test_splice.py's claim, on the Musashi core. This run's claim is that the drop-in boots, passes its
-protection and plays computer turns through the C without a fault.
+test_splice.py's claim, on the Musashi core. This run's claim is that the drop-in boots, loads a game
+and plays computer turns through the C without a fault.
 """
 import argparse
 import shutil
+import struct
 import sys
 import time
 from pathlib import Path
@@ -49,12 +51,10 @@ HERE = Path(__file__).resolve().parent
 RECREATE = HERE.parents[1]
 PROJECT = RECREATE.parent
 REPO = PROJECT.parents[1]
-sys.path.insert(0, str(PROJECT / "tools"))
 sys.path.insert(0, str(REPO / "tools"))
 sys.path.insert(0, str(HERE))
 
-import protection_probe as probe                                    # noqa: E402
-from hatari_headless import HeadlessSession, action_file   # noqa: E402
+from hatari_headless import HATARI, HeadlessSession, action_file, locate_by_signature, log_faults   # noqa: E402
 import splice                                                       # noqa: E402
 sys.path.insert(0, str(HERE.parent / "standalone"))
 import standalone                                                   # noqa: E402
@@ -68,13 +68,22 @@ BUILT = {"spliced": (SPLICED_PRG, SPLICED_PRG.with_name("splice.elf"), ".splice"
 # in the standalone program the original's code is gone: these bytes, just past the first function's jmp, are fill
 # (begin_unit_list_view's body; anything below the original's DATA that the window keeps is no function body)
 GONE_CODE_AT, GONE_CODE_BYTES = min(f.entry for f in splice.SPLICES if f.entry > splice.GHIDRA_TEXT) + splice.JMP_BYTES, 16
-STX = probe.MEDIA["original"][0]
+# the original's disk, for its own copy check: the one .stx in the folder that holds the repository (main() refuses
+# none or several, rather than boot the wrong disk)
+STX_FOUND = sorted(REPO.parent.glob("*.stx"))
+STX = STX_FOUND[0] if len(STX_FOUND) == 1 else None
+TOS_ROM = Path("/usr/share/hatari/tos.img")       # EmuTOS, shipped with Hatari
+MEMSIZE_MB = 1                                    # see the docstring: 512 KB is too small under EmuTOS
+ST_RAM_BYTES = MEMSIZE_MB * 1024 * 1024
 OUT = PROJECT / "out" / "splice_smoke"
 GHIDRA_TEXT = splice.GHIDRA_TEXT
 
 # scancodes
 F2, F5, RETURN = 0x3c, 0x3f, 0x1c
 # globals the script pokes or watches (names.txt)
+AI_HEX_SCORES, AI_COMMANDS = 0x2ac76, 0x2ac8a     # the computer players' buffer pointers, players 1..4
+PLAYERS = range(1, 5)
+POINTER_BYTES = 4
 TURN_COUNTDOWN = 0x2ae30
 MOUSE_BUTTONS, MOUSE_X, MOUSE_Y = 0x2a19c, 0x2a1ac, 0x2a1ae
 LEFT_BUTTON = 2                       # the value file_selector tests (mouse_buttons == 2)
@@ -84,6 +93,8 @@ MAIN_MENU_LOOP, FILE_SELECTOR = 0x1168e, 0x1e55e    # main_menu's key poll, re-e
 DISK_PROMPTS = (0x1d274, 0x1d29e, 0x1d2d0)    # prompt_save_disk / _game_disk / _insert_disk: F5 was taken
 
 # timings (emulated time runs at fast-forward; these are wall-clock)
+LOAD_DEADLINE_SECONDS = 120.0         # for FULL.PRG to appear in RAM
+LOAD_POLL_SECONDS = 0.5
 MENU_SETTLE_SECONDS = 2.0             # after main_menu's entry, for its first frame
 STEP_DEADLINE_SECONDS = 90.0          # for each menu step's marker
 PRESS_EVERY_SECONDS = 4.0             # a key re-pressed until the step's marker arrives
@@ -130,7 +141,35 @@ def runtime(base, ghidra):
 C_FOR = {MAIN_MENU_LOOP: "select_poll", FILE_SELECTOR: "file_selector", COMPUTER_TURN: "computer_turn",
          HUMAN_TURN_LOOP: "human_turn_loop", **dict(zip(DISK_PROMPTS, ("prompt_save_disk", "prompt_game_disk",
                                                                          "prompt_insert_disk")))}
-PROTECTION_C = "copy_protection_check_body"
+
+
+def hatari_command(disk=None):
+    """The Hatari command line except `--cmd-fifo` (the session adds it): the quit confirmation, the status bar and
+    the drive LED off; `disk` in drive A:, write-protected, when one is given"""
+    argv = [HATARI, "--log-level", "info", "--sound", "off", "--fast-forward", "on",
+            "--tos", str(TOS_ROM), "--machine", "st", "--memsize", str(MEMSIZE_MB),
+            "--monitor", "rgb", "--tos-res", "low",
+            "--confirm-quit", "off", "--statusbar", "off", "--drive-led", "off"]
+    return argv + (["--disk-a", str(disk), "--protect-floppy", "on"] if disk else [])
+
+
+def wait_for_load(session, prg):
+    """the TEXT's runtime address once `prg` is in RAM (found by its signature), or None at the deadline"""
+    deadline = time.monotonic() + LOAD_DEADLINE_SECONDS
+    while time.monotonic() < deadline:
+        base = locate_by_signature(session.savebin("ram.bin", 0, ST_RAM_BYTES), prg)
+        if base is not None:
+            return base
+        session.wait(LOAD_POLL_SECONDS)
+    return None
+
+
+def player_pointers(session, base):
+    """players 1..4's two buffer pointers, as the program holds them"""
+    def array(ghidra):
+        raw = session.savebin(f"ptr_{ghidra:x}.bin", runtime(base, ghidra), (max(PLAYERS) + 1) * POINTER_BYTES)
+        return [struct.unpack_from(">I", raw, p * POINTER_BYTES)[0] for p in PLAYERS]
+    return array(AI_HEX_SCORES) + array(AI_COMMANDS)
 
 
 def c_symbols(side):
@@ -197,7 +236,7 @@ def press_until(session, scancode, markers, doing):
         if scancode is not None and time.monotonic() >= next_press:
             session.key(scancode)
             next_press = time.monotonic() + PRESS_EVERY_SECONDS
-        session.wait(probe.POLL_SECONDS)
+        session.wait(LOAD_POLL_SECONDS)
     return False
 
 
@@ -226,7 +265,7 @@ EXCEPTION_MARKERS = ("Bus Error", "Address Error", "Illegal instruction", "Privi
 
 def program_faults(log_path):
     """Exceptions whose PC is outside the ROM, plus the shared fatal markers."""
-    faults = list(probe.log_faults(log_path))
+    faults = list(log_faults(log_path))
     for line in Path(log_path).read_text(errors="replace").splitlines():
         if any(marker in line for marker in EXCEPTION_MARKERS) and "PC=$" in line:
             pc = int(line.split("PC=$")[1].split()[0], 16)
@@ -240,13 +279,13 @@ def run(side, prg, spliced):
     work = OUT / side
     drive = stage_drive(side, prg)
     log_path = work / "hatari.log"
-    argv = probe.hatari_command(STX) + ["--harddrive", str(drive)]
+    argv = hatari_command(None if spliced else STX) + ["--harddrive", str(drive)]
     session = HeadlessSession(argv, log_path=log_path, fifo_path=work / "hatari.fifo", work_dir=work / "work")
-    facts = {"base": None, "verdict": None, "pointers": [], "entries": {}, "hits": set(),
+    facts = {"base": None, "pointers": [], "entries": {}, "hits": set(),
              "menu_steps": [],
              "computer_turn": False, "back_to_human": False}
     try:
-        base = facts["base"] = probe.wait_for_load(session, prg)
+        base = facts["base"] = wait_for_load(session, prg)
         if base is None:
             return facts
         facts["entries"] = entry_bytes(session, base)
@@ -261,10 +300,6 @@ def run(side, prg, spliced):
         markers = {item.name: arm_marker(session, item.name, marker_pc(base, item.entry, spliced, symbols))
                    for item in watched_entries}
         computer = arm_marker(session, "computer_turn", marker_pc(base, COMPUTER_TURN, spliced, symbols))
-        # the original's verdict: breakpoints on game_main's PC after the Supexec; the spliced one's game_main is C, so
-        # its verdict is what the check leaves -- the protection's C ran, and the players' buffer pointers kept or not
-        verdict_markers = {} if spliced else probe.arm_verdict(session, base)
-        protection = arm_marker(session, "protection", runtime(base, symbols[PROTECTION_C])) if spliced else None
 
         facts["menu_steps"] = [press_until(session, None, [menu], "waiting for the main menu")]
         session.wait(MENU_SETTLE_SECONDS)
@@ -276,10 +311,7 @@ def run(side, prg, spliced):
         session.key(F2)
         session.key(RETURN)
         session.wait(LOADED_SECONDS)
-        facts["verdict"] = next((v for v, m in verdict_markers.items() if m.exists()), None)
-        facts["pointers"] = probe.player_pointers(session, base)
-        if spliced and protection.exists():
-            facts["verdict"] = "pass" if all(facts["pointers"]) else "fail"
+        facts["pointers"] = player_pointers(session, base)
         session.screenshot(work / "loaded.png")
 
         human = None
@@ -312,7 +344,7 @@ def run(side, prg, spliced):
 def judge(side, facts, spliced):
     problems = []
     if facts["base"] is None:
-        return [f"FULL.PRG never appeared in RAM within {probe.LOAD_DEADLINE_SECONDS:.0f} s"]
+        return [f"FULL.PRG never appeared in RAM within {LOAD_DEADLINE_SECONDS:.0f} s"]
     want = "jmp" if spliced else "original"
     wrong = {name: found for name, found in facts["entries"].items() if found[0] != want}
     if wrong:
@@ -325,10 +357,8 @@ def judge(side, facts, spliced):
     for step, reached in zip(steps, facts["menu_steps"]):
         if not reached:
             problems.append(f"never reached {step}")
-    if facts["verdict"] != "pass":
-        problems.append(f"copy protection: {facts['verdict'] or 'never checked'}")
-    if facts["verdict"] == "pass" and not all(facts["pointers"]):
-        problems.append(f"protection passed but buffer pointers were cleared: {[hex(p) for p in facts['pointers']]}")
+    if not facts["pointers"] or not all(facts["pointers"]):
+        problems.append(f"computer players' buffer pointers missing after the load: {[hex(p) for p in facts['pointers']]}")
     if not facts["computer_turn"]:
         problems.append("no computer turn started")
     elif not facts["back_to_human"]:
@@ -350,7 +380,10 @@ def main():
     sides = [("original", ORIGINAL_PRG, False), ("spliced", SPLICED_PRG, True), ("standalone", STANDALONE_PRG, True)]
     chosen = {"both": ("original", "spliced"), "all": ("original", "spliced", "standalone")}.get(options.side, (options.side,))
     sides = [s for s in sides if s[0] in chosen]
-    needed = [("disk image", STX), ("TOS ROM", probe.TOS_ROM), ("original (its files are staged)", ORIGINAL_PRG)]
+    needed = [("TOS ROM", TOS_ROM), ("original (its files are staged)", ORIGINAL_PRG)]
+    if "original" in chosen and STX is None:
+        raise SystemExit(f"the original's run needs its disk for its copy check: exactly one .stx in {REPO.parent}, "
+                         f"found {[p.name for p in STX_FOUND]}")
     needed += [(f"{side} program (run `make {'splice' if side == 'spliced' else side}`)", prg) for side, prg, built in sides if built]
     for what, path in needed:
         if not path.exists():
@@ -360,7 +393,7 @@ def main():
         facts = run(side, prg, is_spliced)
         problems = judge(side, facts, is_spliced)
         where = f"TEXT at ${facts['base']:x}" if facts["base"] else "not loaded"
-        print(f"{side}: {prg.name} {prg.stat().st_size} B, {where}; protection {facts['verdict']}; "
+        print(f"{side}: {prg.name} {prg.stat().st_size} B, {where}; "
               f"computer turn {'yes' if facts['computer_turn'] else 'no'}, back to a human "
               f"{'yes' if facts['back_to_human'] else 'no'}; Hatari status {facts['status']}")
         print(f"   entered: {sorted(facts['hits'])}")

@@ -385,7 +385,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", type=Path, default=BUILD / "FULL.PRG")
     parser.add_argument("--define", action="append", default=[], metavar="NAME=VALUE",
-                        help="a build-time switch for the C (README.md: FMP_SKIP_COPY_PROTECTION=1)")
+                        help="a build-time switch for the C (-D NAME=VALUE)")
     options = parser.parse_args()
     CFLAGS.extend(f"-D{define}" for define in options.define)
     ends = callsites.function_ends(PROJECT / "names.txt", text_end())

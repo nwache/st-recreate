@@ -26,7 +26,7 @@ rest.
 
 | Project | Program | State |
 |---|---|---|
-| [`projects/fmp`](projects/fmp/README.md) | Full Metal Planète (Infogrames, 1989), `FULL.PRG` | all 482 functions named; 459 of 481 reconstructed and verified, 385 spliced ([STATUS](projects/fmp/recreate/STATUS.md)) |
+| [`projects/fmp`](projects/fmp/README.md) | Full Metal Planète (1989), `FULL.PRG` | all 482 functions named; 476 reconstructed and verified (the copy protection's 6 removed), 452 spliced ([STATUS](projects/fmp/recreate/STATUS.md)) |
 | [`projects/fmp-emblemes`](projects/fmp/README.md) | its emblem editor, `EMBLEMES.TOS` | all 157 functions named |
 
 ## Layout

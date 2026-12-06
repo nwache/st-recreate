@@ -9,7 +9,7 @@ executable.
 cd projects/fmp/recreate
 python3 atari/standalone/standalone.py    # build/standalone/FULL.PRG: needs only m68k-linux-gnu-gcc / -ld
 make standalone                           # ...and the checks below (needs the original, to compare with)
-python3 atari/splice/smoke.py --side standalone   # Hatari: boot, protection, a computer turn (~5 min)
+python3 atari/splice/smoke.py --side standalone   # Hatari: boot, load a game, a computer turn (~5 min)
 ```
 
 ## What goes in
@@ -17,14 +17,15 @@ python3 atari/splice/smoke.py --side standalone   # Hatari: boot, protection, a 
 | | |
 |---|---|
 | the C | every catalog source, plus the splice's target files (`runtime.c`, `sched_target.c`, `hw_target.c`, `tos_trap.S`) and its generated stubs: the same objects the splice links, compiled with the same flags |
-| `data.S` | the program's data: strings, the font, the graphics and sound tables, the cursor shapes, the copy protection's signature and sector buffer, the DATA segment. Not committed (the original's bytes): written once by `extract_data.py` from `bin/` |
+| `data.S` | the program's data: strings, the font, the graphics and sound tables, the cursor shapes, the DATA segment. Not committed (the original's bytes): written once by `extract_data.py` from `bin/` |
 | `shadowed.txt` | which stubs load the inherited registers' shadows (`include/regs.h`): `inherited.py`'s analysis of the original, committed; written with `data.S` |
 
 `extract_data.py` keeps a "not code" block of Ghidra's listing (or the DATA segment) from the lowest
 address anything refers to: the compiled C (its relocations against `fmp_ghidra_zero`) or a pointer in data
 already kept. It leaves out what nothing refers to: the switch tables of the original's own code, fragments
 of unreachable code Ghidra could not disassemble (a `bra.w` at $10136, an epilogue before "icone"), and the
-jump table at the head of DATA. 12,358 bytes are kept, out of 14,560 in the candidate blocks.
+jump table at the head of DATA. 11,798 bytes are kept (2026-12-06, without the copy protection's signature and
+sector buffer), out of 14,560 in the candidate blocks.
 
 ## The layout (`standalone.py`)
 
@@ -35,8 +36,8 @@ as a window from $10000 to $2BB50 and puts in it only what is not the original's
 | | |
 |---|---|
 | data | each block of `data.S` at its own address |
-| entries | at each of the 453 spliced functions' entries, `jmp <stub>`: the addresses the C hands out (vectors it installs, routines it Supexec's) and the ones `test_splice.py` enters by |
-| own code | an `rte` at `timer_a_idle_irq` ($24B00, the Timer A vector between sounds); a `bra.w` to the protection body's entry at `copy_protection_check_sv` ($260A8, Supexec'd; the protection's header follows it at $260AC) |
+| entries | at each of the 452 spliced functions' entries, `jmp <stub>`: the addresses the C hands out (vectors it installs, routines it Supexec's) and the ones `test_splice.py` enters by |
+| own code | an `rte` at `timer_a_idle_irq` ($24B00, the Timer A vector between sounds) |
 | sinks | the 58 bytes the C writes into what was the original's self-modifying code (`draw_line`'s plotting loops, `draw_hline`'s and `fill_rect`'s branch displacements): zeros, read by nothing |
 | fill | below $28E70 (the original's TEXT) the word ILLEGAL ($4AFC), which traps anything that jumps there; from $28E70 (DATA, BSS, the undeclared globals) zeros |
 
@@ -63,7 +64,7 @@ not done.
    the splice. Every byte taken out is ILLEGAL or zero here, so a C that read one diverges and a jump into one
    traps; no run may write one (the sinks aside, which both programs write and the comparison leaves out).
 3. **`smoke.py --side standalone`** (Hatari, EmuTOS, 1 MB). The same script as the spliced program's: boot
-   from `AUTO\`, protection from the original disk in A:, PROBLEM2, a computer turn and back to a human. It
+   from `AUTO\` with drive A: empty, PROBLEM2, a computer turn and back to a human. It
    also reads back bytes of the original's code area and requires the fill there.
 
 What the checks cannot see: a block is kept from the lowest address the C *holds*, and `check_references`

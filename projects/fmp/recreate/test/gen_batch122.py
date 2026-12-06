@@ -3,11 +3,11 @@
 game_main never returns: it plays turns 1-25 and end_of_game halts (the catalog's `stop`). A new game reaches the
 halt only after the whole game, so every case ends at its own stop (cases.STOP, kit 7d22613). A new game's is
 turn_landing's entry, the first turn. A loaded game's is the entry its turns start at; the tail's endings run on to
-the turn-21 decision, a round's play_turn or end_of_game's entry (_tail_game); a load retried (_second_dialog) and a
-failed copy check have their own. For a new game, everything before its stop runs: the panel rects, the dissolve
+the turn-21 decision, a round's play_turn or end_of_game's entry (_tail_game); a load retried (_second_dialog) has its own.
+For a new game, everything before its stop runs: the panel rects, the dissolve
 order and the tides (XBIOS Random), the game disk (toutspr.pak staged under its probe's spelling too, so
 prompt_game_disk never prompts), the sprites, sounds and dir.spr loaded (the game's own files), every allocation,
-the copy protection (batch 114's floppy reads: a pass, or a copy's failure), the game state reset, the set-up screen
+the game state reset (the original's copy protection is skipped: oracle_patches.py), the set-up screen
 (batch 121's script), the alliances, each player's records, the unit table and lists, the board and the ore.
 
 The script is run once by the original before it is a case, as batch 121's are (gen_batch121._settle): one the
@@ -21,7 +21,6 @@ from recreate_kit.batch.cases import HW_SEED, PSG_SEED, SCHEDULE, STOP, WAIT_SIT
 from gen_batch14 import EMBLEM_BANK, _noise
 from gen_batch23 import _scene
 from gen_batch38 import FRONT as FLIP_FRONT, SCREEN_BACK, SCREEN_FRONT, SWAP_VBL_WAIT_PC, _flip
-from gen_batch114 import _protection
 from gen_batch84 import BANNER_FRAMES, _question, _store
 from gen_batch75 import ANSWER_Y, STAY_X, TAKE_OFF_X
 from gen_batch77 import TAKE_OFF_SAMPLE_WAIT_PC
@@ -45,8 +44,6 @@ TURN_DEPLOYMENT_PC, PLAY_TURN_PC, TAKE_OFF_DECISION_PC = 0x10480, 0x105e2, 0x10f
 END_OF_GAME_PC = 0x25e88                              # the tail's stop: GAME_OVER set, the scores next
 TAKE_OFF_DECISION_TURN, LAST_TURN = 21, 25
 TIMER_EVENT = 0x2ae34
-RESET_GAME_STATE_PC = 0x1096a                         # a failed check's stop: the reset would write over the vectors
-FAILED_CHECKS = 2
 # a loaded game's saved turn and the entry its turns stop at: turn 1 the landing, 2 the deployment, 21 the take-off
 # decision, any other the first play_turn (0 is the switch's entry 0, to the loop; 0xffff takes its unsigned `bcc`)
 LOADED_TURNS = (1, 2, 3, 4, 5, 13, 20, 21, 22, 25, 0, 0xffff)
@@ -85,18 +82,6 @@ def _start_game(pokes, shift):
     tile = bytes(scratch)[OVERLAY_RECORD + len(OVERLAY_HEADER):OVERLAY_RECORD + OVERLAY_RECORD_BYTES]
     pokes.update({HEX_OVERLAY_BANK + shift: long(OVERLAY_RECORD), OVERLAY_RECORD: OVERLAY_HEADER + tile,
                   PAK_SCREEN_BUFFER + shift: long(PAK_BUFFER)})
-
-
-def _protection_seeds(rng, shift, passing=True):
-    """batch 114's floppy reads, drawn until the check passes (or fails), as the original's check answers them: a
-    failed check clears the AI buffers' pointers, and game_main's reset then writes through them over the vectors"""
-    for _, pokes in _protection(rng, shift):
-        image = harness.make_image({k: v for k, v in pokes.items() if isinstance(k, int)})
-        _, _, out = emu.run(image, catalog.BY_NAME["copy_protection_check_sv"].entry,
-                            dict(project.current().batch.entry_regs), max_insns=4_000_000,
-                            hw_seed=pokes[HW_SEED], psg_seed=pokes[PSG_SEED])
-        if (out["d0"] & 0xffff == 0) == passing:
-            return pokes
 
 
 def _files(rng, setup):
@@ -164,7 +149,6 @@ def _new_game(rng, shift, n):
     setup = _script(rng, shift, n * FILE_EVERY + 1)   # never one of batch 121's emblem-file scripts by design
     _, pokes = _scene(rng, shift)
     pokes.update(_files(rng, setup))
-    pokes.update(_protection_seeds(rng, shift))
     _start_game(pokes, shift)
     pokes.update({EMBLEM_BANK: _noise(rng, 0x820),
                   EMBLEM_FILE_BUFFER + shift: long(rng.randrange(1 << 32)), LOADING_SAVED_GAME + shift: b"\0\0",
@@ -218,7 +202,6 @@ def _loaded_game(rng, shift, turn, alone=None, retry=False):
     files += [(GAME_DISK_FILE, _noise(rng, 16))] + [(name, _saved_game(rng, turn, alone)) for name in games]
     staged, _ = harness.stage_files(files)
     pokes.update(staged)
-    pokes.update(_protection_seeds(rng, shift))
     _start_game(pokes, shift)
     pokes.update({LOADING_SAVED_GAME + shift: b"\0\1", LAST_KEY + shift: b"\0", MOUSE_BUTTONS + shift: b"\0",
                   MOUSE_X + shift: long(0), harness.OS_RANDOM_VALUE: long(rng.randrange(1 << 24))})
@@ -276,8 +259,8 @@ def _tail_game(rng, shift, ending):
     turn = {"leave": TAKE_OFF_DECISION_TURN, "stay": TAKE_OFF_DECISION_TURN, "round3": 3, "round4": 4, "round20": 20,
             "round24": LAST_TURN - 1, "round25": LAST_TURN}[ending]
     pokes = _loaded_game(rng, shift, turn, alone=rng.choice((1, 2)))
-    mfp = _mfp(rng, shift)                            # the samples' MFP set-up, beside the protection's floppy reads
-    pokes[HW_SEED] = {**mfp.pop(HW_SEED), **pokes[HW_SEED]}
+    mfp = _mfp(rng, shift)                            # the samples' MFP set-up
+    pokes[HW_SEED] = {**mfp.pop(HW_SEED), **pokes.get(HW_SEED, {})}
     pokes.update(mfp)
     polls = _select_polls(pokes, shift)
     if polls is None:
@@ -310,18 +293,6 @@ def _tail_game(rng, shift, ending):
     return pokes
 
 
-def _failed_check(rng, shift):
-    """the copy protection failing: the AI buffers' pointers cleared, the case stopped before the reset"""
-    _, pokes = _scene(rng, shift)
-    staged, _ = harness.stage_files([(name, (BIN / disk).read_bytes()) for name, disk in GAME_FILES]
-                                    + [(GAME_DISK_FILE, _noise(rng, 16))])
-    pokes.update(staged)
-    pokes.update(_protection_seeds(rng, shift, passing=False))
-    _start_game(pokes, shift)
-    pokes.update({harness.OS_RANDOM_VALUE: long(rng.randrange(1 << 24)), STOP: RESET_GAME_STATE_PC + shift})
-    return pokes
-
-
 NEW_GAMES = 8
 ENDINGS = ("leave", "stay", "round20", "round24", "round25")   # _tail_game's
 LONG_ENDINGS = ("round3", "round4")                   # ...played on to turn 21: one case each (18 rounds)
@@ -329,10 +300,10 @@ TAIL_CASES = 2                                        # per ending
 RETRY_TURNS = (1, 3, 13, 22)                          # a load retried, then the turns as LOADED_TURNS' cases
 
 
-@case("game_main", count=NEW_GAMES + 2 * len(LOADED_TURNS) + FAILED_CHECKS + TAIL_CASES * len(ENDINGS) + len(RETRY_TURNS)
+@case("game_main", count=NEW_GAMES + 2 * len(LOADED_TURNS) + TAIL_CASES * len(ENDINGS) + len(RETRY_TURNS)
       + len(LONG_ENDINGS), poison=False, max_insns=LONG_INSNS, shards=2)
 def game_main(rng, shift):
-    """the new games first, then two loaded games at each of LOADED_TURNS, then the failed checks, then TAIL_CASES of
+    """the new games first, then two loaded games at each of LOADED_TURNS, then TAIL_CASES of
     each of the tail's ENDINGS, then a retried load at each of RETRY_TURNS, then the LONG_ENDINGS. Every case is settled
     by a run of the original on an image at the Ghidra addresses (_original_arrivals): drawn at shift 0 only"""
     if shift:
@@ -349,8 +320,6 @@ def game_main(rng, shift):
         while not _reaches_stop(pokes := _loaded_game(rng, shift, turn)):
             pass
         yield [], pokes
-    for _ in range(FAILED_CHECKS):
-        yield [], _failed_check(rng, shift)
     for ending in ENDINGS * TAIL_CASES:
         while not (pokes := _tail_game(rng, shift, ending)) or not _reaches_stop(pokes, NEW_GAME_INSNS):
             pass

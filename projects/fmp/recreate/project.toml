@@ -36,14 +36,12 @@ hw_mfp_registers = true
 # ...and that group keeps a run's byte stores (the kit's write-through): a second sample start in one run reads back
 # what the first stored in the MFP's enables, masks and Timer A, rather than being refused as stale
 hw_mfp_write_through = true
-# ...and the DMA/FDC group (OS_HW_OPTIN_FDC): the copy protection reads the FDC's word at $ff8604 and the DMA address
-# counter back, many times a run, through declared sequences (batch 114)
-hw_fdc_registers = true
 
 # The batch loop (tools/recreate_kit/batch): the facts its catalog suite, STATUS table and batch check need.
 [batch]
-functions_in_program = 482                   # the functions to reconstruct: listing.asm's 482 (names.txt's 481 fn lines +
-                                             # _start, which the loader names); swap_screens_trap5 is swap_screens' handler
+functions_in_program = 476                   # the functions to reconstruct: listing.asm's 482 (names.txt's 481 fn lines +
+                                             # _start, which the loader names; swap_screens_trap5 is swap_screens' handler),
+                                             # less the copy protection's six, removed (STATUS.md, "Copy protection removed")
 spliced_program = "build/splice/FULL.PRG"
 entry_regs = { a4 = 0x30e6e }                # small-model C: the crt0 parks a4 at DATA + 0x7ffe
 halt_flag = "g_game_halted"                  # src/scores.c: the C reached halt_reset_computer

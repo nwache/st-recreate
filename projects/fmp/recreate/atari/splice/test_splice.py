@@ -39,6 +39,7 @@ from recreate_kit import project     # noqa: E402
 import emu                           # noqa: E402
 import loader                        # noqa: E402
 import catalog                       # noqa: E402
+import oracle_patches                # noqa: E402
 from recreate_kit.batch import cases  # noqa: E402
 import splice                        # noqa: E402
 import callsites                     # noqa: E402
@@ -105,7 +106,8 @@ def images():
     doorbell = splice.read_elf(SPLICED_ELF, ELF_SECTION)[3][DOORBELL_SYMBOL]
     loads = {}
     for shift in (SHIFT, 0):             # 0: for the generators that cannot move their cases (test_spliced_function)
-        original = _load(splice.ORIGINAL_PRG, splice.GHIDRA_TEXT + shift)
+        original = bytes(oracle_patches.apply(bytearray(_load(splice.ORIGINAL_PRG, splice.GHIDRA_TEXT + shift)),
+                                              splice.GHIDRA_TEXT + shift))   # no copy protection, as the C
         spliced = _load(SPLICED_PRG, splice.GHIDRA_TEXT + shift)
         # the jmps (and in the standalone program, the code taken out): no run may write them. The sinks: both runs
         # write them, the original into its own code. From $2BB50 on, the spliced program's memory is its C's own (its

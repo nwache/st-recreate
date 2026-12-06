@@ -69,14 +69,12 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
 | `project.toml`, `test/conftest.py`, `test/harness.py` | the binding to the kit (`[batch]`: the catalog suite's facts) |
 | `STATUS.md` | per-function state: what is reconstructed and what has verified it |
 
-## Build-time switches
+## No copy protection
 
-| Switch | Default | Effect when 1 |
-|---|---|---|
-| `FMP_SKIP_COPY_PROTECTION` | 0 — the original floppy check runs | the spliced program's check (`src/protection.c`) passes without touching the drive, so it runs from a plain copy |
-
-Set one for the spliced program with `python3 atari/splice/splice.py --define FMP_SKIP_COPY_PROTECTION=1`;
-`make test` builds the older target-only port's switch test (`atari/protection_target.c`) both ways.
+The original's game_main Supexec's a floppy check and, on a copy of the disk, clears the computer players'
+buffers. The reconstruction leaves it out (removed 2026-12-06), so the programs built from the C run from any
+disk. The original the tests run as the oracle skips the same slice ([`oracle_patches.py`](oracle_patches.py),
+applied by `test/harness.py` and `atari/splice/test_splice.py`), so game_main is still verified against it.
 
 ## On target (Hatari)
 
@@ -84,9 +82,9 @@ Set one for the spliced program with `python3 atari/splice/splice.py --define FM
 today: the original program with every verified function replaced by its C, cross-compiled with
 `m68k-linux-gnu-gcc -mcpu=68000`, and a drop-in for the original file. It is checked twice: against the
 original on the Musashi core (`atari/splice/test_splice.py`), and in Hatari (`atari/splice/smoke.py`),
-where it boots from `AUTO\`, passes the copy protection from the original `.stx`, and plays computer
-turns through the C. Every function the program can reach runs as C: `atari/splice/reach.py` proves that no
-original function runs (two original instructions outside any function still do: `atari/splice/README.md`), and
+where it boots from `AUTO\` with no floppy in the drive, loads a game and plays computer turns
+through the C. Every function the program can reach runs as C: `atari/splice/reach.py` proves that no
+original function runs (one original instruction outside any function still does: `atari/splice/README.md`), and
 fails the build otherwise (so a new function marked
 `splice=False` must be one nothing reaches). The C carries the few registers the original's callees read
 uncleared in shadows (`include/regs.h`). `STATUS.md` keeps the count (generated from `catalog.py`).
@@ -98,7 +96,7 @@ same program built without the original: the same compiled C and stubs, linked w
 cross toolchain. It is checked against the splice byte for byte, against the
 original on Musashi by the same `test_splice.py`, and in Hatari by the same smoke (`--side standalone`).
 
-The original disk image is read from beside the repository: `Full Metal Planète - Infogrames.stx` in the
-folder that holds `st-recreate/` (`../tools/protection_probe.py`, `IMAGES`). `../tools/protection_probe.py` boots the original disk images and records the copy-protection verdict.
-Under EmuTOS a 512 KB machine runs out of memory in `game_main` before the check (the original program
-too), so every Hatari run here uses 1 MB; testing the 520 ST target itself will need an original TOS ROM.
+The smoke's run of the original (`--side original`, part of the default `both`) still needs the original
+disk for the original's own check: the `.stx` in the folder that holds `st-recreate/`. Under EmuTOS a 512 KB
+machine runs out of memory in `game_main` before the game starts (the original program too), so every Hatari
+run here uses 1 MB; testing the 520 ST target itself will need an original TOS ROM.

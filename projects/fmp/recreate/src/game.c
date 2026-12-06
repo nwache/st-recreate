@@ -21,7 +21,6 @@
 #include "turn.h"
 #include "pathfind.h"
 #include "ai_script.h"
-#include "protection.h"
 #include "ikbd.h"
 #include "regs.h"
 
@@ -687,8 +686,6 @@ int16_t turn21_take_off_decision(uint8_t *image)
 #define PLAY_TURN_PC          FMP_ADDR(0x105e2u)
 #define TAKE_OFF_DECISION_PC  FMP_ADDR(0x10fb6u)
 #define END_OF_GAME_PC        FMP_ADDR(0x25e88u)
-#define RESET_GAME_STATE_PC   FMP_ADDR(0x1096au)   /* (a failed check's case stops here: past it the reset writes
-                                                    * through the cleared pointers, over the vectors) */
 #define HEX_MAP_BYTES         BOARD_HEXES          /* a byte per hex: the unit, pontoon and AI score maps */
 #define HEX_FLAGS_BYTES       (BOARD_HEXES * HEX_FLAG_BYTES)
 #define TURN_3_POINTS         5                    /* play_turn's base points: turn 3, turn 4, then every turn */
@@ -776,10 +773,9 @@ static void play_turns_from(uint8_t *image, int16_t from)
 /* $10A6E: the panel's button rects placed, the view at (0, 0), the dissolve order and the tides drawn, the game
  * disk asked for, the sprites, sounds and dir.spr loaded; the save buffer, the board maps, the unit table (its
  * first record past unit 0), the path maps and each player's AI score map, unit list (cleared) and command list
- * allocated. The copy protection (Supexec'd; a failed check clears the AI buffers' pointers), the game state
- * reset, the emblem bank allocated. A saved game: the save disk asked for until save_or_load_dialog loads one, the
- * hold counts recounted, the board set up, then the turns from the saved one. A new game: the set-up screen, the
- * game disk, the alliances; each player active with one astronef and a new view record, the unit table and lists,
+ * allocated. The game state reset, the emblem bank allocated. A saved game: the save disk asked for until
+ * save_or_load_dialog loads one, the hold counts recounted, the board set up, then the turns from the saved one. A
+ * new game: the set-up screen, the game disk, the alliances; each player active with one astronef and a new view record, the unit table and lists,
  * the board and the ore set up, then the turns from 1. Never returns: end_of_game halts. */
 void game_main(uint8_t *image)
 {
@@ -806,10 +802,8 @@ void game_main(uint8_t *image)
         crt_memset(image, allocate(image, PLAYER_UNIT_LISTS + 4 * player, UNIT_LIST_LEN), UNIT_LIST_LEN, 0);
         allocate(image, AI_COMMANDS + 4 * player, AI_COMMANDS_BYTES);
     }
-    apply_copy_protection_result(image,
-                                 (uint16_t)SUPEXEC_RESULT(image, COPY_PROTECTION_CHECK_SV, copy_protection_check_sv));
-    if (sched_stop_at(RESET_GAME_STATE_PC))
-        return;
+    /* the original Supexec's its floppy copy check here ($10BB4..$10BF6) and clears the AI buffers' pointers on a
+     * copy: removed, the reconstruction runs from any disk (the tests' original skips it too, oracle_patches.py) */
     reset_game_state(image);
     allocate(image, EMBLEM_SPRITES, EMBLEM_BANK_BYTES);
     int loading = be16(image + LOADING_SAVED_GAME) != 0;

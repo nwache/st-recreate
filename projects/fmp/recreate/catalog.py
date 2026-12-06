@@ -402,7 +402,6 @@ FUNCTIONS = (
     Function("mouse_cursor_vbl", 0x26c88, (), "cursor.c"),
     # batch 51: register glue with several result registers (catalog `outs`)
     Function("colour_to_plane_masks", 0x26ff8, ("l",), "text.c", splice=False, regs=("d0",), outs=("d1", "d2", "d3", "d4")),
-    Function("fdc_delay", 0x26482, (), "disk.c", splice=False, outs=("d7",)),
     # batch 52: the font renderer's register entry and gprintf's string loop (glue, host only)
     Function("draw_char", 0x2702a, ("w", "l", "l", "w", "w"), "text.c", splice=False, regs=("d0", "a0", "a1", "a2", "a3")),
     Function("gprintf_string", 0x26f54, ("l", "l", "l", "l", "w"), "text.c", splice=False, regs=("a5", "a0", "a1", "a2", "a3")),
@@ -593,8 +592,6 @@ FUNCTIONS = (
     Function("ikbd_install_mode2", 0x266c2, (), "ikbd.c"),
     Function("ikbd_install_mode3", 0x266e2, (), "ikbd.c"),
     Function("ikbd_remove", 0x26702, (), "ikbd.c"),
-    # batch 109: the wait for the FDC's command (host only: register glue, d7 out)
-    Function("fdc_wait_done", 0x26466, (), "disk.c", splice=False, outs=("d7",)),
     # batch 110: the Timer C shim, run as an interrupt (as the other handlers)
     Function("timer_c_etv_shim", 0x2649e, (), "platform.c", irq=True),
     # batch 111: the ACIA interrupt and its byte reader (host only: the interrupt path, as the other handlers)
@@ -605,14 +602,8 @@ FUNCTIONS = (
     # batch 113: the two dialogs over the file selector (host only, as file_selector)
     Function("save_or_load_dialog", 0x1d39a, ("w",), "disk.c", result="w"),
     Function("choose_emblem_file", 0x1e28a, (), "files.c", result="w"),
-    # batch 114: the copy protection and its FDC glue, under the kit's DMA/FDC group. The body is spliced (its C drives
-    # the controller on target through hw_target.c); the Supexec'd entry stays its original `bra.w` to it, whose jmp
-    # would overwrite the protection's header right after it; the glue is then reached by nothing
-    Function("fdc_read_sector_ids", 0x263f4, ("l", "l", "w"), "disk.c", splice=False, regs=("a0", "a2", "d2"),
-             outs=("d1", "d4", "d7")),
-    Function("fdc_force_interrupt", 0x2645a, ("l", "l"), "disk.c", splice=False, regs=("a0", "d1"), outs=("d1", "d7")),
-    Function("copy_protection_check_body", 0x262dc, (), "protection.c", result="l"),
-    Function("copy_protection_check_sv", 0x260a8, (), "protection.c", result="l", splice=False),   # a 4-byte bra, then data
+    # batch 109 (fdc_wait_done), batch 114 (the copy protection and its FDC glue) and batch 51's fdc_delay: removed
+    # 2026-12-06 with the copy protection (STATUS.md, "Copy protection removed")
     # batch 115: the disk swaps, on the kit's declared-absent files (host only: they wait in wait_for_press, whose site
     # the splice moves)
     Function("prompt_save_disk", 0x1d274, (), "dialogs.c"),

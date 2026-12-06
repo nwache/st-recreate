@@ -108,8 +108,8 @@
     The end-of-game screen and the music player (musique.pak as a looping sample sequence).
 0x260a8    protection    copy protection: direct FDC/DMA read of the protected track 79
     Direct floppy-controller access (DMA chip, FDC, YM port A for drive select) to read the
-    sector IDs of track 79, whose CRC errors only the original disk has. See recreate/ for the
-    C version and tools/protection_probe.py for the run on Hatari.
+    sector IDs of track 79, whose CRC errors only the original disk has. Not reconstructed: the
+    C leaves the copy protection out (recreate/README.md, "No copy protection").
 0x264c6    screen        double-buffered screens, LFSR random, .PAK resource loader
     Two screen buffers (front = displayed, back = drawn), the LFSR random generator and the
     .PAK loader (Fopen, read the packed size, decompress, turn the container's offsets into

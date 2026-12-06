@@ -16,8 +16,7 @@ the original was laid out -- a window from $10000 to $2BB50 -- and puts in it on
   * each data block of data.S at its own address;
   * at each spliced function's entry, `jmp <its stub>`: the entry addresses the C hands out (the vectors it
     installs, the routines it Supexec's) and the ones test_splice.py enters by;
-  * at timer_a_idle_irq ($24B00), an `rte` of its own (RTE_ENTRIES): the Timer A vector between sounds; at
-    copy_protection_check_sv ($260A8), a `bra.w` of its own to the body's entry (TRAMPOLINES);
+  * at timer_a_idle_irq ($24B00), an `rte` of its own (RTE_ENTRIES): the Timer A vector between sounds;
   * the few bytes the C writes into what was the original's self-modifying code (SINKS): storage, zeros;
   * everywhere else below $28E70 (the original's TEXT) the word ILLEGAL ($4AFC): code that is gone, which traps if
     anything ever jumps there; from $28E70 (the original's DATA, its BSS, the undeclared globals) zeros.
@@ -53,11 +52,6 @@ ILLEGAL = 0x4afc
 CODE_FILL = f"0x{ILLEGAL:04x}{ILLEGAL:04x}"
 RTE = 0x4e73
 RTE_ENTRIES = {0x24b00: "timer_a_idle_irq"}
-# {entry: (target entry, why)}: an entry with no room for a jmp, which the window gives a 4-byte bra.w of its own
-TRAMPOLINES = {
-    0x260a8: (0x262dc, "copy_protection_check_sv, which game_main Supexec's: the protection's header follows at "
-                       "$260AC, so a bra.w to the body's entry, as the original's"),
-}
 # {address: (bytes, why)}: what the C writes inside the original's code. Nothing reads it back.
 SINKS = {
     0x27cc8: (14, "draw_line's up-steep plotting loop: the colour's four instructions copied over it (gfx.c)"),
@@ -92,8 +86,6 @@ def window_source():
     for function in splice.SPLICES:
         lines += [f"\t.section .fmp.entry.{function.entry:05x},\"ax\",@progbits", f"fmp_entry_{function.entry:05x}:",
                   f"\tjmp ({splice.stub_symbol(function)}).l\t| {function.name}"]
-    for address, (target, why) in TRAMPOLINES.items():
-        lines += [f"\t.section .fmp.entry.{address:05x},\"ax\",@progbits", f"\tbra.w fmp_entry_{target:05x}\t| {why}"]
     for address, name in RTE_ENTRIES.items():
         lines += [f"\t.section .fmp.entry.{address:05x},\"ax\",@progbits", f"\trte\t\t| {name}"]
     for address, (length, why) in SINKS.items():
@@ -104,7 +96,7 @@ def window_source():
 def placed_sections(data_starts):
     """[(address, section)] in address order: the window's pieces"""
     pieces = [(f.entry, f".fmp.entry.{f.entry:05x}") for f in splice.SPLICES]
-    pieces += [(a, f".fmp.entry.{a:05x}") for a in [*RTE_ENTRIES, *TRAMPOLINES]]
+    pieces += [(a, f".fmp.entry.{a:05x}") for a in RTE_ENTRIES]
     pieces += [(a, f".fmp.sink.{a:05x}") for a in SINKS]
     pieces += [(a, f".fmp.data.{a:05x}") for a in data_starts]
     return sorted(pieces)
@@ -171,7 +163,7 @@ def check_references(blob, relocations, extents):
     """Every address the C or the data holds against fmp_ghidra_zero must be something the window has: [problems]"""
     data = [(a, a + n) for name, (a, n) in extents.items() if name.startswith(".fmp.data.")]
     sinks = [(a, a + n) for a, (n, _) in SINKS.items()]
-    entries = {f.entry for f in splice.SPLICES} | set(RTE_ENTRIES) | set(TRAMPOLINES)
+    entries = {f.entry for f in splice.SPLICES} | set(RTE_ENTRIES)
     problems = []
     for address, kind, symbol in relocations:
         if kind != splice.R_68K_32 or symbol != splice.ADDRESS_BASE_SYMBOL:
@@ -207,7 +199,7 @@ def main():
     parser.add_argument("--out", type=Path, help="the program (default: FULL.PRG in the build directory)")
     parser.add_argument("--build", type=Path, default=BUILD, help="where the objects, the ELF and the map go")
     parser.add_argument("--define", action="append", default=[], metavar="NAME=VALUE",
-                        help="a build-time switch for the C (atari/splice/README.md: FMP_SKIP_COPY_PROTECTION=1)")
+                        help="a build-time switch for the C (-D NAME=VALUE)")
     options = parser.parse_args()
     splice.CFLAGS.extend(f"-D{define}" for define in options.define)
     out = options.out or options.build / "FULL.PRG"

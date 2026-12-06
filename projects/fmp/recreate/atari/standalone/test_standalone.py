@@ -112,7 +112,7 @@ def test_check_references_refuses_an_address_in_the_gone_code():
 def test_check_references_accepts_what_the_window_has():
     """...and accepts a data block from its start to its end pointer, a sink, a token, an entry and the globals"""
     extents = {".fmp.data.260ac": (0x260ac, 0x230)}
-    accepted = [0x260ac, 0x260ac + 0x230, 0x27cc8, 0x269f2, 0x1165a, 0x24b00, 0x260a8, 0x2a8d0, 0x2bb4c]
+    accepted = [0x260ac, 0x260ac + 0x230, 0x27cc8, 0x269f2, 0x1165a, 0x24b00, 0x2a8d0, 0x2bb4c]
     for value in accepted:
         assert not standalone.check_references(*_one_reference(value), extents), hex(value)
     for value in (0x260ab, 0x27cc8 + 14, 0x28e70):          # before the block, past a sink, DATA's dropped jump table

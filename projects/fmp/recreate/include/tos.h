@@ -78,7 +78,6 @@ static inline int32_t tos_supexec(uint8_t *image, uint32_t routine)
 { (void)image; return TOS_CALL(fmp_xbios, XBIOS_SUPEXEC, TOS_LONG(routine)); }
 /* Supexec(routine) on target: the trap, with the routine's entry -- the original's, or its splice stub to the C */
 #define SUPEXEC(image, entry, c_routine) ((void)(c_routine), tos_supexec(image, entry))
-#define SUPEXEC_RESULT(image, entry, c_routine) SUPEXEC(image, entry, c_routine)   /* the trap's d0 is the routine's */
 static inline int32_t tos_random(uint8_t *image)   { (void)image; return TOS_CALL(fmp_xbios, XBIOS_RANDOM); }
 static inline int32_t tos_physbase(uint8_t *image) { (void)image; return TOS_CALL(fmp_xbios, XBIOS_PHYSBASE); }
 static inline int32_t tos_setexc(uint8_t *image, int16_t number, uint32_t vector)
@@ -136,8 +135,6 @@ static inline int32_t tos_vsync(uint8_t *image)    { (void)image; os_vsync(); re
 /* Supexec(routine) off target: the oracle runs the routine in place (its rts back to the caller, no event), so
  * the C runs the routine's C; d0 is the routine's, which no ported caller reads */
 #define SUPEXEC(image, entry, c_routine) __extension__({ (void)(entry); c_routine(image); (int32_t)0; })
-/* ...and for the one caller that reads it (game_main's copy protection): the routine's own d0 */
-#define SUPEXEC_RESULT(image, entry, c_routine) __extension__({ (void)(entry); (int32_t)c_routine(image); })
 static inline int32_t tos_random(uint8_t *image)   { return (int32_t)os_random(image); }
 static inline int32_t tos_physbase(uint8_t *image) { (void)image; return OS_SCREEN_BASE; }
 /* Setexc: the old vector back, the new one stored unless -1 (os.h's os_setexc; 0 when it refuses) */

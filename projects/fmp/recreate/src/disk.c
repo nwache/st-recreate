@@ -1,6 +1,5 @@
 /* disk module helpers, verified against the original by test/test_catalog.py (gen_misc.py). */
 #include "machine.h"
-#include "hw.h"
 #include "misc.h"
 #include "crt0.h"
 #include "players.h"
@@ -191,74 +190,4 @@ int16_t load_game_file(uint8_t *image, uint32_t name)
     int16_t result = (int16_t)transfer_game_file(image, name, GEMDOS_FOPEN_ENTRY, GEMDOS_FREAD_ENTRY);
     unpack_game_state(image);
     return result;
-}
-
-/* $26482 (glue; d7 out): the FDC's settling delay -- a dbf loop from FDC_DELAY_COUNT down past 0, d7's low word
- * left at -1 (the counter's word, the high word cleared by its moveq) */
-void fdc_delay(uint8_t *image, uint32_t *out)
-{
-    (void)image;
-    volatile int16_t count = FDC_DELAY_COUNT;
-    while (count-- != 0)
-        ;
-    out[0] = (uint16_t)count;
-}
-
-/* $26466 (glue; d7 out, fdc_delay's): the settling delay, then until the FDC's interrupt line (GPIP bit 5) is low --
- * the command done. Seven nops per poll in the original, which no case can see */
-void fdc_wait_done(uint8_t *image, uint32_t *out)
-{
-    fdc_delay(image, out);
-    while (hw_read8(MFP_GPIP) & GPIP_FDC_IRQ)
-        ;
-}
-
-
-/* ---- the protection's FDC glue (a0 = FDC_DATA) ---- */
-#define DMA_SECTOR_COUNT    1
-#define FDC_READ_SECTOR     0x80                 /* type II command: read one sector, no flags */
-
-/* the mode word set to `mode`, then the settling delay (its d7 dropped: each caller's own last delay sets d7) */
-void dma_select(uint8_t *image, uint32_t fdc, uint16_t mode)
-{
-    uint32_t delay;
-    hw_write16(fdc + DMA_MODE_OFFSET, mode);
-    fdc_delay(image, &delay);
-}
-
-/* $263F4 (glue; a0 = FDC_DATA, a2 = the buffer, d2 = the sector; d1, d4 and d7 out): one sector read by DMA into a2
- * -- the counter set to a2 (low, mid, high), the FDC's sector register to d2, the DMA's count to 1 (the direction
- * toggled to reset it), the read command, the wait; d4 = the counter read back (high, mid, low): where the transfer
- * stopped. d1 is what the address split left: a2's low word byte-swapped (ror.w #8) in the high word after the
- * swap, a2's high word low */
-void fdc_read_sector_ids(uint8_t *image, uint32_t fdc, uint32_t buffer, uint16_t sector, uint32_t *out)
-{
-    hw_write8(DMA_ADDR_LOW, buffer);
-    hw_write8(DMA_ADDR_MID, buffer >> 8);
-    hw_write8(DMA_ADDR_HIGH, buffer >> 16);
-    uint16_t swapped = (uint16_t)((buffer & 0xff) << 8 | (buffer & 0xffff) >> 8);
-    out[0] = (uint32_t)swapped << 16 | buffer >> 16;
-    dma_select(image, fdc, DMA_SELECT_FDC_SECTOR);
-    hw_write16(fdc, sector);
-    uint32_t delay;
-    fdc_delay(image, &delay);
-    hw_write16(fdc + DMA_MODE_OFFSET, DMA_SELECT_COUNT);
-    hw_write16(fdc + DMA_MODE_OFFSET, DMA_SELECT_COUNT | DMA_WRITE_DIRECTION);
-    dma_select(image, fdc, DMA_SELECT_COUNT);
-    hw_write16(fdc, DMA_SECTOR_COUNT);
-    fdc_delay(image, &delay);
-    dma_select(image, fdc, DMA_SELECT_FDC_COMMAND);
-    hw_write16(fdc, FDC_READ_SECTOR);
-    fdc_wait_done(image, &out[2]);
-    uint32_t high = hw_read8(DMA_ADDR_HIGH), mid = hw_read8(DMA_ADDR_MID);
-    out[1] = high << 16 | mid << 8 | hw_read8(DMA_ADDR_LOW);
-}
-
-/* $2645A (glue; a0 = FDC_DATA, d1 in; d1 and d7 out): the FDC's status into d1's low word (its high word kept), the
- * command register selected first. Named for what reading the status does: it ends a type I command's busy state */
-void fdc_force_interrupt(uint8_t *image, uint32_t fdc, uint32_t d1, uint32_t *out)
-{
-    dma_select(image, fdc, DMA_SELECT_FDC_COMMAND);
-    out[0] = (d1 & 0xffff0000u) | hw_read16(fdc);
-    fdc_delay(image, &out[1]);
 }

@@ -6,8 +6,8 @@
 The roots are where control can enter the original's TEXT: the program's entry ($10000), and every code address the
 C hands out -- an absolute longword in the compiled code that is a names.txt function entry (an exception vector it
 installs, a routine it Supexec's, a handler it chains). From a root, an entry the splice patched runs only its jmp to
-the stub: the walk stops there, as it does at an entry that is only a `bra` / `jmp` to a patched one (the Supexec'd
-copy_protection_check_sv, whose jmp would overwrite the data after it). Anything else runs original code: an unspliced function, or a spliced one entered
+the stub: the walk stops there, as it does at an entry that is only a `bra` / `jmp` to a patched one (an entry too
+short for a jmp). Anything else runs original code: an unspliced function, or a spliced one entered
 past its first six bytes (a branch into its body). Such a function is REACHED, and its own calls and branches are
 followed in turn (switch tables resolved as inherited.py does). A call through a register in a reached function
 cannot be followed and is reported too. The splice is complete when nothing is reached.
@@ -25,10 +25,7 @@ import prg                                       # noqa: E402
 
 TRANSFERS = ("jsr", "bsr", "jmp", "bra", "db")   # bcc too, through callsites.CONDITIONAL
 # Absolute longwords in the C that equal a function entry but are data, each checked in the source: {address: why}
-NOT_CODE = {
-    0x262DC: "src/protection.c: PROTECTION_BUFFER + SECTOR_BYTES, the sector buffer's end the DMA address is compared "
-             "with (the buffer sits in TEXT just before copy_protection_check_body)",
-}
+NOT_CODE = {}
 
 
 def roots_in_code(relocations, blob, base, entries):
@@ -71,7 +68,7 @@ def _targets(data, fixes, entry, end):
 
 
 def _jumps_to(data, fixes, entry):
-    """the target of a bra / jmp that is the entry's first instruction (copy_protection_check_sv's `bra.w`), else None"""
+    """the target of a bra / jmp that is the entry's first instruction (a `bra.w` to a patched one), else None"""
     _, text = prg.decode(data, entry - splice.GHIDRA_TEXT + prg.HEADER_LEN, splice.GHIDRA_TEXT, fixes)
     base = text.split()[0].split(".")[0] if text.split() else ""
     return inherited._target(text) if base in ("bra", "jmp") else None

@@ -57,8 +57,8 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   over the original), and `include/regs.h` carries the values in shadows the stubs load from the CPU.
 - **Code that is not a function.** A proof that walks from function entries (FMP's `reach.py`) misses code the
   listing keeps as data and the C hands out as an address: FMP's splice still ran the original's bare `rte` at
-  `timer_a_idle_irq` (a `var`, installed as the Timer A vector) and the `bra.w` at `copy_protection_check_sv`
-  (Supexec'd). Filling everything that is not kept with ILLEGAL (FMP's `atari/standalone/`) and checking every
+  `timer_a_idle_irq` (a `var`, installed as the Timer A vector) and, until the copy protection was removed, the
+  `bra.w` at `copy_protection_check_sv` (Supexec'd). Filling everything that is not kept with ILLEGAL (FMP's `atari/standalone/`) and checking every
   address the C holds against what is kept finds such code; the walk does not.
 
 ## Generators
