@@ -1,0 +1,40 @@
+/* The game's world state as native C data (the native rewrite, STATUS.md "step 4"): the board maps, the unit table and
+ * the per-player words the native modules read. Each is defined once, in src/world_state.c, pinned at its original
+ * address (include/fmp_at.h): the splice links it there, where the code still on the image model reads the same bytes
+ * through FMP_ADDR, and checks its initial bytes against the original's. Words and pointers are the 68000's own, big
+ * endian, as the image model reads them with be16 / be32. */
+#ifndef FMP_WORLD_STATE_H
+#define FMP_WORLD_STATE_H
+
+#include <stdint.h>
+
+#include "fmp.h"
+
+#define TIDES               3                    /* normal, low, high */
+#define TERRAIN_CLASS_COUNT 5                    /* the classes terrain_class returns */
+
+extern uint8_t *unit_table;                      /* $2A940: record 0 of the unit records (UNIT_TABLE_PTR) */
+extern uint8_t *unit_map;                        /* $2AC16: a byte per hex, the unit (or ore item) on it */
+extern uint8_t *pontoon_map;                     /* $2AC1E: a byte per hex, the pontoon on it */
+extern uint8_t *zone_overlay_map;                /* $2AC22: a byte per hex, the landing zone overlay */
+extern uint8_t *map_normal;                      /* $2AB5C: a byte per hex, the terrain at normal tide */
+extern uint8_t *map_current;                     /* $2AB60: a byte per hex, the terrain at the current tide */
+extern uint8_t *landing_zone_map;                /* $2B19C: a byte per hex, the player whose landing zone it is */
+extern int16_t tide;                             /* $2AB5A: 0 normal, 1 low, 2 high */
+extern int16_t player_hold_counts[MAX_PLAYERS + 1];   /* $2AAA4: the units in each slot's hold list */
+extern int16_t player_astronef[MAX_PLAYERS + 1];      /* $2ABB4: each slot's astronef, a unit number */
+extern int16_t ore_aboard[MAX_PLAYERS + 1];           /* $2AEFA: the ore each slot's hold carries */
+extern const int16_t tide_terrain_table[TIDES * TERRAIN_CLASS_COUNT];   /* $290B2: [tide][class] -> hex_flags */
+
+/* unit record `unit_no` (the original's `ext.l; lsl.l #4; add.l unit_table`) */
+static inline uint8_t *unit_record_at(int16_t unit_no)
+{
+    return unit_table + ((int32_t)unit_no << UNIT_RECORD_SHIFT);
+}
+
+/* THE TRANSITION: native code calling a function still on the image model passes LEGACY_IMAGE. On the ST every
+ * address is real and the image model's `image` is 0, so this is the same call the image-model callers make; it goes
+ * once its callee turns native. */
+#define LEGACY_IMAGE        ((uint8_t *)0)
+
+#endif

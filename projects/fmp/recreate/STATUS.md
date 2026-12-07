@@ -3391,3 +3391,41 @@ differs only when entry 0 is the one occupied AND the caller's d5 is at least 0x
 list; test_splice seeds the inherited d5's low word at 0 for every case); and first_free_cargo_slot's `<=`, which read
 one byte past the four slots -- pinned: gen_units now gives it a full hold whose next byte is 0 one case in 8
 (`FULL_HOLD_EVERY`), and its mutation is 4/4.
+
+## Toward the native rewrite, step 4: units.c native, the first pinned data (batch 128, 2026-12-07)
+
+The rest of `src/units.c` is native: pick_up_at, check_coast_hex, hex_touches_land, hex_touches_zone,
+clear_zone_overlay, build_zone_overlay, adjacent_pontoon, drop_unconnected_pontoons, can_drop_at and build_unit take
+no `image`, and read the world through C data instead of `image + FMP_ADDR(...)`.
+
+- **The world state as native data** (`include/world_state.h`, `src/world_state.c`): the unit table, unit, pontoon,
+  zone-overlay, terrain (normal and current tide) and landing-zone map pointers, the tide, the per-slot hold counts,
+  astronefs and ore aboard, and the tide's terrain table -- each defined once, pinned at its original address
+  (`FMP_AT`), names as names.txt has them. The splice links each there, where the code still on the image model reads
+  the same bytes through FMP_ADDR, and checks the initial bytes against the original's: zeros for the globals above the
+  BSS, the original's 15 words for the table (the check refused a transcription slip in its low-tide row before any
+  test ran). `splice.DATA_SOURCES` compiles world_state.c, which holds no catalog function; `data.S` leaves the pinned
+  ranges out (extract_data.py).
+- **The transition**: native code calling a function still on the image model passes `LEGACY_IMAGE` (0, the image
+  model's own image on the ST); it goes as each callee turns native. Callers still on the image model pass
+  `image + list` for build_unit's list and nothing for the rest.
+- **The host differential is retired** (the user's call, 2026-12-07: "until the first native module breaks it"): a
+  host caller of these functions would read the host's own, unset globals. `test/test_catalog.py` keeps the suite's
+  four checks (cases for every row, names.txt names, the STATUS table, the image offset rule), run in `make test` with
+  `test_oracle_patches.py`; the per-function host run is gone. The kit's suite.py keeps it for other projects.
+
+Results: `make batch` -- `make test` 528 passed (23:50, the cache cold: the catalog changed), target mutation of the
+ten bodies and their helpers 53/60 (2 did not compile); `make standalone` 10 + 501 passed (1 skipped). The 7
+survivors: three direction-loop bounds (`dir <= HEX_DIRECTIONS` in check_coast_hex, hex_touches_zone and
+adjacent_pontoon), equivalent: hex_step_on_board refuses direction 6; check_coast_hex's loop starting at 1, unpinned:
+no case has a coast hex whose only land neighbour in the player's zone lies in direction 0 (a gap to seed when the
+landing scenes are next touched); can_drop_at's `occupant <= ORE_FIRST`
+(ore item 0xF0 under a pontoon drop, unpinned since batch 9); drop_unconnected_pontoons' column loop running one past
+the board (it reads past the pontoon map, which is no game state); and its row loop starting at 1 -- pinned:
+gen_batch7 now adds single pontoons on row 0 one case in 4 (`EDGE_ROW_EVERY`), and drop_unconnected_pontoons'
+mutation is 7/8. After the renames to names.txt's names (map_normal, map_current, tide_terrain_table; names.txt gains
+`player_hold_counts` and `ore_aboard`): `make test` 534 passed (13:56; test/'s checks and the oracle's patch now in it).
+
+Review (one Sonnet reviewer, the ten against the old C and listing.asm, the pinned addresses, sizes and table words):
+no defect. Deferred, from it: `unit_record_at` (world_state.h) and `unit_record` (fmp.h) are one rule twice until the
+image model goes; LEGACY_IMAGE is a null pointer the image model adds addresses to, as `image = 0` always was on the ST.

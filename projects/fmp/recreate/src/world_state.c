@@ -1,0 +1,26 @@
+/* The world state's native definitions (include/world_state.h), each pinned at the original's address. The undeclared
+ * globals above the original's BSS are zero when the program loads (atari/splice/splice.py, point 1), and so are these;
+ * the tide's terrain table is the original's DATA, word for word. */
+#include "world_state.h"
+#include "fmp_at.h"
+#include "players.h"
+
+FMP_AT(0x2a940) uint8_t *unit_table;
+FMP_AT(0x2ac16) uint8_t *unit_map;
+FMP_AT(0x2ac1e) uint8_t *pontoon_map;
+FMP_AT(0x2ac22) uint8_t *zone_overlay_map;
+FMP_AT(0x2ab5c) uint8_t *map_normal;
+FMP_AT(0x2ab60) uint8_t *map_current;
+FMP_AT(0x2b19c) uint8_t *landing_zone_map;
+FMP_AT(0x2ab5a) int16_t tide;
+FMP_AT(0x2aaa4) int16_t player_hold_counts[MAX_PLAYERS + 1];
+FMP_AT(0x2abb4) int16_t player_astronef[MAX_PLAYERS + 1];
+FMP_AT(0x2aefa) int16_t ore_aboard[MAX_PLAYERS + 1];
+
+/* per tide (normal, low, high), the hex_flags apply_tide_to_board gives each terrain class 0-4: the original's words
+ * (names.txt, tide_terrain_table) -- class 1 always water, class 2 a mountain's, classes 3 and 4 change with the tide */
+FMP_AT(0x290b2) const int16_t tide_terrain_table[TIDES * TERRAIN_CLASS_COUNT] = {
+    HEX_FLAGS_LAND, HEX_FLAGS_WATER, HEX_MOUNTAIN, HEX_FLAGS_LAND, HEX_FLAGS_WATER,    /* normal */
+    HEX_FLAGS_LAND, HEX_FLAGS_WATER, HEX_MOUNTAIN, HEX_FLAGS_LAND, HEX_FLAGS_LAND,     /* low */
+    HEX_FLAGS_LAND, HEX_FLAGS_WATER, HEX_MOUNTAIN, HEX_FLAGS_WATER, HEX_FLAGS_WATER,   /* high */
+};

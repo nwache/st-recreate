@@ -3,8 +3,8 @@
 #
 #   make venv     once: the project venv with pytest (requirements.txt)
 #   make test     the verification: the spliced program against the original, both on Musashi (= make splice)
-#   make host     the host differential (test/test_*.py: the C as a host library against the original), kept until
-#                 the native rewrite's first module leaves it behind (STATUS.md, "make test on the target")
+#   (the host differential, the C as a host library against the original, retired at batch 128: the native C reads
+#    pinned globals a host library cannot share with the original's image; STATUS.md, "native rewrite, step 4")
 KIT  := ../../../tools/recreate_kit
 GAME := fmp
 TARGET_TEST := splice
@@ -15,7 +15,8 @@ include $(KIT)/kit.mk
 # with m68k-linux-gnu-gcc; then the spliced program and the original run side by side on Musashi: every catalog
 # function's cases (the unspliced ones through their stubs), the bare-address lint, and the pinned-definition check.
 # This is `make test` (TARGET_TEST above), with test_build_tools.py (the stubs' register paths, splice.py's variant
-# build, oracle_call's shifted loads). $(CAND) only because the kit's harness still loads the host library.
+# build, oracle_call's shifted loads) and test/'s checks (catalog, names.txt, STATUS table; the oracle's patch).
+# $(CAND) only because the kit's harness still loads the host library.
 # `make progress` in another terminal shows the run (the kit's batch/progress.py): each item's cases done, an estimate.
 # Work stealing: a worker that runs out takes queued items from the others, so uneven items still fill every core
 # (--dist load, measured 2026-12-07: 21 min against 10, the items queued behind a long case left waiting);
@@ -27,7 +28,8 @@ splice_suite = rm -rf $(PROGRESS_DIR)/items && $(1) $(PROGRESS_ENV) $(PY) -m pyt
 .PHONY: splice calibrate
 splice: $(CAND) $(ORACLE)
 	$(PY) atari/splice/splice.py
-	$(call splice_suite,,atari/splice/test_splice.py atari/splice/test_pinned.py atari/splice/test_build_tools.py)
+	$(call splice_suite,,atari/splice/test_splice.py atari/splice/test_pinned.py atari/splice/test_build_tools.py \
+	                    test/test_catalog.py test/test_oracle_patches.py)
 
 calibrate: $(CAND) $(ORACLE)
 	$(PY) atari/splice/splice.py

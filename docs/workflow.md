@@ -84,7 +84,8 @@ case. A function whose callers read registers GCC code does not keep stays out (
 A project can make that its `make test` (kit README, "The target"): `TARGET_TEST := splice` in its Makefile and a
 `[batch.target]` table in project.toml. Every catalog function is then verified on the target, the unspliced ones
 through stubs nothing in the program jumps to, the mutants are built as splices, and the host differential stays as
-`make host`. FMP did so when its C began turning native (plain C data, which the host library cannot share with the
+`make host` until the project retires it (FMP did at batch 128, when its native C began reading pinned globals). FMP
+made the switch when its C began turning native (plain C data, which the host library cannot share with the
 original's image).
 
 The smoke run (`atari/splice/smoke.py`, `make batch ARGS="... --smoke"`) boots the spliced program in Hatari

@@ -510,7 +510,7 @@ void apply_tide(uint8_t *image, int16_t rising)
     uint16_t tide = be16(image + TIDE);
     uint32_t map = tide == TIDE_NORMAL ? MAP_NORMAL_PTR : tide == TIDE_LOW ? MAP_LOW_PTR : MAP_HIGH_PTR;
     wr32(image + MAP_CURRENT_PTR, be32(image + map));
-    drop_unconnected_pontoons(image);
+    drop_unconnected_pontoons();
     draw_tide_banner(image, rising, be32(image + MAP_CURRENT_PTR));
 }
 
@@ -603,7 +603,7 @@ void turn_deployment(uint8_t *image)
             return;
         begin_player_turn(image, player);
         int16_t site = (int16_t)be16(image + PLAYER_LANDING_SITE + word);
-        clear_zone_overlay(image, site);
+        clear_zone_overlay(site);
         set_mouse_hidden(image, 0);
         if (!be16(image + PLAYER_KIND + word) || (int16_t)be16(image + DEPLOY_BY_HAND + word) == 1) {
             human_deploy(image, player, site);

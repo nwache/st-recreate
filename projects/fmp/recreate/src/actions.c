@@ -349,7 +349,7 @@ int16_t load_unit_into(uint8_t *image, int16_t unit_no, uint32_t transporter)
     case ASTRONEF: {
         uint8_t owner_slot = image[transporter + UNIT_SLOT];
         uint32_t list = be32(image + PLAYER_UNIT_LISTS + 4u * owner_slot);
-        build_unit(image, list, unit_no, str_length((const char *)(image + list)), owner_slot);
+        build_unit(image + list, unit_no, str_length((const char *)(image + list)), owner_slot);
         return 0;
     }
     case CRAB:
@@ -935,7 +935,7 @@ void remove_item_at(uint8_t *image, uint32_t unit)
         destroy_unit(image, image[hex]);
         image[hex] = 0;
     }
-    drop_unconnected_pontoons(image);
+    drop_unconnected_pontoons();
 }
 
 /* $1A5D4: what is at (col, row) destroyed: ore is cleared off the map; when a pontoon lies there, what stands on

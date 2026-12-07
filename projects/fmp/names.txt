@@ -477,6 +477,8 @@ cmt 0x0002ac16 Byte per hex (col*24 + row): index of the unit standing there, 0 
 var 0x0002ac1a hex_flags
 cmt 0x0002ac1a Word per hex (col*48 + row*2): terrain / occupation bits, tested by hex_flags_clear.
 var 0x0002abb4 player_astronef
+var 0x0002aaa4 player_hold_counts
+var 0x0002aefa ore_aboard
 cmt 0x0002abb4 Word per player: unit index of the player's astronef. Its three turrets are words at 0x2ab96 + player*6.
 var 0x0002ab96 player_turrets
 var 0x0002abfe player_astronefs_owned

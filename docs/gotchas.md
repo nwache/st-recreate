@@ -119,6 +119,9 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   imports, the kit modules that build cases, the program and data, names.txt, the oracle. An edit to world.py or the
   kit's cases.py still redraws nearly everything (the settled scenes take tens of minutes); an edit to one batch's
   generator redraws only the functions that import it. A long draw shows in `make progress` as `drawing k/n`.
+- **A pinned native table is checked against the original's bytes at build time** (`FMP_AT`, splice.pinned_problems):
+  copy its initializer from the program, not from memory or a decompile's reading. FMP batch 128's tide terrain table
+  had one word wrong in its low-tide row; the splice refused to build, naming the byte, before any case ran.
 - **A scene can poke the same address twice under different keys.** FMP's board scenes poke VIEW_ROW as a long (the
   row, then the column) over an earlier layer's VIEW_COL word, and the long wins in the image. A generator that reads
   the stale VIEW_COL key places its units outside the real view (gen_batch118's `_view` reads the long).

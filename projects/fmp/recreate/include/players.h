@@ -202,6 +202,7 @@ void mark_fire_zone(uint8_t *image, uint32_t unit);                             
 #define TIDE_ROW_BYTES      10
 #define HEX_OCCUPIED        0x0008
 #define HEX_FLAGS_LAND      1                    /* a pontoon makes a water hex this */
+#define HEX_FLAGS_WATER     2                    /* tide_terrain_table: water (names.txt: "other bits water kinds") */
 #define PLAYER_ACTIVE       FMP_ADDR(0x2ab80u)
 #define COVERED             2                    /* hexes a player covers at least twice get its bit */
 void build_fire_coverage_map(uint8_t *image, int16_t player, uint32_t map);           /* $18B0A */
@@ -215,11 +216,11 @@ void apply_tide_to_board(uint8_t *image);                                       
 void update_unit_stuck_flags(uint8_t *image, int16_t player);                          /* $10E78 */
 void update_others_stuck_flags(uint8_t *image, int16_t player);                        /* $10F32 */
 void randomize_tides(uint8_t *image);                                                  /* $1140A */
-uint32_t check_coast_hex(uint8_t *image, int16_t col, int16_t row, int16_t player);   /* $17AEE */
-uint32_t hex_touches_land(uint8_t *image, int16_t col, int16_t row);                   /* $18142 */
-uint32_t hex_touches_zone(uint8_t *image, int16_t col, int16_t row, int16_t player);   /* $181E6 */
-void clear_zone_overlay(uint8_t *image, int16_t player);                               /* $1825E */
-void build_zone_overlay(uint8_t *image);                                               /* $182D6 */
+uint32_t check_coast_hex(int16_t col, int16_t row, int16_t player);                  /* $17AEE, native */
+uint32_t hex_touches_land(int16_t col, int16_t row);                                  /* $18142, native */
+uint32_t hex_touches_zone(int16_t col, int16_t row, int16_t player);                  /* $181E6, native */
+void clear_zone_overlay(int16_t player);                                              /* $1825E, native */
+void build_zone_overlay(void);                                                        /* $182D6, native */
 int16_t count_adjacent_combat_units(uint8_t *image, int16_t player, int16_t col, int16_t row,
                                     uint32_t slot_out);                                /* $18F22 */
 int16_t has_adjacent_mountain_tank(uint8_t *image, int16_t col, int16_t row, int16_t player);  /* $22A3C */

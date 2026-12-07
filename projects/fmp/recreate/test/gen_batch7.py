@@ -114,11 +114,22 @@ def adjacent_pontoon(rng, shift):
         yield list(divmod(hx, BOARD_ROWS)), pokes
 
 
+EDGE_ROW_EVERY, EDGE_ROW_PONTOONS = 4, 6       # drop_unconnected_pontoons: row 0, which random chains seldom reach
+
+
 @case("drop_unconnected_pontoons", count=40, max_insns=BIG)
 def drop_unconnected_pontoons(rng, shift):
-    while True:
+    """the chains, and one case in EDGE_ROW_EVERY single pontoons on row 0 too (some with no land beside them): a scan
+    that skipped the first row would leave those standing"""
+    for number in range(1 << 30):
         state, pokes = world(rng, shift)
-        yield [], _pontoon_chains(rng, state, pokes)
+        pokes = _pontoon_chains(rng, state, pokes)
+        if number % EDGE_ROW_EVERY == 0:
+            pontoons = bytearray(pokes[PONTOON_MAP])
+            for col in rng.sample(range(BOARD_COLS), EDGE_ROW_PONTOONS):
+                pontoons[col * BOARD_ROWS] = rng.choice(PONTOON_UNITS)
+            pokes[PONTOON_MAP] = bytes(pontoons)
+        yield [], pokes
 
 
 @case("hex_holds", count=300)

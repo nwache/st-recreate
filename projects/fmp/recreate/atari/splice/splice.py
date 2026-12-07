@@ -90,7 +90,9 @@ SPLICES = tuple(f for f in catalog.FUNCTIONS if f.splice)
 # code, which nothing reaches: reach.py), but test_splice.py enters the C through them, so all of the C is verified on
 # the 68000 as it is built (STATUS.md, "make test on the target")
 STUBBED = tuple(catalog.FUNCTIONS)
-C_SOURCES = sorted({RECREATE / "src" / f.source for f in catalog.FUNCTIONS})   # spliced C calls unspliced C too
+# spliced C calls unspliced C too; DATA_SOURCES hold native data and no catalog function (include/world_state.h)
+DATA_SOURCES = [RECREATE / "src" / "world_state.c"]
+C_SOURCES = sorted({RECREATE / "src" / f.source for f in catalog.FUNCTIONS} | set(DATA_SOURCES))
 ARG_BYTES = catalog.ARG_BYTES
 # the target's own C and assembler beside the cores: the runtime helpers, the doorbell, the hardware doors, TOS traps
 TARGET_SOURCES = [HERE / "runtime.c", HERE / "sched_target.c", HERE / "hw_target.c", HERE / "tos_trap.S"]

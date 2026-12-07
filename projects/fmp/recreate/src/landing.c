@@ -83,7 +83,7 @@ static int16_t deploy_list_click(uint8_t *image, uint32_t list, int16_t entry, i
     }
     if (!alternate) {
         if (!image[cell]) {
-            build_unit(image, list, carried, str_length((const char *)(image + list)), player);
+            build_unit(image + list, carried, str_length((const char *)(image + list)), player);
             carried = 0;
         }
         return carried;
@@ -134,23 +134,23 @@ static int16_t deploy_drop(uint8_t *image, int16_t carried, int16_t col, int16_t
             hex_neighbour(image, &col2, &row2, facing);
             return place_deploy_barge(image, carried, unit, col, row, col2, row2);
         }
-        return can_drop_at(image, col, row, carried) ? 0 : carried;
+        return can_drop_at(col, row, carried) ? 0 : carried;
     }
     int16_t barred = (int16_t)(be16(image + TYPE_BARRED_HEX_FLAGS + 2u * type) | HEX_OCCUPIED);
     if (type == CRAB && (image[unit + UNIT_CARGO] == CRAB_HEAVY_CARGO_UNIT || image[unit + UNIT_CARGO + 1] == CRAB_HEAVY_CARGO_UNIT))
         barred = (int16_t)(be16(image + TYPE_BARRED_HEX_FLAGS + 2u * SUPER_TANK) | HEX_OCCUPIED);
-    if (type == PONTOON && (uint16_t)check_coast_hex(image, col, row, zone) && can_drop_at(image, col, row, carried)) {
+    if (type == PONTOON && (uint16_t)check_coast_hex(col, row, zone) && can_drop_at(col, row, carried)) {
         carried = 0;
         image[be32(image + LANDING_ZONE_MAP_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row)] = (uint8_t)zone;
     }
     if (type == BOAT) {
-        if ((uint16_t)check_coast_hex(image, col, row, zone) && can_drop_at(image, col, row, carried))
+        if ((uint16_t)check_coast_hex(col, row, zone) && can_drop_at(col, row, carried))
             carried = 0;
         return carried;
     }
     if (type == BARGE) {
         int16_t facing = image[unit + UNIT_FACING], col2 = col, row2 = row;
-        if (!(uint16_t)check_coast_hex(image, col, row, zone) || !(uint16_t)hex_step_on_board(image, col, row, facing))
+        if (!(uint16_t)check_coast_hex(col, row, zone) || !(uint16_t)hex_step_on_board(image, col, row, facing))
             return carried;
         hex_neighbour(image, &col2, &row2, facing);
         if ((uint16_t)hex_flags_clear(image, col2, row2, barred) && (uint16_t)hex_flags_clear(image, col, row, barred)
@@ -160,7 +160,7 @@ static int16_t deploy_drop(uint8_t *image, int16_t carried, int16_t col, int16_t
         return carried;
     }
     if ((uint16_t)hex_flags_clear(image, col, row, barred) && deploy_map(image, LANDING_ZONE_MAP_PTR, col, row) == (uint16_t)zone
-        && can_drop_at(image, col, row, carried))
+        && can_drop_at(col, row, carried))
         carried = 0;
     return carried;
 }
@@ -255,7 +255,7 @@ int16_t human_choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turre
 
 static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turrets)
 {
-    build_zone_overlay(image);
+    build_zone_overlay();
     if (!select_released_polled(image))
         return 0;
     int16_t orientation = 0, placed = 0, zone = 0;
@@ -410,7 +410,7 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
                 int16_t hex_col, hex_row;
                 hex_at_screen(image, x, y, (int16_t)be16(image + VIEW_COL), &hex_col, &hex_row);
                 carried = carried ? deploy_drop(image, carried, hex_col, hex_row, zone, free_mode)
-                                  : pick_up_at(image, hex_col, hex_row, player);
+                                  : pick_up_at(hex_col, hex_row, player);
             }
             if (!select_released_polled(image))
                 return;
@@ -442,7 +442,7 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
         if (be16(image + TIMER_EVENT)) {
             wr16(image + TIMER_EVENT, 0);
             if (carried)
-                build_unit(image, list, carried, str_length((const char *)(image + list)), player);
+                build_unit(image + list, carried, str_length((const char *)(image + list)), player);
             return;
         }
     }
