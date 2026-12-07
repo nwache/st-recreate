@@ -1,5 +1,5 @@
 /* The computer player's command lists, unit lists and path tracing, verified against the original by
- * test/test_ai_script.py. Word arithmetic stays 16-bit where the original's does (the list sizes, the
+ * test/test_catalog.py (gen_ai_script.py). Word arithmetic stays 16-bit where the original's does (the list sizes, the
  * step counter), so a wrap lands where the original's would. */
 #include "machine.h"
 #include "ai_script.h"

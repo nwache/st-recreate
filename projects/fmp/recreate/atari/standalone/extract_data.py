@@ -77,6 +77,30 @@ def c_references(elf=splice.BUILD / "splice.elf"):
             if kind == splice.R_68K_32 and symbol == splice.ADDRESS_BASE_SYMBOL}
 
 
+def pinned(elf=splice.BUILD / "splice.elf"):
+    """([(start, end)] of the C's pinned definitions (include/fmp_at.h), {the addresses their pointers hold}): the
+    standalone link places them itself, so data.S leaves their bytes out, and what they point to is referred to"""
+    ranges, pointers = [], set()
+    for _, address, blob, relocated in splice.read_pinned(elf):
+        ranges.append((address, address + len(blob)))
+        pointers |= {struct.unpack_from(">I", blob, at - address)[0] for at in relocated}
+    return sorted(ranges), pointers
+
+
+def without(blocks_kept, taken):
+    """the blocks with the `taken` ranges cut out (a block may split in two)"""
+    pieces = []
+    for start, end in blocks_kept:
+        for lo, hi in taken:
+            if lo < end and start < hi:
+                if start < lo:
+                    pieces.append((start, lo))
+                start = max(start, hi)
+        if start < end:
+            pieces.append((start, end))
+    return pieces
+
+
 def used_blocks(candidates, references, body, fixups):
     """[(first referenced address, end)] of the candidate blocks something refers to, following the pointers in what
     is kept to a fixpoint. An address equal to a block's end (a buffer's end pointer) needs no byte of it."""
@@ -154,8 +178,9 @@ def block_source(body, fixups, start, end, names):
 def data_source(original=None, listing=LISTING, references=None):
     original = original or splice.load_prg(splice.ORIGINAL_PRG)
     body, fixups, names = original["body"], set(original["fixups"]), var_names()
-    references = c_references() if references is None else references
-    found = used_blocks(blocks(listing), references, body, fixups)
+    taken, pointed = pinned() if references is None else ([], set())
+    references = (c_references() | pointed) if references is None else references
+    found = without(used_blocks(blocks(listing), references, body, fixups), taken)
     program_end = splice.GHIDRA_TEXT + len(body)
     for start, end in found:
         if not splice.GHIDRA_TEXT <= start < end <= program_end:
@@ -164,7 +189,8 @@ def data_source(original=None, listing=LISTING, references=None):
              "| The data the C uses, each block at its original (Ghidra) address in the standalone link, from the",
              "| lowest address referred to: the TEXT's \"not code\" blocks (listing.asm) and the DATA segment. A",
              "| relocated longword is a .long against fmp_ghidra_zero (0 in the link, include/addrs.h), which the",
-             "| build turns into a GEMDOS fixup."]
+             "| build turns into a GEMDOS fixup. The C's own pinned definitions (include/fmp_at.h) are left out: the",
+             "| standalone link places them itself."]
     for start, end in found:
         lines += block_source(body, fixups, start, end, names)
     covered = {a for start, end in found for a in range(start, end)}

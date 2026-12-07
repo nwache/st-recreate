@@ -5,9 +5,8 @@ Most cases do not animate (the moves alone, on batch 7's worlds); some do, over 
 batch 70's swap prediction and schedule. A barge's single step goes either next to its rear hex (the pivot) or
 elsewhere; steps run from 0 (and -1, which neither mover handles as a move).
 """
-import ctypes
 
-import harness
+import oracle_call
 from recreate_kit.batch.cases import case
 from gen_batch7 import neighbours_of
 from gen_batch38 import _flip
@@ -17,8 +16,6 @@ from gen_batch70 import _IMAGE, SCHED_MAX, _swaps
 from world import BARGE, BOARD_ROWS, COL, FACING, HEXES, RECORD, TYPE, UNIT_TABLE, UNITS, world
 
 PATH_COLS, PATH_ROWS = 0x55000, 0x55010
-harness._lib.hexes_adjacent.argtypes = [ctypes.POINTER(ctypes.c_uint8)] + [ctypes.c_int16] * 4
-harness._lib.hexes_adjacent.restype = ctypes.c_uint32
 
 
 def _path(rng, start, steps):
@@ -50,7 +47,8 @@ def _move(rng, shift, barge):
         hexes = (first, other) if on_front else (other, first)
         _set(pokes, unit, COL, [hexes[0][0], hexes[0][1], hexes[1][0], hexes[1][1]] if barge else [first[0], first[1]])
         rear_hex = hexes[1] if on_front else hexes[0]
-        pivot = barge and steps == 1 and harness._lib.hexes_adjacent(_IMAGE, *path[1], *rear_hex) & 0xffff   # the C, as the mover asks
+        pivot = barge and steps == 1 and oracle_call.result("hexes_adjacent", (*path[1], *rear_hex), _IMAGE) & 0xffff   # as the
+                                                                                                  # mover asks
         if animate and pivot:                         # the pivot never animates
             animate = False
         elif animate:

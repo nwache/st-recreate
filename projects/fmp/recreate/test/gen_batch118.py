@@ -21,15 +21,10 @@ rarely reach (STATUS, "Gap pins, 2026-12-04"). The screen swaps
 tick through the kit's repeating store, and every sound wait gets a repeating SAMPLE_PLAYING clear (batch 97's): each
 ends at its first poll. Host only.
 """
-import ctypes
-from itertools import count
 
-import harness
-import catalog
+import oracle_call
 import emu  # noqa: E402  (on the path once harness is imported)
-from recreate_kit import project
-from recreate_kit.batch import cases
-from recreate_kit.batch.cases import HW_SEED, SCHEDULE, WAIT_SITES, case
+from recreate_kit.batch.cases import SCHEDULE, WAIT_SITES, case
 from gen_batch38 import SELECT_POLL_PC, SWAP_VBL_WAIT_PC, _flip
 from gen_batch60 import SAMPLE_PLAYING
 from gen_batch77 import TAKE_OFF_SAMPLE_WAIT_PC
@@ -67,7 +62,6 @@ LAST_TURN = 25
 STEP_TERRAIN = range(39, 60)                          # TERRAIN_CLASSES' reefs (39-46), mountains (47-59)
 BACKSTOP_POLLS = 12                                   # past the script's last poll: see _settle
 SETTLE_INSNS = 2_000_000_000                          # the settling run's cap: the case's own
-STACK_ARGS = emu.STACK_TOP + 4                        # where the original finds its stack arguments (suite.py's ARGS)
 SCRIPT_ENTRIES_MAX = 56                               # a script's own entries; the tick, clears and backstop take the rest
 RIGHT, LEFT = 2, 1
 STUCK = 0x01
@@ -87,12 +81,7 @@ DIGIT_KEYS, DIGIT_WAIT = range(0x02, 0x08), 0x11ede
 MODE_KEYS = {"path": ("path", "path_kp"), "info": ("info", "info_kp"), "load": ("load", "load_kp"), "fire": ("fire", "fire_kp"),
              "capture": ("capture", "capture_kp"), "rebuild": ("rebuild", "rebuild_kp"), "free": ("free", "free_kp"),
              "mountain": ("mountain",)}
-for _fn, _args in (("hex_screen_x", [ctypes.c_int16, ctypes.c_int16]), ("hex_screen_y", [ctypes.c_int16]),
-                   ("translate_rect_table", [ctypes.c_int16, ctypes.c_int16, ctypes.c_uint32, ctypes.c_uint32])):
-    getattr(harness._lib, _fn).argtypes = [ctypes.POINTER(ctypes.c_uint8)] + _args
-harness._lib.hex_screen_x.restype = harness._lib.hex_screen_y.restype = ctypes.c_int16
-harness._lib.count_turrets_left.argtypes = [ctypes.POINTER(ctypes.c_uint8), ctypes.c_int16]
-harness._lib.count_turrets_left.restype = ctypes.c_int16
+HEX_CENTRE = 15                                       # hex_screen_x / _y give a hex's corner; its centre is 15 px on
 
 # ---- the pinned cases: a story each, aimed at a path the drawn stories rarely or never reach (STATUS, "Mutation
 # rerun, 2026-12-04"); appended after the drawn cases, so those hash the same
@@ -158,8 +147,8 @@ class Script:
 
 def _hex_point(rng, scratch, col, row):
     """a board position inside hex (col, row), as recentre / the path's snap compute a hex's centre"""
-    x = harness._lib.hex_screen_x(scratch, col, row) + 15
-    y = harness._lib.hex_screen_y(scratch, col) + 15
+    x = oracle_call.result("hex_screen_x", (col, row), scratch) + HEX_CENTRE
+    y = oracle_call.result("hex_screen_y", (col,), scratch) + HEX_CENTRE
     return x + rng.randint(-4, 4), y + rng.randint(-4, 4)
 
 
@@ -499,7 +488,7 @@ def _pin(rng, script, pokes, shift, scratch, player, kind):
         astronef = ASTRONEF_FIRST - 1 + player
         if astronef not in mine:
             return False
-        cost = TAKE_OFF_BASE_COST - harness._lib.count_turrets_left(scratch, _record(pokes, astronef, SLOT))
+        cost = TAKE_OFF_BASE_COST - oracle_call.result("count_turrets_left", (_record(pokes, astronef, SLOT),), scratch)
         if kind == "takeoff_short" and cost < 1:
             return False
         pokes[G["action_points"] + shift] = word(cost if kind == "takeoff_exact" else cost - 1)
@@ -660,37 +649,14 @@ def pin_script(rng, shift, kind):
 
 
 def _panel_table(pokes, shift):
-    """the status panel's buttons at the panel, as game_main lays them out (translate_rect_table's C)"""
+    """the status panel's buttons at the panel, as game_main lays them out (the original's translate_rect_table)"""
     scratch = _scratch(pokes, shift)
     y, x = int.from_bytes(pokes[PANEL_Y + shift][:2], "big", signed=True), int.from_bytes(pokes[PANEL_Y + shift][2:], "big", signed=True)
-    harness._lib.translate_rect_table(scratch, x, y, PANEL_TABLE, PANEL_TEMPLATE)
+    oracle_call.into(scratch, "translate_rect_table", (x, y, PANEL_TABLE, PANEL_TEMPLATE))
     end = PANEL_TABLE
     while int.from_bytes(bytes(scratch[end:end + 2]), "big") != RECT_END:
         end += RECT_STRIDE
     pokes[PANEL_TABLE + shift] = bytes(scratch[PANEL_TABLE:end + 2])
-
-
-def _original_polls(pokes, shift, function, args, schedule, sites):
-    """the arrivals at each site on the ORIGINAL's run of the case (emu.run, not the C: under mutate.py the C is the
-    mutant, and a scratch run of it would drop exactly the scripts that tell it apart -- docs/gotchas.md), or None when
-    the run is refused for anything but a store that never came due"""
-    image = {k: v for k, v in pokes.items() if isinstance(k, int)}
-    regs = dict(project.current().batch.entry_regs)
-    if function.regs:
-        glued, stacked = cases.register_glue(function, args)
-        regs.update(glued)
-        if stacked:
-            image[STACK_ARGS] = stacked
-    else:
-        image[STACK_ARGS] = cases.stack_bytes(function, args)
-    try:
-        _, _, out = emu.run(harness.make_image(image), function.entry, regs, max_insns=SETTLE_INSNS, schedule=schedule,
-                            wait_sites=sites, hw_seed=pokes.get(HW_SEED))
-        return dict(zip(sites, out["sched_site_arrivals"]))
-    except RuntimeError as refusal:
-        if "never came due" not in str(refusal) or "did not reach" in str(refusal) or "has no model" in str(refusal):
-            return None
-    return {pc: emu._LIB.osh_sched_site_arrivals(i) for i, pc in enumerate(sites)}
 
 
 def _settle(rng, pokes, shift, args, script, name="human_turn_loop"):
@@ -714,7 +680,7 @@ def _settle(rng, pokes, shift, args, script, name="human_turn_loop"):
                 "value": 1, "every": True, "store": True}
     if len(base) + len(clears) + 1 > emu.SCHED_MAX:
         return None
-    polls = _original_polls(pokes, shift, catalog.BY_NAME[name], args, base + clears + [backstop], sites)
+    polls = oracle_call.arrivals(name, args, pokes, base + clears + [backstop], sites, SETTLE_INSNS)
     if polls is None or polls[SELECT_POLL_PC + shift] >= backstop["nth"]:
         return None
     reached = {pc for pc, n in polls.items() if n}

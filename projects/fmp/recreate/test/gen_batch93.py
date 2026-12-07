@@ -8,7 +8,7 @@ the hexes around its astronefs, its units flagged stuck on hexes marked with ano
 is one AI_ACT_MOVE, animated with its sound: where a run makes several, batch 92's _settle finds the sound waits
 the missing sample IRQ leaves spinning and schedules their clears (those three are host only).
 """
-import ctypes
+import copy
 
 from recreate_kit.batch.cases import case
 from gen_batch33 import MAP, TERRAIN_TILES, _tile_bank
@@ -17,16 +17,14 @@ from gen_batch7 import neighbours_of
 from gen_batch62 import _set
 from gen_batch91 import _on_board, _record
 from gen_batch92 import MOVERS, _retide, _scene, _scratch, _settle
-import harness
+import oracle_call
+from recreate_kit.batch import cases
 from world import (ASTRONEF, ASTRONEF_UNITS, BOARD_ROWS, COL, FLAGS, G, HEX_FLAGS, HEXES, ORE_FIRST, OWNER, RECORD, ROW, STUCK,
                    TANK, TURRET, TYPE, UNIT_MAP, UNIT_TABLE, word)
 
-harness._lib.ai_step_aside.argtypes = [ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint32]
-harness._lib.ai_step_aside.restype = ctypes.c_int16
-harness._lib.unit_neighbour_hexes.argtypes = [ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int16]
 MOUNTAIN = 0x04
 OTHER_PLAYERS_BITS = 0x2ae04
-MOUNTAIN_TILES, MAX_TILE = (9, 11, 23), 23              # terrain_class 2: TIDE_TERRAIN_FLAGS gives HEX_MOUNTAIN                                    # hex_flags low byte
+MOUNTAIN_TILES, MAX_TILE = (9, 11, 23), 23              # terrain_class 2: TIDE_TERRAIN_FLAGS gives HEX_MOUNTAIN (hex_flags low byte)
 RING, RING_BYTES = 0xa0000, 80                     # _ring's scratch output
 
 
@@ -99,18 +97,35 @@ def _box_in(rng, pokes, shift, unit):
             _place(pokes, shift, spare.pop(), hx)
 
 
-@case("ai_step_aside", count=40, poison=False, max_insns=800_000_000)
+STEP_INSNS = 800_000_000
+
+
+@case("ai_step_aside", count=40, poison=False, max_insns=STEP_INSNS)
 def ai_step_aside(rng, shift):
-    """a tank of a mountain pair (or any unit of the world's), its neighbours as the board has them"""
-    while True:
+    """a tank of a mountain pair (or any unit of the world's), its neighbours as the board has them. Shift 0 only: the
+    original's run at the Ghidra addresses decides the tick (test_splice runs the cases there)"""
+    while not shift:
         pokes = _scene(rng, shift)
         placed = _mountain_pairs(rng, pokes, shift, rng.choice((1, 2)))
         unit = rng.choice(placed) if placed and rng.random() < 0.7 else rng.choice(_on_board(pokes, MOVERS) or [1])
         if rng.random() < 0.25:                    # boxed in: the no-step return
             _box_in(rng, pokes, shift, unit)
-        if harness._lib.ai_step_aside(_scratch(pokes, shift), UNIT_TABLE + unit * RECORD):   # it steps: the swaps' tick
-            _flip(rng, shift, pokes, ticking=True)                                          # (an unused one is refused)
-        yield [UNIT_TABLE + unit * RECORD], pokes
+        yield [UNIT_TABLE + unit * RECORD], _with_tick_if_it_steps(rng, shift, pokes, unit)
+
+
+def _with_tick_if_it_steps(rng, shift, pokes, unit):
+    """the case with the swaps' tick when the unit steps (a step redraws the board, the only swap), without it when not:
+    a tick the run never uses is refused, and so is a swap with no tick. The original's run with the tick decides --
+    it ends cleanly when the unit stepped, and is refused for a tick that never came due when it did not"""
+    ticked = _flip(rng, shift, copy.deepcopy(pokes), ticking=True)
+    image, schedule = cases.split_schedule(ticked)
+    try:
+        oracle_call.run("ai_step_aside", (UNIT_TABLE + unit * RECORD,), pokes=image, max_insns=STEP_INSNS, **schedule)
+    except RuntimeError as refusal:
+        if not oracle_call.only_unused_stores(refusal):
+            raise
+        return pokes
+    return ticked
 
 
 @case("ai_split_mountain_tanks", count=16, poison=False, max_insns=800_000_000)
@@ -126,7 +141,7 @@ def ai_split_mountain_tanks(rng, shift):
 def _ring(pokes, shift, astronef):
     """the hexes around the astronef, as unit_neighbour_hexes (all) lists them for ai_astronefs_load_ore"""
     scratch = _scratch(pokes, shift)
-    harness._lib.unit_neighbour_hexes(scratch, UNIT_TABLE + astronef * RECORD, RING, 1)
+    oracle_call.into(scratch, "unit_neighbour_hexes", (UNIT_TABLE + astronef * RECORD, RING, 1))
     hexes = []
     for at in range(RING, RING + RING_BYTES, 4):
         col = int.from_bytes(bytes(scratch[at:at + 2]), "big", signed=True)

@@ -6,9 +6,9 @@ the generator predicts that count exactly (the turn table from the program image
 hex_direction_to) and schedules one VBL store per swap as batch 38 does. One or two steps, so at most about 39
 swaps, within the kit's OS_SCHED_MAX (64). Sound state as batch 60 (sfx_loop, then stop_looping_sample).
 """
-import ctypes
 
 import harness
+import oracle_call
 from recreate_kit.batch.cases import case
 from gen_batch7 import neighbours_of
 from gen_batch38 import _flip
@@ -21,9 +21,7 @@ UNIT_TURN_TABLE, UNIT_TURN_ROW = 0x29baa, 12
 SLIDE_FRAMES, FACINGS = 15, 6
 SCHED_MAX = 64
 
-_IMAGE = harness.candidate_image(harness.make_image({}))   # the program's own tables
-harness._lib.hex_direction_to.argtypes = [ctypes.POINTER(ctypes.c_uint8)] + [ctypes.c_int16] * 4
-harness._lib.hex_direction_to.restype = ctypes.c_int16
+_IMAGE = harness.make_image({})                       # the program's own tables
 
 
 def _turn(facing, towards):
@@ -36,7 +34,7 @@ def _swaps(facing, path):
     swaps = 1
     facing = facing if facing < FACINGS else 0
     for (col, row), (col2, row2) in zip(path, path[1:]):
-        towards = harness._lib.hex_direction_to(_IMAGE, col, row, col2, row2)
+        towards = oracle_call.result("hex_direction_to", (col, row, col2, row2), _IMAGE)
         while True:
             previous, facing = facing, _turn(facing, towards)
             swaps += facing != previous

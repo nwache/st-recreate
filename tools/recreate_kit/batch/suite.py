@@ -13,7 +13,6 @@ the `outs` registers in full, and the poison attribution pass where the generato
 """
 import ctypes
 import os
-import random
 import re
 import zlib
 
@@ -78,10 +77,9 @@ def run_case(function, args, pokes, poison, label, max_insns=cases.MAX_INSNS):
 @pytest.mark.parametrize("function, shard, shards", SHARD_PARAMS)
 def test_function(function, shard, shards):
     generator = GENERATORS[function.name]
-    rng = random.Random(zlib.crc32(function.name.encode()))
-    for number, (args, pokes) in enumerate(generator.make(rng, 0)):  # every shard draws the whole stream
-        if number >= (min(generator.count, CASE_CAP) if CASE_CAP else generator.count):
-            break
+    limit = min(generator.count, CASE_CAP) if CASE_CAP else generator.count
+    stream = cases.drawn(function.name, generator, zlib.crc32(function.name.encode()), 0, limit)   # every shard's
+    for number, (args, pokes) in enumerate(stream):
         if not cases.in_shard(number, shard, shards):
             continue
         run_case(function, args, pokes, generator.poison, f"{function.name} case {number}: args {args}",

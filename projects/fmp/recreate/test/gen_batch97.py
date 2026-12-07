@@ -8,24 +8,22 @@ few crabs and barges its carriers, the move graphs built as batch 94's are. The 
 branches (SCENARIOS): the last turn, the gathering turns, the ore turns, each with a kind (AI_KIND_SINKER often) and
 humans around to break alliances with. Every move and the take-off are animated with their sounds: batch 92's
 _settle cannot place their clears here: a capture whose take-over finds a sound still playing is refused, and the
-fight loop plans the same capture for ever, so the C run that finds the waits never ends. Each sound wait the turn
+fight loop plans the same capture for ever, so a settling run that adds one clear per spinning wait never ends. Each sound wait the turn
 reaches (the take-off's too) gets one repeating clear instead (the kit's OS_SCHED_EVERY_STORE, new here): every wait
 ends at its first poll, as when a short sample plays out. Host only, as its callees.
 """
 
 import harness
-import catalog
-from recreate_kit import project
+import oracle_call
 from recreate_kit.batch import cases
-import emu  # noqa: E402  (on the path once harness is imported)
-from recreate_kit.batch.cases import HW_SEED, SCHEDULE, WAIT_SITES, case
+from recreate_kit.batch.cases import SCHEDULE, WAIT_SITES, case
 from gen_batch12 import _noise
 from gen_batch31 import BUFFER as OVERVIEW_BUFFER, PAK_SCREEN_BUFFER
 from gen_batch34 import AI_GRAPH_LIST_ENDS_2
 from gen_batch62 import _set
 from gen_batch60 import SAMPLE_PLAYING
 from gen_batch77 import TAKE_OFF_SAMPLE_WAIT_PC
-from gen_batch92 import SOUND_WAIT_PCS, _finish, _retide, _scene, _scratch
+from gen_batch92 import SOUND_WAIT_PCS, _finish, _retide, _scene
 from gen_batch7 import neighbours_of
 from gen_batch91 import _record
 from gen_batch93 import MOUNTAIN, _flag_low, _mountain_pairs, _place, _ring
@@ -75,23 +73,21 @@ def _overview(rng, pokes, shift):
                   AI_GRAPH_LIST_ENDS_2 + shift: b"".join(long(LIST_ENDS_2 + k * LIST_ENDS_2_STRIDE) for k in range(CLASSES))})
 
 
-def _settle_every(rng, shift, pokes, args, name="computer_turn", extra_sites=()):
-    """the swaps' tick, and a repeating SAMPLE_PLAYING clear (a store, not batch 38's add) at each sound wait: the case's
-    C, run on a scratch image, says which of the swap and sound sites the turn reaches (a schedule entry the run never
-    uses is refused). `name`, `extra_sites`: a caller running the turn inside another routine, and that routine's sites"""
+def _settle_every(rng, shift, pokes, args, name="computer_turn", extra_sites=(), max_insns=None):
+    """the swaps' tick, and a repeating SAMPLE_PLAYING clear (a store, not batch 38's add) at each sound wait: the
+    original's run of the case says which of the swap and sound sites the turn reaches (a schedule entry the run never
+    uses is refused). `name`, `extra_sites`, `max_insns`: a caller running the turn inside another routine, that
+    routine's sites and its cases' cap. Returns the swaps' arrivals, or None when the original's run is refused (a scene
+    whose turn never ends: a wait the schedule does not serve spins to the cap)"""
     _finish(rng, shift, pokes)
     base, swap_sites = pokes[SCHEDULE], set(pokes[WAIT_SITES])
     # input_release_sites: wait_click_or_4s's (a capture)
     sites = sorted(swap_sites | set(TURN_WAITS) | input_release_sites(shift) | set(extra_sites))
     clears = {pc: {"pc": pc, "nth": 1, "addr": SAMPLE_PLAYING, "width": 2, "value": 0, "every": True, "store": True}
               for pc in TURN_WAITS}
-    function = catalog.BY_NAME[name]
-    scratch = _scratch(pokes, shift)
-    # armed as the differential arms it: the hardware seeds too, which _scratch leaves out (the sounds' MFP reads)
-    harness.arm_candidate(hw_seed=pokes.get(HW_SEED), scheduled=emu.schedule_entries(base + list(clears.values())), sites=sites)
-    cases.bind(harness._lib, function)(scratch, *cases.c_arguments(function, args))
-    assert not harness._lib.g_os_refusal_count(), f"{name}'s scratch run was refused: the case leaves the model"
-    polls = {pc: harness._lib.g_sched_site_polls(i) for i, pc in enumerate(sites)}
+    polls = oracle_call.arrivals(name, args, pokes, base + list(clears.values()), sites, max_insns or TURN_INSNS)
+    if polls is None:
+        return None
     reached = {pc for pc, n in polls.items() if n}
     pokes[SCHEDULE] = (base if reached & swap_sites else []) + [clears[pc] for pc in TURN_WAITS if pc in reached]
     pokes[WAIT_SITES] = sorted(reached)
@@ -200,31 +196,28 @@ DRAWN_CASES = 32
 # pick its own cases)
 EXACT_POINTS, EXACT_CASES, AFTER_FIGHT_PC, ACTION_POINTS = (5, 10), 2, 0x1ef4c, 0x2ac12
 EXACT_TRIES = 500                                     # scenes tried for them (each a whole oracle turn)
-STACK_ARGS = emu.STACK_TOP + 4                        # where the original finds its stack arguments (suite.py's ARGS)
+TURN_INSNS = 2_000_000_000                             # a whole turn's cap: the cases' own
 
 
 def _points_after_fight(pokes, shift, args):
     """ACTION_POINTS where the original's computer_turn has just run ai_fight, or None"""
-    function = catalog.BY_NAME["computer_turn"]
     image, schedule = cases.split_schedule(pokes)
-    image = {k: v for k, v in image.items() if isinstance(k, int)}
-    image[STACK_ARGS] = cases.stack_bytes(function, args)
     try:
-        memory, _, _ = emu.run(harness.make_image(image), function.entry, dict(project.current().batch.entry_regs),
-                               stop_pc=AFTER_FIGHT_PC + shift, max_insns=2_000_000_000, **schedule)
+        memory, _ = oracle_call.run("computer_turn", args, pokes=image, max_insns=TURN_INSNS,
+                                    stop_pc=AFTER_FIGHT_PC + shift, **schedule)
     except RuntimeError:
         return None
-    return int.from_bytes(bytes(memory[ACTION_POINTS + shift:ACTION_POINTS + shift + 2]), "big", signed=True)
+    return int.from_bytes(memory[ACTION_POINTS + shift:ACTION_POINTS + shift + 2], "big", signed=True)
 
 
-@case("computer_turn", count=DRAWN_CASES + EXACT_CASES * len(EXACT_POINTS), poison=False, max_insns=2_000_000_000, shards=4)
+@case("computer_turn", count=DRAWN_CASES + EXACT_CASES * len(EXACT_POINTS), poison=False, max_insns=TURN_INSNS, shards=4)
 def computer_turn(rng, shift):
     """the drawn scenes, then EXACT_CASES scenes leaving each of EXACT_POINTS after the fight"""
     if shift:
         return
     for n in range(DRAWN_CASES):
         pokes, args, _ = computer_scene(rng, shift, n)
-        _settle_every(rng, shift, pokes, args)
+        assert _settle_every(rng, shift, pokes, args) is not None, f"drawn scene {n}: the original's turn never ends"
         yield args, pokes
     wanted = {points: EXACT_CASES for points in EXACT_POINTS}
     for n in range(DRAWN_CASES, DRAWN_CASES + EXACT_TRIES):
@@ -233,7 +226,8 @@ def computer_turn(rng, shift):
         pokes, args, _ = computer_scene(rng, shift, n)
         if int.from_bytes(pokes[G["turn_number"] + shift], "big") == LAST_TURN:
             continue                                  # the last turn keeps no points back
-        _settle_every(rng, shift, pokes, args)
+        if _settle_every(rng, shift, pokes, args) is None:
+            continue                                  # a scene whose turn never ends
         points = _points_after_fight(pokes, shift, args)
         if wanted.get(points):
             wanted[points] -= 1

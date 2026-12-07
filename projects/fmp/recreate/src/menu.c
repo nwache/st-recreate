@@ -1,4 +1,4 @@
-/* Menu helpers, verified against the original by test/test_menu.py. */
+/* Menu helpers, verified against the original by test/test_catalog.py (gen_menu.py). */
 #include "machine.h"
 #include "menu.h"
 #include "gfx.h"

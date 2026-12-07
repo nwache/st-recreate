@@ -2,7 +2,7 @@
 from recreate_kit.batch.cases import case
 from gen_batch8 import GRAPH_STRIDE, GRAPHS
 from gen_batch12 import _terrain, COST_MAP, FROM_MAP, QUEUE, PATH_COST_MAP_PTR, PATH_FROM_MAP_PTR, PATH_QUEUE_PTR
-import harness
+import oracle_call
 from world import BOARD_COLS, BOARD_ROWS, COL, FLAGS, HEX_FLAGS, OWNER, RECORD, ROW, TYPE, UNIT_MAP, UNIT_TABLE, long, word, world
 
 AI_GRAPH_LIST_ENDS, AI_GRAPH_NEIGHBOURS, ACTION_POINTS = 0x2b13e, 0x2b264, 0x2ac12
@@ -74,11 +74,10 @@ def _mountains(rng, pokes, col, row, most):
 
 
 def _with_move_graphs(pokes):
-    """the three move graphs the caller builds before ai_plan_capture, made by ai_build_move_graphs' C (itself
-    tested against the original, batch 8) on a scratch image of this case"""
-    scratch = harness.candidate_image(harness.make_image(pokes))
-    harness._lib.ai_build_move_graphs(scratch)
-    pokes[GRAPHS] = bytes(scratch[GRAPHS:GRAPHS + 6 * GRAPH_STRIDE])
+    """the three move graphs the caller builds before ai_plan_capture, made by the original's ai_build_move_graphs
+    on a scratch image of this case"""
+    scratch, _ = oracle_call.run("ai_build_move_graphs", pokes=pokes)
+    pokes[GRAPHS] = scratch[GRAPHS:GRAPHS + 6 * GRAPH_STRIDE]
 
 
 @case("ai_plan_capture", count=60, poison=False, max_insns=400_000_000)

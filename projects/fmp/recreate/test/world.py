@@ -29,7 +29,7 @@ CARGO_SLOTS = 4
 TANK, SUPER_TANK, BOAT, TURRET, CRAB, BARGE, LAYER, PONTOON, ASTRONEF = range(1, 10)
 STUCK, FREE, CARRIED, DESTROYED, REBUILDABLE = 1, 2, 4, 0x10, 0x20
 
-# scratch (absolute; clear of the program, the Malloc arena at 0x4c000 and test_ai_script's areas)
+# scratch (absolute; clear of the program, the Malloc arena at 0x4c000 and ai_script_inputs.py's areas)
 UNIT_TABLE = 0x70000
 UNIT_MAP = 0x70800
 PONTOON_MAP = 0x70c00

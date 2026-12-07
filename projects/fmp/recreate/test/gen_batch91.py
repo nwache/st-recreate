@@ -23,8 +23,7 @@ from gen_batch87 import capture_scene
 from gen_batch60 import SAMPLE_PLAYING
 from gen_batch16 import BANK
 from gen_batch70 import _IMAGE
-import gen_batch71  # noqa: F401  (binds harness._lib.hexes_adjacent's signature)
-import harness
+import oracle_call
 from world import (ASTRONEF, ASTRONEF_UNITS, BARGE, BOARD_ROWS, BOAT, CARGO, CARRIED, COL, COL2, CRAB, FLAGS, FREE, G, HEXES,
                    LAYER, ORE_FIRST, OWNER, PONTOON as PONTOON_TYPE, PONTOON_MAP, RECORD, ROW, ROW2, SLOT, SUPER_TANK, TANK,
                    TRANSPORTER, TURRET, TYPE, UNIT_LIST_LEN, UNIT_LIST_STRIDE, UNIT_LISTS, UNIT_MAP, UNIT_TABLE, UNITS, long,
@@ -82,7 +81,7 @@ def _move(rng, pokes):
     if barge and steps == 1 and rng.random() < 0.5:   # the pivot: the path's second hex next to the rear one
         around = [divmod(hx, BOARD_ROWS) for hx in neighbours_of(*first) if hx in neighbours_of(*rear)]
         path[1] = rng.choice(around) if around else path[1]
-    pivot = barge and steps == 1 and harness._lib.hexes_adjacent(_IMAGE, *path[1], *rear) & 0xffff
+    pivot = barge and steps == 1 and oracle_call.result("hexes_adjacent", (*path[1], *rear), _IMAGE) & 0xffff
     before = divmod(rng.choice(neighbours_of(*first)), BOARD_ROWS)
     pokes.update({PATH_COLS - 1: bytes([before[0]] + [c for c, _ in path]) + bytes(4),
                   PATH_ROWS - 1: bytes([before[1]] + [r for _, r in path]) + bytes(4)})

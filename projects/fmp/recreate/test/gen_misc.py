@@ -3,7 +3,7 @@ scores)."""
 from recreate_kit.batch.cases import case
 from world import (BOARD_COLS, BOARD_ROWS, HEXES, ORE_FIRST, OWNER, RECORD, UNIT_MAP, UNIT_TABLE, UNITS,
                    long, word, world)
-import test_ai_script as lists
+import ai_script_inputs as lists
 
 SCRATCH = 0x60000
 OUT = 0x61000
@@ -99,7 +99,7 @@ def list_ore_hexes(rng, shift):
 @case("ai_command_done", poison=False)
 def ai_command_done(rng, shift):
     while True:
-        pokes = {lists.LIST: lists._command_list(rng, rng.choice((0, rng.randrange(0, 260))))}
+        pokes = {lists.LIST: lists.command_list(rng, rng.choice((0, rng.randrange(0, 260))))}
         pokes[AI_LIST_CHANGED + shift] = word(rng.randrange(0x10000))
         yield [lists.LIST], pokes
 

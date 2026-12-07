@@ -9,9 +9,9 @@ then Ctrl toggles the free mode (its release scheduled at the toggle's own wait)
 swaps go through the kit's repeating tick (_flip(ticking=True)), so a session's length costs no stores. Mouse moves
 are stores to MOUSE_X / MOUSE_Y's low bytes a poll ahead, since a pass reads the mouse before it polls. Host only.
 """
-import ctypes
 
 import harness
+import oracle_call
 from recreate_kit.batch.cases import WAIT_SITES, case
 from gen_batch23 import _scene
 from gen_batch33 import VIEW_ROW
@@ -50,16 +50,11 @@ LOOK_KEY, RETURN, STRAY_KEY = 0x01, 0x1c, 0x1e    # Esc: the look button; look_a
 HEX_OCCUPIED = 0x08                               # hex flags: a unit there, which a barge's check refuses
 PIN_INSNS = 600_000_000
 
-harness._lib.hex_at_screen.argtypes = [ctypes.POINTER(ctypes.c_uint8), ctypes.c_int16, ctypes.c_int16, ctypes.c_int16,
-                                       ctypes.POINTER(ctypes.c_int16), ctypes.POINTER(ctypes.c_int16)]
 
 
 def _board_hex(pokes, origin):
-    """the hex the board click lands on, from the C on the case's image"""
-    scratch = harness.candidate_image(harness.make_image({k: v for k, v in pokes.items() if isinstance(k, int)}))
-    col, row = ctypes.c_int16(), ctypes.c_int16()
-    harness._lib.hex_at_screen(scratch, BOARD_X, BOARD_Y, origin, ctypes.byref(col), ctypes.byref(row))
-    return col.value, row.value
+    """the hex the board click lands on, from the original on this case's image (screen_to_hex reads VIEW_ROW there)"""
+    return oracle_call.hex_at_screen(BOARD_X, BOARD_Y, origin, pokes={k: v for k, v in pokes.items() if isinstance(k, int)})
 
 
 def _open_ground(rng, pokes, col, row, player):
@@ -175,17 +170,10 @@ def _neighbours(col, row):
 
 def _finishes(pokes, args):
     """the original's run of a pinned case reaches the timer's event (a script it does not finish is drawn again)"""
-    from recreate_kit import project
-    from recreate_kit.batch.cases import SCHEDULE, split_schedule, stack_bytes
-    import catalog
-    import emu
-    function = catalog.BY_NAME["human_deploy"]
+    from recreate_kit.batch.cases import split_schedule
     image, schedule = split_schedule(pokes)
-    image = {k: v for k, v in image.items() if isinstance(k, int)}
-    image[emu.STACK_TOP + 4] = stack_bytes(function, args)
     try:
-        emu.run(harness.make_image(image), function.entry, dict(project.current().batch.entry_regs), max_insns=PIN_INSNS,
-                **{k: v for k, v in schedule.items() if k != SCHEDULE}, schedule=schedule.get(SCHEDULE))
+        oracle_call.run("human_deploy", args, pokes=image, max_insns=PIN_INSNS, **schedule)
     except RuntimeError:
         return False
     return True

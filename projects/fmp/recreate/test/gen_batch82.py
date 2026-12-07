@@ -11,9 +11,9 @@ in a free zone, far enough inside the board that every turret fits. Every sound 
 play_sample's CUT_WAIT_PC; the touchdown and step sounds' own waits end by a store, or by a left click. Mouse moves are
 stores a poll ahead, since a pass reads the mouse before it polls. Host only.
 """
-import ctypes
 
 import harness
+import oracle_call
 from recreate_kit.batch.cases import WAIT_SITES, case
 from gen_batch23 import _scene
 from gen_batch33 import MAP, VIEW_ROW
@@ -38,12 +38,8 @@ SITE_COLS, SITE_ROWS = range(3, 34), range(3, 21)   # a hex whose neighbours all
 LEFT, RIGHT = 1, 2
 SCROLL_MAX = 4          # the view near (0, 0): the descent scrolls a frame a hex, and turn_landing chains two landings in one ledger
 
-for _name, _args in (("hex_at_screen", [ctypes.c_int16] * 3 + [ctypes.POINTER(ctypes.c_int16)] * 2),
-                     ("terrain_class", [ctypes.c_int16])):
-    getattr(harness._lib, _name).argtypes = [ctypes.POINTER(ctypes.c_uint8)] + _args
-harness._lib.terrain_class.restype = ctypes.c_uint32
-_IMAGE = harness.candidate_image(harness.make_image({}))
-_CLASS = [harness._lib.terrain_class(_IMAGE, value) & 0xffff for value in range(TERRAIN_KINDS)]
+_IMAGE = harness.make_image({})                       # the program's own tables
+_CLASS = [oracle_call.result("terrain_class", (value,), _IMAGE) & 0xffff for value in range(TERRAIN_KINDS)]
 LANDABLE = [v for v in range(TERRAIN_KINDS) if _CLASS[v] in (0, 3)]   # TERRAIN_LAND / TERRAIN_MOUNTAIN
 SEA = [v for v in range(TERRAIN_KINDS) if _CLASS[v] not in (0, 3)]
 HEX_STEP_ROWS_EVEN, HEX_STEP_COLS, HEX_STEP_ROWS_ODD = 0x29082, 0x2908e, 0x2909a   # hex_step's tables, by direction
@@ -57,11 +53,8 @@ NEIGHBOURS = {odd: list(zip(_steps(HEX_STEP_COLS), _steps(HEX_STEP_ROWS_ODD if o
 
 
 def _hex_under(pokes, x, y, view_col):
-    """the hex a click at (x, y) lands on, from the C on the case's image (hex_at_screen reads VIEW_ROW)"""
-    scratch = harness.candidate_image(harness.make_image({k: v for k, v in pokes.items() if isinstance(k, int)}))
-    col, row = ctypes.c_int16(), ctypes.c_int16()
-    harness._lib.hex_at_screen(scratch, x + HOT_SPOT, y + HOT_SPOT, view_col, ctypes.byref(col), ctypes.byref(row))
-    return col.value, row.value
+    """the hex a click at (x, y) lands on, from the original on this case's image (screen_to_hex reads VIEW_ROW there)"""
+    return oracle_call.hex_at_screen(x + HOT_SPOT, y + HOT_SPOT, view_col, pokes={k: v for k, v in pokes.items() if isinstance(k, int)})
 
 
 def _cluster(col, row):
@@ -210,7 +203,7 @@ def near_view(rng):
 
 @case("human_choose_landing", count=60, poison=False, max_insns=1_500_000_000)
 def human_choose_landing(rng, shift):
-    # Script finds the clicked hexes with the host C on a scratch image at the Ghidra addresses (gen_batch82._hex_under):
+    # Script finds the clicked hexes with the original on a scratch image at the Ghidra addresses (gen_batch82._hex_under):
     # drawn at shift 0 only (test_splice runs them there)
     while not shift:
         pokes = landing_scene(rng, shift)

@@ -15,6 +15,7 @@ screen does not finish is dropped and a store that never came due is taken out. 
 """
 import harness
 import catalog
+import oracle_call
 import emu  # noqa: E402  (on the path once harness is imported)
 from recreate_kit import project
 from recreate_kit.batch.cases import HW_SEED, PSG_SEED, SCHEDULE, STOP, WAIT_SITES, case
@@ -75,11 +76,10 @@ FILE_EVERY = 4                                        # gen_batch121's: its scri
 
 def _start_game(pokes, shift):
     """what game_main's callers leave: main's full-screen buffer (PAK_SCREEN_BUFFER: the terrain is drawn there, the
-    set-up screen unpacks into it) and start_game's overlay bank, its tile made by init_settings_record (the verified
-    C, on a scratch image)"""
-    scratch = harness.candidate_image(harness.make_image())
-    harness._lib.init_settings_record(scratch, OVERLAY_RECORD + len(OVERLAY_HEADER), OVERLAY_TILE_COLOUR)
-    tile = bytes(scratch)[OVERLAY_RECORD + len(OVERLAY_HEADER):OVERLAY_RECORD + OVERLAY_RECORD_BYTES]
+    set-up screen unpacks into it) and start_game's overlay bank, its tile made by init_settings_record (the
+    original's, on a scratch image)"""
+    scratch, _ = oracle_call.run("init_settings_record", (OVERLAY_RECORD + len(OVERLAY_HEADER), OVERLAY_TILE_COLOUR))
+    tile = scratch[OVERLAY_RECORD + len(OVERLAY_HEADER):OVERLAY_RECORD + OVERLAY_RECORD_BYTES]
     pokes.update({HEX_OVERLAY_BANK + shift: long(OVERLAY_RECORD), OVERLAY_RECORD: OVERLAY_HEADER + tile,
                   PAK_SCREEN_BUFFER + shift: long(PAK_BUFFER)})
 

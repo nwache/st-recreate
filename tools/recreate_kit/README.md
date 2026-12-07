@@ -634,7 +634,8 @@ package holds the generic half; a project supplies:
   `@case("name", count=N, poison=..., max_insns=..., shards=...)` from `recreate_kit.batch.cases`. A generator
   is `gen(rng, shift)` yielding `(args, pokes)`; a case's scheduled writes and seeded hardware bytes ride in
   `pokes` under `cases.SCHEDULE` / `WAIT_SITES` / `HW_SEED`. `shards=n` splits a slow function's cases over n
-  pytest items (item k runs cases k, k + n, ..., each regenerating the stream) so xdist runs them side by side;
+  pytest items (item k runs cases k, k + n, ...; each draws the stream again, unless the project keeps the case cache,
+  `case_cache` below) so xdist runs them side by side;
   `RECREATE_CASE_SHARDS` overrides every generator's, and `RECREATE_LIB` makes the suite load another candidate
   .so than project.toml's `lib` (both are how `mutate.py` runs its mutants).
 - **`test/test_catalog.py`**: `import harness` then `from recreate_kit.batch.suite import *`. The suite runs
@@ -652,6 +653,8 @@ package holds the generic half; a project supplies:
   halt_flag = "g_game_halted"                # optional: a C int set at the game's hang (D0 then not compared)
   irq_entry_sr = 0x2300                      # optional: an `irq` row's stacked status word
   smoke = "atari/splice/smoke.py"            # optional: the on-target run `make batch ARGS=--smoke` adds
+  case_cache = true                          # optional: keep drawn cases in build/cases/ (cases.drawn); only when no
+                                             # generator calls the C (docs/generators.md)
   ```
 
 Then, from recreate/:

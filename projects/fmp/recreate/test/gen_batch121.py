@@ -21,10 +21,9 @@ size. Host only (choose_emblem_file and input_text_field are).
 from pathlib import Path
 
 import harness
-import catalog
+import oracle_call
 import emu  # noqa: E402  (on the path once harness is imported)
-from recreate_kit import project
-from recreate_kit.batch.cases import HW_SEED, SCHEDULE, WAIT_SITES, case
+from recreate_kit.batch.cases import SCHEDULE, WAIT_SITES, case
 from gen_batch14 import EMBLEM_BANK, _noise
 from gen_batch23 import _scene
 from gen_batch38 import SWAP_VBL_WAIT_PC, _flip
@@ -296,15 +295,8 @@ def _staged(rng, setup):
 def _original_arrivals(pokes, schedule, sites):
     """the original's arrivals at each site under the script (the oracle, not the C under test: a mutant must not shape
     its own cases), or None when it does not finish -- a store that never came due is the one refusal let through"""
-    image = harness.make_image({k: v for k, v in pokes.items() if isinstance(k, int)})
-    try:
-        _, _, out = emu.run(image, catalog.BY_NAME["player_setup_screen"].entry, dict(project.current().batch.entry_regs),
-                            max_insns=SETTLE_INSNS, schedule=schedule, wait_sites=sites, hw_seed=pokes.get(HW_SEED))
-        return list(out["sched_site_arrivals"])
-    except RuntimeError as refusal:
-        if "did not reach rts" in str(refusal) or "never came due" not in str(refusal) or "has no model" in str(refusal):
-            return None
-    return [emu._LIB.osh_sched_site_arrivals(i) for i in range(len(sites))]
+    polls = oracle_call.arrivals("player_setup_screen", (), pokes, schedule, sites, SETTLE_INSNS)
+    return None if polls is None else [polls[pc] for pc in sites]
 
 
 def _settle(rng, shift, pokes, setup):

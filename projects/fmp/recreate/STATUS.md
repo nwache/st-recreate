@@ -4,7 +4,7 @@ Each row: the original routine (Ghidra address, `../names.txt` name), its C, and
 **Verified** means green under `make test`: the differential harness ran the original instructions and
 the C on the same image and found no difference (README.md, "How a function is verified").
 
-Suite (`make test`): `test_menu.py` 3, `test_ai_script.py` 9, `test_oracle_patches.py` 3 (hand-written) and `test_catalog.py`
+Suite (`make test`): `test_oracle_patches.py` 3 (hand-written) and `test_catalog.py`
 (the kit's catalog suite, `tools/recreate_kit/batch/suite.py`: one test per catalog function, each running its
 generator's cases, plus the coverage, names.txt, STATUS-table and address-sum checks). Outside `make test`: `make splice`
 (`atari/splice/test_splice.py`, one test per spliced function plus a coverage check; needs the m68k
@@ -670,13 +670,13 @@ batch's checks in one go. Sections up to batch 96 name the scripts these replace
 
 | Address | Original | C | Test |
 |---|---|---|---|
-| `$171FE` | `find_rect_at` | `find_rect_at()` | `test_menu.py`: the game's `main_menu_buttons`, edges, 300 random tables with varied negative terminators |
+| `$171FE` | `find_rect_at` | `find_rect_at()` | `gen_menu.py` (until 2026-12-06 the battery `test_menu.py`): the game's `main_menu_buttons`, corners, centres and edges, the empty table, random tables with varied negative terminators |
 
 ## Verified — computer player lists and paths (`src/ai_script.c`)
 
 | Address | Original | C | Test |
 |---|---|---|---|
-| `$1FE60` | `find_ai_command` | `find_ai_command()` | `test_ai_script.py`: hits, misses, opcode 0, a word opcode, empty list; 200 random lists |
+| `$1FE60` | `find_ai_command` | `find_ai_command()` | `gen_ai_script.py` (until 2026-12-06 the battery `test_ai_script.py`; this table's pinned inputs are its first cases): hits, misses, opcode 0, a word opcode, empty list; random lists |
 | `$1FE9E` | `append_ai_command` | `append_ai_command()` | the 250-byte limit both sides (5 bytes fit at 245, 8 do not), opcode 0; 200 random |
 | `$1FF1E` | `drop_first_ai_command` | `drop_first_ai_command()` | 200 random lists, empty ones included (the library `memmove` runs in the oracle) |
 | `$1F670` | `first_unit_of_type_in_list` | `first_unit_of_type_in_list()` | the only match in the last slot; 200 random lists and unit tables |
@@ -3260,3 +3260,50 @@ the oracle patch got its own test, kit comments and stale counts fixed.
 
 Noted, not this change's: `make test` now takes ~43 min (computer_turn ~500 s per shard, play_turn up to 310 s;
 neither runs the patched slice), against 7:52 at kit 76a5a2c -- the cases added since (gap pins, game_main's tail).
+
+## Toward the native rewrite, step 1: generators on the original, batteries folded, pinned definitions (2026-12-06)
+
+The user chose a native C rewrite (plain C data and pointers, no `image + address`) for a fully relocatable program.
+Native C cannot share the original's memory on the host (64-bit little-endian pointers, its own layout), so its
+verification moves to the 68000 build (test_splice.py). Before any module changes, the tooling that still leans on
+the host C goes:
+
+- **Generators ask the original** (`test/oracle_call.py`: `run`, `result`, `into`, `arrivals`, `hex_at_screen`). The
+  15 generators that called `harness._lib` (batches 34, 46, 66, 70, 71, 78, 80, 82, 91-94, 97, 118, 122) now run the
+  original routine for what they need; `hex_at_screen` goes through the original's own `screen_to_hex` ($16780).
+  The settling runs (batch 92's `_settle`, used by 92-96; batch 97's `_settle_every`, used by 97 and 120; 118's and
+  121's) are one oracle run each, with batch 97's repeating SAMPLE_PLAYING clears at every sound wait (92 used to add
+  one-shot clears at the waits the C saw spin). A scene whose turn never ends on the original is now refused at the
+  settle (None) and drawn again (97's exact-points scenes); play_turn's settle gets its own cap (4e9). ai_step_aside
+  decides the swaps' tick by running the original with it (a clean end: it stepped; an unused tick: it did not) and
+  is drawn at shift 0 only, so the splice test runs its cases at the Ghidra base and loses the bare-address check for
+  it, as the other settled functions already do. No generator calls the C any more (docs/generators.md, "Ask the
+  original, never the C").
+- **The batteries folded.** `test_menu.py` and `test_ai_script.py` are gone: their builders are
+  `test/ai_script_inputs.py`, their pinned inputs the first cases of `gen_menu.py` and `gen_ai_script.py` (inside the
+  splice test's first 40). The catalog differential checks the D0 and memory the batteries asserted by hand.
+- **Pinned definitions** (`include/fmp_at.h`, `FMP_AT(address)`): a native definition in a section
+  `.fmp.at.<address>` that the splice (`-DFMP_PINNED`) links at that address and checks against the original
+  (`splice.pinned_problems`: plain bytes equal, pointers the original's relocated pointers, no original pointer left a
+  number, a straddling one included); the standalone build places them in its window and `extract_data.py` leaves
+  their ranges out of `data.S`. `atari/splice/test_pinned.py` (9) checks the check, one test end to end through a
+  real m68k object. No C uses it yet.
+
+Review (my-code-review, high): no defect in the conversions; fixed from it: a refusal with other causes besides an
+unused entry now refused (`only_unused_stores`), a hang in ai_step_aside's probe no longer read as "did not step",
+standalone accepts references into pinned ranges, the straddling-pointer check, gen_menu's ordering (every kind of
+case inside the splice test's 40), two more hand-rolled oracle runs (80, 121) through the helper, stale docs.
+
+- **The case cache** (kit: `cases.drawn`, `build/cases/`, keyed on the generator, seed, shift, count and the bin/
+  data; an fcntl lock between workers; `[batch] case_cache = true` in project.toml). Settling every case on the
+  original made `make test` take 2h06 and the splice test hours; the cache draws each function's cases once, and only
+  up to the count asked (drawing the full count hung: human_deploy's pins never finish at the splice shift).
+  **test_splice sharding** (`cases.shard_plan`, SPLICE_PARAMS): play_turn's and computer_turn's cases split across
+  workers as `make test` already did.
+- A slip found by the first full run: gen_batch121 had lost its `oracle_call` import (fixed).
+- The bare-address lint refused `fmp_at.h`'s own examples: `FMP_AT(0x...)` now counts as named, like `FMP_ADDR(`.
+
+Results: `make test` 499 passed in 14:56 with the cache warm (508 before: the two batteries' tests are now catalog cases);
+`make splice` 470 passed, then the lint fixed and rerun; `make standalone` 10 + 470 passed (1 skipped); kit 988 passed
+(24 skipped: no m68k-elf-gcc). `data.S` regenerated (header comment only).
+

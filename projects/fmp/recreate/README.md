@@ -17,6 +17,10 @@ make venv        # once: .venv with pytest (requirements.txt)
 make test        # builds build/libfmp.so + the shared oracle, runs the differential suite and the host tests
 ```
 
+Each function's generated cases are kept in `build/cases/` (the kit's case cache, `project.toml` `case_cache`),
+keyed by a fingerprint of the generators, the program and the oracle: an edit to any of them draws afresh, and
+deleting the folder forces it.
+
 The first `make test` (or `make oracle`) builds the shared `liboracle.so` from Musashi in
 `tools/recreate_kit/oracle/musashi/` (gitignored, upstream `313ebf1`, 2026-03-08).
 

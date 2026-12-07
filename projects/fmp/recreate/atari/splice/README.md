@@ -47,6 +47,12 @@ fixups 1,915 -> 7,037.
   ([`../../include/addrs.h`](../../include/addrs.h)), which under `-DFMP_TARGET` makes each one a
   reference to a symbol at 0. The link places the code at its Ghidra address, so every absolute longword
   in it is a Ghidra address, exactly like the original's own pointers, and becomes a GEMDOS fixup.
+- **Pinned definitions** (`../../include/fmp_at.h`, the native C rewrite's data). The C defines a table or global by
+  name, next to its code, with `FMP_AT(<address>)`; built with `-DFMP_PINNED`, each lands in a section
+  `.fmp.at.<address>` that the link places AT that address, so the original's code and the C share it. Its bytes
+  are already the original's there, so nothing is added to the file; `pinned_problems` refuses the build unless they
+  are: every plain byte equal, every pointer one the original relocates to the same address, no original pointer
+  left a plain number (`test_pinned.py` checks the check). The relocatable build leaves the macro out.
 - **The stubs** (generated, `build/splice/stubs.S`), one per spliced entry, of four kinds:
   - *a function*: the original is a 16-bit-int C, a word argument takes 2 stack bytes, GCC gives every
     argument 4. The stub pushes `image` = 0 and the arguments widened (from the registers the catalog
@@ -119,8 +125,8 @@ number compiles to an absolute address with no relocation, which no check in `sp
      site's original PC in `fmp_sched_doorbell` before every poll (a store nobody reads on the ST), and the
      oracle, told that address (`emu.run(doorbell=...)`), takes each store as an arrival at that PC: the
      schedule, the site counts and a case's stop reach the C.
-   - **Shift 0.** A generator that settles its cases by running the host C (or the original) on an image
-     at the Ghidra addresses cannot move them to $14000: it yields nothing at a nonzero shift, and its
+   - **Shift 0.** A generator that settles its cases by running the original (`test/oracle_call.py`) on an
+     image at the Ghidra addresses cannot move them to $14000: it yields nothing at a nonzero shift, and its
      cases run at the Ghidra base (losing only the bare-address check). Those draw `make test`'s own cases
      (its seed): a fresh scene can crash the host C where the original only draws wild. The others draw
      fresh ones (`crc32 ^ 0x5911`).

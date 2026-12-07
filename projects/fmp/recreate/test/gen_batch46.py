@@ -9,6 +9,7 @@ import itertools
 from pathlib import Path
 
 import harness
+import oracle_call
 from recreate_kit.batch.cases import WAIT_SITES, case
 from gen_batch12 import _noise
 from gen_batch16 import BANK
@@ -40,9 +41,8 @@ def _release(pc, shift, value=0):
 
 
 def _random16(pokes):
-    """the value random16 returns on this case's image, from its C"""
-    scratch = harness.candidate_image(harness.make_image({k: v for k, v in pokes.items() if isinstance(k, int)}))
-    value = harness._lib.random16(scratch) & 0xffff
+    """the value random16 returns on this case's image (its low word, signed), from the original"""
+    value = oracle_call.result("random16", pokes={k: v for k, v in pokes.items() if isinstance(k, int)}) & 0xffff
     return value - 0x10000 if value & 0x8000 else value
 
 

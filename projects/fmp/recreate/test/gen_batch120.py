@@ -16,7 +16,7 @@ import harness
 
 from recreate_kit.batch.cases import SCHEDULE, WAIT_SITES, case
 from gen_batch118 import (ASTRONEF_FIRST, BOARD_ROWS, G, MAP, OWNER, TYPE, UNIT_MAP, _record, _retide, _scratch, _set, _settle, _view, _word,
-                          play_turn_regs, turn_script, word)
+                          turn_script, word)
 from gen_batch119 import BANKED, _set_player_word
 from gen_batch93 import MOUNTAIN_TILES
 from gen_batch7 import neighbours_of
@@ -152,11 +152,16 @@ def _computer_round(rng, shift, n):
         return None
     _round(pokes, shift, players)
     args = [min(base, COMPUTER_BASE_MAX)]
-    _settle_every(rng, shift, pokes, args, name="play_turn", extra_sites={SELECT_POLL_PC + shift})
+    if _settle_every(rng, shift, pokes, args, name="play_turn", extra_sites={SELECT_POLL_PC + shift},
+                     max_insns=ROUND_INSNS) is None:
+        return None
     return args, pokes
 
 
-@case("play_turn", count=48, poison=False, max_insns=4_000_000_000, shards=8)
+ROUND_INSNS = 4_000_000_000                         # a whole round: the cases' cap
+
+
+@case("play_turn", count=48, poison=False, max_insns=ROUND_INSNS, shards=8)
 def play_turn(rng, shift):
     scenarios = count()
     for n in count():

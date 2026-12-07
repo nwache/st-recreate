@@ -82,7 +82,7 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   run takes a path the real case does not; check `g_os_refusal_count()` after it.
 - **A refused action inside a planning loop hangs the whole run.** FMP's computer_turn replans the same capture for ever
   when its take-over finds a sound still playing. A settle loop that adds one clear per spinning wait never gets its
-  scratch run back; give every sound wait a repeating store instead (`"every": True, "store": True`, batch 97).
+  settling run back; give every sound wait a repeating store instead (`"every": True, "store": True`, batch 97).
 - **A pointer the game sets outside the routine** (at start-up) is the case's to set. FMP's AI_GRAPH_LIST_ENDS_2 left
   at the scene's value made the original write a move graph over the trap vectors; the symptom was a garbage PC in
   the next trap, far from the cause. Read the stack at the cap (`m68k_get_reg` is exported by liboracle) to find it.
@@ -90,16 +90,17 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
 - **A generator that validates its scripts with the C lets a mutant shape its own cases.** Under `mutate.py` the scratch
   run is the mutant's: it rejects or prunes exactly the scripts on which it differs from the original, and the
   mutant survives (FMP batch 121: the set-up screen's redraw flag started at 1 passed until the scripts were checked
-  by the oracle instead). Where the oracle is cheap enough, validate with `emu.run` (`gen_batch121._original_arrivals`:
-  the per-site arrivals, read back from `emu._LIB.osh_sched_site_arrivals` when the only refusal is a store that never
-  came due). FMP batch 118 (and 119 / 120, which share its `_settle`) moved to the oracle on 2026-12-04, when its
-  pinned take-off cases killed nothing: each mutant had dropped them. Batch 97 still settles with the C (its turns
-  cost minutes on the oracle). A mutant can shift the reached sites, and it can drop a case too: a scratch run the model
-  refuses stops the generation, and its exact-points cases are dropped when the oracle then meets a store that never
-  comes due.
-- **Settling with the oracle needs every wait site the C may poll declared.** A C scratch run refuses a poll at an
-  undeclared site, so a C-settled generator silently drops such scripts; the oracle never refuses one, so the case
-  is kept, and the C then fails it with "a poll at a site this case did not declare". FMP batch 118 had to declare
+  by the oracle instead). Validate with the original (FMP's `test/oracle_call.arrivals`: the per-site arrivals, read
+  back from `emu._LIB.osh_sched_site_arrivals` when the only refusal is a store that never came due). FMP batch 118 (and 119 / 120, which share its `_settle`) moved to the oracle on 2026-12-04, when its
+  pinned take-off cases killed nothing: each mutant had dropped them. Since 2026-12-06 no FMP generator calls the C at
+  all: `test/oracle_call.py` runs the original (`run`, `result`, `into` for one function, `arrivals` for a settling
+  run), and batches 92-97 settle with one oracle run each. An oracle run meets what a C run capped: a scene whose wait
+  the schedule does not serve spins to the instruction cap, so a settling helper returns None for it and the caller
+  draws another (batch 97's exact-points scenes); and the settling run needs the case's own cap (play_turn's round:
+  4e9, not a turn's 2e9).
+- **Settling with the oracle needs every wait site the C may poll declared.** A C scratch run refused a poll at an
+  undeclared site, so a C-settled generator (FMP had them until 2026-12-06) silently dropped such scripts; the oracle
+  never refuses one, so the case is kept, and the C then fails it with "a poll at a site this case did not declare". FMP batch 118 had to declare
   the panel's free-stuck button's key wait (any random click may land on that button).
 - **A C wait that reads the input bytes directly hangs a generator's scratch run for ever.** A scripted case whose
   script runs out leaves the C spinning: host code has no instruction cap, only the kit's poll cap, and that never

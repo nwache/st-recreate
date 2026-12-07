@@ -11,11 +11,11 @@ take the run past OS_SCHED_MAX are left out. No press is down, so nothing cuts t
 computer_choose_landing's xbios_random answers OS_RANDOM_VALUE every time, so a case picks a value whose mod 15 is a
 site 1..14 no player took nor lies next to (the C landing_site_taken / nearby_site_taken): any other would loop.
 """
-import ctypes
 import struct
 from pathlib import Path
 
 import harness
+import oracle_call
 from recreate_kit.batch.cases import case
 from gen_batch16 import BANK
 from gen_batch23 import _scene
@@ -36,11 +36,7 @@ CUT_WAIT_PC, DEPLOY_SAMPLE_WAIT_PC, DEPLOY_SOUND_WAIT_PC = 0x2495e, 0x1f654, 0x1
 VIEW_COL = G["view_col"]
 LANDING_SITE_COUNT = 15                           # LANDING_SITES: a site is drawn as a value mod this
 
-_IMAGE = harness.candidate_image(harness.make_image({}))
-for _name, _args in (("center_view_on", [ctypes.c_int16] * 2), ("landing_site_taken", [ctypes.c_int16]),
-                     ("nearby_site_taken", [ctypes.c_int16])):
-    getattr(harness._lib, _name).argtypes = [ctypes.POINTER(ctypes.c_uint8)] + _args
-harness._lib.landing_site_taken.restype = harness._lib.nearby_site_taken.restype = ctypes.c_uint32
+_IMAGE = harness.make_image({})                       # the program's own tables
 
 
 def _records(site):
@@ -57,9 +53,10 @@ def _scroll_steps(site):
     """the view's scroll from (0, 0): where the last of the four placed units (turrets, astronef) centres it"""
     animated = [r for r in _records(site) if r[0] in (TURRET, ASTRONEF)]
     _, col, row = animated[ANIMATED_UNITS - 1][:3]
-    harness._lib.center_view_on(_IMAGE, col, row)
-    view_row = int.from_bytes(bytes(_IMAGE[VIEW_ROW:VIEW_ROW + 2]), "big", signed=True)
-    view_col = int.from_bytes(bytes(_IMAGE[VIEW_COL:VIEW_COL + 2]), "big", signed=True)
+    image = bytearray(_IMAGE)                         # a copy: no draw leaves its view to the next
+    oracle_call.into(image, "center_view_on", (col, row))
+    view_row = int.from_bytes(image[VIEW_ROW:VIEW_ROW + 2], "big", signed=True)
+    view_col = int.from_bytes(image[VIEW_COL:VIEW_COL + 2], "big", signed=True)
     return max(abs(view_col), abs(view_row))
 
 
@@ -98,13 +95,15 @@ def animated_case(rng, shift):
 
 @case("computer_choose_landing", count=8, poison=False, max_insns=600_000_000)
 def computer_choose_landing(rng, shift):
-    """a random value drawing an affordable site that is free (not taken, nor next to one taken). The host C judges the
-    site on a scratch image at the Ghidra addresses, so the cases are drawn at shift 0 only (test_splice runs them there)"""
+    """a random value drawing an affordable site that is free (not taken, nor next to one taken). The original judges
+    the site on a scratch image at the Ghidra addresses, so the cases are drawn at shift 0 only (test_splice runs them
+    there)"""
     while not shift:
         site = rng.choice(AFFORDABLE)
         pokes = _landing(rng, shift, site)
-        scratch = harness.candidate_image(harness.make_image({k: v for k, v in pokes.items() if isinstance(k, int)}))
-        if harness._lib.landing_site_taken(scratch, site) & 0xffff or harness._lib.nearby_site_taken(scratch, site) & 0xffff:
+        scratch = harness.make_image({k: v for k, v in pokes.items() if isinstance(k, int)})
+        if oracle_call.result("landing_site_taken", (site,), scratch) & 0xffff or \
+                oracle_call.result("nearby_site_taken", (site,), scratch) & 0xffff:
             continue
         pokes[harness.OS_RANDOM_VALUE] = (LANDING_SITE_COUNT * rng.randrange(1 << 20) + site).to_bytes(4, "big")
         yield [], pokes

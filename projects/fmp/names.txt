@@ -1155,7 +1155,7 @@ cmt 0x00016a22 (a, b): hexes between a and b on the offset-column grid: the colu
 
 # -- landing
 cmt 0x00016f10 (pos, flags): the astronef footprint while choosing a landing site: the hull (sprite 3) in the owner's colour and its three turret positions, laid out for either orientation (flags low word).
-cmt 0x000171fe (point, rects): id of the first {id, x0, x1, y0, y1} rectangle containing the point; -1 at the id < 0 terminator. Verified in recreate/ (test_menu.py).
+cmt 0x000171fe (point, rects): id of the first {id, x0, x1, y0, y1} rectangle containing the point; -1 at the id < 0 terminator. Verified in recreate/ (gen_menu.py).
 
 # -- units
 cmt 0x00017a2c (text): its length; a local strlen.

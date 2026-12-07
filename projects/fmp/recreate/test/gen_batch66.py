@@ -7,9 +7,8 @@ sites the splice moves (it is splice=False), so that one call stays unpinned her
 playing, no poison pass), at most one ore in a unit's cargo (batch 62). The clicked hex comes from the C
 hex_at_screen on the case's image, so cases can aim at the unit's own hex and at the hex the item was taken from.
 """
-import ctypes
 
-import harness
+import oracle_call
 from recreate_kit.batch.cases import case
 from gen_batch9 import _cursor
 from gen_batch29 import CURSOR_SHAPE
@@ -17,24 +16,18 @@ from gen_batch42 import RECT_H, RECT_W, RECTS, UNIT_PANEL_RECTS_PTR
 from gen_batch62 import _set, _world
 from gen_batch64 import TURRET_RING, _clear
 from gen_batch65 import ACTION_MODE, CARRIED_FROM, CARRIED_ITEM, CARRIED_ROW, MODE_MOVE, SELECTED_UNIT, _one_ore
-from world import BOARD_COLS, BOARD_ROWS, CARGO, COL, G, HEXES, ORE_FIRST, OWNER, PONTOON, ROW, TYPE, UNIT_MAP, UNITS, long, word
+from world import BOARD_COLS, BOARD_ROWS, CARGO, COL, G, HEXES, ORE_FIRST, OWNER, PONTOON, TYPE, UNIT_MAP, UNITS, long, word
 
 STATUS_PANEL_SHOWN = 0x2abd6
 REFS = 0x55000                                    # scratch: the unit and carried words the click updates
 PANEL_IDS = (0, 1, 8, 2)                          # the cargo slots, close, and one that is not handled
 CRAB = 5
 
-harness._lib.hex_at_screen.argtypes = [ctypes.POINTER(ctypes.c_uint8), ctypes.c_int16, ctypes.c_int16, ctypes.c_int16,
-                                       ctypes.POINTER(ctypes.c_int16), ctypes.POINTER(ctypes.c_int16)]
-harness._lib.hex_at_screen.restype = None
 
 
 def _hex_at(pokes, x, y, origin):
-    """the hex the click lands on, from the C on this case's image (hex_at_screen reads VIEW_ROW there)"""
-    scratch = harness.candidate_image(harness.make_image({k: v for k, v in pokes.items() if isinstance(k, int)}))
-    col, row = ctypes.c_int16(), ctypes.c_int16()
-    harness._lib.hex_at_screen(scratch, x, y, origin, ctypes.byref(col), ctypes.byref(row))
-    return col.value, row.value
+    """the hex the click lands on, from the original on this case's image (screen_to_hex reads VIEW_ROW there)"""
+    return oracle_call.hex_at_screen(x, y, origin, pokes={k: v for k, v in pokes.items() if isinstance(k, int)})
 
 
 @case("deselect_unit", count=60, poison=False, max_insns=20_000_000)

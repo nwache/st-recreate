@@ -2,7 +2,7 @@
 (the best unit and hex next to an astronef, or every unit a step closer) and ai_return_to_astronefs (the hexes
 around the current player's astronefs, then boarding or closing in while points last).
 
-Batch 92's scene with the AI's three move graphs built by the C (batch 34's _with_move_graphs) and the hexes
+Batch 92's scene with the AI's three move graphs built by the original (batch 34's _with_move_graphs) and the hexes
 around the current player's astronef(s) from unit_neighbour_hexes (batch 93's _ring); some carriers hold ore (they
 score 2 a piece). Mode 1 moves units a step at a time, mode 0 of ai_return_to_astronefs boards them, each with a
 move animation and its sound: batch 92's _settle schedules the sound waits' clears. Host only for the runs that
@@ -12,10 +12,10 @@ from recreate_kit.batch.cases import case
 from gen_batch8 import GRAPH_STRIDE
 from gen_batch62 import _set
 from gen_batch92 import SCENE_GRAPHS, _scene, _scratch, _settle
-import harness
+import oracle_call
 from gen_batch91 import _record
 from gen_batch93 import _ring
-from world import ASTRONEF_UNITS, BOARD_COLS, BOARD_ROWS, CARGO, COL, G, HEXES, ORE_FIRST, OWNER, ROW, UNIT_MAP, word
+from world import BOARD_COLS, BOARD_ROWS, CARGO, COL, G, HEXES, ORE_FIRST, OWNER, ROW, UNIT_MAP, word
 
 PLAN, HEXES_LIST, ASTRONEFS_LIST = 0x54000, 0x54100, 0x54300
 PLAN_BYTES, LIST_MAX = 30, 48                      # the caller's frame: 48 hexes and their astronefs
@@ -24,7 +24,7 @@ PLAN_BYTES, LIST_MAX = 30, 48                      # the caller's frame: 48 hexe
 def _move_graphs(pokes, shift):
     """the three move graphs the caller builds first (batch 34's _with_move_graphs, on the shift-aware scratch image)"""
     scratch = _scratch(pokes, shift)
-    harness._lib.ai_build_move_graphs(scratch)
+    oracle_call.into(scratch, "ai_build_move_graphs")
     pokes[SCENE_GRAPHS] = bytes(scratch[SCENE_GRAPHS:SCENE_GRAPHS + 6 * GRAPH_STRIDE])
 
 

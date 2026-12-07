@@ -15,14 +15,21 @@ Register one with @case("name", count=N, poison=...): `count` cases per run, `po
 harness's attribution pass may run (not for a function that overwrites bytes it first reads, like a
 list terminator), `max_insns` the oracle's instruction cap for a function that walks the whole board, `shards`
 how many pytest items share a slow function's cases (suite.py: item k runs the cases numbered k, k + shards, ...,
-each item regenerating the whole stream, so xdist spreads them over the cores; worth it where running the cases
-costs much more than generating them).
+so xdist spreads them over the cores). Each item takes the whole stream from `drawn`: drawn again by every item, or,
+with the project's case cache (project.toml [batch] case_cache), drawn once and read by the others.
 """
 import ctypes
+import fcntl
+import functools
+import hashlib
 import importlib
+import os
+import pickle
 import pkgutil
+import random
 import struct
 from dataclasses import dataclass
+from pathlib import Path
 
 import catalog                                   # the project's (recreate/ is on sys.path)
 
@@ -58,6 +65,84 @@ def case(name, count=200, poison=True, max_insns=MAX_INSNS, shards=1):
         GENERATORS[name] = Generator(make, count, poison, max_insns, shards)
         return make
     return register
+
+
+# THE CASE CACHE (project.toml [batch] case_cache = true). A generator that settles its cases with whole oracle runs
+# costs minutes, and every shard of a sharded function used to draw the whole stream again. With the cache the drawn
+# cases are kept in build/cases/, one file per (function, seed, shift), under a fingerprint of everything generation
+# reads: the project's Python (the generators, catalog.py, its other modules), project.toml, names.txt, the program and
+# every other file of its folder (the game's data files the generators stage), the kit's Python and the oracle
+# library. Anything else changing is a miss and a fresh draw. The candidate (C) library
+# is NOT in it -- which is why a project opts in only when no generator calls the C (so mutate.py's mutants reuse the
+# cases too). The first shard to want a stream draws it under a lock while the others wait for the file.
+CASE_CACHE_DIR = "build/cases"
+KIT_DIR = Path(__file__).resolve().parents[1]
+ORACLE_LIBRARY = KIT_DIR / "oracle" / "build" / "liboracle.so"
+FINGERPRINT_DIGITS = 16                               # of the sha256, in the file name
+
+
+@functools.lru_cache(maxsize=None)
+def generation_fingerprint():
+    """a hash of everything the generators read (the case cache's key; see above)"""
+    config = project.current()
+    paths = sorted(config.dir.glob("*.py")) + sorted((config.dir / "test").glob("*.py"))
+    paths += sorted(p for p in KIT_DIR.rglob("*.py") if "test" not in p.relative_to(KIT_DIR).parts)
+    paths += sorted(p for p in config.prg.parent.iterdir() if p.is_file())          # the program and the game's data
+    paths += [config.dir / project.CONFIG_NAME, config.names, ORACLE_LIBRARY]
+    digest = hashlib.sha256()
+    for path in paths:
+        digest.update(str(path.relative_to(path.anchor)).encode() + b"\0" + path.read_bytes() + b"\0")
+    return digest.hexdigest()[:FINGERPRINT_DIGITS]
+
+
+def drawn(name, generator, seed, shift, limit):
+    """the generator's first `limit` cases for `seed` and `shift`: drawn here, or read from the case cache when the
+    project keeps one (see above). Never more than `limit` is drawn: a generator's later cases may only exist under
+    conditions the caller never asks for (FMP's human_deploy pins, drawn at the splice's shift, would redraw for ever),
+    and a settled case costs minutes. A cached stream records how far it was drawn and whether the generator ran out;
+    a request it cannot serve draws the stream again, to the new limit."""
+    if not getattr(project.current().batch, "case_cache", False):
+        return _take(generator.make(random.Random(seed), shift), limit)
+    folder = project.current().dir / CASE_CACHE_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    stream_name = f"{name}-{seed:08x}-{shift:x}"
+    path = folder / f"{stream_name}-{generation_fingerprint()}.pickle"
+    with open(folder / f"{stream_name}.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)              # one shard draws, the others wait and then read
+        stored = _read(path)
+        if stored is None or (len(stored["cases"]) < limit and not stored["ended"]):
+            taken = _take(generator.make(random.Random(seed), shift), limit)
+            stored = {"cases": taken, "ended": len(taken) < limit}
+            partial = path.with_suffix(f".{os.getpid()}.part")
+            partial.write_bytes(pickle.dumps(stored, protocol=pickle.HIGHEST_PROTOCOL))
+            partial.replace(path)
+            for stale in folder.glob(f"{stream_name}-*.pickle"):   # the same stream under an older fingerprint
+                if stale != path:
+                    stale.unlink()
+        return stored["cases"][:limit]
+
+
+def _read(path):
+    """a cached stream ({"cases", "ended"}), or None when there is none or it does not read back whole"""
+    try:
+        stored = pickle.loads(path.read_bytes())
+    except FileNotFoundError:
+        return None
+    except (EOFError, pickle.UnpicklingError, ValueError):
+        return None
+    return stored if isinstance(stored, dict) and {"cases", "ended"} <= stored.keys() else None
+
+
+def _take(stream, limit):
+    """the first `limit` cases of a stream, drawing none past them (a settled case can cost minutes)"""
+    taken = []
+    if limit <= 0:
+        return taken
+    for case_drawn in stream:
+        taken.append(case_drawn)
+        if len(taken) == limit:
+            break
+    return taken
 
 
 def in_shard(number, shard, shards):

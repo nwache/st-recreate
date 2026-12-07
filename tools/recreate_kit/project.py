@@ -266,6 +266,8 @@ BATCH_KEYS = {
     "irq_entry_sr": (int, False),          # an `irq` function's stacked status word (default 0x2300)
     "halt_flag": (str, False),             # an int the C sets when it reaches the game's hang: D0 then not compared
     "smoke": (str, False),                 # the on-target smoke script, relative to recreate/ (batch_check --smoke)
+    "case_cache": (bool, False),           # keep each generator's drawn cases under build/cases/ (cases.drawn): only
+                                           # for a project whose generators never call the candidate (C) library
 }
 
 
@@ -283,10 +285,11 @@ def _batch(raw, recreate_dir):
             if required:
                 raise KeyError(f"{where}: `{key}` is required")
             continue
-        if not isinstance(table[key], kind) or isinstance(table[key], bool):
+        if not isinstance(table[key], kind) or (kind is not bool and isinstance(table[key], bool)):
             raise TypeError(f"{where}: `{key}` must be a {kind.__name__}, not {table[key]!r}")
     return SimpleNamespace(entry_regs=dict(table.get("entry_regs", {})), irq_entry_sr=table.get("irq_entry_sr", 0x2300),
                            halt_flag=table.get("halt_flag"), smoke=table.get("smoke"),
+                           case_cache=table.get("case_cache", False),
                            functions_in_program=table["functions_in_program"], spliced_program=table["spliced_program"])
 
 

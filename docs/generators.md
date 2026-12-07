@@ -22,15 +22,20 @@ def my_function(rng, shift):
 - `shift` is the load-base difference the splice test uses (it loads the program `0x4000` higher). Addresses
   inside the program get `+ shift`; scratch addresses outside it do not -- and that includes a schedule's wait PCs
   and sites, which are the original's instructions (FMP's `wait_for_press` cases stalled until they moved). A
-  generator that cannot honour a shift (one that settles its cases by running the host C, or the original, on a
-  scratch image at the Ghidra addresses) yields nothing when `shift` is set: the splice test then runs its cases at
+  generator that cannot honour a shift (one that settles its cases by running the original on a scratch image at
+  the Ghidra addresses, `test/oracle_call.py`) yields nothing when `shift` is set: the splice test then runs its cases at
   the Ghidra base.
 - `count` cases per run; keep each case fast enough that the whole suite stays a few minutes under xdist.
 - `max_insns`: the oracle's instruction cap; raise it for a function that walks the whole board or animates.
 - `shards` (default 1): split a slow function's cases over that many pytest items, so `make test`'s xdist workers
-  run them side by side (item k runs cases k, k + shards, ...). Every item draws the whole stream, so it pays only
-  where running the cases costs much more than generating them (a generator that validates its scripts with the
-  oracle generates slowly). `RECREATE_CASE_SHARDS=n` overrides every generator's (mutate.py sets 1).
+  run them side by side (item k runs cases k, k + shards, ...). Without the case cache (below) every item draws the
+  whole stream, so it pays only where running the cases costs much more than generating them; with it, the stream
+  is drawn once and the other items read it. `RECREATE_CASE_SHARDS=n` overrides every generator's (mutate.py sets 1).
+- The case cache (`project.toml` `[batch] case_cache = true`; kit `cases.drawn`): each function's drawn cases are kept
+  in `build/cases/`, one file per (function, seed, shift), under a fingerprint of the project's Python, project.toml,
+  names.txt, the program, the kit's Python and the oracle library; a change to any of them draws afresh. The first
+  shard to want a stream draws it under a lock and the others read it, so a sharded generator's settling costs once,
+  and a repeat run none. Opt in only when no generator calls the C: the candidate library is not in the fingerprint.
 
 ## Build cases from the game's data, not fabricated records
 
@@ -40,6 +45,22 @@ def my_function(rng, shift):
   the reason.
 - Random states can block everything (FMP: random hex flags boxed every unit in, so no move was ever legal).
   Derive the state through the game's own rules (FMP's `gen_batch12._terrain`, `_retide`).
+
+## Ask the original, never the C
+
+A generator that needs an answer to build its case (the hex under a click, a route's costs, whether a site is taken,
+which wait sites a script reaches) runs the ORIGINAL routine on the oracle, never the reconstruction: under
+`mutate.py` the C is the mutant, and a case shaped by it lets the mutant pick its own cases. FMP's
+`test/oracle_call.py` does it with the catalog row's calling convention:
+
+- `run(name, args, image=None, pokes=None, max_insns, **emu.run options)` -> (final image, registers);
+- `result(...)` -> d0 masked to the row's result width; `into(memory, name, args)` runs on a bytearray in place;
+- `arrivals(name, args, pokes, schedule, sites, max_insns)` -> {site: arrivals}, or None when the run is refused for
+  anything but an unused schedule entry (`only_unused_stores`): a settling run;
+- an entry with outputs by pointer goes through the original's own store-to-memory entry (`hex_at_screen` calls
+  `screen_to_hex`, its two words read back from `OUT_WORDS`).
+
+The original runs at the Ghidra addresses, so a generator that settles this way draws at shift 0 only.
 
 ## Make coverage deterministic
 
@@ -105,7 +126,7 @@ the original hangs.
 - The harness's report names the first differing bytes and their addresses; `names.txt` tells you which
   global that is.
 - When only the splice test fails, replay its case on the host: it uses another seed (`crc32 ^ 0x5911`), except
-  for a generator that settles its cases with the host C (and so draws at shift 0 only): that one draws the host
-  suite's own cases, since a fresh scene can crash the host C where the original only draws wild.
+  for a generator that settles its cases at shift 0 only: that one draws the host suite's own cases, since a fresh
+  scene can crash the host C where the original only draws wild.
 - A refusal (`hw_stale`, stack guard, poked-input block) is the harness saying the case left what it models;
   the message names the cause. FMP batch 96's deep frames needed `stack_scratch = 0x800` in project.toml.

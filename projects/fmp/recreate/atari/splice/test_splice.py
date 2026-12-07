@@ -20,7 +20,6 @@ value by coincidence. Here it points 0x4000 off and the case fails. The generato
 inside the program by SHIFT; scratch inputs stay put.
 """
 import os
-import random
 import re
 import sys
 import zlib
@@ -81,6 +80,13 @@ SPLICE_CASES = 40                    # per function: each case is two whole-imag
 GENERATORS = cases.load_all()
 DOORBELL_SYMBOL = "fmp_sched_doorbell"   # sched_target.c: the spliced C's wait sites and stops, rung for the oracle
 SPLICED = [f for f in splice.SPLICES if f.name in GENERATORS]
+# a slow function's cases split over pytest items as the catalog suite splits them (cases.shard_plan: item k runs cases
+# k, k + shards, ...; RECREATE_CASE_SHARDS overrides), the most sharded first so xdist starts them early. With the case
+# cache every item reads the same drawn stream, so splitting costs no second draw
+SPLICE_PARAMS = sorted((pytest.param(function, shard, shards, id=test_id) for function in SPLICED
+                        for shard, shards, test_id in cases.shard_plan(function.name, GENERATORS[function.name],
+                                                                       int(os.environ.get(cases.SHARDS_VARIABLE, "0")))),
+                       key=lambda param: -param.values[2])
 
 
 def _load(prg, base):
@@ -187,23 +193,24 @@ def _run_both(images, shift, function, args, pokes, label):
     assert o_regs["d0"] & mask == s_regs["d0"] & mask, f"{label}: D0 original {o_regs['d0']:#x}, splice {s_regs['d0']:#x}"
 
 
-@pytest.mark.parametrize("function", SPLICED, ids=[f.name for f in SPLICED])
-def test_spliced_function(images, function):
+@pytest.mark.parametrize("function, shard, shards", SPLICE_PARAMS)
+def test_spliced_function(images, function, shard, shards):
     """the cases drawn at SHIFT; a generator that yields none there (it settles its scripts with the host C, whose
     addresses are the Ghidra ones) is drawn and run at shift 0 instead. The stubs, the GCC code and the doorbell are
     verified the same; a program address the C spells without FMP_ADDR is not (it holds the right value at 0)"""
     generator = GENERATORS[function.name]
     host_seed = zlib.crc32(function.name.encode())                # the host differential's (the kit's batch/suite.py)
     seed = host_seed ^ 0x5911                                     # fresh cases, beyond the ones `make test` ran...
-    shift = SHIFT if next(iter(generator.make(random.Random(seed), SHIFT)), None) is not None else 0
+    shift = SHIFT if cases.drawn(function.name, generator, seed, SHIFT, 1) else 0
     if not shift:
-        # ...but a generator settling its cases with the host C draws `make test`'s own: a fresh draw can make a scene
-        # the original survives and the host C does not (computer_turn's: a move onto a hex not adjacent turns the
+        # ...but a generator settling its cases at the Ghidra addresses draws `make test`'s own: a fresh draw can make a
+        # scene the original survives and the host C does not (computer_turn's: a move onto a hex not adjacent turns the
         # unit to a facing past the turn table, and its sprite index points far past the image)
         seed = host_seed
-    for number, (args, pokes) in enumerate(generator.make(random.Random(seed), shift)):
-        if number >= min(SPLICE_CASES, generator.count):
-            break
+    for number, (args, pokes) in enumerate(cases.drawn(function.name, generator, seed, shift,
+                                                       min(SPLICE_CASES, generator.count))):   # drawn once (cache)
+        if not cases.in_shard(number, shard, shards):
+            continue
         _run_both(images, shift, function, args, pokes, f"{function.name} case {number}: args {args}")
 
 
@@ -214,7 +221,7 @@ def test_every_spliced_function_has_cases():
 
 # THE BARE-ADDRESS LINT. Loading at $14000 catches a program address the C spells without FMP_ADDR -- but not in the
 # cases that run at shift 0 (above), which cover most of the top of the call tree. This reads the source instead: a
-# hex literal in the program's range must be inside FMP_ADDR, or name a wait / stop PC (*_PC: the sched calls apply
+# hex literal in the program's range must be inside FMP_ADDR or FMP_AT (include/fmp_at.h), or name a wait / stop PC (*_PC: the sched calls apply
 # FMP_ADDR themselves, atari/splice/sched_target.c), or be one of these, each a number rather than an address.
 NOT_ADDRESSES = {("src/gfx.c", "0x10000u")}   # copy_160_byte_blocks: dbf's 65536 blocks for a count of 0
 PROGRAM_LITERAL = re.compile(r"0x[12][0-9a-fA-F]{4}u?\b")
@@ -228,7 +235,7 @@ def test_no_bare_program_addresses():
             for match in PROGRAM_LITERAL.finditer(code):
                 before = code[:match.start()]
                 named_pc = re.match(r"\s*#define\s+\w+_PC\s", code)
-                if before.rstrip().endswith("FMP_ADDR(") or named_pc:
+                if before.rstrip().endswith(("FMP_ADDR(", "FMP_AT(")) or named_pc:   # FMP_AT: where a definition is pinned
                     continue
                 if (f"src/{path.name}" if path.parent.name == "src" else f"include/{path.name}", match.group()) in NOT_ADDRESSES:
                     continue

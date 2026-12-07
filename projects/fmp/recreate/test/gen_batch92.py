@@ -11,14 +11,10 @@ for want of points would leave those stores unused (run_ai_command's own cases c
 capture is batch 87's scene (its end of game included: catalog `stop`). Host only, the capture plans: their waits are
 the kit's scheduled stores.
 """
-import ctypes
 from types import SimpleNamespace
 
 import harness
-import catalog
-from recreate_kit.batch import cases
-import emu  # noqa: E402  (on the path once harness is imported)
-from recreate_kit.harness import _seed_candidate_sched  # noqa: E402  (the run's schedule, armed in the candidate)
+import oracle_call
 
 from recreate_kit.batch.cases import SCHEDULE, WAIT_SITES, case
 from gen_batch12 import _terrain
@@ -38,24 +34,20 @@ PLAN = 0x54000
 SCENE_GRAPHS = 0xe0000                             # three (list_end, neighbours) pairs, GRAPH_STRIDE apart (clear of _flip's FRONT)
 PROGRAM_LO, PROGRAM_HI = 0x10000, 0x31000         # the program and its a4 globals (Ghidra addresses)
 SOUND_WAIT_PCS = (0x24948, 0x2495e, 0x249aa, CAPTURE_SOUND_WAIT_PC, CAPTURE_DONE_WAIT_PC)   # play_sample's three, the take-over's
-POLL_MAX, SETTLE_ROUNDS = 4096, 24                 # os.h OS_SCHED_POLL_MAX: a site the kit gave up on
+SETTLE_INSNS = 800_000_000                         # the settling run's cap: the cases' own
 GRAPH_SCRATCH, ROUTE_NEIGHBOURS = 0x90000, 16000    # _costs' move graph, in its scratch image only
 HEX_FLAGS_PTR, FIRE_ZONE_PTR, OTHER_PLAYERS_BITS, TYPE_BARRED = 0x2ac1a, 0x2ad52, 0x2ae04, 0x290ee
 OFF_BOARD_OR_OCCUPIED, UNREACHED = 0x4008, 32000
-harness._lib.build_move_graph.argtypes = [ctypes.POINTER(ctypes.c_uint8), ctypes.c_int16, ctypes.c_uint32, ctypes.c_uint32]
-harness._lib.path_search.argtypes = [ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int16, ctypes.c_uint32,
-                                     ctypes.c_uint32]
-harness._lib.mark_fire_zone.argtypes = [ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint32]
 PLAN_BYTES = 30
 MOVERS = (TANK, SUPER_TANK, BOAT, CRAB, LAYER)
 
 
 def _scratch(pokes, shift=0):
-    """the C's view of this case: a candidate image of its pokes (the seeds left out). The host C reads the program's
-    globals where they are unshifted, so a splice case's (moved by `shift`) are moved back"""
+    """this case as an image at the Ghidra addresses, for the original's own runs (oracle_call): its pokes, the
+    seeds left out, a splice case's globals (moved by `shift`) moved back"""
     def at(addr):
         return addr - shift if PROGRAM_LO + shift <= addr < PROGRAM_HI + shift else addr
-    return harness.candidate_image(harness.make_image({at(k): v for k, v in pokes.items() if isinstance(k, int)}))
+    return harness.make_image({at(k): v for k, v in pokes.items() if isinstance(k, int)})
 
 
 def _scene(rng, shift, pokes=None):
@@ -72,9 +64,9 @@ def _scene(rng, shift, pokes=None):
 
 
 def _retide(pokes, shift):
-    """the hex flags as the tide leaves them (apply_tide_to_board's C, itself tested against the original)"""
+    """the hex flags as the tide leaves them (the original's apply_tide_to_board)"""
     scratch = _scratch(pokes, shift)
-    harness._lib.apply_tide_to_board(scratch)
+    oracle_call.into(scratch, "apply_tide_to_board")
     pokes[HEX_FLAGS] = bytes(scratch[HEX_FLAGS:HEX_FLAGS + 2 * HEXES])
 
 
@@ -84,23 +76,23 @@ def _towards(rng, col, row, reach):
 
 
 def _costs(pokes, shift, unit, start, enemy=None):
-    """the route's cost map from hex `start` for `unit`, as route_and_move searches it -- the C's move graph and
-    path_search (each tested against the original) on a scratch image of this case, the enemy's fire zone overlaid
-    first when it can shoot"""
+    """the route's cost map from hex `start` for `unit`, as route_and_move searches it -- the original's move graph and
+    path_search on a scratch image of this case, the enemy's fire zone overlaid first when it can shoot"""
     scratch = _scratch(pokes, shift)
     if enemy is not None and scratch[UNIT_TABLE + enemy * RECORD + TYPE] <= TURRET:
         flags = int.from_bytes(bytes(scratch[HEX_FLAGS_PTR:HEX_FLAGS_PTR + 4]), "big")
         overlay = int.from_bytes(bytes(scratch[FIRE_ZONE_PTR:FIRE_ZONE_PTR + 4]), "big")
         scratch[overlay:overlay + 2 * HEXES] = scratch[flags:flags + 2 * HEXES]
         scratch[HEX_FLAGS_PTR:HEX_FLAGS_PTR + 4] = long(overlay)
-        harness._lib.mark_fire_zone(scratch, UNIT_TABLE + enemy * RECORD)
+        oracle_call.into(scratch, "mark_fire_zone", (UNIT_TABLE + enemy * RECORD,))
     player = int.from_bytes(pokes[G["current_player"] + shift], "big")
     others = int.from_bytes(bytes(scratch[OTHER_PLAYERS_BITS + 2 * player:OTHER_PLAYERS_BITS + 2 * player + 2]), "big")
     unit_type = scratch[UNIT_TABLE + unit * RECORD + TYPE]
     barred = int.from_bytes(bytes(scratch[TYPE_BARRED + 2 * unit_type:TYPE_BARRED + 2 * unit_type + 2]), "big")
     mask = (barred | others | OFF_BOARD_OR_OCCUPIED) & 0xffff
-    harness._lib.build_move_graph(scratch, mask - 0x10000 if mask & 0x8000 else mask, GRAPH_SCRATCH, GRAPH_SCRATCH + ROUTE_NEIGHBOURS)
-    harness._lib.path_search(scratch, MAP_3, MAP_4, start[0] * BOARD_ROWS + start[1], GRAPH_SCRATCH, GRAPH_SCRATCH + ROUTE_NEIGHBOURS)
+    oracle_call.into(scratch, "build_move_graph", (mask, GRAPH_SCRATCH, GRAPH_SCRATCH + ROUTE_NEIGHBOURS))
+    oracle_call.into(scratch, "path_search", (MAP_3, MAP_4, start[0] * BOARD_ROWS + start[1], GRAPH_SCRATCH,
+                                              GRAPH_SCRATCH + ROUTE_NEIGHBOURS))
     return [int.from_bytes(bytes(scratch[MAP_3 + 2 * hx:MAP_3 + 2 * hx + 2]), "big", signed=True) for hx in range(HEXES)]
 
 
@@ -149,31 +141,20 @@ def _finish(rng, shift, pokes):
 
 
 def _settle(rng, shift, pokes, name, args):
-    """the screen swaps' tick, and SAMPLE_PLAYING cleared at each sound wait the run spins at. Every sound starts
+    """the screen swaps' tick, and a repeating SAMPLE_PLAYING clear at each sound wait (batch 97's): every sound starts
     a sample the oracle's missing IRQ never ends, so the next one (play_sample cuts it and waits) and the take-over's
-    waits each need a clear. Where they fall depends on the routes, so the case's own C finds them: run on a scratch
-    image of the case, a site whose wait runs to the kit's poll cap is given a clear at its next arrival, until none
-    does."""
+    waits each end at their first poll. The original's run of the case says which of the swap and sound sites it
+    reaches: a schedule entry the run never uses is refused, so only those stay"""
     _finish(rng, shift, pokes)
     base, swap_sites = pokes[SCHEDULE], set(pokes[WAIT_SITES])
     sites = sorted(swap_sites | set(SOUND_WAIT_PCS))
-    function = catalog.BY_NAME[name]
-    bound = cases.bind(harness._lib, function)
-    clears = []
-    for _ in range(SETTLE_ROUNDS):
-        scratch = _scratch(pokes, shift)
-        _seed_candidate_sched(emu.schedule_entries(base + clears), sites)
-        bound(scratch, *cases.c_arguments(function, args))
-        polls = {pc: harness._lib.g_sched_site_polls(i) for i, pc in enumerate(sites)}
-        spun = [pc for pc in SOUND_WAIT_PCS if polls[pc] >= POLL_MAX]
-        if not spun:
-            break
-        pc = spun[0]                              # the kit's cap is per site: the spinning wait is that site's next --
-        nth = 1 + sum(entry["pc"] == pc for entry in clears)   # every wait there finds a sound playing, and exits at its clear
-        clears.append({"pc": pc, "nth": nth, "addr": SAMPLE_PLAYING, "width": 2, "value": 0})
-    swapped = any(polls[pc] for pc in swap_sites)
-    pokes[SCHEDULE] = (base if swapped else []) + clears   # a tick the run never uses is refused
-    pokes[WAIT_SITES] = sorted((swap_sites if swapped else set()) | {pc for pc in SOUND_WAIT_PCS if polls[pc]})
+    clears = {pc: {"pc": pc, "nth": 1, "addr": SAMPLE_PLAYING, "width": 2, "value": 0, "every": True, "store": True}
+              for pc in SOUND_WAIT_PCS}
+    polls = oracle_call.arrivals(name, args, pokes, base + list(clears.values()), sites, SETTLE_INSNS)
+    assert polls is not None, f"{name}: the original's settling run was refused -- the case leaves the model"
+    reached = {pc for pc, n in polls.items() if n}
+    pokes[SCHEDULE] = (base if reached & swap_sites else []) + [clears[pc] for pc in SOUND_WAIT_PCS if pc in reached]
+    pokes[WAIT_SITES] = sorted(reached)
 
 
 def _moved(pokes, shift, mover):
@@ -224,7 +205,7 @@ def ai_move_avoiding_fire(rng, shift):
 
 @case("ai_exec_board_astronef", count=30, poison=False, max_insns=800_000_000)
 def ai_exec_board_astronef(rng, shift):
-    while not shift:                              # _settle runs the host C on a scratch image: shift 0 only
+    while not shift:                              # _settle runs the original at the Ghidra addresses: shift 0 only
         pokes = _scene(rng, shift)
         first = _mover(rng, pokes, shift, carried_too=False)
         astronef = 0x50 + rng.randint(1, 4)
@@ -237,7 +218,7 @@ def ai_exec_board_astronef(rng, shift):
 
 @case("ai_exec_fire", count=30, poison=False, max_insns=800_000_000)
 def ai_exec_fire(rng, shift):
-    while not shift:                              # _settle runs the host C on a scratch image: shift 0 only
+    while not shift:                              # _settle runs the original at the Ghidra addresses: shift 0 only
         pokes = _scene(rng, shift)
         pokes[FLASH_SPRITES + shift] = long(BANK)
         target = rng.choice(_on_board(pokes, MOVERS + (TURRET,)) or [1])
@@ -250,7 +231,7 @@ def ai_exec_fire(rng, shift):
 
 @case("ai_exec_capture", count=20, poison=False, max_insns=800_000_000)
 def ai_exec_capture(rng, shift):
-    while not shift:                              # _settle runs the host C on a scratch image: shift 0 only
+    while not shift:                              # _settle runs the original at the Ghidra addresses: shift 0 only
         pokes = _scene(rng, shift)
         if rng.random() < 0.3:                    # a sound still playing: the take-over waits it out first
             pokes[SAMPLE_PLAYING + shift] = word(1)

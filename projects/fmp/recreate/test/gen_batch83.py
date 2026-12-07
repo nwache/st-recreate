@@ -31,7 +31,7 @@ def _record(rng, view):
 
 @case("turn_landing", count=16, poison=False, max_insns=3_000_000_000)
 def turn_landing(rng, shift):
-    # Script finds the clicked hexes with the host C on a scratch image at the Ghidra addresses (gen_batch82._hex_under):
+    # Script finds the clicked hexes with the original on a scratch image at the Ghidra addresses (gen_batch82._hex_under):
     # drawn at shift 0 only (test_splice runs them there)
     while not shift:
         pokes = landing_scene(rng, shift)
