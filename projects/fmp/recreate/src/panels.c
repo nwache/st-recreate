@@ -564,7 +564,7 @@ int16_t look_at_board(uint8_t *image)
     int16_t saved_x = (int16_t)be16(image + PANEL_X), done = 0;
     if ((int16_t)be16(image + PANEL_X) > LOOK_PANEL_MAX_X)
         wr16(image + PANEL_X, LOOK_PANEL_MAX_X);
-    translate_rect_table(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), PANEL_BUTTONS, PANEL_BUTTONS_TEMPLATE);
+    translate_rect_table((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), image + PANEL_BUTTONS, image + PANEL_BUTTONS_TEMPLATE);
     draw_terrain(image, be32(image + MAP_CURRENT_PTR), (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW), 1);
     for (;;) {
         int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
@@ -589,7 +589,7 @@ int16_t look_at_board(uint8_t *image)
         }
     }
     wr16(image + PANEL_X, (uint16_t)saved_x);
-    translate_rect_table(image, saved_x, (int16_t)be16(image + PANEL_Y), PANEL_BUTTONS, PANEL_BUTTONS_TEMPLATE);
+    translate_rect_table(saved_x, (int16_t)be16(image + PANEL_Y), image + PANEL_BUTTONS, image + PANEL_BUTTONS_TEMPLATE);
     redraw_board(image);
     if (be16(image + TIMER_EVENT))
         done = 1;
@@ -621,8 +621,8 @@ void drag_unit_panel(uint8_t *image, int16_t unit_no, uint32_t x, uint32_t y, in
     }
     wr16(image + x, be16(image + x) & PANEL_X_SNAP);
     set_mouse_hidden(image, 0);
-    translate_rect_table(image, (int16_t)be16(image + x), (int16_t)be16(image + y), be32(image + UNIT_PANEL_RECTS_PTR),
-                         be32(image + ACTIVE_BUTTONS_PTR));
+    translate_rect_table((int16_t)be16(image + x), (int16_t)be16(image + y), image + be32(image + UNIT_PANEL_RECTS_PTR),
+                         image + be32(image + ACTIVE_BUTTONS_PTR));
 }
 
 /* $1B08E: the status panel dragged likewise (grabbed at (grab_x, grab_y), `*x` / `*y` its corner) over the board --
@@ -656,7 +656,7 @@ void drag_status_panel(uint8_t *image, uint32_t x, uint32_t y, int16_t grab_x, i
     }
     wr16(image + x, be16(image + x) & PANEL_X_SNAP);
     set_mouse_hidden(image, 0);
-    translate_rect_table(image, (int16_t)be16(image + x), (int16_t)be16(image + y), PANEL_BUTTONS, PANEL_BUTTONS_TEMPLATE);
+    translate_rect_table((int16_t)be16(image + x), (int16_t)be16(image + y), image + PANEL_BUTTONS, image + PANEL_BUTTONS_TEMPLATE);
 }
 
 /* $1B184: a click at (x, y) on the selected unit's panel: buttons 5 / 6 scroll its list down / up within

@@ -181,8 +181,7 @@ void load_player_view(uint8_t *image, int16_t player)
     uint32_t record = PLAYER_VIEW_STATE + (uint32_t)((int32_t)player * PLAYER_VIEW_RECORD);
     for (unsigned i = 0; i < sizeof restored / sizeof restored[0]; i++)
         wr16(image + restored[i], be16(image + record + 2 * i));
-    translate_rect_table(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), PANEL_BUTTONS,
-                         PANEL_BUTTONS_TEMPLATE);
+    translate_rect_table((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), image + PANEL_BUTTONS, image + PANEL_BUTTONS_TEMPLATE);
 }
 
 /* $1096A: a new game -- the board maps, alliances (each player allied with itself) and per-player tallies
@@ -308,7 +307,7 @@ void randomize_tides(uint8_t *image)
  * one; returns rect_dst */
 uint32_t begin_unit_list_view(uint8_t *image, int16_t dx, int16_t dy, uint32_t unit, uint32_t rect_dst, uint32_t rect_src)
 {
-    translate_rect_table(image, dx, dy, rect_dst, rect_src);
+    translate_rect_table(dx, dy, image + rect_dst, image + rect_src);
     unit_neighbour_hexes(image, unit, NEAR_RING_HEXES, 1);
     unit_neighbour_hexes(image, unit, TURRET_RING_HEXES, 0);
     wr32(image + ACTIVE_BUTTONS_PTR, rect_src);
@@ -333,8 +332,8 @@ uint32_t show_unit_info(uint8_t *image, int16_t dx, int16_t dy, uint32_t unit)
     case TURRET: case ASTRONEF: {
         uint8_t slot = image[unit + UNIT_SLOT];
         uint32_t list = be32(image + PLAYER_UNIT_LISTS + 4u * slot);
-        CALL_WITH_REG_WORD(fmp_regs.d5, dy, sort_unit_list(image, list));   /* the original keeps dy in d5 */
-        wr16(image + PLAYER_HOLD_COUNTS + 2u * slot, (uint16_t)count_unit_list(image, list));
+        CALL_WITH_REG_WORD(fmp_regs.d5, dy, sort_unit_list(image + list));   /* the original keeps dy in d5 */
+        wr16(image + PLAYER_HOLD_COUNTS + 2u * slot, (uint16_t)count_unit_list(image + list));
         dst = ASTRONEF_VIEW_BUTTONS, src = ASTRONEF_VIEW_LAYOUT;
         break;
     }
@@ -779,8 +778,7 @@ static void play_turns_from(uint8_t *image, int16_t from)
  * the board and the ore set up, then the turns from 1. Never returns: end_of_game halts. */
 void game_main(uint8_t *image)
 {
-    translate_rect_table(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), PANEL_BUTTONS,
-                         PANEL_BUTTONS_TEMPLATE);
+    translate_rect_table((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), image + PANEL_BUTTONS, image + PANEL_BUTTONS_TEMPLATE);
     wr16(image + VIEW_ROW, 0);
     wr16(image + VIEW_COL, 0);
     init_dissolve_order(image);
@@ -821,7 +819,7 @@ void game_main(uint8_t *image)
         wr16(image + CURRENT_PLAYER, 1);
         for (int16_t player = 1; player <= (int16_t)be16(image + NUM_PLAYERS); player++)
             wr16(image + PLAYER_HOLD_COUNTS + 2u * (uint32_t)player,
-                 (uint16_t)count_unit_list(image, be32(image + PLAYER_UNIT_LISTS + 4u * (uint32_t)player)));
+                 (uint16_t)count_unit_list(image + be32(image + PLAYER_UNIT_LISTS + 4u * (uint32_t)player)));
     } else {
         player_setup_screen(image);
         prompt_game_disk(image);

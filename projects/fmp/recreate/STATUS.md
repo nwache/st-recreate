@@ -3366,3 +3366,28 @@ single case, a play_turn round of 470 s, bounds it). The schedulers measured on 
 hex_distance: 8 mutants judged in 50 s on 8 cores, 5 killed, the 3 survivors equivalent (`cols < 0` / `<= 0` at 0;
 `rows >= 0` / `> 0` at 0, where `rows <= absorbed` returns `cols` whichever rounding). The first full target run
 had failed handle_hotkeys case 103 and never finished drawing human_deploy (the shift bug above); both pass now.
+
+## Toward the native rewrite, step 3: the first native functions (batch 127, 2026-12-07)
+
+Six leaf functions of `src/units.c` take real pointers instead of `image` and a 32-bit address: `str_length`
+(`const char *`), `first_free_cargo_slot`, `compact_cargo`, `count_unit_list`, `sort_unit_list` (a unit record or a
+unit list) and `translate_rect_table` (dx, dy, then the two tables). They read and write only what their arguments point
+to, so they need no pinned data yet. Their 32 call sites, still on the image model, pass `image + address`: the same
+pointer on the ST, where `image` is 0.
+
+- **The catalog's `native` flag** (kit `batch/schema.py`): the stub calls a native row without the image argument
+  (splice.py), and the host suite (`make host`, the kit's `suite.py`) leaves it out -- it cannot call C whose
+  pointers are real addresses. These six are verified on the target only (`make test`), and their mutants judged
+  there; `make host` still covers the other 470.
+- The spliced program shrank 44 bytes (no image argument to push for six callees).
+
+Review (one Sonnet reviewer, the six against listing.asm and the old C, every call site): no defect; the STATUS
+reference in units.c lands with this section.
+
+Results: `make batch` -- `make test` 526 passed (24:15, the cache cold: the catalog changed), target mutation of the
+six bodies 36/40 killed (2 did not compile). Of the 4 survivors: `moved = 2` in compact_cargo and sort_unit_list,
+equivalent (the flag is only tested for zero); sort_unit_list's scan starting at 1, equivalent under the harness (it
+differs only when entry 0 is the one occupied AND the caller's d5 is at least 0x48, so the bubble pass runs past the
+list; test_splice seeds the inherited d5's low word at 0 for every case); and first_free_cargo_slot's `<=`, which read
+one byte past the four slots -- pinned: gen_units now gives it a full hold whose next byte is 0 one case in 8
+(`FULL_HOLD_EVERY`), and its mutation is 4/4.

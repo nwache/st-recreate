@@ -10,14 +10,14 @@
 #define RECT_TABLE_STRIDE   10          /* find_rect_at's {id, x0, x1, y0, y1} */
 #define RECT_TABLE_END      0xffff      /* an id of -1 ends the table (translate_rect_table copies it too) */
 
-int16_t str_length(uint8_t *image, uint32_t text);                                    /* $17A2C */
-int16_t first_free_cargo_slot(uint8_t *image, uint32_t unit);                         /* $17A50 */
-void compact_cargo(uint8_t *image, uint32_t unit);                                    /* $17A82 */
+int16_t str_length(const char *text);                                                 /* $17A2C, native */
+int16_t first_free_cargo_slot(const uint8_t *unit);                                   /* $17A50, native */
+void compact_cargo(uint8_t *unit);                                                    /* $17A82, native */
 int16_t can_drop_at(uint8_t *image, int16_t col, int16_t row, int16_t unit_no);        /* $17D2A */
 void build_unit(uint8_t *image, uint32_t list, int16_t unit_no, int16_t index, int16_t slot);   /* $17E4C */
-void translate_rect_table(uint8_t *image, int16_t dx, int16_t dy, uint32_t dst, uint32_t src);  /* $17BD0 */
-void sort_unit_list(uint8_t *image, uint32_t list);                                   /* $17F8C */
-int16_t count_unit_list(uint8_t *image, uint32_t list);                               /* $17FE2 */
+void translate_rect_table(int16_t dx, int16_t dy, uint8_t *dst, const uint8_t *src);  /* $17BD0, native */
+void sort_unit_list(uint8_t *list);                                                   /* $17F8C, native */
+int16_t count_unit_list(const uint8_t *list);                                         /* $17FE2, native */
 uint32_t unit_carries_ore(uint8_t *image, uint32_t unit);                             /* $20EAA */
 int16_t count_ore_aboard(uint8_t *image, uint32_t unit);                              /* $20F72 */
 int16_t find_unit_of_type(uint8_t *image, int16_t player, int16_t type);               /* $23B5A */

@@ -1,5 +1,5 @@
 /* units module: cargo slots, unit lists and rect tables, verified against the original by
- * test/test_catalog.py (gen_units.py). Counters are words, as in the original. */
+ * atari/splice/test_splice.py (gen_units.py). Counters are words, as in the original. */
 #include "machine.h"
 #include "units.h"
 #include "players.h"
@@ -10,28 +10,31 @@
 #include "sound.h"
 #include "regs.h"
 
+/* The first native functions (STATUS.md, "native rewrite, step 3"): no `image`, their pointers are real addresses.
+ * A caller still on the image model passes `image + address`, which is the same pointer on the ST (image = 0). */
+
 /* $17A2C */
-int16_t str_length(uint8_t *image, uint32_t text)
+int16_t str_length(const char *text)
 {
     int16_t length = 0;
-    while (image[text++])
+    while (*text++)
         length++;
     return length;
 }
 
 /* $17A50: -1 when all four slots hold something */
-int16_t first_free_cargo_slot(uint8_t *image, uint32_t unit)
+int16_t first_free_cargo_slot(const uint8_t *unit)
 {
     for (int16_t slot = 0; slot < CARGO_SLOTS; slot++)
-        if (!image[unit + UNIT_CARGO + (uint32_t)slot])
+        if (!unit[UNIT_CARGO + slot])
             return slot;
     return -1;
 }
 
 /* $17A82: bubble passes until no slot moves, so the empty slots end up last */
-void compact_cargo(uint8_t *image, uint32_t unit)
+void compact_cargo(uint8_t *unit)
 {
-    uint8_t *cargo = image + unit + UNIT_CARGO;
+    uint8_t *cargo = unit + UNIT_CARGO;
     int moved;
     do {
         moved = 0;
@@ -45,45 +48,45 @@ void compact_cargo(uint8_t *image, uint32_t unit)
 }
 
 /* $17BD0: the terminator entry is copied (and offset) before it is recognised */
-void translate_rect_table(uint8_t *image, int16_t dx, int16_t dy, uint32_t dst, uint32_t src)
+void translate_rect_table(int16_t dx, int16_t dy, uint8_t *dst, const uint8_t *src)
 {
     /* x_min, x_max, y_min, y_max, in the original's order (it matters if the tables overlap) */
-    static const uint32_t field[] = {2, 4, 6, 8};
+    static const uint8_t field[] = {2, 4, 6, 8};
     for (;; dst += RECT_TABLE_STRIDE, src += RECT_TABLE_STRIDE) {
-        wr16(image + dst, be16(image + src));
+        wr16(dst, be16(src));
         for (int i = 0; i < 4; i++)
-            wr16(image + dst + field[i], (uint16_t)(be16(image + src + field[i]) + (i < 2 ? dx : dy)));
-        if (be16(image + dst) == RECT_TABLE_END)
+            wr16(dst + field[i], (uint16_t)(be16(src + field[i]) + (i < 2 ? dx : dy)));
+        if (be16(dst) == RECT_TABLE_END)
             return;
     }
 }
 
 /* $17F8C. The original keeps the last occupied index in d5, which it never sets for an EMPTY list: the
  * bubble pass then runs to whatever the caller left in d5 (include/regs.h), past the list. */
-void sort_unit_list(uint8_t *image, uint32_t list)
+void sort_unit_list(uint8_t *list)
 {
     int16_t last = reg_low(fmp_regs.d5);
     for (int16_t i = 0; i < UNIT_LIST_SPAN; i++)
-        if (image[list + (uint32_t)i])
+        if (list[i])
             last = i;
     int moved;
     do {
         moved = 0;
         for (int16_t i = 0; i < last; i++)
-            if (!image[list + (uint32_t)i] && image[list + (uint32_t)i + 1]) {
-                image[list + (uint32_t)i] = image[list + (uint32_t)i + 1];
-                image[list + (uint32_t)i + 1] = 0;
+            if (!list[i] && list[i + 1]) {
+                list[i] = list[i + 1];
+                list[i + 1] = 0;
                 moved = 1;
             }
     } while (moved);
 }
 
 /* $17FE2 */
-int16_t count_unit_list(uint8_t *image, uint32_t list)
+int16_t count_unit_list(const uint8_t *list)
 {
     int16_t count = 0;
     for (int16_t i = 0; i < UNIT_LIST_SPAN; i++)
-        if (image[list + (uint32_t)i])
+        if (list[i])
             count++;
     return count;
 }
@@ -339,7 +342,7 @@ void build_unit(uint8_t *image, uint32_t list, int16_t unit_no, int16_t index, i
             wr16(image + ore, (uint16_t)(be16(image + ore) + 1));
             continue;
         }
-        image[list + (uint32_t)(int32_t)str_length(image, list)] = (uint8_t)item;
+        image[list + (uint32_t)(int32_t)str_length((const char *)(image + list))] = (uint8_t)item;
         uint32_t cargo = unit_record(image, (int16_t)item);
         stow_in_hold(image, cargo, slot);
         if (image[cargo + UNIT_TYPE] == LAYER || image[cargo + UNIT_TYPE] == CRAB) {

@@ -275,8 +275,8 @@ int16_t load_ore_into(uint8_t *image, int16_t ore, uint32_t transporter)
     }
     case CRAB:
     case BARGE:
-        compact_cargo(image, transporter);
-        slot = first_free_cargo_slot(image, transporter);
+        compact_cargo(image + transporter);
+        slot = first_free_cargo_slot(image + transporter);
         if (slot < 0 || (type == CRAB && slot >= CRAB_SLOTS))
             return ore;
         image[transporter + UNIT_CARGO + (uint32_t)(int32_t)slot] = (uint8_t)ore;
@@ -314,7 +314,7 @@ static int is_tank_class(uint8_t type)
  * barge has no room */
 static int16_t load_into_barge(uint8_t *image, int16_t unit_no, uint32_t unit, uint32_t barge, int16_t slot)
 {
-    compact_cargo(image, unit);
+    compact_cargo(image + unit);
     if (slot + barge_slots_for(image, unit) > CARGO_SLOTS)
         return unit_no;
     image[barge + UNIT_CARGO + (uint32_t)(int32_t)slot++] = (uint8_t)unit_no;
@@ -349,12 +349,12 @@ int16_t load_unit_into(uint8_t *image, int16_t unit_no, uint32_t transporter)
     case ASTRONEF: {
         uint8_t owner_slot = image[transporter + UNIT_SLOT];
         uint32_t list = be32(image + PLAYER_UNIT_LISTS + 4u * owner_slot);
-        build_unit(image, list, unit_no, str_length(image, list), owner_slot);
+        build_unit(image, list, unit_no, str_length((const char *)(image + list)), owner_slot);
         return 0;
     }
     case CRAB:
-        compact_cargo(image, transporter);
-        slot = first_free_cargo_slot(image, transporter);
+        compact_cargo(image + transporter);
+        slot = first_free_cargo_slot(image + transporter);
         if (!is_tank_class(image[unit + UNIT_TYPE]) || slot < 0 || slot >= CRAB_SLOTS)
             return unit_no;
         image[transporter + UNIT_CARGO + (uint32_t)(int32_t)slot] = (uint8_t)unit_no;
@@ -362,8 +362,8 @@ int16_t load_unit_into(uint8_t *image, int16_t unit_no, uint32_t transporter)
         image[unit + UNIT_FLAGS] = FLAG_STUCK | FLAG_CARRIED;
         return 0;
     case BARGE:
-        compact_cargo(image, transporter);
-        slot = first_free_cargo_slot(image, transporter);
+        compact_cargo(image + transporter);
+        slot = first_free_cargo_slot(image + transporter);
         if (slot < 0)
             return unit_no;
         if (is_tank_class(image[unit + UNIT_TYPE])) {
@@ -503,7 +503,7 @@ static void transporter_click(uint8_t *image, uint32_t unit_ref, uint32_t carrie
 /* a crab: its free slot when among its first two */
 static int16_t crab_own_hex_slot(uint8_t *image, uint32_t unit)
 {
-    int16_t slot = first_free_cargo_slot(image, unit);
+    int16_t slot = first_free_cargo_slot(image + unit);
     return slot >= 0 && slot < CRAB_SLOTS ? slot : -1;
 }
 
@@ -571,7 +571,7 @@ static int16_t layer_slot_click(uint8_t *image, int16_t unit_no, int16_t button,
 /* a layer: its own hex is its slot (button 0's click) when that is free */
 static int16_t layer_own_hex_slot(uint8_t *image, uint32_t unit)
 {
-    return first_free_cargo_slot(image, unit) == 0 ? LAYER_BUTTON_ORE : -1;
+    return first_free_cargo_slot(image + unit) == 0 ? LAYER_BUTTON_ORE : -1;
 }
 
 /* a layer's item from a unit put down: sfx_10 for a unit, sfx_04 for ore, then a point spent */
@@ -650,7 +650,7 @@ static int16_t barge_slot_click(uint8_t *image, int16_t unit_no, int16_t slot, i
 /* a barge: its own hex is its first free slot's click */
 static int16_t barge_own_hex_slot(uint8_t *image, uint32_t unit)
 {
-    return first_free_cargo_slot(image, unit);
+    return first_free_cargo_slot(image + unit);
 }
 
 /* $1A848: a click while a barge is selected, its cargo compacted first: its four slots by panel buttons 0-3, the
@@ -661,7 +661,7 @@ void handle_barge_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref,
 {
     static const struct click_rules barge = { CARGO_SLOTS, barge_slot_click, barge_own_hex_slot, crab_put_down };
     int16_t unit_no = (int16_t)be16(image + unit_ref), carried = (int16_t)be16(image + carried_ref);
-    compact_cargo(image, unit_record(image, unit_no));
+    compact_cargo(image + unit_record(image, unit_no));
     int16_t button = find_rect_at(image, x, y, be32(image + UNIT_PANEL_RECTS_PTR));
     if (button >= 0 && be16(image + STATUS_PANEL_SHOWN)) {
         if (button < CARGO_SLOTS)
@@ -790,7 +790,7 @@ void handle_astronef_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_r
             if (carried)
                 wr16(image + CARRIED_FACING, image[unit_record(image, carried) + UNIT_FACING]);
         } else if (on_astronef(image, astronef, col, row)) {
-            int16_t end = str_length(image, list);
+            int16_t end = str_length((const char *)(image + list));
             wr16(image + scroll_ref, (uint16_t)end);
             carried = hold_click(image, unit_no, end, carried, locked);
         } else if (be16(image + CARRIED_FROM)) {
@@ -838,7 +838,7 @@ void astronef_take_off(uint8_t *image, uint32_t astronef)
     wr16(image + (ASTRONEF_OWNER_AT_TURN_START + 2u * slot), owner);
     uint32_t ore = PLAYER_ORE_ABOARD + 2u * owner, units = PLAYER_UNITS_ABOARD + 2u * owner;
     wr16(image + ore, (uint16_t)(be16(image + ore) + be16(image + (ORE_ABOARD + 2u * slot))));
-    int16_t listed = count_unit_list(image, be32(image + (PLAYER_UNIT_LISTS + 4u * slot)));
+    int16_t listed = count_unit_list(image + be32(image + (PLAYER_UNIT_LISTS + 4u * slot)));
     /* the original pushes the record's long address where count_turrets_left takes a word player: it reads the
      * address's high word */
     int16_t turrets = count_turrets_left(image, (int16_t)(astronef >> 16));

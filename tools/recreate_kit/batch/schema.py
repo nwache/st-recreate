@@ -17,6 +17,9 @@ reserves them); the cases bind it, `name` stays the names.txt one.
 `uint32_t *out` and fills one word per register, compared in full after the run. `splice` False keeps a
 function out of the spliced program (e.g. a caller reads a register the C does not preserve) while it stays
 verified on the host.
+`native` marks C that takes no `image`: its pointer arguments are real addresses (plain C data, the relocatable
+build), so only a target suite can run it -- the host suite (suite.py) leaves it out, and the project's stub calls it
+without the image argument.
 """
 from dataclasses import dataclass
 
@@ -34,6 +37,7 @@ class Function:
     outs: tuple = ()
     stop: int = 0          # a never-returning function's checkpoint PC: the original's run is diffed when it gets there
     irq: bool = False      # an interrupt handler: entered through an exception frame, so its `rte` ends the run
+    native: bool = False   # no `image` parameter: pointers are real addresses (see above); target suites only
     symbol: str = None     # the C function's name when it cannot be the original's: `main` and `_start` are names a
                            # hosted toolchain reserves (gcc's -Wmain, crt1's entry); `name` stays the names.txt one
 

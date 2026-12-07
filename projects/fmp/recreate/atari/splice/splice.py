@@ -222,8 +222,9 @@ def _call_stub(splice, shadowed):
         else:
             lines += [f"\tmove.w {source}(%sp),%{widen}", f"\text.l %{widen}", f"\tmove.l %{widen},-(%sp)"]
         pushed += 4
-    lines += ["\tclr.l -(%sp)\t\t| image = 0: every address is the real one", f"\tjsr {c_symbol(splice)}",
-              f"\tlea {pushed - kept + 4}(%sp),%sp"]      # the arguments, the out pointer and image, not the saved
+    image = 0 if splice.native else 4                  # a native row's C takes no image: its pointers are real
+    lines += [] if splice.native else ["\tclr.l -(%sp)\t\t| image = 0: every address is the real one"]
+    lines += [f"\tjsr {c_symbol(splice)}", f"\tlea {pushed - kept + image}(%sp),%sp"]   # args, out pointer, image
     lines += [f"\tmove.l (%sp)+,%{register}\t\t| out" for register in splice.outs]   # move leaves the rest alone
     lines += [f"\tmove.l (%sp)+,{SHADOWS}+{4 * n}" for n in range(shadows)]   # move leaves d0 alone
     if splice.returns_zero:

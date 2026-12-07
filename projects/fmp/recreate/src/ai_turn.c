@@ -136,7 +136,7 @@ int32_t computer_deploy(uint8_t *image, int16_t player, int16_t site, int16_t an
             uint16_t carrier_no = *map_cell(image, UNIT_MAP_PTR, col, row);
             wr16(image + unit + UNIT_TRANSPORTER, carrier_no);
             uint32_t carrier = unit_record(image, (int16_t)carrier_no);
-            image[carrier + UNIT_CARGO + (uint32_t)(int32_t)first_free_cargo_slot(image, carrier)] = (uint8_t)unit_no;
+            image[carrier + UNIT_CARGO + (uint32_t)(int32_t)first_free_cargo_slot(image + carrier)] = (uint8_t)unit_no;
         } else {
             *map_cell(image, type == PONTOON ? PONTOON_MAP_PTR : UNIT_MAP_PTR, col, row) = (uint8_t)unit_no;
             if (type == BARGE)
@@ -160,7 +160,7 @@ int32_t computer_deploy(uint8_t *image, int16_t player, int16_t site, int16_t an
     orient_astronef(image, astronef);
     center_view_on(image, (int8_t)image[astronef + UNIT_COL], (int8_t)image[astronef + UNIT_ROW]);
     uint8_t slot = image[astronef + UNIT_SLOT];
-    wr16(image + (PLAYER_HOLD_COUNTS + 2u * slot), (uint16_t)count_unit_list(image, be32(image + (PLAYER_UNIT_LISTS + 4u * slot))));
+    wr16(image + (PLAYER_HOLD_COUNTS + 2u * slot), (uint16_t)count_unit_list(image + be32(image + (PLAYER_UNIT_LISTS + 4u * slot))));
     if (!animate)
         return 0;
     map_placed(image, placed, 0);

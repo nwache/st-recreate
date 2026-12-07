@@ -83,7 +83,7 @@ static int16_t deploy_list_click(uint8_t *image, uint32_t list, int16_t entry, i
     }
     if (!alternate) {
         if (!image[cell]) {
-            build_unit(image, list, carried, str_length(image, list), player);
+            build_unit(image, list, carried, str_length((const char *)(image + list)), player);
             carried = 0;
         }
         return carried;
@@ -342,7 +342,7 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
     set_mouse_hidden(image, 0);
     uint32_t list = be32(image + (PLAYER_UNIT_LISTS + (uint32_t)((int32_t)player * 4)));
     int16_t astronef_no = (int16_t)be16(image + (PLAYER_ASTRONEF + (uint32_t)((int32_t)player * 2)));
-    wr16(image + (PLAYER_HOLD_COUNTS + (uint32_t)((int32_t)player * 2)), (uint16_t)count_unit_list(image, list));
+    wr16(image + (PLAYER_HOLD_COUNTS + (uint32_t)((int32_t)player * 2)), (uint16_t)count_unit_list(image + list));
     int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
     draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 1);
     draw_zone_overlay(image, col, row);
@@ -354,7 +354,7 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
     wr16(image + panel, 0);
     wr16(image + panel + 2, 0);
     int16_t scroll = 0, shown = 0, carried = 0, free_mode = 0;
-    translate_rect_table(image, 0, 0, ASTRONEF_VIEW_BUTTONS, ASTRONEF_VIEW_LAYOUT);
+    translate_rect_table(0, 0, image + ASTRONEF_VIEW_BUTTONS, image + ASTRONEF_VIEW_LAYOUT);
     wr32(image + UNIT_PANEL_RECTS_PTR, ASTRONEF_VIEW_BUTTONS);
     wr32(image + ACTIVE_BUTTONS_PTR, ASTRONEF_VIEW_LAYOUT);
     wr16(image + STATUS_PANEL_SHOWN, 1);
@@ -442,7 +442,7 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
         if (be16(image + TIMER_EVENT)) {
             wr16(image + TIMER_EVENT, 0);
             if (carried)
-                build_unit(image, list, carried, str_length(image, list), player);
+                build_unit(image, list, carried, str_length((const char *)(image + list)), player);
             return;
         }
     }

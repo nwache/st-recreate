@@ -1,6 +1,6 @@
 """Case generators for cargo, unit lists and rect tables (src/units.c, ai_tactics.c)."""
 from recreate_kit.batch.cases import case
-from world import CARGO, ORE_FIRST, RECORD, UNIT_TABLE, UNITS, word, world
+from world import CARGO, CARGO_SLOTS, ORE_FIRST, RECORD, UNIT_TABLE, UNITS, word, world
 
 TEXT = 0x60000
 LIST = 0x60400
@@ -28,7 +28,25 @@ def str_length(rng, shift):
         yield [TEXT], {TEXT: text + bytes(rng.randrange(256) for _ in range(8))}
 
 
-for _name in ("first_free_cargo_slot", "compact_cargo", "unit_carries_ore", "count_ore_aboard"):
+FULL_HOLD_EVERY = 8                               # first_free_cargo_slot: one case in 8 a full hold
+
+
+@case("first_free_cargo_slot")
+def first_free_cargo_slot(rng, shift):
+    """the random records, and one in FULL_HOLD_EVERY a full hold whose next byte (the next record's first, an
+    unused record's 0) is 0: a search that ran one slot past the four would find it free there"""
+    for number in range(1 << 30):
+        address, pokes = _unit(rng, shift)
+        unit = (address - UNIT_TABLE) // RECORD
+        if number % FULL_HOLD_EVERY == 0 and unit < UNITS - 1:   # the last record has no next one in the table
+            table = bytearray(pokes[UNIT_TABLE])
+            table[unit * RECORD + CARGO:unit * RECORD + CARGO + CARGO_SLOTS + 1] = \
+                bytes(rng.randrange(1, 0x55) for _ in range(CARGO_SLOTS)) + b"\0"
+            pokes[UNIT_TABLE] = bytes(table)
+        yield [address], pokes
+
+
+for _name in ("compact_cargo", "unit_carries_ore", "count_ore_aboard"):
     def _make(rng, shift):
         while True:
             address, pokes = _unit(rng, shift)

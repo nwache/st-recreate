@@ -84,7 +84,7 @@ int16_t score_count_units(uint8_t *image, int16_t owner)
         if (image[record + UNIT_OWNER] != (uint16_t)owner)
             continue;
         uint8_t slot = image[record + UNIT_SLOT];
-        int16_t aboard = count_unit_list(image, be32(image + PLAYER_UNIT_LISTS + 4u * slot));
+        int16_t aboard = count_unit_list(image + be32(image + PLAYER_UNIT_LISTS + 4u * slot));
         units = (int16_t)(units + aboard + count_turrets_left(image, slot) + 1);
     }
     return units;

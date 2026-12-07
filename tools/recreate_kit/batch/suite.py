@@ -29,7 +29,7 @@ SHARDS = int(os.environ.get(cases.SHARDS_VARIABLE, "0"))   # 0: each generator's
 ARGS = emu.STACK_TOP + 4                             # where the original finds its stack arguments
 BATCH = project.current().batch
 GENERATORS = cases.load_all()
-TESTED = [f for f in catalog.FUNCTIONS if f.name in GENERATORS]
+TESTED = [f for f in catalog.FUNCTIONS if f.name in GENERATORS and not f.native]   # native C runs on target only
 # the sharded (slow) functions first: xdist hands items out in this order, and a long one started last ends the run late
 SHARD_PARAMS = sorted((pytest.param(function, shard, shards, id=test_id) for function in TESTED
                        for shard, shards, test_id in cases.shard_plan(function.name, GENERATORS[function.name], SHARDS)),
