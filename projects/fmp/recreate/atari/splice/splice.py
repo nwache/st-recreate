@@ -3,6 +3,8 @@
 
     python3 atari/splice/splice.py                # -> build/splice/FULL.PRG (+ splice.map)
     python3 atari/splice/splice.py --out X.PRG    # somewhere else
+    python3 atari/splice/splice.py --build DIR --source src/x.c=DIR/x.c --include DIR/include
+                                                  # a variant: the kit's target mutants (project.toml [batch.target])
 
 THE SPLICE. The original's TEXT and DATA are kept byte for byte, so every address, the a4 data base and
 every routine not yet reconstructed are the original's own. What changes:
@@ -29,7 +31,7 @@ pointers, and becomes a fixup the same way (file value = address - $10000).
 THE STUBS bridge the calling conventions. The original (16-bit int C) passes words as 2 stack bytes
 and longs as 4; GCC passes every argument as 4 bytes. A stub pushes `image` = 0 and the arguments
 widened, calls the C, pops. Both compilers save d2-d7/a2-a6 (udivmod32 saves d2/d3; the original's
-functions save d4-d7/a2-a5 with movem); the stub also keeps d1/a0/a1 (SAVED_SCRATCH, below).
+functions save d4-d7/a2-a5 with movem); the stub also keeps d1/a0/a1 (SAVED_SCRATCH_REGISTERS, below).
 
 THE ENTRY need not open with `link a5` (a hand-written leaf rarely does): it must start a names.txt
 function at least six bytes long, with no branch from outside the function into the six bytes
@@ -84,6 +86,10 @@ R_68K_32, R_68K_PC32, R_68K_PC16, R_68K_PC8 = 1, 4, 5, 6
 
 
 SPLICES = tuple(f for f in catalog.FUNCTIONS if f.splice)
+# every row gets a stub, the unspliced ones too: nothing in the program jumps to theirs (their entries keep the original's
+# code, which nothing reaches: reach.py), but test_splice.py enters the C through them, so all of the C is verified on
+# the 68000 as it is built (STATUS.md, "make test on the target")
+STUBBED = tuple(catalog.FUNCTIONS)
 C_SOURCES = sorted({RECREATE / "src" / f.source for f in catalog.FUNCTIONS})   # spliced C calls unspliced C too
 ARG_BYTES = catalog.ARG_BYTES
 # the target's own C and assembler beside the cores: the runtime helpers, the doorbell, the hardware doors, TOS traps
@@ -104,8 +110,7 @@ def stub_symbol(splice):
 # GCC may use d1/a0/a1 freely; an original function that never wrote them left them as its caller had
 # them, and hand-written callers count on that (build_move_graph keeps a0/a1 across hex_step_on_board).
 # The stub keeps them; callsites.py refuses only callers reading one the ORIGINAL wrote (an output).
-SAVED_SCRATCH = "%d1/%a0-%a1"
-SAVED_SCRATCH_BYTES = 12
+SAVED_SCRATCH_REGISTERS = ("d1", "a0", "a1")
 # THE INHERITED REGISTERS (include/regs.h): a few original functions read a d4-d7 their caller left, and the C reads
 # those from fmp_regs. The start stub loads it from the CPU (what TOS left); the stub of every function that can reach
 # such a read (atari/splice/inherited.py) loads the caller's d4-d7 for the call and puts the C's shadows back after.
@@ -172,43 +177,59 @@ def stub_source(splices, shadowed=frozenset()):
         if splice.irq:
             lines += _irq_stub(splice)
             continue
-        registers = list(splice.regs) + [None] * (len(splice.args) - len(splice.regs))
-        if "d0" in registers:
-            raise SystemExit(f"{splice.name}: an argument in d0, which the stub uses to widen words")
-        offsets, at = [], 0
-        for kind, register in zip(splice.args, registers):
-            offsets.append(at if register is None else None)
-            if register is None:
-                at += ARG_BYTES.get(kind, 0)
-        lines += [f"\tmovem.l {SAVED_SCRATCH},-(%sp)\t| callers may count on these being kept"]
-        shadows = SHADOW_LONGS if splice.entry in shadowed else 0
-        lines += [f"\tmove.l {SHADOWS}+{4 * n},-(%sp)" for n in reversed(range(shadows))]
-        lines += [f"\tmovem.l {SHADOW_REGISTERS},{SHADOWS}\t| the caller's d4-d7, for the C that reads one"] if shadows else []
-        kept = SAVED_SCRATCH_BYTES + 4 * shadows
-        pushed = kept
-        for kind, offset, register in reversed(list(zip(splice.args, offsets, registers))):
-            if register is not None:               # glue: the argument in its register
-                if kind == "l":
-                    lines += [f"\tmove.l %{register},-(%sp)"]
-                else:
-                    lines += [f"\tmove.w %{register},%d0", "\text.l %d0", "\tmove.l %d0,-(%sp)"]
-                pushed += 4
-                continue
-            source = 4 + offset + pushed
-            if kind in catalog.VARARGS:            # on target both are the real address
-                lines += [f"\tlea {source}(%sp),%a0", "\tmove.l %a0,-(%sp)"]
-            elif kind == "l":
-                lines += [f"\tmove.l {source}(%sp),-(%sp)"]
-            else:
-                lines += [f"\tmove.w {source}(%sp),%d0", "\text.l %d0", "\tmove.l %d0,-(%sp)"]
-            pushed += 4
-        lines += ["\tclr.l -(%sp)\t\t| image = 0: every address is the real one", f"\tjsr {c_symbol(splice)}",
-                  f"\tlea {pushed - kept + 4}(%sp),%sp"]      # the arguments and image, not the saved
-        lines += [f"\tmove.l (%sp)+,{SHADOWS}+{4 * n}" for n in range(shadows)]   # move leaves d0 alone
-        if splice.returns_zero:
-            lines += ["\tmoveq #0,%d0"]
-        lines += [f"\tmovem.l (%sp)+,{SAVED_SCRATCH}", "\trts"]      # movem leaves d0 and the flags alone
+        lines += _call_stub(splice, splice.entry in shadowed)
     return "\n".join(lines) + "\n"
+
+
+def _call_stub(splice, shadowed):
+    """An ordinary function's stub: the arguments pushed widened to longs, image = 0 under them, the C called. Words
+    are widened in d0, or in d1 when d0 holds an argument (draw_char's character): the stub keeps d1 anyway. A row with
+    `outs` gets a buffer reserved first and a pointer to it as the C's last argument; after the call the out registers
+    are loaded from it, and the saved scratch is put back but for the ones that are outs (udivmod32's d1)."""
+    registers = list(splice.regs) + [None] * (len(splice.args) - len(splice.regs))
+    offsets, at = [], 0
+    for kind, register in zip(splice.args, registers):
+        offsets.append(at if register is None else None)
+        if register is None:
+            at += ARG_BYTES.get(kind, 0)
+    widen = "d1" if "d0" in registers else "d0"
+    if widen in registers and any(kind == "w" for kind in splice.args):
+        raise SystemExit(f"{splice.name}: arguments in both d0 and d1 and a word to widen: no scratch left")
+    saved = [r for r in SAVED_SCRATCH_REGISTERS if r not in splice.outs]
+    saved_list = "/".join(f"%{r}" for r in saved)
+    lines = [f"\tmovem.l {saved_list},-(%sp)\t| callers may count on these being kept"] if saved else []
+    shadows = SHADOW_LONGS if shadowed else 0
+    lines += [f"\tmove.l {SHADOWS}+{4 * n},-(%sp)" for n in reversed(range(shadows))]
+    lines += [f"\tmovem.l {SHADOW_REGISTERS},{SHADOWS}\t| the caller's d4-d7, for the C that reads one"] if shadows else []
+    outs = 4 * len(splice.outs)
+    lines += [f"\tlea -{outs}(%sp),%sp\t\t| the out registers' buffer", "\tpea (%sp)\t\t| ...the C's last argument"] \
+        if outs else []
+    kept = 4 * len(saved) + 4 * shadows + outs
+    pushed = kept + (4 if outs else 0)
+    for kind, offset, register in reversed(list(zip(splice.args, offsets, registers))):
+        if register is not None:               # glue: the argument in its register
+            if kind == "l":
+                lines += [f"\tmove.l %{register},-(%sp)"]
+            else:
+                lines += [f"\tmove.w %{register},%{widen}", f"\text.l %{widen}", f"\tmove.l %{widen},-(%sp)"]
+            pushed += 4
+            continue
+        source = 4 + offset + pushed
+        if kind in catalog.VARARGS:            # on target both are the real address
+            lines += [f"\tlea {source}(%sp),%a0", "\tmove.l %a0,-(%sp)"]
+        elif kind == "l":
+            lines += [f"\tmove.l {source}(%sp),-(%sp)"]
+        else:
+            lines += [f"\tmove.w {source}(%sp),%{widen}", f"\text.l %{widen}", f"\tmove.l %{widen},-(%sp)"]
+        pushed += 4
+    lines += ["\tclr.l -(%sp)\t\t| image = 0: every address is the real one", f"\tjsr {c_symbol(splice)}",
+              f"\tlea {pushed - kept + 4}(%sp),%sp"]      # the arguments, the out pointer and image, not the saved
+    lines += [f"\tmove.l (%sp)+,%{register}\t\t| out" for register in splice.outs]   # move leaves the rest alone
+    lines += [f"\tmove.l (%sp)+,{SHADOWS}+{4 * n}" for n in range(shadows)]   # move leaves d0 alone
+    if splice.returns_zero:
+        lines += ["\tmoveq #0,%d0"]
+    lines += [f"\tmovem.l (%sp)+,{saved_list}"] if saved else []    # movem leaves d0 and the flags alone
+    return lines + ["\trts"]
 
 
 # THE PINNED DEFINITIONS (include/fmp_at.h): the native C's tables and globals, each in a section `.fmp.at.<address>`
@@ -260,11 +281,13 @@ def run(command):
     return result.stdout
 
 
-def compile_and_link(build):
+def compile_and_link(build, replaced=None):
+    """the splice's ELF, built in `build`; `replaced` maps a source to the file compiled in its place (a mutant)"""
+    replaced = replaced or {}
     build.mkdir(parents=True, exist_ok=True)
-    (build / "stubs.S").write_text(stub_source(SPLICES, shadowed_entries()))
+    (build / "stubs.S").write_text(stub_source(STUBBED, shadowed_entries()))
     objects = []
-    for source in [*C_SOURCES, *TARGET_SOURCES, build / "stubs.S"]:
+    for source in [replaced.get(path, path) for path in [*C_SOURCES, *TARGET_SOURCES]] + [build / "stubs.S"]:
         obj = build / (source.stem + ".o")
         run([CROSS + "gcc", *CFLAGS, "-c", source, "-o", obj])
         objects.append(obj)
@@ -475,11 +498,26 @@ def text_end():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--out", type=Path, default=BUILD / "FULL.PRG")
+    parser.add_argument("--out", type=Path, help="the program (default: FULL.PRG in --build)")
     parser.add_argument("--define", action="append", default=[], metavar="NAME=VALUE",
                         help="a build-time switch for the C (-D NAME=VALUE)")
+    parser.add_argument("--build", type=Path, default=BUILD, help="where the objects, the ELF and (without --out) "
+                        "FULL.PRG go")
+    parser.add_argument("--source", action="append", default=[], metavar="SOURCE=FILE",
+                        help="compile FILE in place of SOURCE (relative to recreate/, e.g. src/hex.c)")
+    parser.add_argument("--include", type=Path, action="append", default=[], metavar="DIR",
+                        help="a header folder searched before include/ (a header mutant's copy of it)")
     options = parser.parse_args()
+    if options.out is None:
+        options.out = options.build / "FULL.PRG"
     CFLAGS.extend(f"-D{define}" for define in options.define)
+    CFLAGS[:0] = [f"-I{folder.resolve()}" for folder in options.include]
+    replaced = {}
+    for pair in options.source:
+        source, _, file = pair.partition("=")
+        if (RECREATE / source).resolve() not in [*C_SOURCES, *TARGET_SOURCES] or not file:
+            parser.error(f"--source {pair}: SOURCE=FILE, SOURCE one of the build's sources")
+        replaced[(RECREATE / source).resolve()] = Path(file).resolve()
     ends = callsites.function_ends(PROJECT / "names.txt", text_end())
     refused = {name: found for name, found in callsites.check_all(ORIGINAL_PRG.read_bytes(), SPLICES, GHIDRA_TEXT,
                                                                   ends).items() if found}
@@ -495,7 +533,7 @@ def main():
         raise SystemExit("callers that would break with GCC code in place (mark them splice=False in catalog.py):\n"
                          + "\n".join(f"  {name}: {'; '.join(found)}" for name, found in refused.items()))
     original = load_prg(ORIGINAL_PRG)
-    elf = compile_and_link(BUILD)
+    elf = compile_and_link(options.build, replaced)
     image, patched, blob_fixups, blob_bytes = build_prg(original, elf)
     options.out.parent.mkdir(parents=True, exist_ok=True)
     options.out.write_bytes(image)

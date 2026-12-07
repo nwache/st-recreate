@@ -205,3 +205,67 @@ def test_the_run_stops_when_the_unmutated_cases_do_not_pass(probe_project, monke
     monkeypatch.setenv("PROBE_MODE", mode)
     with pytest.raises(SystemExit, match="unmutated cases of probe"):
         mutate.baseline(mutate.Slot(probe_project, "libprobe.so", 0), ["probe"], "probe", workers=1)
+
+
+# ---- a target project (project.toml [batch.target]): its "program" is its sources and headers concatenated --------
+PROBE_TARGET_BUILD = """import argparse, pathlib, sys
+parser = argparse.ArgumentParser()
+parser.add_argument("--build", type=pathlib.Path)
+parser.add_argument("--source", action="append", default=[])
+parser.add_argument("--include", action="append", default=[])
+options = parser.parse_args()
+replaced = dict(pair.split("=", 1) for pair in options.source)
+text = "".join(pathlib.Path(replaced.get(str(path), path)).read_text() for path in sorted(pathlib.Path("src").glob("*.c")))
+for folder in [*options.include, "include"]:
+    text += (pathlib.Path(folder) / "k.h").read_text()
+if "#error" in text:
+    sys.exit("the build refuses it")
+options.build.mkdir(parents=True, exist_ok=True)
+(options.build / "PROGRAM").write_text(text)
+"""
+PROBE_TARGET_SUITE = """import os, pathlib
+import pytest
+
+
+@pytest.mark.parametrize("name", ["probe"])
+def test_target_function(name):
+    assert "RECREATE_LIB" not in os.environ and os.environ["RECREATE_MAX_CASES"]
+    assert "original_f" in (pathlib.Path(os.environ["PROBE_DIR"]) / "PROGRAM").read_text()
+"""
+PROBE_TARGET = types.SimpleNamespace(build="build_target.py", suite="test/test_target.py", test="test_target_function",
+                                     dir_variable="PROBE_DIR")
+
+
+@pytest.fixture
+def target_project(probe_project):
+    (probe_project / "build_target.py").write_text(PROBE_TARGET_BUILD)
+    (probe_project / "test" / "test_target.py").write_text(PROBE_TARGET_SUITE)
+    return probe_project
+
+
+def test_a_target_slot_builds_the_copy_and_not_the_original(target_project):
+    slot = mutate.Slot(target_project, "libprobe.so", 0, PROBE_TARGET)
+    source = target_project / "src" / "a.c"
+    assert slot.build(source, source.read_text().replace("original_f", "copy_f"))
+    program = (slot.dir / "PROGRAM").read_text()
+    assert "copy_f" in program and "original_f" not in program and "int g(void)" in program
+    assert not slot.lib.exists()                                        # no host library for a target mutant
+    assert not slot.build(source, "#error the copy is compiled\n")
+    assert "original_f" in source.read_text()                           # the project's file is never written
+
+
+def test_a_target_header_copy_is_searched_first(target_project):
+    slot = mutate.Slot(target_project, "libprobe.so", 1, PROBE_TARGET)
+    header = target_project / "include" / "k.h"
+    assert slot.build(header, "#define K 2\n")
+    assert (slot.dir / "PROGRAM").read_text().endswith("#define K 2\n#define K 1\n")
+    assert not slot.build(header, "#error the header copy is compiled\n")
+
+
+@pytest.mark.parametrize("replace, expected", [(False, mutate.PASSED), (True, mutate.FAILED)])
+def test_a_target_suite_runs_against_the_slots_program(target_project, replace, expected):
+    """the suite is the target's, it finds the slot's program through dir_variable, and the host library is not named"""
+    slot = mutate.Slot(target_project, "libprobe.so", 0, PROBE_TARGET)
+    source = target_project / "src" / "a.c"
+    assert slot.build(source, source.read_text().replace("original_f", "copy_f") if replace else source.read_text())
+    assert slot.run_cases(["probe"], 30, timeout=60) == expected

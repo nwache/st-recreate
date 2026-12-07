@@ -8,13 +8,22 @@ Names come from `../names.txt`; each function's comment gives the original addre
 The shared differential harness (`tools/recreate_kit`, documented in its README) loads `../bin/FULL.PRG` into a flat 1 MB image at `0x10000`
 (so image addresses are Ghidra addresses), runs the ORIGINAL routine under the Musashi 68000 core and
 the reconstruction's C on a copy of the same image, and diffs the two: every byte of memory, the
-returned registers, and the off-image OS/hardware event streams. A function is verified when its
-catalog cases are green under `make test`.
+returned registers, and the off-image OS/hardware event streams. That is the HOST differential, `make host`.
+
+`make test` verifies the C as the ST runs it: the spliced program (the C cross-compiled for the 68000 and linked into
+the original, [`atari/splice/`](atari/splice/README.md)) against the original, both on Musashi, every catalog
+function's cases. A function is verified when they are green there. The native rewrite (STATUS.md) needs it: plain C
+data cannot share the original's image on a 64-bit little-endian host, so the host differential goes once the first
+module turns native.
 
 ```bash
 cd projects/fmp/recreate
 make venv        # once: .venv with pytest (requirements.txt)
-make test        # builds build/libfmp.so + the shared oracle, runs the differential suite and the host tests
+make test        # = make splice: build/splice/FULL.PRG, then every function's cases on it and on the original
+make host        # the host differential (build/libfmp.so against the shared oracle), until the native rewrite
+make progress    # from another terminal: what a running make test is doing (each item's cases, an estimate)
+make calibrate   # a fresh checkout, before its first make test: three cases per function measure what each costs, so
+                 # the full run splits the slow functions into ~90 s items across every core
 ```
 
 Each function's generated cases are kept in `build/cases/` (the kit's case cache, `project.toml` `case_cache`),
@@ -31,12 +40,14 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
    result width, source file.
 3. Add a generator (a batch's go in `test/gen_batchNN.py`) with `@case("name")` from
    `recreate_kit.batch.cases`, usually starting from `world.world(rng, shift)`. The catalog suite
-   (`test/test_catalog.py`, the kit's `batch/suite.py`) then runs the C against the original on its cases.
+   (`atari/splice/test_splice.py` under `make test`; the kit's `batch/suite.py` under `make host`) then runs the C
+   against the original on its cases.
 4. `make splice` puts it in the spliced FULL.PRG. It refuses a function whose callers read registers
-   GCC code does not keep (`atari/splice/callsites.py`); mark such a one `splice=False`.
+   GCC code does not keep (`atari/splice/callsites.py`); mark such a one `splice=False`: it keeps a stub nothing
+   jumps to, and `make test` enters its C through that.
 5. `make batch ARGS="src/<module>.c:name,other"` runs the batch's checks in one go: the STATUS.md table
-   (`make status`), `make test`, `make splice`, and a mutation test of those functions' bodies
-   (`make mutate`); add `--smoke` for the Hatari run.
+   (`make status`), `make test`, and a mutation test of those functions' bodies (`make mutate`: each mutant
+   built as a splice and judged by `test_splice.py`, project.toml `[batch.target]`); add `--smoke` for the Hatari run.
 
 ### Writing a core for the harness
 

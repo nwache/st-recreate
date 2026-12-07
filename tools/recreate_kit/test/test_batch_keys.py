@@ -36,3 +36,23 @@ def test_case_cache_refuses_what_is_not_a_bool(value):
 def test_an_int_key_still_refuses_a_bool():
     with pytest.raises(TypeError):
         project._batch({"batch": {**REQUIRED, "functions_in_program": True}}, Path("."))
+
+
+TARGET = {"build": "atari/splice/splice.py", "suite": "atari/splice/test_splice.py", "test": "test_spliced_function",
+          "dir_variable": "FMP_SPLICE_DIR"}
+
+
+def test_target_is_none_unless_given():
+    assert _batch().target is None
+
+
+def test_target_is_taken_key_by_key():
+    target = _batch(target=TARGET).target
+    assert (target.build, target.suite, target.test, target.dir_variable) == tuple(TARGET.values())
+
+
+@pytest.mark.parametrize("target", [{k: v for k, v in TARGET.items() if k != "test"}, {**TARGET, "extra": "x"},
+                                    {**TARGET, "build": 1}])
+def test_target_refuses_a_missing_extra_or_mistyped_key(target):
+    with pytest.raises(KeyError):
+        _batch(target=target)

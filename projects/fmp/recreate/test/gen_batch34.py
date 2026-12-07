@@ -73,10 +73,10 @@ def _mountains(rng, pokes, col, row, most):
     pokes[HEX_FLAGS] = bytes(flags)
 
 
-def _with_move_graphs(pokes):
+def _with_move_graphs(pokes, shift):
     """the three move graphs the caller builds before ai_plan_capture, made by the original's ai_build_move_graphs
-    on a scratch image of this case"""
-    scratch, _ = oracle_call.run("ai_build_move_graphs", pokes=pokes)
+    on a scratch image of this case (the program at the case's shift: oracle_call)"""
+    scratch, _ = oracle_call.run("ai_build_move_graphs", pokes=pokes, shift=shift)
     pokes[GRAPHS] = scratch[GRAPHS:GRAPHS + 6 * GRAPH_STRIDE]
 
 
@@ -115,7 +115,7 @@ def ai_plan_capture(rng, shift):
                       PATH_MAP_3_PTR + shift: long(MAP_3), PATH_MAP_4_PTR + shift: long(MAP_4),
                       ACTION_POINTS + shift: word(rng.choice((rng.randrange(2, 16), 15, 10, 25))),
                       PLAN: bytes(rng.randrange(256) for _ in range(30))})
-        _with_move_graphs(pokes)
+        _with_move_graphs(pokes, shift)
         yield [UNIT_TABLE + target * RECORD, PLAN], pokes
 
 

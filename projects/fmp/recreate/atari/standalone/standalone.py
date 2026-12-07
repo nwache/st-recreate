@@ -131,7 +131,7 @@ def data_starts_of(data_s):
 
 def compile_and_link(build):
     build.mkdir(parents=True, exist_ok=True)
-    (build / "stubs.S").write_text(splice.stub_source(splice.SPLICES, shadowed()))
+    (build / "stubs.S").write_text(splice.stub_source(splice.STUBBED, shadowed()))
     (build / "window.S").write_text(window_source())
     objects = []
     for source in [*splice.C_SOURCES, *splice.TARGET_SOURCES, build / "stubs.S", build / "window.S", DATA_S]:

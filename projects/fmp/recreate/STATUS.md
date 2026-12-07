@@ -1,15 +1,16 @@
 # Reconstruction status — Full Metal Planète
 
 Each row: the original routine (Ghidra address, `../names.txt` name), its C, and what verifies it.
-**Verified** means green under `make test`: the differential harness ran the original instructions and
-the C on the same image and found no difference (README.md, "How a function is verified").
+**Verified** means green under `make test`: since 2026-12-07 the spliced program (the C cross-compiled for the 68000)
+and the original, both run on Musashi on every case of every catalog function, with no difference (README.md; the
+section "Toward the native rewrite, step 2" below). Until then it meant the host differential, now `make host`.
 
-Suite (`make test`): `test_oracle_patches.py` 3 (hand-written) and `test_catalog.py`
-(the kit's catalog suite, `tools/recreate_kit/batch/suite.py`: one test per catalog function, each running its
-generator's cases, plus the coverage, names.txt, STATUS-table and address-sum checks). Outside `make test`: `make splice`
-(`atari/splice/test_splice.py`, one test per spliced function plus a coverage check; needs the m68k
-cross toolchain). `make mutate` mutation-tests a file against its catalog cases, and `make batch` runs a
-batch's checks in one go. Sections up to batch 96 name the scripts these replaced (`test/mutate.py`,
+Suite (`make test` = `make splice`): `atari/splice/test_splice.py` (every catalog function's cases, the unspliced rows
+through their stubs, split into items by measured cost, plus the coverage, reachability and bare-address checks),
+`test_pinned.py` and `test_build_tools.py`; it needs the m68k cross toolchain. `make host`: `test_oracle_patches.py` 3
+and `test_catalog.py` (the kit's catalog suite, `tools/recreate_kit/batch/suite.py`, on the host library, plus the
+names.txt, STATUS-table and address-sum checks). `make mutate` mutation-tests a file against its catalog cases on the
+target (project.toml `[batch.target]`), and `make batch` runs a batch's checks in one go. Sections up to batch 96 name the scripts these replaced (`test/mutate.py`,
 `test/batch_check.py`, `status_table.py`), as they stood in the atari_reverse workspace.
 
 ## Catalog
@@ -3307,3 +3308,61 @@ Results: `make test` 499 passed in 14:56 with the cache warm (508 before: the tw
 `make splice` 470 passed, then the lint fixed and rerun; `make standalone` 10 + 470 passed (1 skipped); kit 988 passed
 (24 skipped: no m68k-elf-gcc). `data.S` regenerated (header comment only).
 
+
+## Toward the native rewrite, step 2: make test on the target (2026-12-07)
+
+`make test` is now the spliced program against the original, both on Musashi (the Makefile's `TARGET_TEST = splice`,
+the kit's new hook); the host differential stays as `make host` until the first native module leaves it behind (the
+user's call). Mutants are built and judged the same way (project.toml `[batch.target]`).
+
+- **Every catalog row on the target.** The 24 rows that are not spliced (the long-arithmetic helpers, the text
+  helpers, the timer A setters, the TOS trap stubs, crt0_set_a4, ikbd_send_byte, swap_screens) get a stub that nothing
+  in the program jumps to (`splice.STUBBED`), and `test_splice.py` enters their C through it. The stub generator learned
+  what they needed: a word widened in d1 when d0 holds an argument (draw_char), and register outs (a buffer, a pointer
+  to it as the C's last argument, the registers loaded from it, left out of the scratch restore: udivmod32's d1,
+  colour_to_plane_masks' d1-d4, crt0_set_a4's a4). The 452 stubs of the spliced rows are byte for byte as before. The
+  program grew 0x98c bytes (the 24 stubs and the C they keep in the link): it now ends 0x9d0 bytes below the
+  generators' scratch at $50000 at the test's load, which is tight.
+- **test_splice runs every case** (the host differential's stream: its seed), not 40 fresh ones per function. Fixed on
+  the way: a register-glue row's arguments now go in its registers (human_turn and human_turn_loop had run on the
+  sentinel d4/d5); the `outs` are compared; a4 is compared where the original keeps it (parse_hex_digit advances it as
+  its cursor, blit_sprite_clipped uses it as scratch: outs their original callers read, gone with those callers).
+  `test_pinned.py`, which no target ran, runs in `make test`.
+- **A latent generator bug surfaced** once every case ran at the splice's shift: a question to the original about a
+  shifted case was asked at the Ghidra addresses (`oracle_call` loaded the program there), so it was answered about
+  another scene. handle_hotkeys case 103 forecast no easter egg from the random state 0x4000 below the case's, took
+  the egg on the target and spun on a release it never scheduled; human_deploy's pins never finished, so drawing its
+  140 cases never ended. `oracle_call` now takes the case's `shift` and loads the original at that base
+  (`case_image`, `load_program`, which test_splice shares); batches 34, 46, 66 (and 69 through it), 80 and 82 pass it.
+  Calls on the program's fixed tables (70, 71, 78's scroll, 82's terrain classes, 91) and batch 92's `_scratch` (which
+  moves a case's addresses back itself) need none; the settled generators draw at shift 0 only, as before.
+- **Kit: target mutation** (`[batch.target]`: build, suite, test, dir_variable): a slot runs `splice.py --build <slot>
+  --source src/x.c=<mutant>` (or `--include` a header copy) and `test_splice.py` with `FMP_SPLICE_DIR` naming the slot;
+  no host library is built for a mutant. `batch_check` runs the splice once, as `make test`.
+- **Kit: progress and every core busy** (`batch/progress.py`, `make progress`): each item's line (drawing k/n, running
+  k/n, done) under build/progress/items, an estimate of what is left; each case's cost under build/progress/times. A
+  function's cases are packed into items of about 90 s by those costs, longest first to the least loaded item, and the
+  items ordered so xdist's work stealing starts every worker on a heavy one; `make calibrate` (three cases per
+  function, a minute) measures a fresh checkout. The first full target run had shown why: 200 slow cases in one item
+  kept one core busy for two hours while seven sat idle.
+- **Kit: the case cache keyed per generator** (`cases.generation_fingerprint(generator_file)`): its module and the
+  project modules it imports, the kit modules that build cases. The one key over every file had thrown the whole cache
+  away at each kit edit, so every run redrew the settled scenes for tens of minutes.
+
+- **Fixed from the review** (my-code-review, high; three reviewers): xdist's work stealing splits the whole
+  collection, so the order is set over all of it (`atari/splice/conftest.py`), not over the per-function items alone
+  (the dozen other tests had moved the block boundaries); the costs are read only when the run names its progress
+  directory (a concurrent run rewriting them could make two workers collect different items); the import scan follows
+  packages and relative imports; the item id, the case seed and the case limit are one kit helper each
+  (`progress.item_id`, `cases.case_seed`, `cases.case_limit`), and the three pytest recipes one make function; new
+  tests pin each case's own cost, the newest measure winning, the estimate, the stubs' register paths, splice.py's
+  `--source` / `--include` and oracle_call's shifted loads (`atari/splice/test_build_tools.py`, in `make test`); stale
+  docs (the seed note, this file's header, test_splice's docstring, `shards`, mutate.py's docstrings).
+
+Results: `make test` 527 passed in 22:27 with the cache cold (every stream redrawn; about 9 min warm: the longest
+single case, a play_turn round of 470 s, bounds it). The schedulers measured on the warm cache: a round-robin split
+10:14, xdist's `--dist load` 21:00 (items queued behind a long case), work stealing over cost-packed items 9:17.
+`make calibrate` 58 s. `make standalone` 10 + 500 passed (1 skipped) in 9:25. Kit 1022 passed (24 skipped: no m68k-elf-gcc). Target mutation tried on
+hex_distance: 8 mutants judged in 50 s on 8 cores, 5 killed, the 3 survivors equivalent (`cols < 0` / `<= 0` at 0;
+`rows >= 0` / `> 0` at 0, where `rows <= absorbed` returns `cols` whichever rounding). The first full target run
+had failed handle_hotkeys case 103 and never finished drawing human_deploy (the shift bug above); both pass now.

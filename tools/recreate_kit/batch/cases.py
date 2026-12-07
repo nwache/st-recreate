@@ -28,6 +28,7 @@ import pickle
 import pkgutil
 import random
 import struct
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -69,24 +70,80 @@ def case(name, count=200, poison=True, max_insns=MAX_INSNS, shards=1):
 
 # THE CASE CACHE (project.toml [batch] case_cache = true). A generator that settles its cases with whole oracle runs
 # costs minutes, and every shard of a sharded function used to draw the whole stream again. With the cache the drawn
-# cases are kept in build/cases/, one file per (function, seed, shift), under a fingerprint of everything generation
-# reads: the project's Python (the generators, catalog.py, its other modules), project.toml, names.txt, the program and
-# every other file of its folder (the game's data files the generators stage), the kit's Python and the oracle
-# library. Anything else changing is a miss and a fresh draw. The candidate (C) library
+# cases are kept in build/cases/, one file per (function, seed, shift), under a fingerprint of what that function's
+# generation reads: its generator's module and every project module it imports (followed through their imports:
+# catalog.py, world.py, the other batches' helpers), project.toml, names.txt, the program and every other file of its
+# folder (the game's data files the generators stage), the kit's Python but for the modules that only run or report on
+# cases (NOT_GENERATION), and the oracle library. Anything else changing is a miss and a fresh draw: an edit to one
+# generator redraws the functions whose generators import it, not the whole cache (a single fingerprint over every
+# file used to throw away 3.4 GB of settled cases at each kit edit, FMP 2026-12-07). The candidate (C) library
 # is NOT in it -- which is why a project opts in only when no generator calls the C (so mutate.py's mutants reuse the
 # cases too). The first shard to want a stream draws it under a lock while the others wait for the file.
 CASE_CACHE_DIR = "build/cases"
 KIT_DIR = Path(__file__).resolve().parents[1]
 ORACLE_LIBRARY = KIT_DIR / "oracle" / "build" / "liboracle.so"
 FINGERPRINT_DIGITS = 16                               # of the sha256, in the file name
+# kit modules no generator's cases depend on: the batch loop's runners and reports, the off-line tools
+NOT_GENERATION = {"batch/progress.py", "batch/mutate.py", "batch/batch_check.py", "batch/status_table.py",
+                  "batch/suite.py", "guarded_image.py", "asm_twin.py", "oracle/isa_conformance.py", "oracle/tos_probe.py"}
+
+
+def project_imports(path, roots):
+    """`path` and every module under `roots` (folders) it imports, directly or through one another: the files whose
+    text its generation can depend on. Imports are read from the source (ast), wherever they sit (a function's own
+    `from gen_batch7 import ...` too): `import a.b` and `from a.b import c` find a/b.py or a/b/__init__.py (and a/b/c.py
+    when c is a module), `from . import c` looks beside the importing file. A name with no file under the roots (the
+    kit, the standard library) is left out."""
+    import ast
+
+    def files(base, dotted):
+        """the module files `dotted` (a.b) names under `base`, its packages' __init__.py included"""
+        found, folder = [], base
+        for part in dotted.split(".") if dotted else []:
+            if (folder / part / "__init__.py").is_file():
+                found.append(folder / part / "__init__.py")
+            elif (folder / f"{part}.py").is_file():
+                found.append(folder / f"{part}.py")
+                break
+            folder = folder / part
+        return found
+
+    seen, todo = set(), [Path(path).resolve()]
+    while todo:
+        current = todo.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        for node in ast.walk(ast.parse(current.read_text(), str(current))):
+            if isinstance(node, ast.Import):
+                wanted = [(roots, alias.name) for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                bases = [current.parents[node.level - 1]] if node.level else roots
+                module = node.module or ""
+                wanted = [(bases, module)] + [(bases, f"{module}.{alias.name}".lstrip(".")) for alias in node.names]
+            else:
+                continue
+            for bases, dotted in wanted:
+                for base in bases:
+                    found = files(base, dotted)
+                    if found:
+                        todo.extend(p.resolve() for p in found)
+                        break
+    return seen
 
 
 @functools.lru_cache(maxsize=None)
-def generation_fingerprint():
-    """a hash of everything the generators read (the case cache's key; see above)"""
+def generation_fingerprint(generator_file=None):
+    """a hash of everything one generator's cases depend on: `generator_file`'s module and the project modules it
+    imports (every project module when None), and the rest listed above (the case cache's key)"""
     config = project.current()
-    paths = sorted(config.dir.glob("*.py")) + sorted((config.dir / "test").glob("*.py"))
-    paths += sorted(p for p in KIT_DIR.rglob("*.py") if "test" not in p.relative_to(KIT_DIR).parts)
+    roots = [config.dir / "test", config.dir]
+    if generator_file is None:
+        paths = sorted(config.dir.glob("*.py")) + sorted((config.dir / "test").glob("*.py"))
+    else:
+        paths = sorted(project_imports(generator_file, roots) | {(config.dir / "catalog.py").resolve()})
+    paths += sorted(p for p in KIT_DIR.rglob("*.py") if "test" not in p.relative_to(KIT_DIR).parts
+                    and p.relative_to(KIT_DIR).as_posix() not in NOT_GENERATION)
     paths += sorted(p for p in config.prg.parent.iterdir() if p.is_file())          # the program and the game's data
     paths += [config.dir / project.CONFIG_NAME, config.names, ORACLE_LIBRARY]
     digest = hashlib.sha256()
@@ -95,23 +152,24 @@ def generation_fingerprint():
     return digest.hexdigest()[:FINGERPRINT_DIGITS]
 
 
-def drawn(name, generator, seed, shift, limit):
+def drawn(name, generator, seed, shift, limit, on_case=None):
     """the generator's first `limit` cases for `seed` and `shift`: drawn here, or read from the case cache when the
     project keeps one (see above). Never more than `limit` is drawn: a generator's later cases may only exist under
     conditions the caller never asks for (FMP's human_deploy pins, drawn at the splice's shift, would redraw for ever),
     and a settled case costs minutes. A cached stream records how far it was drawn and whether the generator ran out;
-    a request it cannot serve draws the stream again, to the new limit."""
+    a request it cannot serve draws the stream again, to the new limit. `on_case(n)` follows a draw case by case (a
+    progress line: batch/progress.py); a stream read from the cache calls it not at all."""
     if not getattr(project.current().batch, "case_cache", False):
-        return _take(generator.make(random.Random(seed), shift), limit)
+        return _take(generator.make(random.Random(seed), shift), limit, on_case)
     folder = project.current().dir / CASE_CACHE_DIR
     folder.mkdir(parents=True, exist_ok=True)
     stream_name = f"{name}-{seed:08x}-{shift:x}"
-    path = folder / f"{stream_name}-{generation_fingerprint()}.pickle"
+    path = folder / f"{stream_name}-{generation_fingerprint(_source_file(generator))}.pickle"
     with open(folder / f"{stream_name}.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)              # one shard draws, the others wait and then read
         stored = _read(path)
         if stored is None or (len(stored["cases"]) < limit and not stored["ended"]):
-            taken = _take(generator.make(random.Random(seed), shift), limit)
+            taken = _take(generator.make(random.Random(seed), shift), limit, on_case)
             stored = {"cases": taken, "ended": len(taken) < limit}
             partial = path.with_suffix(f".{os.getpid()}.part")
             partial.write_bytes(pickle.dumps(stored, protocol=pickle.HIGHEST_PROTOCOL))
@@ -120,6 +178,16 @@ def drawn(name, generator, seed, shift, limit):
                 if stale != path:
                     stale.unlink()
         return stored["cases"][:limit]
+
+
+def _source_file(generator):
+    """the file that defines a generator's `make` (its module), or None when it has none (then every project module
+    counts)"""
+    import inspect
+    try:
+        return str(Path(inspect.getsourcefile(generator.make)).resolve())
+    except (TypeError, OSError):
+        return None
 
 
 def _read(path):
@@ -133,13 +201,16 @@ def _read(path):
     return stored if isinstance(stored, dict) and {"cases", "ended"} <= stored.keys() else None
 
 
-def _take(stream, limit):
-    """the first `limit` cases of a stream, drawing none past them (a settled case can cost minutes)"""
+def _take(stream, limit, on_case=None):
+    """the first `limit` cases of a stream, drawing none past them (a settled case can cost minutes); `on_case(n)`
+    told after each, n the count so far"""
     taken = []
     if limit <= 0:
         return taken
     for case_drawn in stream:
         taken.append(case_drawn)
+        if on_case is not None:
+            on_case(len(taken))
         if len(taken) == limit:
             break
     return taken
@@ -152,9 +223,20 @@ def in_shard(number, shard, shards):
 
 def shard_plan(name, generator, override=0):
     """[(shard, shards, test id)] for one function: `override` (SHARDS_VARIABLE; capped at the case count) or the
-    generator's own `shards`. The id is the bare name when there is one shard (mutate.py selects by `[name]`)."""
+    generator's own `shards`. The id is progress.item_id's (the bare name when there is one shard)."""
+    from recreate_kit.batch.progress import item_id
     shards = min(override, generator.count) if override else generator.shards
-    return [(shard, shards, name if shards == 1 else f"{name}-{shard + 1}-of-{shards}") for shard in range(shards)]
+    return [(shard, shards, item_id(name, shard, shards)) for shard in range(shards)]
+
+
+def case_seed(name):
+    """a function's case stream seed: every suite draws the same cases for it (the cache serves them all)"""
+    return zlib.crc32(name.encode())
+
+
+def case_limit(generator, cap):
+    """how many of a generator's cases a run asks for: all of them, or the first `cap` (CASE_CAP_VARIABLE) when set"""
+    return min(generator.count, cap) if cap else generator.count
 
 
 SCHEDULE, WAIT_SITES = "schedule", "wait_sites"   # the pokes keys of a case's scheduled writes

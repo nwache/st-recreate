@@ -4,7 +4,8 @@
     make batch ARGS="src/panels.c:draw_a,draw_b src/text.c:draw_c [--max 40] [--smoke]"
 
 Runs, in order, stopping at the first failure: `make status` (the STATUS.md catalog table regenerated),
-`make test`, `make splice` (when the project's Makefile has it), then mutate.py --functions on each
+`make test`, `make splice` (when the project's Makefile has it and make test is not already the target build:
+project.toml [batch.target]), then mutate.py --functions on each
 FILE:FUNCTIONS group (a group of a file's functions, file-static helpers included), and with --smoke the
 project's smoke script (project.toml [batch] smoke). The full output of every step goes to
 build/batch_check.log; the summary names each step's result and wall time. Run from a project's recreate/
@@ -63,7 +64,7 @@ def main():
     total, failed = time.monotonic(), False
     with open(LOG, "w") as log:
         steps = [("status table", ["make", "status"], 60), ("make test", ["make", "test"], 1800)]
-        if has_target("splice"):
+        if has_target("splice") and project.current().batch.target is None:   # with a target, make test is the splice
             steps.append(("make splice", ["make", "splice"], 1800))
         for group in options.groups:
             source, _, functions = group.rpartition(":")

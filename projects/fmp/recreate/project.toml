@@ -49,3 +49,11 @@ case_cache = true                            # build/cases/ keeps each generator
                                              # generator calls the C (test/oracle_call.py runs the original), so the
                                              # cases hold for every build of it, mutants included
 smoke = "atari/splice/smoke.py"
+
+# make test runs on the target (the Makefile's TARGET_TEST = splice): each mutant is built as a splice into its slot
+# and judged by test_splice.py there (the kit's batch/mutate.py; splice.py --build/--source/--include)
+[batch.target]
+build = "atari/splice/splice.py"
+suite = "atari/splice/test_splice.py"
+test = "test_spliced_function"
+dir_variable = "FMP_SPLICE_DIR"

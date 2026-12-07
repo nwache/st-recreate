@@ -52,9 +52,10 @@ def _steps(table):
 NEIGHBOURS = {odd: list(zip(_steps(HEX_STEP_COLS), _steps(HEX_STEP_ROWS_ODD if odd else HEX_STEP_ROWS_EVEN))) for odd in (0, 1)}
 
 
-def _hex_under(pokes, x, y, view_col):
-    """the hex a click at (x, y) lands on, from the original on this case's image (screen_to_hex reads VIEW_ROW there)"""
-    return oracle_call.hex_at_screen(x + HOT_SPOT, y + HOT_SPOT, view_col, pokes={k: v for k, v in pokes.items() if isinstance(k, int)})
+def _hex_under(pokes, x, y, view_col, shift):
+    """the hex a click at (x, y) lands on, from the original on this case's image at its shift (screen_to_hex reads
+    VIEW_ROW there)"""
+    return oracle_call.hex_at_screen(x + HOT_SPOT, y + HOT_SPOT, view_col, pokes=pokes, shift=shift)
 
 
 def _cluster(col, row):
@@ -108,7 +109,7 @@ class Script:
         view_col, view_row = view
         scratch = {**pokes, VIEW_ROW + shift: word(view_row) + word(view_col)}
         x, y = rng.randrange(40, 200), rng.randrange(30, 150)
-        col, row = _hex_under(scratch, x, y, view_col)
+        col, row = _hex_under(scratch, x, y, view_col, shift)
         if not _free(col, row, used):
             return None
         used.append((col, row))
@@ -117,7 +118,7 @@ class Script:
         fail = rng.choice((None, None, "sea", "taken", "turret_zone", "turret_sea"))
         if fail:
             bad_x, bad_y = rng.randrange(40, 200), rng.randrange(30, 150)
-            bad_col, bad_row = _hex_under(scratch, bad_x, bad_y, view_col)
+            bad_col, bad_row = _hex_under(scratch, bad_x, bad_y, view_col, shift)
             if not _free(bad_col, bad_row, used):
                 return None
             used.append((bad_col, bad_row))

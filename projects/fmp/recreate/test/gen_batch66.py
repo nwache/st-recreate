@@ -25,9 +25,9 @@ CRAB = 5
 
 
 
-def _hex_at(pokes, x, y, origin):
-    """the hex the click lands on, from the original on this case's image (screen_to_hex reads VIEW_ROW there)"""
-    return oracle_call.hex_at_screen(x, y, origin, pokes={k: v for k, v in pokes.items() if isinstance(k, int)})
+def _hex_at(pokes, x, y, origin, shift):
+    """the hex the click lands on, from the original on this case's image at its shift (screen_to_hex reads VIEW_ROW)"""
+    return oracle_call.hex_at_screen(x, y, origin, pokes=pokes, shift=shift)
 
 
 @case("deselect_unit", count=60, poison=False, max_insns=20_000_000)
@@ -76,7 +76,7 @@ def transporter_click(rng, shift, unit_type, panel_ids, cargos, extra=lambda rng
         origin = rng.randrange(0, BOARD_COLS - 10)
         x, y = rng.randrange(0, 320), rng.randrange(0, 200)
         pokes[G["view_col"] + shift] = word(origin)
-        col, row = _hex_at(pokes, x, y, origin)
+        col, row = _hex_at(pokes, x, y, origin, shift)
         on_board = 0 <= col < BOARD_COLS and 0 <= row < BOARD_ROWS
         if on_board and rng.random() < 0.3:           # the click on the unit's own hex
             _set(pokes, unit, COL, [col & 0xff, row & 0xff])

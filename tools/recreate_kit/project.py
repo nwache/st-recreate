@@ -268,7 +268,15 @@ BATCH_KEYS = {
     "smoke": (str, False),                 # the on-target smoke script, relative to recreate/ (batch_check --smoke)
     "case_cache": (bool, False),           # keep each generator's drawn cases under build/cases/ (cases.drawn): only
                                            # for a project whose generators never call the candidate (C) library
+    "target": (dict, False),               # the project verifies its C on its own target build: TARGET_KEYS
 }
+
+# [batch.target]: the C is verified as the target program (FMP: the splice on Musashi), not as the host library, so
+# batch/mutate.py builds and judges each mutant that way. The build script is run as
+#   python <build> --build <slot dir> [--source <src/x.c>=<mutated copy>] [--include <copy of include/>]
+# and must leave its program there; the suite then runs with <dir_variable> naming that slot dir, and its test
+# function's ids are the catalog names (`[name]`) when RECREATE_CASE_SHARDS=1, as batch/suite.py's are.
+TARGET_KEYS = {"build": str, "suite": str, "test": str, "dir_variable": str}
 
 
 def _batch(raw, recreate_dir):
@@ -287,9 +295,14 @@ def _batch(raw, recreate_dir):
             continue
         if not isinstance(table[key], kind) or (kind is not bool and isinstance(table[key], bool)):
             raise TypeError(f"{where}: `{key}` must be a {kind.__name__}, not {table[key]!r}")
+    target = table.get("target")
+    if target is not None and (set(target) != set(TARGET_KEYS)
+                               or not all(isinstance(target[key], kind) for key, kind in TARGET_KEYS.items())):
+        raise KeyError(f"{where}: `target` takes exactly {sorted(TARGET_KEYS)}, each a string; got {target!r}")
     return SimpleNamespace(entry_regs=dict(table.get("entry_regs", {})), irq_entry_sr=table.get("irq_entry_sr", 0x2300),
                            halt_flag=table.get("halt_flag"), smoke=table.get("smoke"),
                            case_cache=table.get("case_cache", False),
+                           target=SimpleNamespace(**target) if target is not None else None,
                            functions_in_program=table["functions_in_program"], spliced_program=table["spliced_program"])
 
 

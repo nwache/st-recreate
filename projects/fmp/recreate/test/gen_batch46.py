@@ -40,9 +40,10 @@ def _release(pc, shift, value=0):
     return {"pc": pc + shift, "nth": 1, "addr": LAST_KEY + shift, "width": 1, "value": value}
 
 
-def _random16(pokes):
-    """the value random16 returns on this case's image (its low word, signed), from the original"""
-    value = oracle_call.result("random16", pokes={k: v for k, v in pokes.items() if isinstance(k, int)}) & 0xffff
+def _random16(pokes, shift):
+    """the value random16 returns on this case's image (its low word, signed), from the original loaded at the case's
+    shift: at the Ghidra addresses it read another random state, and a forecast egg-less pause took the egg"""
+    value = oracle_call.result("random16", pokes=pokes, shift=shift) & 0xffff
     return value - 0x10000 if value & 0x8000 else value
 
 
@@ -88,9 +89,9 @@ def handle_hotkeys(rng, shift):
                 want_egg = rng.random() < 0.5
                 for _ in range(200):             # a random16 state that gives (or does not give) the egg
                     pokes[RANDOM_STATE + shift] = word(rng.randrange(1 << 16)) + word(rng.randrange(1 << 16))
-                    if (_random16(pokes) % 10 == 0) == want_egg:
+                    if (_random16(pokes, shift) % 10 == 0) == want_egg:
                         break
-                egg = _random16(pokes) % 10 == 0
+                egg = _random16(pokes, shift) % 10 == 0
             if egg:                              # the disk in, best.pak staged; release, a press, a release
                 staged, _ = harness.stage_files([("toutspr.pak", _noise(rng, 16)), ("best.pak", (BIN / "BEST.PAK").read_bytes())])
                 for bank in (SHOT_BANK, LOADED_BANK):    # batch 33's own banks sit where the harness stages files

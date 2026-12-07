@@ -109,7 +109,7 @@ def _pin(rng, shift, kind, args, pokes):
     elif kind in ("turret_hex", "barge_back"):        # a board click with a unit in hand
         origin = int.from_bytes(pokes[G["view_col"] + shift], "big")
         x, y = rng.randrange(40, 280), rng.randrange(40, 180)
-        col, row = _hex_at(pokes, x, y, origin)
+        col, row = _hex_at(pokes, x, y, origin, shift)
         if not (0 <= col < BOARD_COLS and 0 <= row < BOARD_ROWS) or _rect_hit(pokes, x, y):
             return None
         if kind == "turret_hex":

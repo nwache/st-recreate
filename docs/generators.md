@@ -27,13 +27,16 @@ def my_function(rng, shift):
   the Ghidra base.
 - `count` cases per run; keep each case fast enough that the whole suite stays a few minutes under xdist.
 - `max_insns`: the oracle's instruction cap; raise it for a function that walks the whole board or animates.
-- `shards` (default 1): split a slow function's cases over that many pytest items, so `make test`'s xdist workers
-  run them side by side (item k runs cases k, k + shards, ...). Without the case cache (below) every item draws the
-  whole stream, so it pays only where running the cases costs much more than generating them; with it, the stream
-  is drawn once and the other items read it. `RECREATE_CASE_SHARDS=n` overrides every generator's (mutate.py sets 1).
+- `shards` (default 1): split a slow function's cases over at least that many pytest items, so xdist's workers run
+  them side by side. The host suite splits round-robin (item k runs cases k, k + shards, ...); a target suite with
+  measured costs (FMP's `make test`, the kit's `progress.plan_items`) makes as many items as keep each near 90 s,
+  packing the cases by their cost, and `shards` is only its floor. Without the case cache (below) every item draws
+  the whole stream; with it, the stream is drawn once and the other items read it. `RECREATE_CASE_SHARDS=n`
+  overrides every generator's with n round-robin items (mutate.py sets 1).
 - The case cache (`project.toml` `[batch] case_cache = true`; kit `cases.drawn`): each function's drawn cases are kept
-  in `build/cases/`, one file per (function, seed, shift), under a fingerprint of the project's Python, project.toml,
-  names.txt, the program, the kit's Python and the oracle library; a change to any of them draws afresh. The first
+  in `build/cases/`, one file per (function, seed, shift), under a fingerprint of what that function's generation
+  reads: its generator's module and the project modules it imports, project.toml, names.txt, the program and its
+  data, the kit's case-building Python and the oracle library; a change to any of them draws that function afresh. The first
   shard to want a stream draws it under a lock and the others read it, so a sharded generator's settling costs once,
   and a repeat run none. Opt in only when no generator calls the C: the candidate library is not in the fingerprint.
 
@@ -53,14 +56,22 @@ which wait sites a script reaches) runs the ORIGINAL routine on the oracle, neve
 `mutate.py` the C is the mutant, and a case shaped by it lets the mutant pick its own cases. FMP's
 `test/oracle_call.py` does it with the catalog row's calling convention:
 
-- `run(name, args, image=None, pokes=None, max_insns, **emu.run options)` -> (final image, registers);
+- `run(name, args, image=None, pokes=None, max_insns, shift=0, **emu.run options)` -> (final image, registers);
 - `result(...)` -> d0 masked to the row's result width; `into(memory, name, args)` runs on a bytearray in place;
 - `arrivals(name, args, pokes, schedule, sites, max_insns)` -> {site: arrivals}, or None when the run is refused for
   anything but an unused schedule entry (`only_unused_stores`): a settling run;
 - an entry with outputs by pointer goes through the original's own store-to-memory entry (`hex_at_screen` calls
   `screen_to_hex`, its two words read back from `OUT_WORDS`).
 
-The original runs at the Ghidra addresses, so a generator that settles this way draws at shift 0 only.
+**Pass the case's shift.** A splice case moves every program address by its shift and leaves its scratch buffers
+where they are; `shift=shift` loads the original at the same shifted base (`oracle_call.case_image`), so it reads the
+case's globals, and the program pointers inside them, where the case put them. Without it the question is answered
+about another scene: at shift 0x4000 FMP's handle_hotkeys forecast the pause key's easter egg from a random state
+0x4000 below the case's and spun on a release it never scheduled, and human_deploy's pins never finished, so their
+draw never ended. Two cases need no shift: a call that reads only the program's fixed tables (hex_direction_to on a
+plain image), and batch 92's `_scratch`, which moves a splice case's addresses back to the Ghidra ones itself (its
+callers read the answers there). A settling generator whose whole scene runs the original still draws at shift 0 only
+(`while not shift`): its cases' settled schedules are the Ghidra addresses'.
 
 ## Make coverage deterministic
 
@@ -125,8 +136,9 @@ the original hangs.
 
 - The harness's report names the first differing bytes and their addresses; `names.txt` tells you which
   global that is.
-- When only the splice test fails, replay its case on the host: it uses another seed (`crc32 ^ 0x5911`), except
-  for a generator that settles its cases at shift 0 only: that one draws the host suite's own cases, since a fresh
-  scene can crash the host C where the original only draws wild.
+- Every suite draws a function's cases from the same seed (`cases.case_seed`: crc32 of its name), so a failing
+  case is case n of that stream everywhere: on the target at the splice's shift (or at shift 0 for a generator that
+  settles there), on the host (`make host`) at shift 0. A case that fails only at the shift is often a generator
+  asking the original about it at the Ghidra addresses (`oracle_call` without `shift=`, above).
 - A refusal (`hw_stale`, stack guard, poked-input block) is the harness saying the case left what it models;
   the message names the cause. FMP batch 96's deep frames needed `stack_scratch = 0x800` in project.toml.

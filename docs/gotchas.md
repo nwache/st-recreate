@@ -111,6 +111,14 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
 - **A low mutation score: measure coverage before writing more cases.** `emu.cov_enable()` / `emu.cov_reset()` before
   the cases and `emu.cov_visited(pc)` after them mark the original's unreached instructions in `listing.asm`. That
   shows which branches no case enters. FMP batch 118 went from 41% to 90% of human_turn_loop's instructions this way.
+- **A question to the original about a splice case must be asked at the case's shift** (`oracle_call` `shift=`,
+  generators.md). A case drawn at 0x4000 asked at the Ghidra addresses is answered about another scene; it hid for
+  months because the splice test drew 40 cases per function, and surfaced once `make test` ran every case on the
+  target (FMP 2026-12-07: handle_hotkeys case 103 spun, human_deploy's draw never ended).
+- **The case cache is keyed per generator** (kit cases.generation_fingerprint): its module, the project modules it
+  imports, the kit modules that build cases, the program and data, names.txt, the oracle. An edit to world.py or the
+  kit's cases.py still redraws nearly everything (the settled scenes take tens of minutes); an edit to one batch's
+  generator redraws only the functions that import it. A long draw shows in `make progress` as `drawing k/n`.
 - **A scene can poke the same address twice under different keys.** FMP's board scenes poke VIEW_ROW as a long (the
   row, then the column) over an earlier layer's VIEW_COL word, and the long wins in the image. A generator that reads
   the stale VIEW_COL key places its units outside the real view (gen_batch118's `_view` reads the long).

@@ -1,14 +1,16 @@
 """The spliced FULL.PRG against the original, both RUN on the Musashi 68000 core.
 
-    make splice        # builds build/splice/FULL.PRG, then runs this file
+    make test          # = make splice: builds build/splice/FULL.PRG, then runs this file (and its neighbours)
 
-`make test` compares the C on the host with the original's instructions. This compares the two
-PROGRAMS: each is loaded and relocated by the kit's loader, and each case enters the spliced one at the
-ORIGINAL address, so what runs is the patched `jmp`, the generated stub and GCC's 68000 code, fixups
-and all. The original runs the original function on the same inputs. Every byte outside the stack band,
-the D0 the function returns and every register its callers keep (d3-d7, a2-a6) must agree.
+This is FMP's verification (the host differential, `make host`, compares the C as a host library instead). It
+compares the two PROGRAMS: each is loaded and relocated by the kit's loader, and each case enters the spliced one at
+the ORIGINAL address, so what runs is the patched `jmp`, the generated stub and GCC's 68000 code, fixups and all -- or,
+for a row that is not spliced, at its stub, which nothing in the program jumps to. The original runs the original
+function on the same inputs. Every byte outside the stack band, the D0 the function returns, its `outs` and every
+register its callers keep (d3-d7, a2-a6, a4) must agree.
 
-The cases are the catalog's own generators (test/cases.py), the same ones test_catalog.py runs.
+The cases are the catalog's own generators (test/gen_*.py, loaded by the kit's cases.load_all), the stream
+test_catalog.py draws (the same seed), every one of them.
 
 FMP_SPLICE_PROGRAM=standalone runs the standalone FULL.PRG (atari/standalone/) in the spliced one's place, through the
 same entries: there every byte of the original's code is ILLEGAL, so a C that read one, wrote one or jumped into one
@@ -22,7 +24,6 @@ inside the program by SHIFT; scratch inputs stay put.
 import os
 import re
 import sys
-import zlib
 from pathlib import Path
 
 import pytest
@@ -36,10 +37,10 @@ sys.path.insert(0, str(HERE))
 import harness                       # noqa: E402  (binds the kit to this project)
 from recreate_kit import project     # noqa: E402
 import emu                           # noqa: E402
-import loader                        # noqa: E402
 import catalog                       # noqa: E402
 import oracle_patches                # noqa: E402
-from recreate_kit.batch import cases  # noqa: E402
+import oracle_call                   # noqa: E402  the kit's loader at a chosen base (load_program)
+from recreate_kit.batch import cases, progress  # noqa: E402
 import splice                        # noqa: E402
 import callsites                     # noqa: E402
 
@@ -47,13 +48,15 @@ ENDS = callsites.function_ends(splice.PROJECT / "names.txt", splice.text_end())
 ORIGINAL_BYTES = splice.ORIGINAL_PRG.read_bytes()
 
 PROGRAM = os.environ.get("FMP_SPLICE_PROGRAM", "splice")
+SPLICE_DIR_VARIABLE = "FMP_SPLICE_DIR"
 if PROGRAM == "standalone":
     sys.path.insert(0, str(HERE.parent / "standalone"))
     import standalone                # noqa: E402
     SPLICED_PRG, SPLICED_ELF, ELF_SECTION = standalone.BUILD / "FULL.PRG", standalone.BUILD / "standalone.elf", standalone.SECTION
     SINKS = [(at, at + n) for at, (n, _) in standalone.SINKS.items()]
 elif PROGRAM == "splice":
-    SPLICED_PRG = RECREATE / "build" / "splice" / "FULL.PRG"
+    # FMP_SPLICE_DIR: a splice built elsewhere (splice.py --build; the kit's target mutants, project.toml [batch.target])
+    SPLICED_PRG = Path(os.environ.get(SPLICE_DIR_VARIABLE, RECREATE / "build" / "splice")) / "FULL.PRG"
     SPLICED_ELF, ELF_SECTION, SINKS = SPLICED_PRG.with_name("splice.elf"), ".splice", []
 else:
     raise SystemExit(f"FMP_SPLICE_PROGRAM={PROGRAM}: splice or standalone")
@@ -76,26 +79,39 @@ INHERITED = {entry: {r for r in registers if r in KEPT} for entry, registers in 
 # the spliced side's instruction cap, over the generator's: GCC's -Os code takes more instructions than the original's
 # (computer_turn's heaviest case: 1.48 times, 1.63 times the cycles), and a cap is no part of the comparison
 SPLICED_INSNS_FACTOR = 2
-SPLICE_CASES = 40                    # per function: each case is two whole-image runs
+# per function: every case, as the host differential ran them -- or the first RECREATE_MAX_CASES (the kit's mutants' fast
+# first pass; 0 or unset: all)
+CASE_CAP = int(os.environ.get(cases.CASE_CAP_VARIABLE, "0"))
 GENERATORS = cases.load_all()
 DOORBELL_SYMBOL = "fmp_sched_doorbell"   # sched_target.c: the spliced C's wait sites and stops, rung for the oracle
-SPLICED = [f for f in splice.SPLICES if f.name in GENERATORS]
-# a slow function's cases split over pytest items as the catalog suite splits them (cases.shard_plan: item k runs cases
-# k, k + shards, ...; RECREATE_CASE_SHARDS overrides), the most sharded first so xdist starts them early. With the case
-# cache every item reads the same drawn stream, so splitting costs no second draw
-SPLICE_PARAMS = sorted((pytest.param(function, shard, shards, id=test_id) for function in SPLICED
-                        for shard, shards, test_id in cases.shard_plan(function.name, GENERATORS[function.name],
-                                                                       int(os.environ.get(cases.SHARDS_VARIABLE, "0")))),
-                       key=lambda param: -param.values[2])
+# every catalog row: a spliced one entered at its original address (its jmp), an unspliced one at its stub (splice.STUBBED)
+TESTED = [f for f in splice.STUBBED if f.name in GENERATORS]
+# a function's cases split over pytest items by what each cost last time (progress.plan_items, build/progress/times):
+# as many items as keep each near the kit's ITEM_BUDGET_SECONDS, the cases dealt longest first to the least loaded item;
+# a function never measured keeps its generator's own `shards`, round-robin. The costs are read only when the run names
+# its progress directory (make test, make calibrate): without one the split is the generators' own, the same in every
+# worker even while another run rewrites the costs (xdist aborts when its workers collect different items).
+# RECREATE_CASE_SHARDS=n overrides with n round-robin items (mutate.py: 1, the bare name). conftest.py orders the items
+# for xdist's work stealing by ITEM_ESTIMATES. With the case cache every item reads the same drawn stream, so splitting
+# costs no second draw
+PROGRESS_DIR = progress.folder()
+SHARDS_OVERRIDE = int(os.environ.get(cases.SHARDS_VARIABLE, "0"))
 
 
-def _load(prg, base):
-    saved = loader.LOAD_BASE, loader.PROGRAM_END
-    loader.LOAD_BASE = base
-    try:
-        return bytes(loader.load_image(prg))
-    finally:
-        loader.LOAD_BASE, loader.PROGRAM_END = saved    # the harness vets its fixed regions against these
+def _items(function):
+    """[(param, cases in the item, estimated seconds or None)] for one function; a param is (function, case numbers)"""
+    generator = GENERATORS[function.name]
+    limit = cases.case_limit(generator, CASE_CAP)
+    plan = progress.plan_items(None, function.name, SHARDS_OVERRIDE, limit) if SHARDS_OVERRIDE else \
+        progress.plan_items(PROGRESS_DIR, function.name, generator.shards, limit)
+    return [(pytest.param(function, tuple(numbers), id=progress.item_id(function.name, k, len(plan))), len(numbers), estimate)
+            for k, (numbers, estimate) in enumerate(plan)]
+
+
+ITEMS = [item for function in TESTED for item in _items(function)]
+SPLICE_PARAMS = [param for param, _, _ in ITEMS]
+ITEM_ESTIMATES = {param.id: estimate for param, _, estimate in ITEMS}   # conftest.py's order
+progress.write_plan([(param.id, count, estimate) for param, count, estimate in ITEMS])
 
 
 @pytest.fixture(scope="module")
@@ -109,19 +125,22 @@ def images():
     end = splice.GHIDRA_TEXT + text + data + SHIFT
     assert end <= SCRATCH_FLOOR, (f"the spliced program ends at {end:#x} at the test's load, past the generators' "
                                   f"scratch from {SCRATCH_FLOOR:#x}: every case writing a buffer there would overwrite its code")
-    doorbell = splice.read_elf(SPLICED_ELF, ELF_SECTION)[3][DOORBELL_SYMBOL]
+    symbols = splice.read_elf(SPLICED_ELF, ELF_SECTION)[3]
+    doorbell = symbols[DOORBELL_SYMBOL]
+    # where the spliced program is entered: a spliced row at its jmp, an unspliced one at the stub nothing jumps to
+    entries = {f.name: f.entry if f.splice else symbols[splice.stub_symbol(f)] for f in TESTED}
     loads = {}
     for shift in (SHIFT, 0):             # 0: for the generators that cannot move their cases (test_spliced_function)
-        original = bytes(oracle_patches.apply(bytearray(_load(splice.ORIGINAL_PRG, splice.GHIDRA_TEXT + shift)),
+        original = bytes(oracle_patches.apply(bytearray(oracle_call.load_program(splice.ORIGINAL_PRG, splice.GHIDRA_TEXT + shift)),
                                               splice.GHIDRA_TEXT + shift))   # no copy protection, as the C
-        spliced = _load(SPLICED_PRG, splice.GHIDRA_TEXT + shift)
+        spliced = oracle_call.load_program(SPLICED_PRG, splice.GHIDRA_TEXT + shift)
         # the jmps (and in the standalone program, the code taken out): no run may write them. The sinks: both runs
         # write them, the original into its own code. From $2BB50 on, the spliced program's memory is its C's own (its
         # code, its globals: the shadows, the doorbell), which the original never uses: all left out of the comparison
         own = range(splice.SPLICE_BASE + shift, end - SHIFT + shift)
         sinks = [range(lo + shift, hi + shift) for lo, hi in SINKS]
         jumps = _runs([a for a in range(own.start) if original[a] != spliced[a] and not any(a in r for r in sinks)])
-        loads[shift] = original, spliced, (jumps, sinks, own), doorbell + shift
+        loads[shift] = original, spliced, (jumps, sinks, own), doorbell + shift, entries
     return loads
 
 
@@ -137,20 +156,25 @@ def _runs(addresses):
 
 
 def _run_both(images, shift, function, args, pokes, label):
-    original_base, spliced_base, (jumps, sinks, own), doorbell = images[shift]
+    original_base, spliced_base, (jumps, sinks, own), doorbell, entries = images[shift]
     seeds = {**SEEDS, **{register: INHERITED_SEED for register in INHERITED.get(function.entry, ())}}
+    if function.regs:                                   # register glue: the arguments in registers, the rest stacked
+        glue, stacked = cases.register_glue(function, args)
+        seeds = {**seeds, **glue}
+    else:
+        stacked = cases.stack_bytes(function, args)
     assert not any(own.start <= a < own.stop for a in pokes if isinstance(a, int)), \
         f"{label}: a case input inside the spliced program's own memory, which the comparison leaves out"
     pokes, schedule = cases.split_schedule(pokes)       # a case's scheduled writes: the same on both programs
     stop = schedule.pop("case_stop", 0)                 # a case's own stop: the original's run ends at the entry, the
-    pokes = {**pokes, emu.STACK_TOP + 4: cases.stack_bytes(function, args)}   # spliced C's at its ring of it
+    pokes = {**pokes, emu.STACK_TOP + 4: stacked}      # spliced C's at its ring of it
     run_stop = stop or (function.stop + shift if function.stop else 0)   # a case's stop is shifted by its generator
     finals, regs_out = [], []
-    for base, bell in ((original_base, 0), (spliced_base, doorbell)):
+    for base, bell, entry in ((original_base, 0, function.entry), (spliced_base, doorbell, entries[function.name])):
         image = bytearray(base)
         for address, data in pokes.items():
             image[address:address + len(data)] = data
-        final, _, regs = emu.run(bytes(image), function.entry + shift, {"a4": A4 + shift, **seeds},
+        final, _, regs = emu.run(bytes(image), entry + shift, {"a4": A4 + shift, **seeds},
                                  max_insns=GENERATORS[function.name].max_insns * (SPLICED_INSNS_FACTOR if bell else 1),
                                  stop_pc=run_stop, doorbell=bell,
                                  irq_sr=project.current().batch.irq_entry_sr if function.irq else None, **schedule)
@@ -184,39 +208,44 @@ def _run_both(images, shift, function, args, pokes, label):
     written = callsites.written_by(ORIGINAL_BYTES, function.entry, end, splice.GHIDRA_TEXT) if end else set(SCRATCH)
     untouched = [r for r in SCRATCH if r not in written]
     # a kept register the ORIGINAL leaves changed on this case (hex_step's a6) is no contract its callers rely
-    # on, so it is not held against the splice; every one the original keeps must be kept
-    kept = [r for r in KEPT if o_regs[r] == seeds[r]]
-    clobbered = [r for r in (*kept, "a4", *untouched) if o_regs[r] != s_regs[r]]
+    # on, so it is not held against the splice; every one the original keeps must be kept. a4 the same: every C function
+    # keeps it, but two register-glue helpers the C never calls by their registers change it (parse_hex_digit's cursor,
+    # blit_sprite_clipped's scratch) -- an out an original caller read, gone with those callers
+    entered = {"a4": A4 + shift, **seeds}
+    kept = [r for r in (*KEPT, "a4") if o_regs[r] == entered[r]]
+    clobbered = [r for r in dict.fromkeys((*kept, *untouched, *function.outs)) if o_regs[r] != s_regs[r]]
     assert not clobbered, f"{label}: registers differ after the call: " + \
         ", ".join(f"{r} {o_regs[r]:#x} / {s_regs[r]:#x}" for r in clobbered)
     mask = 0xffffffff if function.returns_zero else catalog.RESULT_MASK[function.result]
     assert o_regs["d0"] & mask == s_regs["d0"] & mask, f"{label}: D0 original {o_regs['d0']:#x}, splice {s_regs['d0']:#x}"
 
 
-@pytest.mark.parametrize("function, shard, shards", SPLICE_PARAMS)
-def test_spliced_function(images, function, shard, shards):
-    """the cases drawn at SHIFT; a generator that yields none there (it settles its scripts with the host C, whose
-    addresses are the Ghidra ones) is drawn and run at shift 0 instead. The stubs, the GCC code and the doorbell are
-    verified the same; a program address the C spells without FMP_ADDR is not (it holds the right value at 0)"""
+@pytest.mark.parametrize("function, numbers", SPLICE_PARAMS)
+def test_spliced_function(images, request, function, numbers):
+    """the function's catalog cases (the stream the host differential drew: its seed), drawn at SHIFT; a generator
+    that yields none there (it settles its scenes on the original at the Ghidra addresses) is drawn and run at shift 0
+    instead. The stubs, the GCC code and the doorbell are verified the same; a program address the C spells without
+    FMP_ADDR is not (it holds the right value at 0: the lint below reads the source for those)"""
     generator = GENERATORS[function.name]
-    host_seed = zlib.crc32(function.name.encode())                # the host differential's (the kit's batch/suite.py)
-    seed = host_seed ^ 0x5911                                     # fresh cases, beyond the ones `make test` ran...
-    shift = SHIFT if cases.drawn(function.name, generator, seed, SHIFT, 1) else 0
-    if not shift:
-        # ...but a generator settling its cases at the Ghidra addresses draws `make test`'s own: a fresh draw can make a
-        # scene the original survives and the host C does not (computer_turn's: a move onto a hex not adjacent turns the
-        # unit to a facing past the turn table, and its sprite index points far past the image)
-        seed = host_seed
-    for number, (args, pokes) in enumerate(cases.drawn(function.name, generator, seed, shift,
-                                                       min(SPLICE_CASES, generator.count))):   # drawn once (cache)
-        if not cases.in_shard(number, shard, shards):
-            continue
-        _run_both(images, shift, function, args, pokes, f"{function.name} case {number}: args {args}")
+    item = progress.Item(request.node.callspec.id, len(numbers))       # make progress
+    try:
+        seed, limit = cases.case_seed(function.name), cases.case_limit(generator, CASE_CAP)   # batch/suite.py's
+        shift = SHIFT if cases.drawn(function.name, generator, seed, SHIFT, 1) else 0
+        drawn = cases.drawn(function.name, generator, seed, shift, limit,                  # cached
+                            on_case=lambda count: item.drawn_so_far(count, limit))
+        wanted = set(numbers)
+        mine = [(number, case) for number, case in enumerate(drawn) if number in wanted]
+        item.running(len(mine))
+        for number, (args, pokes) in mine:
+            _run_both(images, shift, function, args, pokes, f"{function.name} case {number}: args {args}")
+            item.case_done(number)
+    finally:
+        item.finish()
 
 
-def test_every_spliced_function_has_cases():
-    missing = [f.name for f in splice.SPLICES if f.name not in GENERATORS]
-    assert not missing, f"spliced without a generator: {missing}"
+def test_every_function_has_cases():
+    missing = [f.name for f in splice.STUBBED if f.name not in GENERATORS]
+    assert not missing, f"catalog rows without a generator: {missing}"
 
 
 # THE BARE-ADDRESS LINT. Loading at $14000 catches a program address the C spells without FMP_ADDR -- but not in the

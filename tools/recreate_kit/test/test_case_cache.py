@@ -7,6 +7,7 @@ fingerprint must move with the project's Python, and an opted-out project must n
 Needs no bound project: `cases` imports the project's catalog, so a stand-in module is registered (as
 test_parallel_batch.py does), and project.current() is replaced by a throwaway project in tmp_path.
 """
+import importlib.util
 import multiprocessing
 import random
 import sys
@@ -75,7 +76,7 @@ def test_seed_and_shift_are_streams_of_their_own(throwaway):
     assert cases.drawn("probe", generator, 1234, 0x4000, COUNT)[0][1] == {0x64000: bytes([0])}
 
 
-FINGERPRINTED = ("catalog.py", "test/gen_probe.py", project.CONFIG_NAME, "names.txt", "bin/PROGRAM.PRG", "liboracle.so")
+FINGERPRINTED = ("catalog.py", project.CONFIG_NAME, "names.txt", "bin/PROGRAM.PRG", "liboracle.so")
 
 
 @pytest.mark.parametrize("changed", FINGERPRINTED + ("bin/DATA.PAK",))
@@ -97,6 +98,60 @@ def test_an_unrelated_file_keeps_the_cache(throwaway):
     (throwaway.dir / "src" / "units.c").write_text("the C is not an input: no generator calls it")
     cases.generation_fingerprint.cache_clear()
     assert cases.generation_fingerprint() == before
+
+
+def _project_generator(throwaway):
+    """a generator whose module lives in the project: test/gen_probe.py, importing test/helper.py, which imports
+    test/deeper.py (inside a function, as gen_batch80 imports gen_batch7)"""
+    (throwaway.dir / "test" / "gen_probe.py").write_text("import helper\nimport os\n\ndef make(rng, shift):\n"
+                                                         "    yield from helper.cases(rng, shift)\n")
+    (throwaway.dir / "test" / "helper.py").write_text("def cases(rng, shift):\n    from deeper import N\n"
+                                                      "    for n in range(N):\n        yield [n], {}\n")
+    (throwaway.dir / "test" / "deeper.py").write_text("N = 6\n")
+    (throwaway.dir / "test" / "unrelated.py").write_text("X = 1\n")
+    spec = importlib.util.spec_from_file_location("gen_probe_module", throwaway.dir / "test" / "gen_probe.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(throwaway.dir / "test"))
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(throwaway.dir / "test"))
+    return cases.Generator(make=module.make, count=COUNT, poison=True, max_insns=cases.MAX_INSNS, shards=1)
+
+
+def test_project_imports_follows_the_project_modules_only(throwaway):
+    _project_generator(throwaway)
+    found = {path.name for path in cases.project_imports(throwaway.dir / "test" / "gen_probe.py",
+                                                         [throwaway.dir / "test", throwaway.dir])}
+    assert found == {"gen_probe.py", "helper.py", "deeper.py"}         # not os, not unrelated.py
+
+
+@pytest.mark.parametrize("changed, redraws", [("test/deeper.py", True), ("test/helper.py", True),
+                                              ("test/gen_probe.py", True), ("test/unrelated.py", False)])
+def test_a_generator_is_keyed_on_the_modules_it_imports(throwaway, changed, redraws):
+    """an edit to a module the generator reads (through an import of an import) redraws it; one to any other
+    project module does not"""
+    generator = _project_generator(throwaway)
+    key = cases.generation_fingerprint(cases._source_file(generator))
+    (throwaway.dir / changed).write_text((throwaway.dir / changed).read_text() + "# edited\n")
+    cases.generation_fingerprint.cache_clear()
+    assert (cases.generation_fingerprint(cases._source_file(generator)) != key) == redraws
+
+
+def test_a_kit_module_that_does_not_build_cases_keeps_the_cache(throwaway, monkeypatch, tmp_path_factory):
+    """the batch loop's runners and reports (NOT_GENERATION) are not in the key; the case builders are"""
+    kit = tmp_path_factory.mktemp("kit")
+    for relative in ("batch/cases.py", "batch/progress.py"):
+        (kit / relative).parent.mkdir(parents=True, exist_ok=True)
+        (kit / relative).write_text(relative)
+    monkeypatch.setattr(cases, "KIT_DIR", kit)
+    before = cases.generation_fingerprint()
+    (kit / "batch" / "progress.py").write_text("edited")
+    cases.generation_fingerprint.cache_clear()
+    assert cases.generation_fingerprint() == before
+    (kit / "batch" / "cases.py").write_text("edited")
+    cases.generation_fingerprint.cache_clear()
+    assert cases.generation_fingerprint() != before
 
 
 def test_the_fingerprint_is_read_once_per_process(throwaway):
@@ -184,3 +239,22 @@ def test_no_case_is_drawn_past_the_limit(throwaway):
     log = []
     cases.drawn("probe", _counting_generator(log), 1234, 0, 2)
     assert log == [0, 1]
+
+
+def test_a_draw_reports_each_case_and_a_cache_read_none(throwaway):
+    generator = _counting_generator([])
+    seen = []
+    cases.drawn("probe", generator, 1234, 0, 4, on_case=seen.append)
+    assert seen == [1, 2, 3, 4]
+    cases.drawn("probe", generator, 1234, 0, 4, on_case=seen.append)
+    assert seen == [1, 2, 3, 4]                                   # read back: nothing drawn, nothing reported
+
+
+def test_project_imports_follows_packages_and_relative_imports(tmp_path):
+    (tmp_path / "scenes").mkdir()
+    (tmp_path / "scenes" / "__init__.py").write_text("")
+    (tmp_path / "scenes" / "board.py").write_text("from . import tiles\n")
+    (tmp_path / "scenes" / "tiles.py").write_text("T = 1\n")
+    (tmp_path / "gen.py").write_text("from scenes.board import x\nimport json\n")
+    found = {path.relative_to(tmp_path).as_posix() for path in cases.project_imports(tmp_path / "gen.py", [tmp_path])}
+    assert found == {"gen.py", "scenes/__init__.py", "scenes/board.py", "scenes/tiles.py"}

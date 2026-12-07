@@ -8,7 +8,8 @@ Run from a project's recreate/ directory (kit.mk's `mutate` target does).
 Each mutant changes ONE thing on a code line (a comparison flipped, && <-> ||, an integer literal
 +1, a condition negated), a candidate library is built from scratch with it (the .so deleted first, so a
 failed build cannot leave an old one to pass against), and test/test_catalog.py (the project's catalog
-suite, batch/suite.py) runs the cases of the functions that file defines. A mutant the cases do not kill
+suite, batch/suite.py) runs the cases of the functions that file defines -- or, for a project with a target
+(below), the mutant is built as its target program and judged by its target suite. A mutant the cases do not kill
 is printed: a branch or a value no case reaches. Stale bytecode cannot serve an old test either: pytest
 runs with -p no:cacheprovider and PYTHONDONTWRITEBYTECODE. Name the headers too: the named constants live
 there, and a mutant in a header is judged by every catalog function. `--functions a,b` mutates only those
@@ -23,6 +24,11 @@ original .c, EXTRA_SRC adds the copy), and the suite loads that slot's .so (proj
 whole include/ ahead on the include path (a header that includes it then finds the mutated one) and is judged
 by the whole catalog, so those run one at a time with the suite spread over `--jobs` xdist workers, each
 generator's own shards kept: expensive, a full `make test` per mutant.
+
+A project with a [batch.target] table (project.py, TARGET_KEYS) verifies its C as the target program, and its
+mutants are judged that way: a slot runs the project's build script with the mutated copy in place of the file (a
+header: a copy of include/ searched first) into the slot's directory, and the target suite runs against what it left
+there (its dir_variable naming the slot). The host library is not built for a mutant at all.
 
 Before any mutant, each named file is built the variant way unchanged and must build (a variant build that
 cannot succeed would make every mutant a "did not compile" kill), and the unmutated cases are run on the same
@@ -51,7 +57,7 @@ KIT_PARENT = Path(__file__).resolve().parents[2]     # tools/, so `recreate_kit`
 OPERATORS = [(r"<=", "<"), (r">=", ">"), (r"(?<![<>=!-])<(?![<=])", "<="), (r"(?<![<>=-])>(?![>=])", ">="),
              (r"==", "!="), (r"!=", "=="), (r"&&", "||"), (r"\|\|", "&&")]
 LITERAL = re.compile(r"(?<![\w.])(\d+)(?![\w.])")
-SUITE = "test/test_catalog.py"            # the project's catalog suite module
+SUITE = "test/test_catalog.py"            # the project's catalog suite module (a target names its own: [batch.target])
 FIRST_PASS_CASES = 30                    # most mutants die in a few cases; a survivor is re-run with all
 # A pass's timeout: the unmutated run's time times this, never under the floor. The margin covers the
 # machine being busy with the other slots' mutants and builds (the baseline runs alone) and a mutant that
@@ -132,18 +138,22 @@ def _kill(run):
 
 
 class Slot:
-    """A concurrent mutant's build directory under `recreate`/build/mutate and the candidate .so built there."""
+    """A concurrent mutant's build directory under `recreate`/build/mutate and the candidate .so built there -- or,
+    for a project with a `target` (project.toml [batch.target]), the target program its build script leaves there."""
 
-    def __init__(self, recreate, lib_name, index):
+    def __init__(self, recreate, lib_name, index, target=None):
         self.recreate = recreate
         self.dir = recreate / "build" / "mutate" / f"slot{index}"
         self.lib = self.dir / lib_name
+        self.target = target
 
     def build(self, path=None, text=None):
         """Build the candidate with `path` (a project source) replaced by `text`; nothing replaced when None.
         False when it does not compile."""
         shutil.rmtree(self.dir, ignore_errors=True)
         self.dir.mkdir(parents=True)
+        if self.target is not None:
+            return self._build_target(path, text)
         variables = []
         if path is not None:
             relative = path.relative_to(self.recreate)
@@ -161,20 +171,42 @@ class Slot:
                                capture_output=True, text=True)
         return build.returncode == 0 and self.lib.exists()
 
+    def _build_target(self, path, text):
+        """the project's target build into this slot, `path` replaced by `text` (None: unchanged)"""
+        options = []
+        if path is not None:
+            relative = path.relative_to(self.recreate)
+            copy = self.dir / relative
+            if path.suffix == ".h":
+                shutil.copytree(path.parent, copy.parent)
+                options = ["--include", str(copy.parent)]
+            else:
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                options = ["--source", f"{relative}={copy}"]
+            copy.write_text(text)
+        build = subprocess.run([sys.executable, self.target.build, "--build", str(self.dir), *options], cwd=self.recreate,
+                               capture_output=True, text=True)
+        return build.returncode == 0
+
     def run_cases(self, functions, cap, timeout, workers=1):
         """The outcome of the named functions' cases (the first `cap`, or all when 0; every function's when
-        `functions` is None) on this slot's .so. One worker: serial, one shard per function; more: xdist over
-        that many, each generator's shards kept."""
-        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", CASE_CAP_VARIABLE: str(cap),
-               LIB_OVERRIDE_VARIABLE: str(self.lib)}
+        `functions` is None) on this slot's build: its .so, or with a target its program (dir_variable naming the
+        slot). One worker: serial, one shard per function; more: xdist over that many, each generator's shards kept."""
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", CASE_CAP_VARIABLE: str(cap)}
+        if self.target is not None:
+            env[self.target.dir_variable] = str(self.dir)
+            suite, test = self.target.suite, self.target.test
+        else:
+            env[LIB_OVERRIDE_VARIABLE] = str(self.lib)
+            suite, test = SUITE, "test_function"
         if workers == 1:
             env[SHARDS_VARIABLE] = "1"                 # the bare ids the selector names
             spread = ["-n0"]
         else:
             env.pop(SHARDS_VARIABLE, None)
             spread = ["-n", str(workers)]
-        select = [f"{SUITE}::test_function"] if functions is None else \
-            [SUITE, "-k", " or ".join(f"[{name}]" for name in functions)]
+        select = [f"{suite}::{test}"] if functions is None else \
+            [suite, "-k", " or ".join(f"[{name}]" for name in functions)]
         # Its own process group: on a timeout the suite -- spinning in the C -- is killed with everything it
         # started, instead of being left to burn a core for ever.
         run = subprocess.Popen([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *spread, *select],
@@ -268,7 +300,8 @@ def main():
 
     # a header's constants reach functions in other files: judge its mutants by every function (None), over xdist
     plans = {path: (None, jobs) if path.suffix == ".h" else (functions, 1) for path in paths}
-    slots = [Slot(recreate, project.current().lib.name, index) for index in range(jobs)]
+    target = project.current().batch.target
+    slots = [Slot(recreate, project.current().lib.name, index, target) for index in range(jobs)]
     free = SimpleQueue()
     for slot in slots:
         free.put(slot)

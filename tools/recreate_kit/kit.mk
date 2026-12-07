@@ -6,7 +6,7 @@
 #   include $(KIT)/kit.mk
 #
 # Builds the reconstruction (candidate) and the Musashi-backed oracle, then runs the
-# differential harness. `make test` rebuilds both libs and runs pytest.
+# differential harness. `make test` rebuilds both libs and runs pytest (or the project's target test: TARGET_TEST).
 CC      ?= clang
 # -DRECREATE_HOST_DIFFERENTIAL marks THIS build — the candidate .so the harness dlopens — as opposed
 # to a project's own on-target build, which compiles the same cores with its own flags and never
@@ -158,7 +158,7 @@ $(ASM_BIN): $(ASM_ELF)
 	m68k-elf-objcopy -O binary $(ASM_ELF) $(ASM_BIN)
 endif
 
-.PHONY: test clean venv oracle guarded asm
+.PHONY: test host clean venv oracle guarded asm
 # (Re)build just the shared Musashi oracle.
 oracle: $(ORACLE)
 
@@ -170,11 +170,21 @@ venv:
 	python -m venv .venv
 	$(PY) -m pip install -r requirements.txt
 
-# Run the differential suite in parallel across cores (pytest-xdist). Override with
-# e.g. `make test PYTEST_ARGS=-n0` for a serial run, or `PYTEST_ARGS='-n4 -k fuzz'`.
+# The host differential: the candidate .so against the oracle, in parallel across cores (pytest-xdist). Override
+# with e.g. `make host PYTEST_ARGS=-n0` for a serial run, or `PYTEST_ARGS='-n4 -k fuzz'`.
 PYTEST_ARGS ?= -n auto
-test: $(CAND) $(ORACLE) $(ASM_BIN)
+host: $(CAND) $(ORACLE) $(ASM_BIN)
 	$(PY) -m pytest -q $(PYTEST_ARGS) test
+
+# `make test` is the host differential, unless the project verifies its C on its own target build: it then sets
+# TARGET_TEST to that target's name before including this file (FMP: `splice`, the spliced program against the
+# original on Musashi), `test` runs that, and `host` stays for running the host differential by hand. Its mutants are
+# judged the same way (project.toml [batch.target], batch/mutate.py).
+ifdef TARGET_TEST
+test: $(TARGET_TEST)
+else
+test: host
+endif
 
 # The same suite over an image whose surroundings are PROT_NONE, so a candidate that indexes its
 # `uint8_t *image` past either end FAULTS instead of quietly reading the host heap. It is the
@@ -187,10 +197,18 @@ test: $(CAND) $(ORACLE) $(ASM_BIN)
 # plugin refuses at `pytest_configure` elsewhere.
 #
 # PYTHONPATH reaches `tools/`, which is $(KIT)'s parent, because the plugin is imported as
-# `recreate_kit.guarded_image`; everything else is the `test` target with that plugin loaded.
+# `recreate_kit.guarded_image`; everything else is the `host` target with that plugin loaded.
 GUARDED_PYTEST_ARGS ?= -n auto
 guarded: $(CAND) $(ORACLE) $(ASM_BIN)
 	PYTHONPATH=$(KIT)/.. $(PY) -m pytest -q $(GUARDED_PYTEST_ARGS) -p recreate_kit.guarded_image test
+
+# Live progress (batch/progress.py): a suite run with $(PROGRESS_ENV) writes each item's state under $(PROGRESS_DIR);
+# `make progress` (another terminal) prints what runs, what is left and an estimate.
+PROGRESS_DIR := build/progress
+PROGRESS_ENV := RECREATE_PROGRESS_DIR=$(PROGRESS_DIR)
+.PHONY: progress
+progress:
+	@PYTHONPATH=$(KIT)/.. $(PY) -m recreate_kit.batch.progress $(PROGRESS_DIR)
 
 # The batch loop (batch/): a project with a catalog.py and a [batch] table in project.toml.
 #   make status                                  STATUS.md's catalog table, rendered from catalog.py

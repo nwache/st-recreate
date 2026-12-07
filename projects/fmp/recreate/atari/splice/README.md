@@ -12,13 +12,13 @@ original's code.
 
 ```bash
 cd projects/fmp/recreate
-make splice                      # build/splice/FULL.PRG, then the spliced program vs the original on Musashi
+make splice                      # = make test: build/splice/FULL.PRG, then the spliced program vs the original
 python3 atari/splice/reach.py    # the reachability report on its own (splice.py runs it too)
 python3 atari/splice/smoke.py    # both programs in Hatari: boot, load a game, a computer turn (~10 min)
 ```
 
 Needs `m68k-linux-gnu-gcc` / `-ld` (any GCC for m68k that targets `-mcpu=68000`) and, for the smoke,
-Hatari. Nothing here is part of `make test`.
+Hatari. `make splice` is `make test` (the Makefile's `TARGET_TEST`); the smoke is not part of it.
 
 ## How the file is built (`splice.py`)
 
@@ -103,20 +103,25 @@ reconstructed at all: game_main's C no longer calls it (`../../README.md`, "No c
 bytes stay in the file, reached by nothing. (`reach.py` still follows an entry that is a bare `bra` / `jmp` to a
 patched one, and `callsites.entry_problems` refuses any entry whose code stops inside the six bytes.)
 
-To splice another function: verify it under `make test` with its `Function(...)` line in
-`../../catalog.py` (original stack layout: `w` / `l` per argument, `rest` for varargs words). `SPLICES`
-and `C_SOURCES` are derived from the catalog; `splice=False` keeps a verified function out. **Every address
+To splice another function: give it its `Function(...)` line in `../../catalog.py` (original stack layout: `w` / `l`
+per argument, `rest` for varargs words, `regs` / `outs` for register glue). `SPLICES`, `STUBBED` and `C_SOURCES` are
+derived from the catalog; `splice=False` keeps a function's entry unpatched, but it still gets a stub (`STUBBED`: every
+row), which nothing in the program jumps to and through which `test_splice.py` enters its C. A stub widens words in
+d0, or in d1 when d0 holds an argument; a row with `outs` gets a buffer and a pointer to it as the C's last argument,
+and the out registers are loaded from it after the call. **Every address
 inside the program that a core adds to `image` must be spelt `FMP_ADDR(...)`** (in `include/`): a bare
 number compiles to an absolute address with no relocation, which no check in `splice.py` can see.
 `test_splice.py` catches it by loading both programs at $14000 instead of the Ghidra base.
 
 ## What verifies it
 
-1. **`test_splice.py` (in `make splice`).** The spliced program and the original, both loaded and
+1. **`test_splice.py` (in `make splice` = `make test`).** The spliced program and the original, both loaded and
    relocated by the kit's loader at $14000 (not the Ghidra base, so a missed relocation points off) and
-   both RUN on the Musashi 68000 core, entered at the original addresses on the same inputs, for every
-   spliced function. Memory, D0 and the registers callers keep (d3-d7, a2-a6, seeded with sentinels; d2 is
-   scratch to the original compiler) must agree -- each one the original itself leaves as seeded. This is
+   both RUN on the Musashi 68000 core on the same inputs, for every catalog function and all of its cases: the
+   original entered at its address, the spliced program at the same address (its jmp) or, for an unspliced row, at
+   its stub. A register-glue row's arguments go in its registers (`regs`) on both. Memory, D0, the `outs` and the
+   registers callers keep (d3-d7, a2-a6 and a4, seeded with sentinels; d2 is scratch to the original compiler) must
+   agree -- each one the original itself leaves as seeded. This is
    where the `jmp`, the stubs, GCC's 68000 code and the fixups are tested. Checked by breaking them
    (2026-11-17): a stub reading a word 2 bytes off, a stub zeroing a4, and a constant left without
    `FMP_ADDR` each fail it.
@@ -127,9 +132,8 @@ number compiles to an absolute address with no relocation, which no check in `sp
      schedule, the site counts and a case's stop reach the C.
    - **Shift 0.** A generator that settles its cases by running the original (`test/oracle_call.py`) on an
      image at the Ghidra addresses cannot move them to $14000: it yields nothing at a nonzero shift, and its
-     cases run at the Ghidra base (losing only the bare-address check). Those draw `make test`'s own cases
-     (its seed): a fresh scene can crash the host C where the original only draws wild. The others draw
-     fresh ones (`crc32 ^ 0x5911`).
+     cases run at the Ghidra base (losing only the bare-address check). Every function draws the stream the host
+     differential draws (its seed, `crc32` of the name), at the splice's shift where the generator can.
 2. **`smoke.py` (Hatari, 1 MB, EmuTOS).** Boots each program from `AUTO\` on a GEMDOS drive, drive A: empty
    for the programs built from the C (the original's run has its `.stx` there, for its own copy check). It reads
    the entries back from RAM to prove which program ran, loads PROBLEM2, requires the computer players' buffers,

@@ -655,7 +655,40 @@ package holds the generic half; a project supplies:
   smoke = "atari/splice/smoke.py"            # optional: the on-target run `make batch ARGS=--smoke` adds
   case_cache = true                          # optional: keep drawn cases in build/cases/ (cases.drawn); only when no
                                              # generator calls the C (docs/generators.md)
+
+  [batch.target]                             # optional: the C is verified as the project's target program
+  build = "atari/splice/splice.py"           # run as: python <build> --build DIR [--source src/x.c=COPY] [--include DIR]
+  suite = "atari/splice/test_splice.py"      # the target suite, run with <dir_variable>=DIR
+  test = "test_spliced_function"             # its per-function test: ids `[name]` under RECREATE_CASE_SHARDS=1
+  dir_variable = "FMP_SPLICE_DIR"
   ```
+
+  **The target.** A project whose C must be verified as it runs on the machine (FMP's native rewrite: plain C data the
+  host library cannot share with the original's image) names its target build in the Makefile, `TARGET_TEST := splice`
+  before `include $(KIT)/kit.mk`: `make test` then runs that target, and the host differential stays as `make host`.
+  `[batch.target]` makes `mutate.py` judge mutants the same way: each slot runs the build script with the mutated copy
+  in place of its file (or a header mutant's copy of include/ searched first) into the slot's directory, and runs the
+  target suite against what it left there; no host library is built for a mutant. The build script must honour those
+  three options and leave its program in `--build`; the suite must find it through `dir_variable`, cap each function's
+  cases at `RECREATE_MAX_CASES` (0: all) and name its items `[name]` when `RECREATE_CASE_SHARDS=1`, as `suite.py` does.
+
+  **The case cache** keeps each function's drawn stream in build/cases/ under a key of what that function's generation
+  reads (`cases.generation_fingerprint`): its generator's module and the project modules it imports (read from their
+  import statements, followed through each other), the kit modules that build cases (`NOT_GENERATION` lists the ones
+  that only run or report on them), the program and every file beside it, project.toml, names.txt and the oracle
+  library. An edit redraws the functions that can see it and no others.
+
+  **Progress, and every core busy** (`batch/progress.py`). A suite run with `RECREATE_PROGRESS_DIR` (kit.mk's
+  `$(PROGRESS_ENV)`) keeps one line per item under `<dir>/items/` -- drawing its stream (`k/n`), running its cases
+  (`k/n`), done -- and `make progress` prints what runs, what is left and an estimate, from another terminal. What each
+  case cost is kept under `<dir>/times/` across runs, and `progress.plan_items` splits every function into enough
+  items that none runs past `ITEM_BUDGET_SECONDS` (90 s) by that measure, never fewer than its generator's `shards`,
+  dealing the cases longest first to the least loaded item (a function's cases can cost from seconds to minutes: a
+  round-robin split put several heavy ones in one item). A function never measured keeps its own `shards`,
+  round-robin; a fresh checkout measures them all with `RECREATE_MAX_CASES=3` (FMP: `make calibrate`, about a minute
+  once its cases are drawn), the cases not measured counted at the mean of those that were. Run the suite with `--dist worksteal`, so a worker that
+  runs out takes queued items from the others. A draw is one stream, case after case, on one core: it is the part no
+  split shortens, which the cache is for.
 
 Then, from recreate/:
 
@@ -663,7 +696,8 @@ Then, from recreate/:
 |---|---|
 | `make status` | renders STATUS.md's catalog table from catalog.py |
 | `make mutate ARGS="src/x.c --functions a,b [--jobs N]"` | flips one comparison, literal or condition at a time in those bodies, builds each mutant in a slot of its own (`build/mutate/<slot>/`, one mutant per core at once; the project's sources are never written), and runs their cases: a survivor is a branch no case reaches. The unmutated files are built and run first and must pass; each pass's timeout is 4x their time (20 s at least). A header mutant is judged by the whole catalog, one at a time over every core |
-| `make batch ARGS="src/x.c:a,b [--smoke]"` | status, `make test`, `make splice` (if the project has it), the mutation test (and the smoke), with a one-screen summary; the full log in `build/batch_check.log` |
+| `make batch ARGS="src/x.c:a,b [--smoke]"` | status, `make test`, `make splice` (if the project has it and `make test` is not already its target), the mutation test (and the smoke), with a one-screen summary; the full log in `build/batch_check.log` |
+| `make host` | the host differential (`test/`), which is also `make test` unless the project sets `TARGET_TEST` |
 
 ## Binding
 

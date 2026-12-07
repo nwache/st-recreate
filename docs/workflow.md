@@ -63,8 +63,10 @@ Work goes in batches of a few functions whose callees are already verified. Per 
 5. **Write the generator**, `test/gen_batchNN.py`: cases that reach every branch from the game's own data
    (`generators.md`).
 6. **`make batch ARGS="src/<module>.c:fn_a,fn_b"`**: STATUS table, `make test`, `make splice`, and a mutation
-   test of those bodies. A mutant that survives is a branch no case reaches: seed data that reaches it, or
-   record it in STATUS.md as unpinned with the reason. Add `--smoke` every fifth batch.
+   test of those bodies (a project whose `make test` is its target build -- FMP since the native rewrite
+   began -- runs the splice once, as `make test`, and builds and judges its mutants as splices too: section 4).
+   A mutant that survives is a branch no case reaches: seed data that reaches it, or record it in STATUS.md as
+   unpinned with the reason. Add `--smoke` every fifth batch.
 7. **Review**: one reviewer agent reads the C against the asm (argument orders, signedness, byte/word/long
    sizes, loop exits), since the tests only show what the cases exercise.
 8. **Document**: a STATUS.md section (what the batch reconstructed, how its cases reach it, the review, the
@@ -78,6 +80,12 @@ Work goes in batches of a few functions whose callees are already verified. Per 
 `make splice` builds `build/splice/GAME.PRG`: the original program with every verified function replaced by its
 C, cross-compiled with `m68k-linux-gnu-gcc -mcpu=68000`, and checks it against the original on Musashi, case by
 case. A function whose callers read registers GCC code does not keep stays out (`splice=False`).
+
+A project can make that its `make test` (kit README, "The target"): `TARGET_TEST := splice` in its Makefile and a
+`[batch.target]` table in project.toml. Every catalog function is then verified on the target, the unspliced ones
+through stubs nothing in the program jumps to, the mutants are built as splices, and the host differential stays as
+`make host`. FMP did so when its C began turning native (plain C data, which the host library cannot share with the
+original's image).
 
 The smoke run (`atari/splice/smoke.py`, `make batch ARGS="... --smoke"`) boots the spliced program in Hatari
 from the original disk image and plays until the functions it watches have run. It catches what neither the

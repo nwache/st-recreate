@@ -52,9 +52,10 @@ PIN_INSNS = 600_000_000
 
 
 
-def _board_hex(pokes, origin):
-    """the hex the board click lands on, from the original on this case's image (screen_to_hex reads VIEW_ROW there)"""
-    return oracle_call.hex_at_screen(BOARD_X, BOARD_Y, origin, pokes={k: v for k, v in pokes.items() if isinstance(k, int)})
+def _board_hex(pokes, origin, shift):
+    """the hex the board click lands on, from the original on this case's image at its shift (screen_to_hex reads
+    VIEW_ROW there)"""
+    return oracle_call.hex_at_screen(BOARD_X, BOARD_Y, origin, pokes=pokes, shift=shift)
 
 
 def _open_ground(rng, pokes, col, row, player):
@@ -104,7 +105,7 @@ def _setup(rng, shift):
             _set(pokes, unit, CARGO, rng.choice(([HEAVY_CARGO_UNIT, 0], [0, HEAVY_CARGO_UNIT], [0, 0])))   # its icon is drawable
             _set(pokes, HEAVY_CARGO_UNIT, TYPE, [TANK])
     if rng.random() < 0.7:
-        col, row = _board_hex(pokes, int.from_bytes(pokes[VIEW_ROW + shift][2:4], "big"))
+        col, row = _board_hex(pokes, int.from_bytes(pokes[VIEW_ROW + shift][2:4], "big"), shift)
         if 0 <= col < BOARD_COLS and 0 <= row < BOARD_ROWS:
             _open_ground(rng, pokes, col, row, player)
     if rng.random() < 0.15:                       # the mouse at the left edge: edge_scroll moves the view
@@ -168,12 +169,13 @@ def _neighbours(col, row):
     return neighbours_of(col, row)
 
 
-def _finishes(pokes, args):
-    """the original's run of a pinned case reaches the timer's event (a script it does not finish is drawn again)"""
+def _finishes(pokes, args, shift):
+    """the original's run of a pinned case, loaded at its shift, reaches the timer's event (a script it does not finish
+    is drawn again; at the Ghidra addresses no splice case ever finished, and the draw never ended)"""
     from recreate_kit.batch.cases import split_schedule
     image, schedule = split_schedule(pokes)
     try:
-        oracle_call.run("human_deploy", args, pokes=image, max_insns=PIN_INSNS, **schedule)
+        oracle_call.run("human_deploy", args, pokes=image, max_insns=PIN_INSNS, shift=shift, **schedule)
     except RuntimeError:
         return False
     return True
@@ -206,7 +208,7 @@ def _pin(rng, shift, kind):
             click(poll)
             click(poll + 2, other * ENTRY_PIXELS + 5, ENTRY_Y)
         else:                                     # set down on the board: a boat inland, a barge where a check fails
-            col, row = _board_hex(pokes, origin)
+            col, row = _board_hex(pokes, origin, shift)
             if not (1 <= col < BOARD_COLS - 1 and 1 <= row < BOARD_ROWS - 1):
                 return None
             _set(pokes, unit, TYPE, [BOAT if kind == "boat_inland" else BARGE])
@@ -236,4 +238,4 @@ def _pin(rng, shift, kind):
     stores.append(_poke(shift, poll + rng.choice((0, 1)), TIMER_EVENT, 1, width=2))
     _flip(rng, shift, pokes, ticking=True, schedule=stores)
     pokes[WAIT_SITES] = sorted(set(pokes[WAIT_SITES]) | sites)
-    return ([player, player], pokes) if _finishes(pokes, [player, player]) else None
+    return ([player, player], pokes) if _finishes(pokes, [player, player], shift) else None
