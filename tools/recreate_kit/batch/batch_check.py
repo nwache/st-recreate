@@ -28,6 +28,10 @@ project.load(RECREATE)
 SHOWN_FAILURE_LINES = 12
 STOP_GRACE_SECONDS = 120              # mutate.py waits for its slots' builds before it exits
 MUTATE_TIMEOUT_SECONDS = 4 * 3600    # its pass timeouts follow the cases' cost: a slow function's mutants take long
+STATUS_TIMEOUT_SECONDS = 60
+SUITE_TIMEOUT_SECONDS = 3 * 3600     # make test / make splice: a large project's run with the case cache cold takes ~30 min,
+                                     # one with no cache ~2 h; a hung run is caught by watching `make progress`, not by this
+SMOKE_TIMEOUT_SECONDS = 30 * 60      # the Hatari run (~5 min)
 
 
 def run(log, label, command, timeout):
@@ -63,9 +67,9 @@ def main():
     LOG.parent.mkdir(exist_ok=True)
     total, failed = time.monotonic(), False
     with open(LOG, "w") as log:
-        steps = [("status table", ["make", "status"], 60), ("make test", ["make", "test"], 1800)]
+        steps = [("status table", ["make", "status"], STATUS_TIMEOUT_SECONDS), ("make test", ["make", "test"], SUITE_TIMEOUT_SECONDS)]
         if has_target("splice") and project.current().batch.target is None:   # with a target, make test is the splice
-            steps.append(("make splice", ["make", "splice"], 1800))
+            steps.append(("make splice", ["make", "splice"], SUITE_TIMEOUT_SECONDS))
         for group in options.groups:
             source, _, functions = group.rpartition(":")
             if not source or not functions:
@@ -76,7 +80,7 @@ def main():
             smoke = project.current().batch.smoke
             if not smoke:
                 parser.error("--smoke: project.toml's [batch] table names no smoke script")
-            steps.append(("smoke", [PYTHON, smoke], 1800))
+            steps.append(("smoke", [PYTHON, smoke], SMOKE_TIMEOUT_SECONDS))
         for label, command, timeout in steps:
             code, output, seconds = run(log, label, command, timeout)
             lines = output.strip().splitlines()
