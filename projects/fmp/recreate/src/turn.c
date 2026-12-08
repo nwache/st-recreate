@@ -149,7 +149,7 @@ static int16_t clicked_unit(struct turn_loop *t)
 
 static void pointer_hex(struct turn_loop *t, uint32_t col_at, uint32_t row_at)
 {
-    screen_to_hex(t->image, t->x, t->y, t->frame + col_at, t->frame + row_at, word_at(t->image, VIEW_COL));
+    screen_to_hex(t->x, t->y, LEGACY_WORD(t->image, t->frame + col_at), LEGACY_WORD(t->image, t->frame + row_at), view_col);
 }
 
 /* a unit number the board click may act on: a unit, not ore or nothing */
@@ -228,8 +228,8 @@ static void recentre_on_path(struct turn_loop *t)
         set_word(image, VIEW_ROW, row);
         set_frame_word(t, TL_REDRAW, 1);
     }
-    set_word(image, MOUSE_X, (int16_t)(hex_screen_x(image, col, row) + HEX_CENTRE - word_at(image, BOARD_SCROLL_X)));
-    set_word(image, MOUSE_Y, (int16_t)(hex_screen_y(image, col) + HEX_CENTRE - word_at(image, BOARD_SCROLL_Y)));
+    set_word(image, MOUSE_X, (int16_t)(hex_screen_x(col, row) + HEX_CENTRE - word_at(image, BOARD_SCROLL_X)));
+    set_word(image, MOUSE_Y, (int16_t)(hex_screen_y(col) + HEX_CENTRE - word_at(image, BOARD_SCROLL_Y)));
 }
 
 enum next { NEXT_CLICK, NEXT_DRAW, NEXT_PANEL_ROWS, NEXT_UNIT_PANEL, NEXT_TRANSPORTER, NEXT_VOID };
@@ -562,11 +562,11 @@ static void click_capture(struct turn_loop *t)
         int16_t others = others_bits(image);
         if (type == BARGE) {
             int16_t col2 = (int8_t)image[unit + UNIT_COL2], row2 = (int8_t)image[unit + UNIT_ROW2];
-            if ((uint16_t)hex_flags_clear(image, unit_col(image, unit), unit_row(image, unit), others)
-                && (uint16_t)hex_flags_clear(image, col2, row2, others)
+            if ((uint16_t)hex_flags_clear(unit_col(image, unit), unit_row(image, unit), others)
+                && (uint16_t)hex_flags_clear(col2, row2, others)
                 && count_combat_units_next_to_pair(image, me, unit_col(image, unit), unit_row(image, unit), col2, row2, capturer) >= 2)
                 set_word(image, SELECTED_UNIT, 1);
-        } else if ((uint16_t)hex_flags_clear(image, col, row, others) && count_adjacent_combat_units(image, me, col, row, capturer) >= 2)
+        } else if ((uint16_t)hex_flags_clear(col, row, others) && count_adjacent_combat_units(image, me, col, row, capturer) >= 2)
             set_word(image, SELECTED_UNIT, 1);
     }
     if (!selected(image))
@@ -593,7 +593,7 @@ static void click_rebuild(struct turn_loop *t)
         return;
     uint32_t unit = unit_record(image, clicked);
     if (image[unit + UNIT_OWNER] == player(image) && image[unit + UNIT_TYPE] == TURRET && (image[unit + UNIT_FLAGS] & FLAG_REBUILDABLE)
-        && (uint16_t)hex_flags_clear(image, unit_col(image, unit), unit_row(image, unit), others_bits(image))) {
+        && (uint16_t)hex_flags_clear(unit_col(image, unit), unit_row(image, unit), others_bits(image))) {
         image[unit + UNIT_FLAGS] = FLAG_FREE;
         uint32_t left = TURRETS_LEFT + 2u * image[unit + UNIT_SLOT];
         set_word(image, left, (int16_t)(word_at(image, left) + 1));
@@ -627,8 +627,8 @@ static int pointer_step_open(struct turn_loop *t)
     uint8_t *image = t->image;
     uint32_t unit = unit_record(image, selected(image));
     int16_t col = frame_word(t, TL_COL), row = frame_word(t, TL_ROW);
-    return (uint16_t)hexes_adjacent(image, col, row, unit_col(image, unit), unit_row(image, unit))
-        && (uint16_t)hex_flags_clear(image, col, row, t->move_mask);
+    return (uint16_t)hexes_adjacent(col, row, unit_col(image, unit), unit_row(image, unit))
+        && (uint16_t)hex_flags_clear(col, row, t->move_mask);
 }
 
 /* mode 6: the selected unit steps onto an adjacent mountain or reef hex (terrain class 3 or 4 of the normal map) that
@@ -690,16 +690,16 @@ static void click_free_stuck(struct turn_loop *t)
         uint8_t type = image[unit + UNIT_TYPE];
         int16_t col = unit_col(image, unit), row = unit_row(image, unit);
         if (image[unit + UNIT_OWNER] == player(image) && type != ASTRONEF && type != TURRET && (image[unit + UNIT_FLAGS] & FLAG_STUCK)
-            && (uint16_t)hex_flags_clear(image, col, row, barred_bits(image, type))
-            && !(uint16_t)hex_flags_clear(image, col, row, others_bits(image))) {
+            && (uint16_t)hex_flags_clear(col, row, barred_bits(image, type))
+            && !(uint16_t)hex_flags_clear(col, row, others_bits(image))) {
             t->move_mask = stuck_mask(image, unit);
             for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
                 set_frame_word(t, TL_STEP_COL, unit_col(image, unit));
                 set_frame_word(t, TL_STEP_ROW, unit_row(image, unit));
-                if (!(uint16_t)hex_step_on_board(image, frame_word(t, TL_STEP_COL), frame_word(t, TL_STEP_ROW), dir))
+                if (!(uint16_t)hex_step_on_board(frame_word(t, TL_STEP_COL), frame_word(t, TL_STEP_ROW), dir))
                     continue;
-                hex_step(image, t->frame + TL_STEP_COL, t->frame + TL_STEP_ROW, dir);
-                if ((uint16_t)hex_flags_clear(image, frame_word(t, TL_STEP_COL), frame_word(t, TL_STEP_ROW), t->move_mask)) {
+                hex_step(LEGACY_WORD(image, t->frame + TL_STEP_COL), LEGACY_WORD(image, t->frame + TL_STEP_ROW), dir);
+                if ((uint16_t)hex_flags_clear(frame_word(t, TL_STEP_COL), frame_word(t, TL_STEP_ROW), t->move_mask)) {
                     set_word(image, SELECTED_UNIT, clicked);
                     accept(image);
                     break;
@@ -912,18 +912,18 @@ static void drag_path(struct turn_loop *t)
     pointer_hex(t, TL_COL2, TL_ROW2);
     if (frame_word(t, TL_COL2) == frame_word(t, TL_COL) && frame_word(t, TL_ROW2) == frame_word(t, TL_ROW))
         return;
-    if (!(uint16_t)hexes_adjacent(image, frame_word(t, TL_COL2), frame_word(t, TL_ROW2), frame_word(t, TL_COL), frame_word(t, TL_ROW))) {
+    if (!(uint16_t)hexes_adjacent(frame_word(t, TL_COL2), frame_word(t, TL_ROW2), frame_word(t, TL_COL), frame_word(t, TL_ROW))) {
         set_frame_word(t, TL_STEP_COL, frame_word(t, TL_COL));
         set_frame_word(t, TL_STEP_ROW, frame_word(t, TL_ROW));
         int16_t dir = (int16_t)vector_octant(image, (int16_t)(frame_word(t, TL_ROW2) - frame_word(t, TL_STEP_ROW)),
                                              (int16_t)(frame_word(t, TL_COL2) - frame_word(t, TL_STEP_COL)));
-        hex_step(image, t->frame + TL_STEP_COL, t->frame + TL_STEP_ROW, dir);
+        hex_step(LEGACY_WORD(image, t->frame + TL_STEP_COL), LEGACY_WORD(image, t->frame + TL_STEP_ROW), dir);
         set_frame_word(t, TL_COL2, frame_word(t, TL_STEP_COL));
         set_frame_word(t, TL_ROW2, frame_word(t, TL_STEP_ROW));
         stepped = 1;
     }
     int16_t col = frame_word(t, TL_COL2), row = frame_word(t, TL_ROW2), steps = word_at(image, PENDING_MOVE_COST);
-    if (!(uint16_t)hex_flags_clear(image, col, row, t->move_mask) && !(image[PATH_COLS] == col && image[PATH_ROWS] == row)) {
+    if (!(uint16_t)hex_flags_clear(col, row, t->move_mask) && !(image[PATH_COLS] == col && image[PATH_ROWS] == row)) {
         snap_back(t);
         return;
     }
@@ -956,8 +956,8 @@ static void drag_path(struct turn_loop *t)
 static void draw_fire_mark(struct turn_loop *t, int16_t col, int16_t row)
 {
     uint8_t *image = t->image;
-    int16_t y = (int16_t)(hex_screen_y(image, col) + word_at(image, FIRE_MARK_DY + 2u * (uint16_t)t->mark_frame));
-    int16_t x = hex_screen_x(image, col, row);
+    int16_t y = (int16_t)(hex_screen_y(col) + word_at(image, FIRE_MARK_DY + 2u * (uint16_t)t->mark_frame));
+    int16_t x = hex_screen_x(col, row);
     draw_sprite(image, t->mark_frame, x, y, be32(image + SCREEN_BACK_PTR), be32(image + SPRITE_BANK_2AEEA));
 }
 
@@ -970,15 +970,15 @@ static void draw_shot(struct turn_loop *t)
     if (!word_at(image, FIRE_STEP))
         sfx_08(image);
     if (word_at(image, FIRE_STEP) < FIRE_VICTIM_FRAMES) {
-        int16_t y = hex_screen_y(image, word_at(image, FIRE_VICTIM_COL));
-        int16_t x = hex_screen_x(image, word_at(image, FIRE_VICTIM_COL), word_at(image, FIRE_VICTIM_ROW));
+        int16_t y = hex_screen_y(word_at(image, FIRE_VICTIM_COL));
+        int16_t x = hex_screen_x(word_at(image, FIRE_VICTIM_COL), word_at(image, FIRE_VICTIM_ROW));
         draw_unit_icon(image, word_at(image, FIRE_VICTIM), x, y, back);
     }
     if (word_at(image, FIRE_STEP) >= 0) {
         if (word_at(image, FIRE_STEP) == FIRE_VICTIM_FRAMES)
             crt_memset(image, be32(image + UNIT_TABLE_PTR), UNIT_RECORD_BYTES, 0);
-        int16_t y = hex_screen_y(image, word_at(image, FIRE_COL));
-        int16_t x = hex_screen_x(image, word_at(image, FIRE_COL), word_at(image, FIRE_ROW));
+        int16_t y = hex_screen_y(word_at(image, FIRE_COL));
+        int16_t x = hex_screen_x(word_at(image, FIRE_COL), word_at(image, FIRE_ROW));
         draw_sprite(image, word_at(image, FIRE_STEP), x, y, back, be32(image + FLASH_SPRITES));
     }
     set_word(image, FIRE_STEP, (int16_t)(word_at(image, FIRE_STEP) + 1));

@@ -110,7 +110,7 @@ uint32_t hex_in_fire_range(uint8_t *image, int16_t unit_no, int16_t col, int16_t
     uint32_t unit = unit_record(image, unit_no);
     int16_t unit_col = (int8_t)image[unit + UNIT_COL], unit_row = (int8_t)image[unit + UNIT_ROW];
     int16_t range = fire_range(image, unit, unit_col, unit_row);
-    int16_t distance = hex_distance(image, col, row, unit_col, unit_row);
+    int16_t distance = hex_distance(col, row, unit_col, unit_row);
     return distance != 0 && distance <= range;
 }
 
@@ -295,10 +295,10 @@ int16_t count_adjacent_combat_units(uint8_t *image, int16_t player, int16_t col,
 {
     int16_t count = 0, next_col = col, next_row = row;
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-        if ((uint16_t)hex_step_on_board(image, col, row, dir)) {
+        if ((uint16_t)hex_step_on_board(col, row, dir)) {
             next_col = col;
             next_row = row;
-            hex_neighbour(image, &next_col, &next_row, dir);
+            hex_neighbour(&next_col, &next_row, dir);
         }
         int16_t occupant = image[be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)next_col * BOARD_ROWS + next_row)];
         if (occupant == 0 || occupant >= ORE_FIRST)
@@ -326,10 +326,10 @@ int16_t count_combat_units_next_to_pair(uint8_t *image, int16_t player, int16_t 
     int16_t listed[PAIR_LIST_MAX] = {0}, count = 0, next_col = col, next_row = row;
     for (int pass = 0; pass < 2; pass++, col = col2, row = row2)
         for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-            if ((uint16_t)hex_step_on_board(image, col, row, dir)) {
+            if ((uint16_t)hex_step_on_board(col, row, dir)) {
                 next_col = col;
                 next_row = row;
-                hex_neighbour(image, &next_col, &next_row, dir);
+                hex_neighbour(&next_col, &next_row, dir);
             }
             int16_t occupant = image[be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)next_col * BOARD_ROWS + next_row)];
             if (occupant == 0 || occupant >= ORE_FIRST)

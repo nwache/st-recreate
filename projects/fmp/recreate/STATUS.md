@@ -3429,3 +3429,37 @@ mutation is 7/8. After the renames to names.txt's names (map_normal, map_current
 Review (one Sonnet reviewer, the ten against the old C and listing.asm, the pinned addresses, sizes and table words):
 no defect. Deferred, from it: `unit_record_at` (world_state.h) and `unit_record` (fmp.h) are one rule twice until the
 image model goes; LEGACY_IMAGE is a null pointer the image model adds addresses to, as `image = 0` always was on the ST.
+
+## Toward the native rewrite, step 5: hex.c and arith.c native (batch 129, 2026-12-08)
+
+The ten hex functions (hex_screen_x, hex_screen_y, center_view_on, hex_distance, screen_to_hex, hexes_adjacent,
+hex_step_on_board, hex_step, hex_direction_to, hex_flags_clear), hex_at_screen and the six 32-bit arithmetic helpers
+(lmul32, udivmod32, udiv32, umod32, ldiv_signed, lmod_signed) take no `image`. hex.h's inline hex_step_deltas and
+hex_neighbour follow, so every neighbour step in the C now reads native data.
+
+- **More world state pinned** (`include/world_state.h`): `hex_flags` ($2AC1A, the word-per-hex map's pointer),
+  `view_row` / `view_col` ($2AB6C / $2AB6E) and `hex_step_table` ($29082: the original's three 6-word tables in a row,
+  the row delta from an even column, the column delta, the row delta from an odd column; names.txt gains the name).
+  `HEX_DIRECTIONS` moves there from hex.h.
+- **Word pointers across the transition**: hex_step and screen_to_hex take `int16_t *` for the words they write; callers
+  still on the image model pass `LEGACY_WORD(image, address)` (the word at that address as a real pointer, image being 0
+  on the ST). About 120 call sites in 14 files dropped the image argument; units.c's LEGACY_IMAGE arguments to these
+  went with them.
+- A direction outside 0..5 would index past the 18-word table where the original read its neighbouring words. Every
+  caller passes 0..5 (a loop over the directions, a facing or direction hex_step_on_board accepted first, vector_octant's
+  0..5, landing's `orientation + 2 * turret` with orientation 0 or 1); hex.h says so.
+
+Review (one Sonnet reviewer, the sixteen against listing.asm and the old C, the pinned addresses and table words, every
+call site, the 0..5 claim per caller): no defect. Deferred, from it: image-model callers still read `be16(image +
+VIEW_COL)` and the VIEW_ROW / VIEW_COL / HEX_FLAGS_PTR macros name the same words as the globals, until those callers
+turn native; gen_batch82.py keeps its own step-table addresses (test side, on the original).
+
+Results: `make batch` -- `make test` 529 passed (26:40, the cache cold: the catalog changed). Target mutation: hex.c
+33/40 (2 did not compile), arith.c 2/8 (1 did not compile). Every survivor is equivalent:
+- hex_distance (six): `cols < 1`, `rows < 1` negate a zero; `rows > 0` / `rows >= 1` for `rows >= 0` (twice) differ at
+  rows 0 only, where `rows <= absorbed` returns `cols` whichever rounding (as step 2's trial run found);
+- hex_direction_to's `dir <= HEX_DIRECTIONS`: direction 6 reads the column table's first word as an even column's row
+  delta (-1) and the word after the table (-1) as an odd column's, with the odd table's first word (0) as the column
+  delta -- direction 4's step for both parities, so the loop has already returned 4;
+- ldiv_signed / lmod_signed (six): `<= 0` or `< 1` for a sign test differ at 0 only -- a zero dividend's quotient and
+  remainder are 0 either way, and no caller divides by zero (divu traps).

@@ -41,7 +41,7 @@ uint32_t nearby_site_taken(uint8_t *image, int16_t site)
 void orient_astronef(uint8_t *image, uint32_t astronef)
 {
     int16_t col = (int8_t)image[astronef + UNIT_COL], row = (int8_t)image[astronef + UNIT_ROW];
-    hex_neighbour(image, &col, &row, 0);
+    hex_neighbour(&col, &row, 0);
     int16_t occupant = image[be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row)];
     image[astronef + UNIT_FACING] = ASTRONEF_FACING;
     if (occupant && image[unit_record(image, occupant) + UNIT_TYPE] == TURRET)
@@ -60,14 +60,14 @@ void ai_rebuild_turrets(uint8_t *image)
         if (image[unit + UNIT_OWNER] != (uint16_t)player || image[unit + UNIT_TYPE] != TURRET || !(image[unit + UNIT_FLAGS] & FLAG_REBUILDABLE))
             continue;
         int16_t others = (int16_t)be16(image + (OTHER_PLAYERS_BITS + (uint32_t)((int32_t)player * 2)));
-        if (!(int16_t)hex_flags_clear(image, (int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW], others))
+        if (!(int16_t)hex_flags_clear((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW], others))
             continue;
         image[unit + UNIT_FLAGS] = FLAG_FREE;
         wr16(image + ACTION_POINTS, (uint16_t)(be16(image + ACTION_POINTS) - TURRET_REBUILD_COST));
         col = (int8_t)image[unit + UNIT_COL], row = (int8_t)image[unit + UNIT_ROW];
     }
     if (col >= 0) {
-        center_view_on(image, col, row);
+        center_view_on(col, row);
         redraw_board(image);
     }
 }
@@ -152,20 +152,20 @@ int32_t computer_deploy(uint8_t *image, int16_t player, int16_t site, int16_t an
         if (image[unit + UNIT_TYPE] != BARGE)
             image[unit + UNIT_FACING] = FACING_GONE;
         else if (!(image[unit + UNIT_FLAGS] & DEPLOY_ABOARD))
-            image[unit + UNIT_FACING] = (uint8_t)hex_direction_to(image, (int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW],
+            image[unit + UNIT_FACING] = (uint8_t)hex_direction_to((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW],
                                                                   (int8_t)image[unit + UNIT_COL2], (int8_t)image[unit + UNIT_ROW2]);
     }
     gemdos_fclose(image, handle);
     uint32_t astronef = unit_record(image, (int16_t)be16(image + (PLAYER_ASTRONEF + (uint32_t)((int32_t)player * 2))));
     orient_astronef(image, astronef);
-    center_view_on(image, (int8_t)image[astronef + UNIT_COL], (int8_t)image[astronef + UNIT_ROW]);
+    center_view_on((int8_t)image[astronef + UNIT_COL], (int8_t)image[astronef + UNIT_ROW]);
     uint8_t slot = image[astronef + UNIT_SLOT];
     wr16(image + (PLAYER_HOLD_COUNTS + 2u * slot), (uint16_t)count_unit_list(image + be32(image + (PLAYER_UNIT_LISTS + 4u * slot))));
     if (!animate)
         return 0;
     map_placed(image, placed, 0);
     uint32_t last = unit_record(image, placed[DEPLOY_ANIMATED_UNITS - 1]);
-    center_view_on(image, (int8_t)image[last + UNIT_COL], (int8_t)image[last + UNIT_ROW]);
+    center_view_on((int8_t)image[last + UNIT_COL], (int8_t)image[last + UNIT_ROW]);
     sfx_12(image);
     if (scroll_view_to(image, 0, 0, (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW)))
         return -1;
@@ -191,7 +191,7 @@ int16_t computer_choose_landing(uint8_t *image)
 {
     int16_t site;
     do
-        site = (int16_t)lmod_signed(image, (uint32_t)xbios_random(image), LANDING_SITES);
+        site = (int16_t)lmod_signed((uint32_t)xbios_random(image), LANDING_SITES);
     while (!site || site >= LANDING_SITES || (uint16_t)landing_site_taken(image, site) || (uint16_t)nearby_site_taken(image, site));
     if ((int16_t)computer_deploy(image, (int16_t)be16(image + CURRENT_PLAYER), site, 1) >= 0)
         return site;

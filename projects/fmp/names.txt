@@ -698,6 +698,8 @@ fn 0x000180a0 adjacent_pontoon
 fn 0x00018142 hex_touches_land
 cmt 0x00018142 (hex): 1 if a neighbour is land or mountain at the current tide (tide_terrain_table value 1 or 4, the hex_flags values).
 var 0x000290b2 tide_terrain_table
+var 0x00029082 hex_step_table
+cmt 0x00029082 hex_step_table: three tables of 6 words, by direction 0..5: the row delta from an even column ($29082), the column delta ($2908E), the row delta from an odd column ($2909A).
 cmt 0x000290b2 5 words per tide: the hex_flags value of each terrain class at that tide (1 land, 4 mountain, other bits water kinds): marsh and reef flood or dry with the tide. Written into hex_flags by apply_tide_to_board.
 fn 0x000181e6 hex_touches_zone
 fn 0x0001825e clear_zone_overlay  # ctx

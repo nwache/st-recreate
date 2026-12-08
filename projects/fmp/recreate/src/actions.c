@@ -226,7 +226,7 @@ int16_t place_item_at(uint8_t *image, int16_t col, int16_t row, int16_t item, in
     int32_t hex = (int32_t)col * BOARD_ROWS + row;
     uint32_t unit_cell = be32(image + UNIT_MAP_PTR) + (uint32_t)hex;
     if (item >= ORE_FIRST) {
-        if (hex_flags_clear(image, col, row, (int16_t)(others | be16(image + ORE_BLOCKING_FLAGS) | HEX_OCCUPIED))) {
+        if (hex_flags_clear(col, row, (int16_t)(others | be16(image + ORE_BLOCKING_FLAGS) | HEX_OCCUPIED))) {
             image[unit_cell] = (uint8_t)item;
             apply_tide_to_board(image);
             return 0;
@@ -236,17 +236,17 @@ int16_t place_item_at(uint8_t *image, int16_t col, int16_t row, int16_t item, in
     uint16_t occupant = image[unit_cell];
     if (occupant)
         return load_into_occupant(image, item, occupant, player, load_unit_into);
-    if (!hex_flags_clear(image, col, row, barred))
+    if (!hex_flags_clear(col, row, barred))
         return item;
     if (image[unit + UNIT_TYPE] == PONTOON)
         return stand_at(image, be32(image + PONTOON_MAP_PTR) + (uint32_t)hex, unit, item, col, row);
     if (image[unit + UNIT_TYPE] == BARGE) {
         int16_t facing = image[unit + UNIT_FACING];
-        if (!(uint16_t)hex_step_on_board(image, col, row, facing))
+        if (!(uint16_t)hex_step_on_board(col, row, facing))
             return item;
         int16_t col2 = col, row2 = row;
-        hex_neighbour(image, &col2, &row2, facing);
-        if (!hex_flags_clear(image, col2, row2, barred))
+        hex_neighbour(&col2, &row2, facing);
+        if (!hex_flags_clear(col2, row2, barred))
             return item;
         image[be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)col2 * BOARD_ROWS + row2)] = (uint8_t)item;
         image[unit + UNIT_COL2] = (uint8_t)col2;
@@ -293,7 +293,7 @@ int16_t load_ore_into(uint8_t *image, int16_t ore, uint32_t transporter)
 /* the transporter's unit number, as the original works it out: its record's offset over 16 (ldiv_signed) */
 static int16_t transporter_number(uint8_t *image, uint32_t transporter)
 {
-    return (int16_t)ldiv_signed(image, transporter - be32(image + UNIT_TABLE_PTR), 1u << UNIT_RECORD_SHIFT);
+    return (int16_t)ldiv_signed(transporter - be32(image + UNIT_TABLE_PTR), 1u << UNIT_RECORD_SHIFT);
 }
 
 /* a unit put aboard `transporter`: carried by it, stuck and carried, facing gone */
@@ -456,7 +456,7 @@ static int16_t board_click(uint8_t *image, int16_t unit_no, int16_t carried, int
 {
     uint32_t unit = unit_record(image, unit_no);
     int16_t col, row;
-    hex_at_screen(image, x, y, (int16_t)be16(image + VIEW_COL), &col, &row);
+    hex_at_screen(x, y, (int16_t)be16(image + VIEW_COL), &col, &row);
     int16_t player = (int16_t)be16(image + CURRENT_PLAYER), slot;
     if (!carried) {
         carried = take_item_at(image, unit_no, col, row);
@@ -783,7 +783,7 @@ void handle_astronef_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_r
         rotate_barge(image, carried);
     } else {
         int16_t col, row;
-        hex_at_screen(image, x, y, (int16_t)be16(image + VIEW_COL), &col, &row);
+        hex_at_screen(x, y, (int16_t)be16(image + VIEW_COL), &col, &row);
         int16_t player = (int16_t)be16(image + CURRENT_PLAYER);
         if (!carried) {
             carried = take_item_at(image, unit_no, col, row);
@@ -858,9 +858,9 @@ void astronef_take_off(uint8_t *image, uint32_t astronef)
             return;
     while (playing);
     sfx_12(image);
-    int16_t turret_no = (int16_t)ldiv_signed(image, turret - be32(image + UNIT_TABLE_PTR), 1u << UNIT_RECORD_SHIFT);
+    int16_t turret_no = (int16_t)ldiv_signed(turret - be32(image + UNIT_TABLE_PTR), 1u << UNIT_RECORD_SHIFT);
     int16_t col = (int8_t)image[turret + UNIT_COL], row = (int8_t)image[turret + UNIT_ROW];
-    animate_path(image, hex_screen_x(image, col, row), hex_screen_y(image, col), turret_no, reg_low(fmp_regs.d6), TAKE_OFF_PATH_XS,
+    animate_path(image, hex_screen_x(col, row), hex_screen_y(col), turret_no, reg_low(fmp_regs.d6), TAKE_OFF_PATH_XS,
                  TAKE_OFF_PATH_YS, 0);
     stop_looping_sample(image);
 }
@@ -872,7 +872,7 @@ void computer_take_off(uint8_t *image)
     uint32_t unit = be32(image + UNIT_FIRST_PTR);
     for (int16_t unit_no = 1; unit_no < UNIT_COUNT; unit_no++, unit += 1u << UNIT_RECORD_SHIFT)
         if (image[unit + UNIT_TYPE] == ASTRONEF && image[unit + UNIT_OWNER] == (uint16_t)be16(image + CURRENT_PLAYER)) {
-            center_view_on(image, (int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW]);
+            center_view_on((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW]);
             redraw_board(image);
             astronef_take_off(image, unit);
         }
@@ -893,7 +893,7 @@ int16_t take_from_hex(uint8_t *image, int16_t col, int16_t row, int16_t mover_no
     int16_t barred = (int16_t)(item >= ORE_FIRST ? others | be16(image + TYPE_BARRED_HEX_FLAGS + 2u * TANK)
                                                  : be16(image + TYPE_BARRED_HEX_FLAGS + 2u * image[record + UNIT_TYPE]) | others);
     uint32_t mover = unit_record(image, mover_no);
-    if (!(uint16_t)hex_in_list(image, col, row, NEAR_RING_HEXES) || !(uint16_t)hex_flags_clear(image, col, row, barred))
+    if (!(uint16_t)hex_in_list(image, col, row, NEAR_RING_HEXES) || !(uint16_t)hex_flags_clear(col, row, barred))
         return 0;
     if (item < ORE_FIRST) {
         if (item == 0 || image[record + UNIT_OWNER] != (uint16_t)player || (image[record + UNIT_FLAGS] & FLAG_STUCK)) {

@@ -6,11 +6,11 @@
 
 #include <stdint.h>
 
-uint32_t lmul32(uint8_t *image, uint32_t a, uint32_t b);                               /* $28DA8 */
-uint32_t udivmod32(uint8_t *image, uint32_t dividend, uint32_t divisor, uint32_t *remainder);   /* $28D58 */
-uint32_t udiv32(uint8_t *image, uint32_t dividend, uint32_t divisor);                  /* $28D4E */
-uint32_t umod32(uint8_t *image, uint32_t dividend, uint32_t divisor);                  /* $28D42 */
-uint32_t ldiv_signed(uint8_t *image, uint32_t dividend, uint32_t divisor);             /* $28D00 */
-uint32_t lmod_signed(uint8_t *image, uint32_t dividend, uint32_t divisor);             /* $28D28 */
+uint32_t lmul32(uint32_t a, uint32_t b);                               /* $28DA8 */
+uint32_t udivmod32(uint32_t dividend, uint32_t divisor, uint32_t *remainder);   /* $28D58 */
+uint32_t udiv32(uint32_t dividend, uint32_t divisor);                  /* $28D4E */
+uint32_t umod32(uint32_t dividend, uint32_t divisor);                  /* $28D42 */
+uint32_t ldiv_signed(uint32_t dividend, uint32_t divisor);             /* $28D00 */
+uint32_t lmod_signed(uint32_t dividend, uint32_t divisor);             /* $28D28 */
 
 #endif

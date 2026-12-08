@@ -185,7 +185,7 @@ int16_t ai_best_target(uint8_t *image, uint32_t cost_map, uint32_t hexes, uint32
                 int16_t cost = (int16_t)be16(image + cost_map + 2u * (uint32_t)cell);
                 if (cost == COST_UNREACHED)
                     continue;
-                last = (int16_t)(cost + hex_distance(image, col, row, (int16_t)be16(image + hexes),
+                last = (int16_t)(cost + hex_distance(col, row, (int16_t)be16(image + hexes),
                                                     (int16_t)be16(image + hexes + 2)));
                 if (last < best) {
                     best = last;
@@ -276,7 +276,7 @@ void ai_move_unit_along(uint8_t *image, uint32_t unit, int16_t unit_no, int16_t 
     image[unit + UNIT_COL] = col;
     image[unit + UNIT_ROW] = row;
     if (steps > 0) {
-        int16_t facing = hex_direction_to(image, image[cols + before], image[rows + before], col, row);
+        int16_t facing = hex_direction_to(image[cols + before], image[rows + before], col, row);
         if (facing >= 0)
             image[unit + UNIT_FACING] = (uint8_t)facing;
     }
@@ -292,13 +292,13 @@ void ai_move_barge(uint8_t *image, uint32_t unit, int16_t unit_no, int16_t steps
     uint32_t front = front_first ? UNIT_COL : UNIT_COL2;
     uint32_t rear = front_first ? UNIT_COL2 : UNIT_COL;
     int16_t rear_col = (int8_t)image[unit + rear], rear_row = (int8_t)image[unit + rear + 1];
-    if (steps == 1 && (uint16_t)hexes_adjacent(image, image[cols + 1], image[rows + 1], rear_col, rear_row)) {
+    if (steps == 1 && (uint16_t)hexes_adjacent(image[cols + 1], image[rows + 1], rear_col, rear_row)) {
         image[unit_map_cell(image, image[cols], image[rows])] = 0;
         uint8_t col = image[cols + 1], row = image[rows + 1];
         image[unit_map_cell(image, col, row)] = (uint8_t)unit_no;
         image[unit + front] = col;
         image[unit + front + 1] = row;
-        image[unit + UNIT_FACING] = (uint8_t)hex_direction_to(image, (int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW],
+        image[unit + UNIT_FACING] = (uint8_t)hex_direction_to((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW],
                                                               (int8_t)image[unit + UNIT_COL2], (int8_t)image[unit + UNIT_ROW2]);
     } else if (steps > 0) {
         image[unit_map_cell(image, (int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW])] = 0;
@@ -314,7 +314,7 @@ void ai_move_barge(uint8_t *image, uint32_t unit, int16_t unit_no, int16_t steps
         image[unit_map_cell(image, col, row)] = (uint8_t)unit_no;
         image[unit + UNIT_COL2] = col;
         image[unit + UNIT_ROW2] = row;
-        image[unit + UNIT_FACING] = (uint8_t)hex_direction_to(image, (int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW], col, row);
+        image[unit + UNIT_FACING] = (uint8_t)hex_direction_to((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW], col, row);
     }
 }
 
@@ -369,7 +369,7 @@ static uint32_t command_move(uint8_t *image, uint32_t cursor)
         return 0;
     uint32_t cols = bytes_to_long(image, cursor), rows = bytes_to_long(image, cursor + 4);
     uint32_t unit = unit_record(image, unit_no);
-    center_view_on(image, (int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW]);
+    center_view_on((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW]);
     if (steps) {
         wr16(image + SHOT_ANIMATING, 1);
         if (image[unit + UNIT_TYPE] == BARGE)
@@ -378,7 +378,7 @@ static uint32_t command_move(uint8_t *image, uint32_t cursor)
             ai_move_unit_along(image, unit, unit_no, steps, 1, cols, rows);
         wr16(image + SHOT_ANIMATING, 0);
     }
-    center_view_on(image, (int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW]);
+    center_view_on((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW]);
     apply_tide_to_board(image);                /* the tide first, then the points: this opcode's own order */
     wr16(image + ACTION_POINTS, (uint16_t)(be16(image + ACTION_POINTS) - steps));
     return 1;
@@ -455,7 +455,7 @@ static uint32_t command_fire(uint8_t *image, uint32_t cursor)
     if (!action_points_cover(image, AI_FIRE_COST))
         return 0;
     int16_t col = next_operand(image, &cursor), row = next_operand(image, &cursor);
-    center_view_on(image, col, row);
+    center_view_on(col, row);
     for (int shooter = 0; shooter < AI_FIRE_SHOOTERS; shooter++) {
         uint32_t unit = unit_record(image, next_operand(image, &cursor));
         image[unit + UNIT_FACING] = (uint8_t)ring_direction(image, (int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW],
@@ -470,8 +470,8 @@ static uint32_t command_fire(uint8_t *image, uint32_t cursor)
     for (uint32_t byte = 0; byte < 1u << UNIT_RECORD_SHIFT; byte++)
         image[record0 + byte] = image[victim + byte];
     destroy_item_at(image, col, row, target);
-    int16_t y = hex_screen_y(image, col);
-    animate_shot(image, hex_screen_x(image, col, row), y);
+    int16_t y = hex_screen_y(col);
+    animate_shot(image, hex_screen_x(col, row), y);
     wr16(image + ACTION_POINTS, (uint16_t)(be16(image + ACTION_POINTS) - AI_FIRE_COST));
     count_reserve_units(image);
     apply_tide_to_board(image);
@@ -557,7 +557,7 @@ static uint32_t command_place_barge(uint8_t *image, uint32_t cursor)
     wr16(image + barge + UNIT_TRANSPORTER, 0);
     image[map + (uint32_t)((int32_t)col * BOARD_ROWS + row)] = (uint8_t)barge_no;
     image[map + (uint32_t)((int32_t)col2 * BOARD_ROWS + row2)] = (uint8_t)barge_no;
-    image[barge + UNIT_FACING] = (uint8_t)hex_direction_to(image, col, row, col2, row2);
+    image[barge + UNIT_FACING] = (uint8_t)hex_direction_to(col, row, col2, row2);
     leave_astronef_hold(image, carrier, unit_record(image, carrier), barge_no);
     spend_and_retide(image, 1);
     return 1;

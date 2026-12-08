@@ -129,9 +129,9 @@ static int16_t deploy_drop(uint8_t *image, int16_t carried, int16_t col, int16_t
     if (free_mode == 1) {
         if (type == BARGE) {
             int16_t facing = image[unit + UNIT_FACING], col2 = col, row2 = row;
-            if (!(uint16_t)hex_step_on_board(image, col, row, facing))
+            if (!(uint16_t)hex_step_on_board(col, row, facing))
                 return carried;
-            hex_neighbour(image, &col2, &row2, facing);
+            hex_neighbour(&col2, &row2, facing);
             return place_deploy_barge(image, carried, unit, col, row, col2, row2);
         }
         return can_drop_at(col, row, carried) ? 0 : carried;
@@ -150,16 +150,16 @@ static int16_t deploy_drop(uint8_t *image, int16_t carried, int16_t col, int16_t
     }
     if (type == BARGE) {
         int16_t facing = image[unit + UNIT_FACING], col2 = col, row2 = row;
-        if (!(uint16_t)check_coast_hex(col, row, zone) || !(uint16_t)hex_step_on_board(image, col, row, facing))
+        if (!(uint16_t)check_coast_hex(col, row, zone) || !(uint16_t)hex_step_on_board(col, row, facing))
             return carried;
-        hex_neighbour(image, &col2, &row2, facing);
-        if ((uint16_t)hex_flags_clear(image, col2, row2, barred) && (uint16_t)hex_flags_clear(image, col, row, barred)
+        hex_neighbour(&col2, &row2, facing);
+        if ((uint16_t)hex_flags_clear(col2, row2, barred) && (uint16_t)hex_flags_clear(col, row, barred)
             && !deploy_map(image, PONTOON_MAP_PTR, col2, row2) && !deploy_map(image, PONTOON_MAP_PTR, col, row)
             && !deploy_map(image, UNIT_MAP_PTR, col, row) && !deploy_map(image, UNIT_MAP_PTR, col2, row2))
             carried = place_deploy_barge(image, carried, unit, col, row, col2, row2);
         return carried;
     }
-    if ((uint16_t)hex_flags_clear(image, col, row, barred) && deploy_map(image, LANDING_ZONE_MAP_PTR, col, row) == (uint16_t)zone
+    if ((uint16_t)hex_flags_clear(col, row, barred) && deploy_map(image, LANDING_ZONE_MAP_PTR, col, row) == (uint16_t)zone
         && can_drop_at(col, row, carried))
         carried = 0;
     return carried;
@@ -184,10 +184,10 @@ static int turrets_fit(uint8_t *image, int16_t col, int16_t row, int16_t orienta
     int16_t dir;
     for (dir = orientation; dir < orientation + LANDING_TURRET_SPAN; dir += 2) {
         reg_word(&fmp_regs.d4, dir);
-        if (!(uint16_t)hex_step_on_board(image, col, row, dir))
+        if (!(uint16_t)hex_step_on_board(col, row, dir))
             return 0;
         int16_t turret_col = col, turret_row = row;
-        hex_neighbour(image, &turret_col, &turret_row, dir);
+        hex_neighbour(&turret_col, &turret_row, dir);
         int16_t odd = turret_col & 1;
         if (deploy_map(image, LANDING_ZONE_MAP_PTR, turret_col, turret_row) != zone
             || turret_col < LANDING_COL_FIRST || turret_col > LANDING_COL_LAST
@@ -209,7 +209,7 @@ static void place_astronef(uint8_t *image, int16_t astronef_no, uint32_t turrets
     image[astronef + UNIT_FACING] = (uint8_t)orientation;
     for (int16_t turret = 0; turret < TURRETS_PER_ASTRONEF; turret++) {
         int16_t turret_col = col, turret_row = row;
-        hex_neighbour(image, &turret_col, &turret_row, (int16_t)(orientation + 2 * turret));
+        hex_neighbour(&turret_col, &turret_row, (int16_t)(orientation + 2 * turret));
         uint16_t turret_no = be16(image + turrets + 2u * (uint32_t)turret);
         *board_cell(image, UNIT_MAP_PTR, turret_col, turret_row) = (uint8_t)turret_no;
         uint32_t unit = unit_record(image, (int16_t)turret_no);
@@ -297,7 +297,7 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
         if (pressed == SELECT_RIGHT) {
             hide_zones = 0;
             int16_t col, row;
-            hex_at_screen(image, (int16_t)(x + LANDING_HOT_SPOT), (int16_t)(y + LANDING_HOT_SPOT), (int16_t)be16(image + VIEW_COL), &col, &row);
+            hex_at_screen((int16_t)(x + LANDING_HOT_SPOT), (int16_t)(y + LANDING_HOT_SPOT), (int16_t)be16(image + VIEW_COL), &col, &row);
             if (land_or_mountain(image, col, row)) {
                 zone = deploy_map(image, LANDING_ZONE_MAP_PTR, col, row);
                 if (!(uint16_t)landing_site_taken(image, zone) && turrets_fit(image, col, row, orientation, (uint8_t)zone)) {
@@ -408,7 +408,7 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
                     rotate_barge(image, carried);
             } else {
                 int16_t hex_col, hex_row;
-                hex_at_screen(image, x, y, (int16_t)be16(image + VIEW_COL), &hex_col, &hex_row);
+                hex_at_screen(x, y, (int16_t)be16(image + VIEW_COL), &hex_col, &hex_row);
                 carried = carried ? deploy_drop(image, carried, hex_col, hex_row, zone, free_mode)
                                   : pick_up_at(hex_col, hex_row, player);
             }

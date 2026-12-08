@@ -133,7 +133,7 @@ void draw_turn_number(uint8_t *image, int16_t x, int16_t y)
 /* $14742: a path step's number in its hex: one digit centred, or two, skipped when the hex is too near a side */
 void draw_hex_number(uint8_t *image, int16_t number, int16_t col, int16_t row)
 {
-    int16_t x = hex_screen_x(image, col, row), y = (int16_t)(hex_screen_y(image, col) + HEX_NUMBER_DY);
+    int16_t x = hex_screen_x(col, row), y = (int16_t)(hex_screen_y(col) + HEX_NUMBER_DY);
     if (number < 10) {
         if (x < HEX_NUMBER_X_MAX && x >= HEX_NUMBER_X_MIN)
             draw_back_char(image, (int16_t)(x + HEX_NUMBER_DX), y, (int16_t)(number + '0'));

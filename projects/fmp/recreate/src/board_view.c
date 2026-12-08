@@ -41,13 +41,13 @@ void init_dissolve_order(uint8_t *image)
 void move_mouse_one_hex(uint8_t *image, int16_t key)
 {
     int16_t dir = (int16_t)(HEX_DIRECTIONS - 1 - key), col, row;
-    hex_at_screen(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), (int16_t)be16(image + VIEW_COL),
+    hex_at_screen((int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), (int16_t)be16(image + VIEW_COL),
                   &col, &row);
-    if (!(uint16_t)hex_step_on_board(image, col, row, dir))
+    if (!(uint16_t)hex_step_on_board(col, row, dir))
         return;
-    hex_neighbour(image, &col, &row, dir);
-    wr16(image + MOUSE_X, (uint16_t)(hex_screen_x(image, col, row) + HEX_POINTER_OFFSET - be16(image + BOARD_SCROLL_X)));
-    wr16(image + MOUSE_Y, (uint16_t)(hex_screen_y(image, col) + HEX_POINTER_OFFSET - be16(image + BOARD_SCROLL_Y)));
+    hex_neighbour(&col, &row, dir);
+    wr16(image + MOUSE_X, (uint16_t)(hex_screen_x(col, row) + HEX_POINTER_OFFSET - be16(image + BOARD_SCROLL_X)));
+    wr16(image + MOUSE_Y, (uint16_t)(hex_screen_y(col) + HEX_POINTER_OFFSET - be16(image + BOARD_SCROLL_Y)));
 }
 
 /* $1C0D4: a click at (x, y) on the minimap moves its view frame there: the click taken from the frame's centre,

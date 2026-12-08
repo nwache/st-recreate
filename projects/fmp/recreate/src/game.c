@@ -216,10 +216,10 @@ uint32_t collect_neighbour_hexes(uint8_t *image, int16_t col, int16_t row, int16
                                  uint32_t out)
 {
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-        if (!(uint16_t)hex_step_on_board(image, col, row, dir))
+        if (!(uint16_t)hex_step_on_board(col, row, dir))
             continue;
         int16_t next_col = col, next_row = row;
-        hex_neighbour(image, &next_col, &next_row, dir);
+        hex_neighbour(&next_col, &next_row, dir);
         if (next_col == skip_col && next_row == skip_row)
             continue;
         wr16(image + out, (uint16_t)next_col);
@@ -275,12 +275,12 @@ void update_unit_stuck_flags(uint8_t *image, int16_t player)
                                    | be16(image + (OTHER_PLAYERS_BITS + (uint32_t)((int32_t)player * 2))));
         uint8_t flags = FLAG_FREE;
         if (type == BARGE) {
-            if (!(uint16_t)hex_flags_clear(image, (int8_t)image[unit + UNIT_COL2], (int8_t)image[unit + UNIT_ROW2], barred))
+            if (!(uint16_t)hex_flags_clear((int8_t)image[unit + UNIT_COL2], (int8_t)image[unit + UNIT_ROW2], barred))
                 flags = FLAG_STUCK;
         } else if (type == ASTRONEF || type == TURRET) {
             continue;
         }
-        if (!(uint16_t)hex_flags_clear(image, (int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW], barred))
+        if (!(uint16_t)hex_flags_clear((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW], barred))
             flags = FLAG_STUCK;
         image[unit + UNIT_FLAGS] = flags;
     }
@@ -660,7 +660,7 @@ int16_t turn21_take_off_decision(uint8_t *image)
             uint32_t astronef = unit_record(image, (int16_t)be16(image + (PLAYER_ASTRONEF + slot_word)));
             if (image[astronef + UNIT_OWNER] != be16(image + CURRENT_PLAYER) || !be16(image + (ASTRONEF_CHOSEN + slot_word)))
                 continue;
-            center_view_on(image, (int8_t)image[astronef + UNIT_COL], (int8_t)image[astronef + UNIT_ROW]);
+            center_view_on((int8_t)image[astronef + UNIT_COL], (int8_t)image[astronef + UNIT_ROW]);
             redraw_board(image);
             astronef_take_off(image, astronef);
             uint16_t owned = (uint16_t)(be16(image + (ASTRONEFS_OWNED + word)) - 1);

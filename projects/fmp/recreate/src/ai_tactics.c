@@ -105,7 +105,7 @@ void ai_take_off_cost(uint8_t *image)
 uint32_t in_shot_range(uint8_t *image, uint32_t shooter, int16_t col, int16_t row, int16_t target_col, int16_t target_row)
 {
     int16_t range = fire_range(image, shooter, col, row);
-    int16_t distance = hex_distance(image, target_col, target_row, col, row);
+    int16_t distance = hex_distance(target_col, target_row, col, row);
     return distance != 0 && distance <= range;
 }
 
@@ -266,10 +266,10 @@ static uint32_t hex_has_mountain(const uint8_t *image, int16_t col, int16_t row)
 int16_t has_adjacent_mountain_tank(uint8_t *image, int16_t col, int16_t row, int16_t player)
 {
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-        if (!(uint16_t)hex_step_on_board(image, col, row, dir))
+        if (!(uint16_t)hex_step_on_board(col, row, dir))
             continue;
         int16_t next_col = col, next_row = row;
-        hex_neighbour(image, &next_col, &next_row, dir);
+        hex_neighbour(&next_col, &next_row, dir);
         if (!hex_has_mountain(image, next_col, next_row))
             continue;
         int16_t occupant = image[be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)next_col * BOARD_ROWS + next_row)];
@@ -539,7 +539,7 @@ int16_t ai_plan_capture(uint8_t *image, uint32_t target, uint32_t plan)
                             bonus++, score--;
                         if (tank_on_mountain(image, second))
                             bonus++, score--;
-                    } else if (first_on_mountain && (int16_t)hexes_adjacent(image, col1, row1, col2, row2)
+                    } else if (first_on_mountain && (int16_t)hexes_adjacent(col1, row1, col2, row2)
                                && (image[entry_word(image, be32(image + HEX_FLAGS_PTR), hex2) + 1] & HEX_MOUNTAIN)) {
                         bonus++, score--;
                     }
@@ -671,7 +671,7 @@ int16_t ai_plan_shot_at(uint8_t *image, uint32_t target, uint32_t plan)
                     int16_t bonus = 0, score = (int16_t)(worth + first_worth + second_worth - moves - SHOT_SCORE_OFFSET);
                     if (score < (int16_t)be16(image + SHOT_BEST_SCORE))
                         continue;
-                    if (first_on_mountain && image[second + UNIT_TYPE] == TANK && (int16_t)hexes_adjacent(image, col1, row1, col2, row2)
+                    if (first_on_mountain && image[second + UNIT_TYPE] == TANK && (int16_t)hexes_adjacent(col1, row1, col2, row2)
                         && (image[entry_word(image, be32(image + HEX_FLAGS_PTR), hex2) + 1] & HEX_MOUNTAIN)) {
                         if (moves == (int16_t)(be16(image + ACTION_POINTS) - 2) || score == (int16_t)be16(image + SHOT_BEST_SCORE))
                             continue;
@@ -760,9 +760,9 @@ int16_t ai_try_capture(uint8_t *image)
         uint8_t type = image[unit + UNIT_TYPE];
         if (!enemy_target(image, unit, player) || type == TURRET)
             continue;
-        if (type == BARGE && !(int16_t)hex_flags_clear(image, (int8_t)image[unit + UNIT_COL2], (int8_t)image[unit + UNIT_ROW2], others))
+        if (type == BARGE && !(int16_t)hex_flags_clear((int8_t)image[unit + UNIT_COL2], (int8_t)image[unit + UNIT_ROW2], others))
             continue;
-        if (!(int16_t)hex_flags_clear(image, (int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW], others))
+        if (!(int16_t)hex_flags_clear((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW], others))
             continue;
         if (ai_plan_capture(image, unit, CAPTURE_PLAN))
             found = 1;
@@ -929,14 +929,14 @@ int16_t ai_step_aside(uint8_t *image, uint32_t unit)
 {
     int16_t col = (int8_t)image[unit + UNIT_COL], row = (int8_t)image[unit + UNIT_ROW];
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-        if (!hex_step_on_board(image, col, row, dir))
+        if (!hex_step_on_board(col, row, dir))
             continue;
         FRAME_ARRAY(to, HEX_PAIR_BYTES);         /* the step's col and row words, as hex_step writes them */
         wr16(image + to, (uint16_t)col);
         wr16(image + to + 2, (uint16_t)row);
-        hex_step(image, to, to + 2, dir);
+        hex_step(LEGACY_WORD(image, to), LEGACY_WORD(image, to + 2), dir);
         int16_t to_col = (int16_t)be16(image + to), to_row = (int16_t)be16(image + to + 2);
-        if (!hex_flags_clear(image, to_col, to_row, type_block_mask(image, image[unit + UNIT_TYPE])))
+        if (!hex_flags_clear(to_col, to_row, type_block_mask(image, image[unit + UNIT_TYPE])))
             continue;
         uint8_t *own = image + be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row);
         uint8_t occupant = *own;
@@ -997,7 +997,7 @@ int16_t ai_astronefs_load_ore(uint8_t *image)
         for (uint32_t hex = ring; (int16_t)be16(image + hex) >= 0; hex += HEX_PAIR_BYTES) {
             int16_t col = (int16_t)be16(image + hex), row = (int16_t)be16(image + hex + 2);
             if (image[be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row)] < ORE_FIRST
-                || !hex_flags_clear(image, col, row, mask))
+                || !hex_flags_clear(col, row, mask))
                 continue;
             loaded = 1;
             const uint16_t load[] = {be16(image + PLAYER_ASTRONEF + 2u * (uint32_t)p), (uint16_t)col, (uint16_t)row};
@@ -1024,18 +1024,18 @@ void ai_free_stranded(uint8_t *image)
             continue;
         int16_t col = (int8_t)image[unit + UNIT_COL], row = (int8_t)image[unit + UNIT_ROW];
         if (image[be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row)] != (uint16_t)unit_no
-            || !hex_flags_clear(image, col, row, (int16_t)be16(image + TYPE_BARRED_HEX_FLAGS + 2u * type))
-            || hex_flags_clear(image, col, row, (int16_t)be16(image + OTHER_PLAYERS_BITS + 2u * (uint32_t)player)))
+            || !hex_flags_clear(col, row, (int16_t)be16(image + TYPE_BARRED_HEX_FLAGS + 2u * type))
+            || hex_flags_clear(col, row, (int16_t)be16(image + OTHER_PLAYERS_BITS + 2u * (uint32_t)player)))
             continue;
         for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-            if (!hex_step_on_board(image, col, row, dir))
+            if (!hex_step_on_board(col, row, dir))
                 continue;
             FRAME_ARRAY(to, HEX_PAIR_BYTES);
             wr16(image + to, (uint16_t)col);
             wr16(image + to + 2, (uint16_t)row);
-            hex_step(image, to, to + 2, dir);
+            hex_step(LEGACY_WORD(image, to), LEGACY_WORD(image, to + 2), dir);
             int16_t to_col = (int16_t)be16(image + to), to_row = (int16_t)be16(image + to + 2);
-            if (hex_flags_clear(image, to_col, to_row, type_block_mask(image, type))) {
+            if (hex_flags_clear(to_col, to_row, type_block_mask(image, type))) {
                 step_unit_to(image, unit, unit_no, to_col, to_row);
                 break;
             }
@@ -1367,7 +1367,7 @@ uint32_t ai_plan_ore_haul(uint8_t *image, uint32_t list)
             uint32_t carrier = be32(image + SHOOTER_UNITS + 4u * (uint32_t)i);
             if (word_at(image, CANDIDATE_COLS + 2u * (uint32_t)i) >= 0 || !transporter_full(image, carrier))
                 continue;
-            int16_t distance = hex_distance(image, home_col, home_row, (int8_t)image[carrier + UNIT_COL], (int8_t)image[carrier + UNIT_ROW]);
+            int16_t distance = hex_distance(home_col, home_row, (int8_t)image[carrier + UNIT_COL], (int8_t)image[carrier + UNIT_ROW]);
             if (distance < best_cost) {
                 best_cost = distance;
                 ore_col = ore_row = -1;
@@ -1392,7 +1392,7 @@ uint32_t ai_plan_ore_haul(uint8_t *image, uint32_t list)
                     cost = HAUL_NOT_WORTH;
                 if (cost >= COST_UNREACHED)
                     continue;
-                int16_t distance = hex_distance(image, home_col, home_row, word_at(image, ore), word_at(image, ore + 2));
+                int16_t distance = hex_distance(home_col, home_row, word_at(image, ore), word_at(image, ore + 2));
                 if ((int16_t)(distance + cost) >= best_cost)
                     continue;
                 best_cost = (int16_t)(distance + cost);
@@ -1522,7 +1522,7 @@ void ai_ore_haul_step(uint8_t *image)
                 if (!loaded)
                     target = 0;
                 else if (ai_best_target(image, cost_map, hexes, best_hex, best_hex2)
-                         >= hex_distance(image, word_at(image, best_hex), word_at(image, best_hex + 2), word_at(image, best_hex2),
+                         >= hex_distance(word_at(image, best_hex), word_at(image, best_hex + 2), word_at(image, best_hex2),
                                          word_at(image, best_hex2 + 2)))
                     target = 0;
                 else

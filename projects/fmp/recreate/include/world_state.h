@@ -12,6 +12,7 @@
 
 #define TIDES               3                    /* normal, low, high */
 #define TERRAIN_CLASS_COUNT 5                    /* the classes terrain_class returns */
+#define HEX_DIRECTIONS      6                    /* a hex's neighbours, direction 0..5 */
 
 extern uint8_t *unit_table;                      /* $2A940: record 0 of the unit records (UNIT_TABLE_PTR) */
 extern uint8_t *unit_map;                        /* $2AC16: a byte per hex, the unit (or ore item) on it */
@@ -25,6 +26,14 @@ extern int16_t player_hold_counts[MAX_PLAYERS + 1];   /* $2AAA4: the units in ea
 extern int16_t player_astronef[MAX_PLAYERS + 1];      /* $2ABB4: each slot's astronef, a unit number */
 extern int16_t ore_aboard[MAX_PLAYERS + 1];           /* $2AEFA: the ore each slot's hold carries */
 extern const int16_t tide_terrain_table[TIDES * TERRAIN_CLASS_COUNT];   /* $290B2: [tide][class] -> hex_flags */
+extern uint16_t *hex_flags;                      /* $2AC1A: a word per hex, its terrain, zone and off-board bits */
+extern int16_t view_row;                         /* $2AB6C: the board view's first row */
+extern int16_t view_col;                         /* $2AB6E: ...and its first column */
+
+/* one step to a neighbour, by direction 0..5 (hex_step's three word tables, one after the other from $29082): the row
+ * delta from an even column, the column delta, the row delta from an odd column */
+enum { HEX_STEP_ROW_EVEN, HEX_STEP_COL, HEX_STEP_ROW_ODD, HEX_STEP_TABLES };
+extern const int16_t hex_step_table[HEX_STEP_TABLES][HEX_DIRECTIONS];  /* $29082 */
 
 /* unit record `unit_no` (the original's `ext.l; lsl.l #4; add.l unit_table`) */
 static inline uint8_t *unit_record_at(int16_t unit_no)
@@ -36,5 +45,7 @@ static inline uint8_t *unit_record_at(int16_t unit_no)
  * address is real and the image model's `image` is 0, so this is the same call the image-model callers make; it goes
  * once its callee turns native. */
 #define LEGACY_IMAGE        ((uint8_t *)0)
+/* ...and code still on the image model hands a native callee the word at `address` as a real pointer */
+#define LEGACY_WORD(image, address) ((int16_t *)((image) + (address)))
 
 #endif

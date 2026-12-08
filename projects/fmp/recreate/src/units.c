@@ -147,10 +147,10 @@ uint32_t check_coast_hex(int16_t col, int16_t row, int16_t player)
     if (!is_water_class(class_at(map_normal, col, row)))
         return 0;
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-        if (!(uint16_t)hex_step_on_board(LEGACY_IMAGE, col, row, dir))
+        if (!(uint16_t)hex_step_on_board(col, row, dir))
             continue;
         int16_t next_col = col, next_row = row;
-        hex_neighbour(LEGACY_IMAGE, &next_col, &next_row, dir);
+        hex_neighbour(&next_col, &next_row, dir);
         if (!is_water_class(class_at(map_normal, next_col, next_row))
             && zone_at(next_col, next_row) == (uint16_t)player)
             return 1;
@@ -163,10 +163,10 @@ uint32_t check_coast_hex(int16_t col, int16_t row, int16_t player)
 uint32_t hex_touches_land(int16_t col, int16_t row)
 {
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-        if (!(uint16_t)hex_step_on_board(LEGACY_IMAGE, col, row, dir))
+        if (!(uint16_t)hex_step_on_board(col, row, dir))
             continue;
         int16_t next_col = col, next_row = row;
-        hex_neighbour(LEGACY_IMAGE, &next_col, &next_row, dir);
+        hex_neighbour(&next_col, &next_row, dir);
         int16_t class = class_at(map_current, next_col, next_row);
         int16_t flags = tide_terrain_table[(int32_t)tide * TERRAIN_CLASS_COUNT + class];
         if (flags == HEX_FLAGS_LAND || flags == HEX_MOUNTAIN)
@@ -179,10 +179,10 @@ uint32_t hex_touches_land(int16_t col, int16_t row)
 uint32_t hex_touches_zone(int16_t col, int16_t row, int16_t player)
 {
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-        if (!(uint16_t)hex_step_on_board(LEGACY_IMAGE, col, row, dir))
+        if (!(uint16_t)hex_step_on_board(col, row, dir))
             continue;
         int16_t next_col = col, next_row = row;
-        hex_neighbour(LEGACY_IMAGE, &next_col, &next_row, dir);
+        hex_neighbour(&next_col, &next_row, dir);
         if (zone_at(next_col, next_row) == (uint16_t)player)
             return 1;
     }
@@ -211,10 +211,10 @@ void build_zone_overlay(void)
             if (!zone)
                 continue;
             for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-                if (!(uint16_t)hex_step_on_board(LEGACY_IMAGE, col, row, dir))
+                if (!(uint16_t)hex_step_on_board(col, row, dir))
                     continue;
                 int16_t next_col = col, next_row = row;
-                hex_neighbour(LEGACY_IMAGE, &next_col, &next_row, dir);
+                hex_neighbour(&next_col, &next_row, dir);
                 if (zone_at(next_col, next_row) != zone) {
                     *overlay = 1;
                     break;
@@ -228,10 +228,10 @@ void build_zone_overlay(void)
 uint32_t adjacent_pontoon(int16_t col, int16_t row)
 {
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-        if (!(uint16_t)hex_step_on_board(LEGACY_IMAGE, col, row, dir))
+        if (!(uint16_t)hex_step_on_board(col, row, dir))
             continue;
         int16_t next_col = col, next_row = row;
-        hex_neighbour(LEGACY_IMAGE, &next_col, &next_row, dir);
+        hex_neighbour(&next_col, &next_row, dir);
         uint8_t *at = pontoon_map + board_index(next_col, next_row);
         uint8_t pontoon = *at;
         if (!pontoon)

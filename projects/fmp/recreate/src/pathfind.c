@@ -72,7 +72,7 @@ static void build_hex_list(uint8_t *image, int16_t col, int16_t row, int16_t hex
     uint32_t flags = be32(image + HEX_FLAGS_PTR);
     int16_t slot = (int16_t)(hex * GRAPH_SLOTS);
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-        if (!(uint16_t)hex_step_on_board(image, col, row, dir))
+        if (!(uint16_t)hex_step_on_board(col, row, dir))
             continue;
         int16_t next = (int16_t)(hex + be16(image + deltas + 2u * (uint32_t)dir));
         if (be16(image + (flags + word_index(next))) & (uint16_t)block_mask)
@@ -101,10 +101,10 @@ void update_move_graph_around(uint8_t *image, int16_t col, int16_t row, int16_t 
 {
     wr16(image + UPDATE_GRAPH_BUSY, 1);
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-        if (!(uint16_t)hex_step_on_board(image, col, row, dir))
+        if (!(uint16_t)hex_step_on_board(col, row, dir))
             continue;
         int16_t next_col = col, next_row = row;
-        hex_neighbour(image, &next_col, &next_row, dir);
+        hex_neighbour(&next_col, &next_row, dir);
         build_hex_list(image, next_col, next_row, (int16_t)(next_col * BOARD_ROWS + next_row), block_mask, list_end,
                        neighbours);
     }

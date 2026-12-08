@@ -706,8 +706,8 @@ static void unit_move_frame(uint8_t *image, int16_t unit_no, int16_t x, int16_t 
 static void path_hex_xy(uint8_t *image, uint32_t cols, uint32_t rows, int16_t step, int16_t *x, int16_t *y)
 {
     uint32_t at = (uint32_t)(int32_t)step;
-    *x = hex_screen_x(image, image[cols + at], image[rows + at]);
-    *y = hex_screen_y(image, image[cols + at]);
+    *x = hex_screen_x(image[cols + at], image[rows + at]);
+    *y = hex_screen_y(image[cols + at]);
 }
 
 /* $1C1E4: `unit_no` animated along `steps` hexes of a path (its columns and rows as byte arrays, `steps` + 1 hexes;
@@ -729,14 +729,14 @@ void animate_unit_move(uint8_t *image, int16_t unit_no, int16_t steps, uint32_t 
         uint32_t at = (uint32_t)(int32_t)step, next = (uint32_t)(int32_t)(int16_t)(step + 1);
         path_hex_xy(image, cols, rows, step, &x, &y);
         if (x > MOVE_VIEW_X_MAX || x < MOVE_VIEW_MIN || y < MOVE_VIEW_MIN || y > MOVE_VIEW_Y_MAX) {
-            center_view_on(image, image[cols + at], image[rows + at]);
+            center_view_on(image[cols + at], image[rows + at]);
             render_view_to_buffer(image);
         }
         path_hex_xy(image, cols, rows, step, &x, &y);
         int16_t facing = image[unit + UNIT_FACING];
         if (facing > FACINGS - 1)
             facing = 0;
-        int16_t towards = hex_direction_to(image, image[cols + at], image[rows + at], image[cols + next], image[rows + next]);
+        int16_t towards = hex_direction_to(image[cols + at], image[rows + at], image[cols + next], image[rows + next]);
         int16_t previous;
         do {
             previous = facing;

@@ -55,7 +55,7 @@ int16_t ready_shooter(uint8_t *image, int16_t unit_no, int16_t shots)
 /* $13B52: the unit_map byte under the screen point (screen_to_hex, then the hex's byte) */
 uint32_t unit_at_screen(uint8_t *image, int16_t x, int16_t y, uint32_t col_out, uint32_t row_out, int16_t strip_origin)
 {
-    screen_to_hex(image, x, y, col_out, row_out, strip_origin);
+    screen_to_hex(x, y, LEGACY_WORD(image, col_out), LEGACY_WORD(image, row_out), strip_origin);
     int32_t hex = (int32_t)(int16_t)be16(image + col_out) * BOARD_ROWS + (int16_t)be16(image + row_out);
     return image[be32(image + UNIT_MAP_PTR) + (uint32_t)hex];
 }
@@ -103,7 +103,7 @@ int16_t find_capturable_astronef(uint8_t *image, int16_t col, int16_t row)
 {
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
         int16_t next_col = col, next_row = row;
-        hex_neighbour(image, &next_col, &next_row, dir);
+        hex_neighbour(&next_col, &next_row, dir);
         int16_t occupant = image[be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)next_col * BOARD_ROWS + next_row)];
         if (occupant == 0 || occupant >= ORE_FIRST)
             continue;
@@ -121,8 +121,8 @@ int16_t find_capturable_astronef(uint8_t *image, int16_t col, int16_t row)
 static int shot_step_hex(uint8_t *image, uint32_t shooter, int16_t target_no, int16_t x, int16_t y, int16_t skip_col,
                          int16_t skip_row, int16_t skip2_col, int16_t skip2_row, int16_t *col, int16_t *row)
 {
-    hex_at_screen(image, x, y, (int16_t)be16(image + VIEW_COL), col, row);
-    if (!(uint16_t)hexes_adjacent(image, *col, *row, (int8_t)image[shooter + UNIT_COL], (int8_t)image[shooter + UNIT_ROW]))
+    hex_at_screen(x, y, (int16_t)be16(image + VIEW_COL), col, row);
+    if (!(uint16_t)hexes_adjacent(*col, *row, (int8_t)image[shooter + UNIT_COL], (int8_t)image[shooter + UNIT_ROW]))
         return 0;
     uint16_t current = be16(image + CURRENT_PLAYER);
     int16_t barred = (int16_t)(be16(image + TYPE_BARRED_HEX_FLAGS + 2u * image[shooter + UNIT_TYPE])
@@ -133,7 +133,7 @@ static int shot_step_hex(uint8_t *image, uint32_t shooter, int16_t target_no, in
         barred = (int16_t)(barred & ~be16(image + PLAYER_BIT + 2u * owner));
         enemy = owner;
     }
-    if (!(uint16_t)hex_flags_clear(image, *col, *row, barred))
+    if (!(uint16_t)hex_flags_clear(*col, *row, barred))
         return 0;
     return hexes_in_range(image, *col, *row, skip_col, skip_row, skip2_col, skip2_row, enemy) < 2;
 }
