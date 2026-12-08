@@ -46,7 +46,7 @@ uint32_t load_pak_resource(uint8_t *image, uint32_t name, uint32_t entries_out)
     uint32_t packed = (block + be32(image + unpacked_size) + PAK_SLACK - be32(image + packed_size) + 1) & ~1u;
     gemdos_fread_alt(image, handle, be32(image + packed_size), packed);
     gemdos_fclose_alt(image, handle);
-    decompress_pak_data(image, packed, block, be32(image + SCREEN_BACK_PTR));
+    decompress_pak_data(image + packed, image + block, image + be32(image + SCREEN_BACK_PTR));
     int16_t count = (int16_t)be16(image + block);
     for (int16_t entry = 0; entry < count; entry++) {
         uint32_t offset = (uint32_t)((int32_t)entry * 4);

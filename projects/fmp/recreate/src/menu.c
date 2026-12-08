@@ -53,8 +53,8 @@ void unpack_pak_screen(uint8_t *image, uint32_t name)
 {
     uint32_t screen = be32(image + SCREEN_BACK_PTR);
     load_file(image, name, screen + PAK_SCREEN_LOAD);
-    decompress_pak_data(image, be32(image + SCREEN_BACK_PTR) + PAK_SCREEN_LOAD + PAK_FILE_HEADER, be32(image + PAK_SCREEN_BUFFER),
-                        be32(image + SCREEN_BACK_PTR));
+    decompress_pak_data(image + be32(image + SCREEN_BACK_PTR) + PAK_SCREEN_LOAD + PAK_FILE_HEADER,
+                        image + be32(image + PAK_SCREEN_BUFFER), image + be32(image + SCREEN_BACK_PTR));
 }
 
 /* $118A8: a full-screen .PAK unpacked (unpack_pak_screen), its palette set and its pixels copied to the back screen */

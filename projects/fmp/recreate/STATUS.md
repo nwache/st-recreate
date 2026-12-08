@@ -3463,3 +3463,32 @@ Results: `make batch` -- `make test` 529 passed (26:40, the cache cold: the cata
   delta -- direction 4's step for both parities, so the loop has already returned 4;
 - ldiv_signed / lmod_signed (six): `<= 0` or `< 1` for a sign test differ at 0 only -- a zero dividend's quotient and
   remainder are 0 either way, and no caller divides by zero (divu traps).
+
+## Toward the native rewrite, step 6: pak.c and sprites.c native (batch 130, 2026-12-08)
+
+decompress_pak_data, load_sprites and load_cadre take no `image`. The decompressor works on the packed bytes, the
+output and the tables it is given (its helpers entry_for and expand_code follow); its image-model callers
+(unpack_pak_screen, load_pak_resource) pass `image + address`.
+
+- **The resource pointers pinned** (`src/sprites.c`, `FMP_AT`): the three blocks (`toutspr_block` $2BAC6, `maree_block`
+  $2BACA, `cadre_pak` $2BB02), `cadre_data` ($2B126), toutspr.pak's twelve bank pointers in the asm's store order and
+  the tide maps `map_low` / `map_high` ($2AB64 / $2AB68; `map_normal` and `landing_zone_map` were already in
+  world_state.c). names.txt names the six banks that had only addresses (terrain_tiles, icon_sprites, flash_sprites,
+  score_astronef_sprites, fire_mark_sprites, frame_piece_sprites).
+- **Data into an image-model callee**: load_pak_resource still takes addresses, so the loaders pass their name literals
+  and their entry array as `LEGACY_ADDRESS(pointer)` (world_state.h; the ST's image is 0). The names are C literals now,
+  no longer the original's strings at $23C7A / $23C82 / $23CAA (same bytes, checked by the reviewer against FULL.PRG).
+- sprites.h drops the macros nothing uses any more (the resource names, the entry counts, the three block macros,
+  two bank macros); the image-model names for the banks still read elsewhere (panels.c, overview.c, turn.c, game.c) stay
+  until those callers turn native.
+
+Review (one Sonnet reviewer, the three against listing.asm, the store order and every pinned address, the name bytes, the
+entry array's size, the word clear's alignment): no defect. Nits applied after the run: the five unused macros removed, a
+comment that `tables` is even (the word stores, as the original's). The rebuilt FULL.PRG is byte-identical to the one
+tested. Deferred: image-model code still names the same words as the native pointers (CADRE_SPRITES, UNIT_SPRITES,
+SPRITE_BANK_*, MAP_LOW_PTR ...) until it turns native.
+
+Results: `make batch --smoke` -- `make test` 529 passed (26:50, the cache cold: the catalog changed; 166 s under
+batch_check's 1800 s step limit), target mutation pak.c 16/17, sprites.c 5/7 (2 did not compile), Hatari smoke ok. The
+three survivors are equivalent: `sizeof x / sizeof x[1]` for `sizeof x[0]` (dictionary, banks, maps) -- every element
+has the same size.

@@ -23,6 +23,6 @@
 #define PAK_MAX_PENDING     (PAK_MAX_ENTRIES + 2)   /* a {0, 0} sentinel, then entries strictly older each */
 #define PAK_INDEX_HIGH      0xff00  /* the index register's high byte */
 
-void decompress_pak_data(uint8_t *image, uint32_t packed, uint32_t out, uint32_t tables);   /* $27682 */
+void decompress_pak_data(const uint8_t *packed, uint8_t *out, uint8_t *tables);                   /* $27682 */
 
 #endif

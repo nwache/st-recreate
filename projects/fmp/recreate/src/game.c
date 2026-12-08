@@ -784,7 +784,7 @@ void game_main(uint8_t *image)
     init_dissolve_order(image);
     randomize_tides(image);
     prompt_game_disk(image);
-    load_sprites(image);
+    load_sprites();
     load_sounds(image);
     wr32(image + DIR_SPRITES, (uint32_t)load_file(image, GAME_DIR_SPR_NAME, 0));
     allocate(image, SAVE_BUFFER, SAVE_BUFFER_BYTES);
@@ -908,7 +908,7 @@ void fmp_main(uint8_t *image)
     wr16(image + BOARD_SCROLL_Y, 0);
     wr16(image + BOARD_SCROLL_X, 0);
     set_clip_rows(image, CLIP_TOP_ROW, CLIP_BOTTOM_ROW);
-    load_cadre(image);
+    load_cadre();
     wr16(image + LOADING_SAVED_GAME, 0);
     wr16(image + INTRO_CHOSEN, 0);
     if (sched_stop_at(MAIN_MENU_PC))

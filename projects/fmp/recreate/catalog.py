@@ -205,7 +205,7 @@ FUNCTIONS = (
     Function("walk_game_state", 0x1d6bc, ("l", "l"), "disk.c", result="l"),
     Function("pack_game_state", 0x1d694, (), "disk.c", result="l"),
     Function("unpack_game_state", 0x1d6a8, (), "disk.c", result="l"),
-    Function("decompress_pak_data", 0x27682, ("l", "l", "l"), "pak.c"),
+    Function("decompress_pak_data", 0x27682, ("l", "l", "l"), "pak.c", native=True),
     Function("ai_plan_ore_run", 0x205e0, ("l",), "ai_script.c", result="l"),
     # batch 13: the TOS bindings, on the kit's trap model (include/tos.h)
     Function("xbios_physbase", 0x277c6, (), "tos.c", result="l"),
@@ -258,7 +258,7 @@ FUNCTIONS = (
     Function("draw_layer_panel", 0x15626, ("w", "w", "l"), "panels.c"),
     Function("draw_barge_panel", 0x15706, ("w", "w", "l"), "panels.c"),
     # batch 17: the resource loaders
-    Function("load_sprites", 0x23bea, (), "sprites.c"),
+    Function("load_sprites", 0x23bea, (), "sprites.c", native=True),
     Function("show_pak_screen", 0x118a8, ("l",), "menu.c"),
     Function("load_music", 0x26012, (), "sound.c"),
     # batch 18: the 8x8 font renderer (draw_char, register glue, through draw_char_at) and the text colours
@@ -310,7 +310,7 @@ FUNCTIONS = (
     Function("draw_minimap", 0x1b5d0, (), "overview.c"),
     # batch 31: two loaders, the overview, the mouse clamp, the file list page, firing at a target
     Function("load_sounds", 0x255b8, (), "sound.c"),
-    Function("load_cadre", 0x23c88, (), "sprites.c"),
+    Function("load_cadre", 0x23c88, (), "sprites.c", native=True),
     Function("draw_overview", 0x1b590, ("w",), "overview.c"),
     Function("clamp_mouse_position", 0x267de, (), "cursor.c"),
     Function("draw_file_list_page", 0x1e4e8, ("w", "w", "w", "w", "l"), "files.c"),

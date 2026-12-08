@@ -47,5 +47,7 @@ static inline uint8_t *unit_record_at(int16_t unit_no)
 #define LEGACY_IMAGE        ((uint8_t *)0)
 /* ...and code still on the image model hands a native callee the word at `address` as a real pointer */
 #define LEGACY_WORD(image, address) ((int16_t *)((image) + (address)))
+/* ...and passes its own data to an image-model callee as the address that callee takes */
+#define LEGACY_ADDRESS(pointer) ((uint32_t)(uintptr_t)(pointer))
 
 #endif
