@@ -239,7 +239,7 @@ void player_setup_screen(uint8_t *image)
     set_mouse_cursor_shape_at(image, SETUP_CURSOR_SHAPE, 0);
     unpack_pak_screen(image, SETUP_PAK);
     wr32(image + EMBLEM_FILE_BUFFER, (uint32_t)gemdos_malloc(image, EMBLEM_FILE_BYTES));
-    wr32(image + EMBLEM_CHOICE_SPRITES, (uint32_t)load_file(image, EMBLEM_CHOICES_FILE, 0));
+    wr32(image + EMBLEM_CHOICE_SPRITES, (uint32_t)load_file_at(image, EMBLEM_CHOICES_FILE, 0));
     crt_memset(image + be32(image + EMBLEM_SPRITES), EMBLEM_BANK_BYTES, 0);
     for (uint32_t slot = 0; slot < SETUP_SLOTS; slot++)
         wr32(image + be32(image + EMBLEM_SPRITES) + 4 * slot, EMBLEM_BANK_HEADER + slot * SLOT_EMBLEM_BYTES);

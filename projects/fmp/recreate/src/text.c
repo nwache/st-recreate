@@ -366,7 +366,7 @@ void show_player_banner(uint8_t *image)
     for (int16_t frames = 0; frames < BANNER_FRAMES; frames++) {
         xbios_vsync(image);
         uint16_t pressed;                             /* select_poll: each poll counted at poll_select_input's site, as a */
-        if (!select_poll(image, &pressed) || pressed)   /* caller's scripted input (human_deploy's) counts the original's */
+        if (!select_poll(&pressed) || pressed)   /* caller's scripted input (human_deploy's) counts the original's */
             return;
     }
 }

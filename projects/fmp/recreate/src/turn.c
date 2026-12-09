@@ -120,9 +120,9 @@ static int16_t unit_row(const uint8_t *image, uint32_t unit)
 
 /* wait_select_released, its polls counted at poll_select_input's site. A spent cap voids the case and is not
  * looked at here: the pass's own next poll gives up too, and the loop returns there */
-static void select_released(uint8_t *image)
+static void select_released(void)
 {
-    (void)select_released_polled(image);
+    (void)select_released_polled();
 }
 
 static int key_up(uint8_t *image, uint32_t site)
@@ -292,7 +292,7 @@ static enum next turn_key(struct turn_loop *t, uint8_t key)
         if (word_at(image, TURN_NUMBER) == LAST_TURN) {
             deselect_unit(image, MODE_TAKE_OFF);
             set_word(image, SELECTED_UNIT, 0);
-            select_released(image);
+            select_released();
         }
         break;
     case SCANCODE_F1: case SCANCODE_KEYPAD_1:
@@ -351,7 +351,7 @@ static void carry_out_path(struct turn_loop *t)
     set_word(image, SELECTED_UNIT, 0);
     apply_tide_to_board();
     set_word(image, PENDING_MOVE_COST, 0);
-    select_released(image);
+    select_released();
 }
 
 /* mode 0: the first click picks a unit that may move (a crab carrying a super tank takes the super tank's mask) and
@@ -381,7 +381,7 @@ static void click_path(struct turn_loop *t)
     set_word(image, PENDING_MOVE_COST, 0);
     image[PATH_COLS] = (uint8_t)frame_word(t, TL_COL);
     image[PATH_ROWS] = (uint8_t)frame_word(t, TL_ROW);
-    select_released(image);
+    select_released();
 }
 
 /* mode 1 with a unit picked: its panel takes the click */
@@ -407,7 +407,7 @@ static void click_information(struct turn_loop *t)
                 open_unit_panel(t, clicked, unit);
         }
     }
-    select_released(image);
+    select_released();
 }
 
 /* mode 2 with a transporter picked: its panel takes the click, by type (`locked`: the left button's variant) */
@@ -439,7 +439,7 @@ static void click_load(struct turn_loop *t)
     uint8_t *image = t->image;
     if (selected(image)) {
         transporter_click(t, 0);
-        select_released(image);
+        select_released();
         return;
     }
     int16_t clicked = clicked_unit(t);
@@ -457,7 +457,7 @@ static void click_load(struct turn_loop *t)
         }
         open_unit_panel(t, clicked, unit);
     }
-    select_released(image);
+    select_released();
 }
 
 /* mode 3's target under the pointer: the unit there, or the pontoon's item when the hex carries one and the unit is
@@ -525,7 +525,7 @@ static void click_fire(struct turn_loop *t)
             }
         }
     }
-    select_released(image);
+    select_released();
 }
 
 /* mode 4, 1 point: the player's free combat unit next to an enemy astronef with no turret left captures it; an enemy
@@ -578,7 +578,7 @@ static void click_capture(struct turn_loop *t)
     set_action_mode(image, MODE_PATH);
     set_word(image, SELECTED_UNIT, 0);
     accept(image);
-    select_released(image);
+    select_released();
 }
 
 /* mode 5, 2 points: one of the player's rebuildable turrets outside the other players' zones is free again and
@@ -619,7 +619,7 @@ static void step_selected_unit(struct turn_loop *t)
     set_action_mode(image, MODE_PATH);
     update_unit_stuck_flags(image, player(image));
     accept(image);
-    select_released(image);
+    select_released();
 }
 
 /* the selected unit's neighbour under the pointer, clear of the move mask */
@@ -679,7 +679,7 @@ static void click_free_stuck(struct turn_loop *t)
             step_selected_unit(t);
             return;
         }
-        select_released(image);
+        select_released();
         return;
     }
     int16_t clicked = clicked_unit(t);
@@ -708,7 +708,7 @@ static void click_free_stuck(struct turn_loop *t)
             }
         }
     }
-    select_released(image);
+    select_released();
 }
 
 /* mode 8: one of the player's astronefs takes off, for 4 - its turrets left points; short of them, two beeps and a
@@ -734,7 +734,7 @@ static int click_take_off(struct turn_loop *t)
     if (!sample_done(image, TAKE_OFF_BEEP_WAIT_PC))
         return 0;
     sfx_12_short();
-    if (!sample_done(image, TAKE_OFF_BEEP2_WAIT_PC) || !input_released_polled(image))
+    if (!sample_done(image, TAKE_OFF_BEEP2_WAIT_PC) || !input_released_polled())
         return 0;
     uint16_t buttons, key;                       /* each byte the high one of the word read (tst.b) */
     do {
@@ -758,7 +758,7 @@ static int cycle_panel_rows(uint8_t *image)
     else
         rows &= PANEL_ROWS_MASK;
     set_word(image, PANEL_BUTTONS_ENABLED, rows);
-    return input_released_polled(image);
+    return input_released_polled();
 }
 
 static int rows_enabled(const uint8_t *image, int16_t rows)
@@ -781,7 +781,7 @@ static enum next board_click(struct turn_loop *t)
         case PANEL_BUTTON_ROWS:
             return NEXT_PANEL_ROWS;
         case PANEL_BUTTON_LOOK:
-            select_released(image);
+            select_released();
             if (look_at_board(image))
                 set_word(image, TIMER_EVENT, 1);
             set_frame_word(t, TL_REDRAW, 1);
@@ -799,7 +799,7 @@ static enum next board_click(struct turn_loop *t)
                 if (word_at(image, FIRE_ACTIVE))
                     break;
                 begin_fire_mode(t);
-                select_released(image);
+                select_released();
                 return NEXT_DRAW;
             }
         }
@@ -807,17 +807,17 @@ static enum next board_click(struct turn_loop *t)
             switch (button) {
             case PANEL_BUTTON_CAPTURE:
                 deselect_unit(image, MODE_CAPTURE);
-                select_released(image);
+                select_released();
                 return NEXT_DRAW;
             case PANEL_BUTTON_INFORMATION:
                 deselect_unit(image, MODE_INFORMATION);
-                select_released(image);
+                select_released();
                 return NEXT_DRAW;
             case PANEL_BUTTON_OVERVIEW:
                 set_mouse_hidden(0);
                 CALL_WITH_REG_WORD(fmp_regs.d4, t->x, overview_screen(image));   /* the original's x is in d4 */
                 set_frame_word(t, TL_REDRAW, 1);
-                select_released(image);
+                select_released();
                 return NEXT_DRAW;
             }
         }
@@ -829,7 +829,7 @@ static enum next board_click(struct turn_loop *t)
             case PANEL_BUTTON_GRID:
                 image[GAME_SETTING_B + 1] ^= 1;
                 set_frame_word(t, TL_REDRAW, 1);
-                select_released(image);
+                select_released();
                 return NEXT_DRAW;
             case PANEL_BUTTON_FREE_STUCK:
                 deselect_unit(image, MODE_FREE_STUCK);
@@ -839,7 +839,7 @@ static enum next board_click(struct turn_loop *t)
         if (word_at(image, PANEL_BUTTONS_ENABLED) == PANEL_ROWS_LAST_TURN && button == PANEL_BUTTON_TAKE_OFF) {
             deselect_unit(image, MODE_TAKE_OFF);
             set_word(image, SELECTED_UNIT, 0);
-            select_released(image);
+            select_released();
             return NEXT_DRAW;
         }
     }
@@ -868,10 +868,10 @@ static int left_click(struct turn_loop *t)
         if (word_at(image, CLICK_REFUSED) && !word_at(image, SAMPLE_PLAYING)) {
             accept(image);
             sfx_3_plus(0);
-            select_released(image);
+            select_released();
         }
         uint16_t polled;
-        if (!select_poll(image, &polled))
+        if (!select_poll(&polled))
             return 0;
         if (polled != SELECT_LEFT)
             return 1;
@@ -884,7 +884,7 @@ static int left_click(struct turn_loop *t)
             uint8_t type = image[unit_record(image, selected(image)) + UNIT_TYPE];
             if (type == BARGE || type == ASTRONEF) {
                 transporter_click(t, 1);
-                select_released(image);
+                select_released();
             }
         }
         return 1;
@@ -1000,7 +1000,7 @@ enum pass { PASS_ON, PASS_TURN_OVER, PASS_VOID };
 static enum pass draw_pass(struct turn_loop *t)
 {
     uint8_t *image = t->image;
-    set_frame_word(t, TL_REDRAW, (int16_t)(frame_word(t, TL_REDRAW) + edge_scroll(image, t->x, t->y)));
+    set_frame_word(t, TL_REDRAW, (int16_t)(frame_word(t, TL_REDRAW) + edge_scroll(t->x, t->y)));
     set_word(image, VIEW_ROW, (int16_t)(word_at(image, VIEW_ROW) + word_at(image, SCROLL_ROWS)));
     set_word(image, VIEW_COL, (int16_t)(word_at(image, VIEW_COL) + word_at(image, SCROLL_COLS)));
     int path = selected(image) && mode(image) == MODE_PATH;
@@ -1087,7 +1087,7 @@ void human_turn_loop(uint8_t *image, int16_t x, int16_t y)
             t.x = (int16_t)(word_at(image, MOUSE_X) + word_at(image, BOARD_SCROLL_X));
             t.y = (int16_t)(word_at(image, MOUSE_Y) + word_at(image, BOARD_SCROLL_Y));
             uint16_t polled;
-            if (!select_poll(image, &polled))
+            if (!select_poll(&polled))
                 return;
             next = polled == SELECT_RIGHT ? board_click(&t) : NEXT_DRAW;
         }
@@ -1095,10 +1095,10 @@ void human_turn_loop(uint8_t *image, int16_t x, int16_t y)
             next = cycle_panel_rows(image) ? NEXT_DRAW : NEXT_VOID;
         else if (next == NEXT_UNIT_PANEL) {
             unit_panel_click(&t);
-            select_released(image);
+            select_released();
         } else if (next == NEXT_TRANSPORTER) {
             transporter_click(&t, 0);
-            select_released(image);
+            select_released();
         }
         if (next == NEXT_VOID || !left_click(&t))
             return;
@@ -1195,7 +1195,7 @@ static void play_round(uint8_t *image, int16_t base_points)
         uint32_t slot = 2u * (uint32_t)(int32_t)(int16_t)be16(image + CURRENT_PLAYER);
         if (!be16(image + (PLAYER_ACTIVE + slot)))
             continue;
-        select_released(image);                      /* wait_select_released, its poll counted */
+        select_released();                      /* wait_select_released, its poll counted */
         begin_player_turn(image, (int16_t)be16(image + CURRENT_PLAYER));
         apply_tide_to_board();
         int16_t points = base_points;

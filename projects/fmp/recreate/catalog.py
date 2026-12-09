@@ -71,10 +71,10 @@ FUNCTIONS = (
     # batch 3
     Function("tide_colours", 0x1b90e, (), "overview.c"),
     Function("pak_entry", 0x1d7f8, ("l", "w"), "disk.c", result="l"),
-    Function("init_settings_record", 0x19304, ("l", "w"), "platform.c"),
-    Function("poll_select_input", 0x194e6, (), "platform.c", result="l"),
-    Function("edge_scroll", 0x1937e, ("w", "w"), "platform.c", result="w"),
-    Function("wait_select_released", 0x1951e, (), "platform.c"),
+    Function("init_settings_record", 0x19304, ("l", "w"), "platform.c", native=True),
+    Function("poll_select_input", 0x194e6, (), "platform.c", result="l", native=True),
+    Function("edge_scroll", 0x1937e, ("w", "w"), "platform.c", result="w", native=True),
+    Function("wait_select_released", 0x1951e, (), "platform.c", native=True),
     Function("list_ore_hexes", 0x1ff82, ("l",), "ai_script.c", result="w"),
     Function("ai_command_done", 0x20ab4, ("l",), "ai_script.c"),
     Function("hexes_adjacent", 0x16756, ("w", "w", "w", "w"), "hex.c", result="l", native=True),
@@ -103,8 +103,8 @@ FUNCTIONS = (
     Function("set_clip_y", 0x28982, ("w", "w"), "gfx.c", native=True),
     Function("set_clip_rows", 0x2899a, ("w", "w"), "gfx.c", native=True),
     Function("sfx_none", 0x257ea, (), "sound.c", native=True),
-    Function("wait_input_released", 0x19546, (), "platform.c"),
-    Function("disable_keyclick_sv", 0x192ec, (), "platform.c"),
+    Function("wait_input_released", 0x19546, (), "platform.c", native=True),
+    Function("disable_keyclick_sv", 0x192ec, (), "platform.c", native=True),
     Function("find_own_turret_hex", 0x204b0, ("w", "l", "l"), "ai_script.c", result="l"),
     Function("ai_best_target", 0x2052e, ("l", "l", "l", "l"), "ai_script.c", result="w"),
     Function("sort_scores", 0x25b18, ("l",), "scores.c"),
@@ -241,7 +241,7 @@ FUNCTIONS = (
     Function("wait_2s", 0x11b7e, (), "game.c"),
     Function("wait_click_or_4s", 0x10450, (), "game.c"),
     Function("game_disk_present", 0x1d238, (), "dialogs.c", result="l"),
-    Function("load_file", 0x19414, ("l", "l"), "platform.c", result="l"),
+    Function("load_file", 0x19414, ("l", "l"), "platform.c", result="l", native=True),
     Function("unload_music", 0x26088, (), "sound.c", native=True),
     Function("alloc_path_maps", 0x163bc, (), "pathfind.c"),
     Function("load_pak_resource", 0x2657e, ("l", "l"), "screen.c", result="l", native=True),
@@ -336,7 +336,7 @@ FUNCTIONS = (
     Function("ai_try_attack", 0x21696, (), "ai_tactics.c", result="w"),
     Function("ai_try_capture", 0x22bac, (), "ai_tactics.c", result="w"),
     # batch 37: the input waits, on the kit's scheduled writes (host only: the splice moves their wait sites)
-    Function("wait_for_press", 0x1952e, (), "platform.c"),
+    Function("wait_for_press", 0x1952e, (), "platform.c", native=True),
     Function("input_text_field", 0x1eaae, ("l", "w", "w", "w"), "files.c", result="w"),
     # batch 38: swap_screens (its trap #5 handler on the host; on target the C traps) and its callers
     Function("swap_screens", 0x26a4a, (), "screen.c", splice=False, native=True),   # 4 bytes: no room for a jump
@@ -376,15 +376,15 @@ FUNCTIONS = (
     # batch 45: the supervisor installers' vector and VBL-queue stores
     Function("install_mouse_vbl_sv", 0x26c18, (), "cursor.c", native=True),
     Function("remove_mouse_vbl_sv", 0x26c32, (), "cursor.c", native=True),
-    Function("install_timer_c_sv", 0x19600, (), "platform.c"),
-    Function("remove_timer_c_sv", 0x19616, (), "platform.c"),
+    Function("install_timer_c_sv", 0x19600, (), "platform.c", native=True),
+    Function("remove_timer_c_sv", 0x19616, (), "platform.c", native=True),
     # batch 46: the turn loop's hotkeys (host only: its key waits go through the scheduled-write model)
     Function("handle_hotkeys", 0x14cb8, (), "game.c", result="l"),
     # batch 47: AmigaDOS Open, the text cursor, the etv_timer shim's vector
     Function("dos_open", 0x28ba8, ("l", "l"), "tos.c", result="l"),
-    Function("hide_text_cursor", 0x192d4, (), "platform.c"),
-    Function("install_timer_c_etv_sv", 0x2648c, (), "platform.c"),
-    Function("remove_timer_c_etv_sv", 0x264ba, (), "platform.c"),
+    Function("hide_text_cursor", 0x192d4, (), "platform.c", native=True),
+    Function("install_timer_c_etv_sv", 0x2648c, (), "platform.c", native=True),
+    Function("remove_timer_c_etv_sv", 0x264ba, (), "platform.c", native=True),
     # batch 48: the 32-bit arithmetic glue (d0, d1 in; d0 out), whose callers' C uses * / %; host only (register ABI)
     Function("lmul32", 0x28da8, ("l", "l"), "arith.c", result="l", splice=False, regs=("d0", "d1"), native=True),
     Function("udivmod32", 0x28d58, ("l", "l"), "arith.c", result="l", splice=False, regs=("d0", "d1"), outs=("d1",), native=True),
@@ -416,8 +416,8 @@ FUNCTIONS = (
              regs=("a0", "a1", "a2", "a3", "d4", "d5"), native=True),
     # batch 56: Supexec (the oracle runs the routine nested; the C calls its C)
     Function("xbios_supexec", 0x2791c, ("l",), "tos.c"),   # d0: the routine's leftover, which no caller reads
-    Function("install_timer_c", 0x194be, (), "platform.c"),
-    Function("remove_timer_c", 0x194d2, (), "platform.c"),
+    Function("install_timer_c", 0x194be, (), "platform.c", native=True),
+    Function("remove_timer_c", 0x194d2, (), "platform.c", native=True),
     Function("init_mouse_cursor", 0x26d2e, (), "cursor.c", native=True),
     Function("remove_mouse_cursor", 0x26d52, (), "cursor.c", native=True),
     # batch 57: the MFP state the sample player saves (the kit's opt-in MFP read slots)
@@ -593,7 +593,7 @@ FUNCTIONS = (
     Function("ikbd_install_mode3", 0x266e2, (), "ikbd.c", native=True),
     Function("ikbd_remove", 0x26702, (), "ikbd.c", native=True),
     # batch 110: the Timer C shim, run as an interrupt (as the other handlers)
-    Function("timer_c_etv_shim", 0x2649e, (), "platform.c", irq=True),
+    Function("timer_c_etv_shim", 0x2649e, (), "platform.c", irq=True, native=True),
     # batch 111: the ACIA interrupt and its byte reader (host only: the interrupt path, as the other handlers)
     Function("acia_interrupt", 0x26880, (), "ikbd.c", irq=True, native=True),
     Function("ikbd_read_byte", 0x268aa, (), "ikbd.c", native=True),

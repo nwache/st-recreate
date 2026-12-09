@@ -1024,6 +1024,11 @@ var 0x0002ae62 pending_move_cost  # ctx
 var 0x0002abfa action_points_spent
 var 0x0002ab50 board_scroll_y
 var 0x0002ab52 board_scroll_x
+var 0x000162bc settings_defaults
+var 0x0002905c cursor_off_sequence
+var 0x00029060 edge_scroll_delay
+var 0x0002aee6 scroll_cols
+var 0x0002aee8 scroll_rows
 cmt 0x0002ab50 Pixel offsets of the board inside its view (0 / 8), subtracted when hex coordinates become mouse coordinates.
 var 0x000290ee unit_terrain_masks
 cmt 0x000290ee Word per unit type: the hex_flags bits that block it (land units vs boats), OR-ed with the player's own blocking bits.

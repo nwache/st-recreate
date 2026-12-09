@@ -256,11 +256,11 @@ static void overview_kinds(uint8_t *image)
 
 /* poll_select_input until nothing is down, each poll a scheduled-write wait's iteration (wait_select_released's
  * loop, as overview_screen's polls are all counted); 0 once the kit's cap is spent */
-static int overview_released(uint8_t *image)
+static int overview_released(void)
 {
     uint16_t pressed;
     do
-        if (!select_poll(image, &pressed))
+        if (!select_poll(&pressed))
             return 0;
     while (pressed);
     return 1;
@@ -327,7 +327,7 @@ static int16_t overview_choose(uint8_t *image, int16_t choice, int16_t x, int16_
         return 1;
     case OV_LEAVE:
         *running = 0;
-        overview_released(image);
+        overview_released();
         return redraw;
     case OV_MINIMAP_CLICK:
         minimap_click_to_view(image, x, y);
@@ -354,7 +354,7 @@ static void overview_preview(uint8_t *image, int16_t choice)
         swap_screens();
         for (int vbl = 0; vbl < PREVIEW_VBLS; vbl++)
             xbios_vsync(image);
-        if (!select_poll(image, &pressed))
+        if (!select_poll(&pressed))
             return;
     } while (pressed);
     set_mouse_hidden(0);
@@ -405,7 +405,7 @@ void overview_screen(uint8_t *image)
                 redraw = 1;
             }
             uint16_t pressed;
-            if (!select_poll(image, &pressed))
+            if (!select_poll(&pressed))
                 return;
             if (pressed == SELECT_RIGHT) {
                 x = (int16_t)be16(image + MOUSE_X), y = (int16_t)be16(image + MOUSE_Y);
@@ -413,7 +413,7 @@ void overview_screen(uint8_t *image)
                 if (choice >= 0 && choice < OV_CHOICES)
                     redraw = overview_choose(image, choice, x, y, redraw, &running);
             } else {
-                if (!select_poll(image, &pressed))
+                if (!select_poll(&pressed))
                     return;
                 if (pressed == SELECT_LEFT) {
                     x = (int16_t)be16(image + MOUSE_X), y = (int16_t)be16(image + MOUSE_Y);
@@ -438,7 +438,7 @@ void overview_screen(uint8_t *image)
         swap_screens();
         if (redraw) {
             redraw = 0;
-            if (!overview_released(image))
+            if (!overview_released())
                 return;
         }
         if (be16(image + TIMER_EVENT))

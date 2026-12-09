@@ -175,7 +175,7 @@ void end_of_game(uint8_t *image)
     compute_scores(image);
     sfx_13();
     draw_terrain(image, be32(image + MAP_CURRENT_PTR), (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW), 1);
-    load_file(image, END_PICTURE, be32(image + PAK_SCREEN_BUFFER));
+    load_file_at(image, END_PICTURE, be32(image + PAK_SCREEN_BUFFER));
     draw_sprite(0, END_PICTURE_X, 0, screen_back, image + be32(image + PAK_SCREEN_BUFFER));
     copy_32000_bytes(screen_back, image + be32(image + PAK_SCREEN_BUFFER));
     FRAME_ARRAY(winner_text, WINNER_TEXT_BYTES);
@@ -190,12 +190,12 @@ void end_of_game(uint8_t *image)
             return;
     while (playing);
     sfx_13();
-    if (!input_released_polled(image) || !press_waited(image, END_PRESS_BUTTON_PC, END_PRESS_KEY_PC))
+    if (!input_released_polled() || !press_waited(image, END_PRESS_BUTTON_PC, END_PRESS_KEY_PC))
         return;
     copy_32000_bytes(image + be32(image + PAK_SCREEN_BUFFER), screen_back);
     swap_screens();
     draw_scores(image);
-    if (!input_released_polled(image) || !press_waited(image, END_SCORES_BUTTON_PC, END_SCORES_KEY_PC))
+    if (!input_released_polled() || !press_waited(image, END_SCORES_BUTTON_PC, END_SCORES_KEY_PC))
         return;
     halt_reset_computer(image);
 }

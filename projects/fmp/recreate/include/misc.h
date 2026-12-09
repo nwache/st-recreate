@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "fmp.h"
+#include "world_state.h"
 
 #define TIDE                FMP_ADDR(0x2ab5au)   /* 0 normal, 1 low, 2 high */
 #define TIDE_NORMAL         0
@@ -14,9 +15,9 @@
 #define MINIMAP_TIDE        FMP_ADDR(0x2b1d0u)   /* the tide the minimap colours were set for */
 #define MINIMAP_LOW_WATER   FMP_ADDR(0x2b1d4u)
 #define MINIMAP_HIGH_WATER  FMP_ADDR(0x2b1d6u)
-#define SETTINGS_DEFAULTS   FMP_ADDR(0x162bcu)   /* 32 entries of 4 bytes; the first word is the default */
 #define SETTINGS_ENTRIES    32
-#define SETTINGS_ENTRY_BYTES 4
+#define SETTINGS_ENTRY_WORDS 2                   /* an entry: the default, a pad word */
+extern const uint16_t settings_defaults[SETTINGS_ENTRIES][SETTINGS_ENTRY_WORDS];   /* $162BC, in TEXT */
 #define SETTINGS_FIELDS_PER_ENTRY 4             /* one word per flag bit 0..3 */
 #define SPRITE_EXTRA_WORDS  2                    /* copy_sprite copies width x height x 4 words and 2 more */
 
@@ -25,52 +26,53 @@
 #define SCANCODE_RETURN     0x1c
 #define SCANCODE_ENTER      0x72
 #define SCANCODE_TAB        0x0f
-#define BOARD_SCROLL_X      FMP_ADDR(0x2ab52u)
+extern int16_t board_scroll_x, board_scroll_y;   /* $2AB52, $2AB50: the board view's screen origin */
+#define BOARD_SCROLL_X      FMP_ADDR(0x2ab52u)   /* ...the same words, for the image-model code */
 #define BOARD_SCROLL_Y      FMP_ADDR(0x2ab50u)
-#define SCROLL_ROWS         FMP_ADDR(0x2aee8u)   /* word: -1 / 0 / +1, the view scroll edge_scroll asks for */
+extern int16_t scroll_rows, scroll_cols;         /* $2AEE8, $2AEE6: -1 / 0 / +1, the view scroll edge_scroll asks for */
+#define SCROLL_ROWS         FMP_ADDR(0x2aee8u)   /* ...the same words, for the image-model code */
 #define SCROLL_COLS         FMP_ADDR(0x2aee6u)
-#define EDGE_SCROLL_DELAY   FMP_ADDR(0x29060u)   /* word: polls the mouse has spent at an edge */
+extern int16_t edge_scroll_delay;                /* $29060: polls the mouse has spent at an edge */
 #define EDGE_SCROLL_WAIT    4                    /* scrolling starts after this many polls */
 #define EDGE_RIGHT          0x13d                /* x past this (relative to the board) is the right edge */
 #define EDGE_BOTTOM         0xc5
 #define EDGE_NEAR           2                    /* x or y below this is the left / top edge */
 
-uint32_t poll_select_input(uint8_t *image);                                            /* $194E6 */
-void wait_select_released(uint8_t *image);                                             /* $1951E */
-void wait_for_press(uint8_t *image);                                                   /* $1952E */
+uint32_t poll_select_input(void);                                                       /* $194E6 */
+void wait_select_released(void);                                                        /* $1951E */
+void wait_for_press(void);                                                              /* $1952E */
 #define TIMER_C_VECTOR      0x114u               /* the MFP Timer C interrupt's vector (absolute) */
 #define TIMER_C_HANDLER     FMP_ADDR(0x1955cu)   /* the game's Timer C routine (asm) */
-#define SAVED_TIMER_C_VECTOR FMP_ADDR(0x2b1a2u)  /* long: the vector it replaced */
-void install_timer_c_sv(uint8_t *image);                                               /* $19600 */
-void remove_timer_c_sv(uint8_t *image);                                                /* $19616 */
+extern uint32_t saved_timer_c_vector;            /* $2B1A2: the vector it replaced */
+void install_timer_c_sv(void);                                                          /* $19600 */
+void remove_timer_c_sv(void);                                                           /* $19616 */
 #define INSTALL_TIMER_C_SV  FMP_ADDR(0x19600u)   /* the two routines' entries, for Supexec */
 #define REMOVE_TIMER_C_SV   FMP_ADDR(0x19616u)
-void install_timer_c(uint8_t *image);                                                  /* $194BE */
-void remove_timer_c(uint8_t *image);                                                   /* $194D2 */
+void install_timer_c(void);                                                             /* $194BE */
+void remove_timer_c(void);                                                              /* $194D2 */
 #define TIMER_C_ETV_SHIM    FMP_ADDR(0x2649eu)   /* timer_c_etv_shim: calls etv_timer as TOS's own Timer C does (asm) */
-#define SAVED_TIMER_C_ETV   FMP_ADDR(0x2a156u)   /* long: the vector it replaced */
-#define CURSOR_OFF_SEQUENCE FMP_ADDR(0x2905cu)   /* "\033f": VT52 cursor off */
+extern uint32_t saved_timer_c_etv;               /* $2A156: the vector it replaced */
 #define MFP_GPIP            0xfffa01u            /* the MFP's general-purpose inputs (ikbd.h: GPIP_ACIA_IRQ) */
-void hide_text_cursor(uint8_t *image);                                                 /* $192D4 */
-void install_timer_c_etv_sv(uint8_t *image);                                           /* $2648C */
-void timer_c_etv_shim(uint8_t *image);                                                 /* $2649E (IRQ) */
+void hide_text_cursor(void);                                                            /* $192D4 */
+void install_timer_c_etv_sv(void);                                                      /* $2648C */
+void timer_c_etv_shim(void);                                                            /* $2649E (IRQ) */
 #define ETV_TIMER           0x400u               /* TOS's etv_timer: the routine the Timer C interrupt calls (absolute) */
 #define TIMR_MS             0x442u               /* TOS's _timr_ms: the Timer C period in ms, its argument (absolute) */
 #define MFP_ISRB            0xfffa11u            /* the MFP's in-service register B ... */
 #define ISRB_TIMER_C        5                    /* ... Timer C's bit, cleared to end the interrupt */
 #define ETV_STAND_IN        FMP_ADDR(0x26c3cu)   /* set_mouse_hidden: a routine with C, taking a word, for etv_timer */
-void remove_timer_c_etv_sv(uint8_t *image);                                            /* $264BA */
-int select_poll(uint8_t *image, uint16_t *pressed);   /* poll_select_input as a scheduled-write wait's iteration */
+void remove_timer_c_etv_sv(void);                                                       /* $264BA */
+int select_poll(uint16_t *pressed);   /* poll_select_input as a scheduled-write wait's iteration */
 #define CONTERM             0x484u               /* TOS system variable (absolute, outside the program) */
 #define CONTERM_KEYCLICK    0x01
 #define INPUT_BUTTONS_WAIT_PC 0x1954au           /* wait_input_released's two reads (scheduled-write wait sites) */
 #define INPUT_KEY_WAIT_PC   0x19550u
-void wait_input_released(uint8_t *image);                                              /* $19546 */
-int select_released_polled(uint8_t *image);   /* wait_select_released as scheduled-write polls */
-int input_released_polled(uint8_t *image);   /* ...as scheduled-write polls of its two reads */
-void disable_keyclick_sv(uint8_t *image);                                              /* $192EC */
+void wait_input_released(void);                                                         /* $19546 */
+int select_released_polled(void);   /* wait_select_released as scheduled-write polls */
+int input_released_polled(void);   /* ...as scheduled-write polls of its two reads */
+void disable_keyclick_sv(void);                                                         /* $192EC */
 #define DISABLE_KEYCLICK_SV FMP_ADDR(0x192ecu)   /* its entry, as main hands it to Supexec */
-int16_t edge_scroll(uint8_t *image, int16_t x, int16_t y);                             /* $1937E */
+int16_t edge_scroll(int16_t x, int16_t y);                                             /* $1937E */
 void tide_colours(uint8_t *image);                                                     /* $1B90E */
 #define COMPUTER_VIEW_SHOWN FMP_ADDR(0x2abf4u)   /* word: the overview stands in for the board while the computer plays */
 #define AI_GRAPH_SLOTS_BYTES 0x29a0              /* computer_view_update: each class's neighbour slots, from the back screen */
@@ -107,7 +109,7 @@ uint32_t walk_game_state(uint8_t *image, uint32_t cursor, uint32_t mover);      
 uint32_t pack_game_state(uint8_t *image);                                               /* $1D694 */
 uint32_t unpack_game_state(uint8_t *image);                                             /* $1D6A8 */
 uint32_t pak_entry(uint8_t *image, uint32_t container, int16_t index);                 /* $1D7F8 */
-void init_settings_record(uint8_t *image, uint32_t record, int16_t flags);             /* $19304 */
+void init_settings_record(int16_t *record, int16_t flags);                              /* $19304 */
 void copy_sprite(uint8_t *image, uint32_t src, uint32_t dst);                          /* $1E07A */
 
 #define EMBLEM_CHOICE_SPRITES FMP_ADDR(0x2bae4u)   /* pointer to emblemes.spr's bank: the choosable emblems */
@@ -154,7 +156,13 @@ void wait_2s(uint8_t *image);                                                   
 void wait_click_or_4s(uint8_t *image);                                                  /* $10450 */
 #define GAME_DISK_FILE      FMP_ADDR(0x1d268u)   /* "toutspr.pak", in TEXT: on the game disk only */
 int32_t game_disk_present(uint8_t *image);                                              /* $1D238 */
-int32_t load_file(uint8_t *image, uint32_t name, uint32_t buffer);                      /* $19414 */
+uint8_t *load_file(const char *name, uint8_t *buffer);                                 /* $19414 */
+/* ...for callers still on the image model: the name and the buffer as addresses (0: Malloc one), the buffer returned
+ * as one */
+static inline int32_t load_file_at(uint8_t *image, uint32_t name, uint32_t buffer)
+{
+    return (int32_t)LEGACY_ADDRESS(load_file((const char *)(image + name), buffer ? image + buffer : 0));
+}
 #define SAVE_NAMES_BYTES    3000                 /* list_save_files: the name slots' area, cleared first */
 #define SAVE_NAME_SLOT      13                   /* ...a name per 13 bytes (8.3 and its NUL) */
 #define DTA_NAME            0x1e                 /* the found file's name in a GEMDOS DTA */

@@ -3732,3 +3732,30 @@ Results: `make batch` -- `make test` 527 passed (30:05, the cache cold), target 
 The seven survivors are equivalent: the five window clamps' `<` / `>` for `<=` / `>=` (at equality the clamp assigns
 the value already there), draw_line's `dy <= 0` (with dy 0 the row step it flips is never taken: a flat line's error
 never reaches dx, a single point takes no step), draw_sprite_bottom's flag 1 -> 2 (tested for truth).
+
+## Toward the native rewrite, step 14: platform.c native (batch 138, 2026-12-09)
+
+The platform module takes no `image`: init_settings_record, poll_select_input and its waits (wait_select_released,
+wait_for_press, wait_input_released, and the scheduled-write forms select_poll, select_released_polled,
+input_released_polled), edge_scroll, disable_keyclick_sv, load_file, the Timer C hooks (install / remove_timer_c and
+their supervisor routines, the etv pair) and timer_c_etv_shim.
+
+- **Pinned** (`src/platform.c`): `settings_defaults` (TEXT $162BC, 32 {default, pad} words, ending where gfx.c's
+  tile16_masks begins), `edge_scroll_delay`, `saved_timer_c_etv`, `board_scroll_y` / `board_scroll_x`, `scroll_cols` /
+  `scroll_rows`, `saved_timer_c_vector`. The input bytes are ikbd.c's volatile `mouse_buttons` / `last_key`; the
+  system variables and vectors (conterm, etv_timer, _timr_ms, Timer C's) go through LOW_MEMORY. hide_text_cursor's VT52
+  "ESC f" is a C literal (the original's at $2905C: the same bytes, the same two Cconws characters). names.txt gains
+  five names.
+- Image-model callers load through `load_file_at` (misc.h); game.c fills the overlay settings through LEGACY_WORD;
+  four static helpers in dialogs.c, overview.c and turn.c lost an unused `image`; tos.c's host Supexec table moves the
+  timer routines to its native column; disable_keyclick_sv is Supexec'd native.
+
+Review (one Sonnet reviewer, every function against listing.asm and the old C, the pinned bytes and neighbours, every
+call site, the volatile set, the IRQ's clobbers): no defect. Applied (binary identical): SAVED_TIMER_C_VECTOR dropped,
+a comment, a name. Noted: poll_select_input reads last_key once where the original re-reads it at each compare
+(unchanged from the old C; only an interrupt between the compares could tell).
+
+Results: `make batch` -- `make test` 532 passed (26:41, the cache cold), target mutation 32/40 (3 did not compile).
+Survivors: six in timer_c_etv_shim's host-only branch (`#ifndef FMP_TARGET`: the etv stand-in's table walk, compiled
+out of the program, so no mutant there can change it), and load_file's Fopen mode and `handle < 1`, as batch 14's
+(the model ignores the mode; its handles start at 6).

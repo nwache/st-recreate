@@ -140,7 +140,7 @@ void blink_turn_marker(uint8_t *image)
  * the marker blinked while the computer's view is up (LAST_KEY on the skip key marks SKIP_REQUESTED; the flag is
  * dropped around the blink so it is not re-entered), the clock's seconds, tens and minutes counted down (minutes
  * stopping at 0) -- and the turn's countdown, TIMER_EVENT 2 when it runs out. Then the original chains to the vector
- * it replaced (SAVED_TIMER_C_VECTOR), whose `rte` ends the interrupt; the C returns. */
+ * it replaced (saved_timer_c_vector), whose `rte` ends the interrupt; the C returns. */
 void timer_c_handler(uint8_t *image)
 {
     wr32(image + TIMER_C_COUNT, be32(image + TIMER_C_COUNT) + 1);
@@ -353,7 +353,7 @@ void wait_2s(uint8_t *image)
 void wait_click_or_4s(uint8_t *image)
 {
     const volatile uint8_t *buttons = image + MOUSE_BUTTONS, *last_key = image + LAST_KEY;
-    if (!input_released_polled(image))
+    if (!input_released_polled())
         return;                                       /* the kit's cap ran out: the case is void */
     for (int16_t frame = 0; frame < CLICK_WAIT_FRAMES; frame++) {
         xbios_vsync(image);
@@ -551,7 +551,7 @@ static void choose_landing_sites(uint8_t *image)
         wr16(image + TURRETS_LEFT + word, (uint16_t)count_turrets_left(image, player));
         if (!be16(image + PLAYER_ACTIVE + word))
             continue;
-        if (!select_released_polled(image))
+        if (!select_released_polled())
             return;
         uint16_t playing;
         do
@@ -599,7 +599,7 @@ void turn_deployment(uint8_t *image)
         uint32_t word = (uint32_t)((int32_t)player * 2);
         if (!be16(image + PLAYER_ACTIVE + word))
             continue;
-        if (!select_released_polled(image))
+        if (!select_released_polled())
             return;
         begin_player_turn(image, player);
         int16_t site = (int16_t)be16(image + PLAYER_LANDING_SITE + word);
@@ -639,7 +639,7 @@ int16_t turn21_take_off_decision(uint8_t *image)
         int16_t player = (int16_t)be16(image + CURRENT_PLAYER);
         if (!be16(image + (PLAYER_ACTIVE + (uint32_t)((int32_t)player * 2))))
             continue;
-        if (!select_released_polled(image))
+        if (!select_released_polled())
             return 0;
         begin_player_turn(image, player);
         set_mouse_hidden(0);
@@ -651,7 +651,7 @@ int16_t turn21_take_off_decision(uint8_t *image)
         uint32_t word = (uint32_t)((int32_t)player * 2);
         if (!be16(image + (PLAYER_ACTIVE + word)) || !answers[player])
             continue;
-        if (!select_released_polled(image))
+        if (!select_released_polled())
             return 0;
         begin_player_turn(image, player);
         set_mouse_hidden(0);
@@ -786,7 +786,7 @@ void game_main(uint8_t *image)
     prompt_game_disk(image);
     load_sprites();
     load_sounds();
-    wr32(image + DIR_SPRITES, (uint32_t)load_file(image, GAME_DIR_SPR_NAME, 0));
+    wr32(image + DIR_SPRITES, (uint32_t)load_file_at(image, GAME_DIR_SPR_NAME, 0));
     allocate(image, SAVE_BUFFER, SAVE_BUFFER_BYTES);
     allocate(image, UNIT_MAP_PTR, HEX_MAP_BYTES);
     allocate(image, HEX_FLAGS_PTR, HEX_FLAGS_BYTES);
@@ -814,7 +814,7 @@ void game_main(uint8_t *image)
             show_message(image, GAME_SAVE_DISK_PROMPT);
             swap_screens();
             set_mouse_hidden(0);
-            wait_for_press(image);
+            wait_for_press();
         } while (save_or_load_dialog(image, 0) < 0);
         wr16(image + CURRENT_PLAYER, 1);
         for (int16_t player = 1; player <= (int16_t)be16(image + NUM_PLAYERS); player++)
@@ -874,7 +874,7 @@ void start_game(uint8_t *image)
     wr32(image + bank, OVERLAY_HEADER_LONG);
     image[bank + OVERLAY_COUNT_AT] = 1;
     image[bank + OVERLAY_SIZE_AT] = OVERLAY_SIZE;
-    init_settings_record(image, bank + OVERLAY_TILE_AT, OVERLAY_TILE_COLOUR);
+    init_settings_record(LEGACY_WORD(image, bank + OVERLAY_TILE_AT), OVERLAY_TILE_COLOUR);
     if (sched_stop_at(GAME_MAIN_PC))
         return;
     game_main(image);
@@ -894,14 +894,14 @@ void start_game(uint8_t *image)
  * the clip rows the whole screen, the frame sprites loaded, no saved game and no intro, then the main menu, for ever */
 void fmp_main(uint8_t *image)
 {
-    hide_text_cursor(image);
-    SUPEXEC(image, DISABLE_KEYCLICK_SV, disable_keyclick_sv);
+    hide_text_cursor();
+    SUPEXEC_NATIVE(DISABLE_KEYCLICK_SV, disable_keyclick_sv);
     wr32(image + TIMER_C_COUNT, 0);
     wr32(image + KEY_BIT_TABLE, ARROW_KEY_TABLE);
     init_screens();
     wr32(image + INITIAL_SCREEN_FRONT, be32(image + SCREEN_FRONT_PTR));
     ikbd_install_mode3();
-    install_timer_c(image);
+    install_timer_c();
     init_mouse_cursor();
     fixup_font_glyphs(image);
     wr32(image + PAK_SCREEN_BUFFER, (uint32_t)gemdos_malloc(image, PAK_SCREEN_BYTES));

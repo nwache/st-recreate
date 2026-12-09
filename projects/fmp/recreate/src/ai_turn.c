@@ -196,7 +196,7 @@ int16_t computer_choose_landing(uint8_t *image)
     if ((int16_t)computer_deploy(image, (int16_t)be16(image + CURRENT_PLAYER), site, 1) >= 0)
         return site;
     stop_looping_sample();
-    wait_input_released(image);
+    wait_input_released();
     return -1;
 }
 

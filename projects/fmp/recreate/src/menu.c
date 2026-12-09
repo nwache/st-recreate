@@ -52,7 +52,7 @@ void fixup_font_glyphs(uint8_t *image)
 void unpack_pak_screen(uint8_t *image, uint32_t name)
 {
     uint32_t screen = be32(image + SCREEN_BACK_PTR);
-    load_file(image, name, screen + PAK_SCREEN_LOAD);
+    load_file_at(image, name, screen + PAK_SCREEN_LOAD);
     decompress_pak_data(screen_back + PAK_SCREEN_LOAD + PAK_FILE_HEADER,
                         image + be32(image + PAK_SCREEN_BUFFER), screen_back);
 }
@@ -106,7 +106,7 @@ void show_credits(uint8_t *image)
 {
     show_pak_screen(image, CREDITS_PAK);
     swap_screens();
-    wait_for_press(image);
+    wait_for_press();
 }
 
 /* $11C34: KEYBOARD_REMAP set, then cleared when XBIOS Keytbl's unshifted table maps the A key's scancode position
@@ -138,7 +138,7 @@ void play_intro_sequence(uint8_t *image)
     intro_picture(image);
     swap_screens();
     load_music();
-    uint32_t sample = (uint32_t)load_file(image, INTRO_SAMPLE_NAME, 0);
+    uint32_t sample = (uint32_t)load_file_at(image, INTRO_SAMPLE_NAME, 0);
     uint32_t title_block = load_pak_resource_at(image, INTRO_TITLE_PAK, entries);
     uint32_t title = be32(image + entries);
     play_sample(image + sample, INTRO_SAMPLE_LENGTH, INTRO_SAMPLE_RATE, 1, INTRO_SAMPLE_REPEATS, 1, INTRO_SAMPLE_PITCH_STEP, 0);
@@ -244,7 +244,7 @@ static void main_menu_loop(uint8_t *image)
             fmp_regs.d6 = (uint32_t)(int32_t)choice;
         else {
             uint16_t pressed;
-            if (!select_poll(image, &pressed))
+            if (!select_poll(&pressed))
                 return;
             if (pressed != SELECT_RIGHT)
                 continue;
@@ -287,7 +287,7 @@ static void main_menu_loop(uint8_t *image)
             xbios_vsync(image);
             draw_layout_button(image, be32(image + SCREEN_FRONT_PTR));
             set_mouse_hidden(0);
-            if (!input_released_polled(image))
+            if (!input_released_polled())
                 return;
             break;
         }

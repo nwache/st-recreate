@@ -135,7 +135,7 @@ void prompt_insert_disk(uint8_t *image, uint32_t text, int16_t prompt_while)
         copy_32000_bytes(screen_front, screen_back);
         show_message(image, text);
         swap_screens();
-        wait_for_press(image);
+        wait_for_press();
         swap_screens();
     }
     set_mouse_hidden(0);
@@ -166,7 +166,7 @@ static int16_t press_or_timer(uint8_t *image)
 {
     uint16_t pressed;
     do
-        if (!select_poll(image, &pressed))
+        if (!select_poll(&pressed))
             return -1;
     while (!pressed && !be16(image + TIMER_EVENT));
     return (int16_t)pressed;
@@ -197,7 +197,7 @@ void tide_forecast_screen(uint8_t *image)
         forecast_frame(image, layers, SHUTTER_OPEN);
         uint16_t down;
         do
-            if (!select_poll(image, &down))
+            if (!select_poll(&down))
                 return;
         while (down);
         if (press_or_timer(image) < 0)
@@ -208,22 +208,22 @@ void tide_forecast_screen(uint8_t *image)
 }
 
 /* a poll_select_input wait until a press; the press, or 0 when the kit's cap ran out */
-static uint16_t wait_press(uint8_t *image)
+static uint16_t wait_press(void)
 {
     uint16_t pressed;
     do
-        if (!select_poll(image, &pressed))
+        if (!select_poll(&pressed))
             return 0;
     while (!pressed);
     return pressed;
 }
 
 /* wait_select_released's poll_select_input wait; 0 when the kit's cap ran out */
-static int wait_released(uint8_t *image)
+static int wait_released(void)
 {
     uint16_t pressed;
     do
-        if (!select_poll(image, &pressed))
+        if (!select_poll(&pressed))
             return 0;
     while (pressed);
     return 1;
@@ -238,7 +238,7 @@ static int16_t alliance_choice(uint8_t *image)
         if (key >= SLOT_KEY_FIRST && key < SLOT_KEY_FIRST + MAX_PLAYERS)
             return (int16_t)(key - SLOT_KEY_FIRST + 1);
         uint16_t pressed;
-        if (!select_poll(image, &pressed))
+        if (!select_poll(&pressed))
             return -1;
         if (pressed == SELECT_RIGHT)
             return (int16_t)(find_rect_at(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), PLAYER_SLOT_RECTS) + 1);
@@ -258,7 +258,7 @@ static int open_shutter_dialog(uint8_t *image, uint32_t *cursor, void (*frame)(u
     set_mouse_cursor_shape_at(image, SHUTTER_CURSOR_SHAPE, 0);
     set_mouse_hidden(0);
     shutter_frame(image, 0);
-    uint16_t pressed = wait_press(image);
+    uint16_t pressed = wait_press();
     if (!pressed)
         return 0;
     if (pressed == SELECT_RIGHT) {
@@ -268,7 +268,7 @@ static int open_shutter_dialog(uint8_t *image, uint32_t *cursor, void (*frame)(u
         stop_looping_sample();
     }
     frame(image, SHUTTER_OPEN);
-    return wait_released(image);
+    return wait_released();
 }
 
 /* ...and their close: the cursor put back and shown, the board redrawn */
@@ -306,7 +306,7 @@ void propose_alliance(uint8_t *image)
         gprintf(image, (int16_t)(((accepted - 1) << 4) + SHUTTER_SLOT_X), ALLIANCE_OK_Y, be32(image + SCREEN_FRONT_PTR), ALLIANCE_OK,
                 no_args);
         set_mouse_hidden(0);
-        if (!input_released_polled(image))
+        if (!input_released_polled())
             return;
         for (int16_t vbl = 0; vbl < ALLIANCE_OK_VBLS && !image[MOUSE_BUTTONS] && !image[LAST_KEY]; vbl++)
             xbios_vsync(image);
@@ -330,7 +330,7 @@ int16_t choose_owned_astronef(uint8_t *image)
             slot = (int16_t)(key - SLOT_KEY_FIRST);
         } else {
             uint16_t pressed;
-            if (!select_poll(image, &pressed))
+            if (!select_poll(&pressed))
                 return chosen;
             if (pressed != SELECT_RIGHT)
                 continue;
@@ -381,17 +381,17 @@ int16_t astronef_dialog(uint8_t *image)
     set_mouse_cursor_shape_at(image, SHUTTER_CURSOR_SHAPE, 0);
     set_mouse_hidden(0);
     shutter_frame(image, 0);
-    uint16_t pressed = wait_press(image);
+    uint16_t pressed = wait_press();
     if (!pressed)
         return 0;
     if (pressed == SELECT_RIGHT)
         for (int16_t offset = 0; offset <= SHUTTER_OPEN; offset++)
             take_off_frame(image, 1, TAKE_OFF_BOX_X, offset);
-    if (!wait_released(image))
+    if (!wait_released())
         return 0;
     armed = 1;
     while (asking) {
-        if (!select_poll(image, &pressed))
+        if (!select_poll(&pressed))
             return 0;
         if (!pressed) {
             armed = 1;

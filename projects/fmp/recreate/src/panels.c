@@ -577,7 +577,7 @@ int16_t look_at_board(uint8_t *image)
             break;
         }
         uint16_t pressed;
-        if (!select_poll(image, &pressed))
+        if (!select_poll(&pressed))
             break;                                     /* the kit's cap ran out: the case is void */
         if (pressed) {
             done = find_rect_at(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), PANEL_BUTTONS) == LOOK_DONE_BUTTON;
@@ -606,7 +606,7 @@ void drag_unit_panel(uint8_t *image, int16_t unit_no, uint32_t x, uint32_t y, in
     set_mouse_hidden(1);
     for (;;) {
         uint16_t pressed;
-        if (!select_poll(image, &pressed))
+        if (!select_poll(&pressed))
             return;
         if (!pressed)
             break;
@@ -636,7 +636,7 @@ void drag_status_panel(uint8_t *image, uint32_t x, uint32_t y, int16_t grab_x, i
     set_mouse_hidden(1);
     for (;;) {
         uint16_t pressed;
-        if (!select_poll(image, &pressed))
+        if (!select_poll(&pressed))
             return;
         if (!pressed)
             break;

@@ -227,7 +227,7 @@ static int landing_sound_ends(uint8_t *image, uint32_t site)
             return -1;
         if (!playing)
             return 1;
-        if (!select_poll(image, &pressed))
+        if (!select_poll(&pressed))
             return -1;
         if (pressed == SELECT_LEFT)
             return 0;
@@ -256,7 +256,7 @@ int16_t human_choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turre
 static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turrets)
 {
     build_zone_overlay();
-    if (!select_released_polled(image))
+    if (!select_released_polled())
         return 0;
     int16_t orientation = 0, placed = 0, zone = 0;
     set_mouse_hidden(0);
@@ -274,12 +274,12 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
             set_mouse_hidden(1);
         wr16(image + SCROLL_ROWS, 0);
         wr16(image + SCROLL_COLS, 0);
-        if (edge_scroll(image, x, y))
+        if (edge_scroll(x, y))
             redraw = 1;
         wr16(image + VIEW_ROW, (uint16_t)(be16(image + VIEW_ROW) + be16(image + SCROLL_ROWS)));
         wr16(image + VIEW_COL, (uint16_t)(be16(image + VIEW_COL) + be16(image + SCROLL_COLS)));
         uint16_t pressed;
-        if (!select_poll(image, &pressed))
+        if (!select_poll(&pressed))
             return zone;
         if (pressed == SELECT_LEFT) {
             orientation ^= 1;
@@ -291,7 +291,7 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
             stop_looping_sample();
             sfx_12();
         }
-        if (!select_poll(image, &pressed))
+        if (!select_poll(&pressed))
             return zone;
         int16_t hide_zones = 1;
         if (pressed == SELECT_RIGHT) {
@@ -336,7 +336,7 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
  * hold. */
 void human_deploy(uint8_t *image, int16_t player, int16_t zone)
 {
-    if (!select_released_polled(image))
+    if (!select_released_polled())
         return;
     set_mouse_cursor_shape_at(image, CURSOR_SHAPE_CUSTOM, be32(image + DEPLOY_CURSOR));
     set_mouse_hidden(0);
@@ -365,7 +365,7 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
         int16_t redraw;
         CALL_WITH_REG_WORD(fmp_regs.d4, x, redraw = (int16_t)handle_hotkeys(image));   /* the original's x is in d4 */
         uint16_t polled;
-        if (!select_poll(image, &polled))
+        if (!select_poll(&polled))
             return;
         int16_t input = (int16_t)polled, dispatch = 0, act = 1;
         switch (image[LAST_KEY]) {
@@ -398,7 +398,7 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
                 else if (input == UNIT_BUTTON_DRAG && !carried)
                     drag_unit_panel(image, astronef_no, panel, panel + 2, x, y, scroll);
                 else if (input == UNIT_BUTTON_CLOSE) {
-                    if (!input_released_polled(image))
+                    if (!input_released_polled())
                         return;
                     if (look_at_board(image))
                         wr16(image + TIMER_EVENT, 1);
@@ -412,12 +412,12 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
                 carried = carried ? deploy_drop(image, carried, hex_col, hex_row, zone, free_mode)
                                   : pick_up_at(hex_col, hex_row, player);
             }
-            if (!select_released_polled(image))
+            if (!select_released_polled())
                 return;
         }
         wr16(image + SCROLL_COLS, 0);
         wr16(image + SCROLL_ROWS, 0);
-        redraw = (int16_t)(redraw + edge_scroll(image, x, y));
+        redraw = (int16_t)(redraw + edge_scroll(x, y));
         wr16(image + VIEW_COL, (uint16_t)(be16(image + VIEW_COL) + be16(image + SCROLL_COLS)));
         wr16(image + VIEW_ROW, (uint16_t)(be16(image + VIEW_ROW) + be16(image + SCROLL_ROWS)));
         col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);

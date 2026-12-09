@@ -40,7 +40,7 @@ int16_t choose_emblem_file(uint8_t *image)
     uint32_t chosen = file_selector(image, EMBLEM_DIALOG_COL8, EMBLEM_DIALOG_Y, names, 0, EMBLEM_EXTENSION, 0, 0,
                                     EMBLEM_PATTERN);
     int16_t result = 0;
-    if (chosen && !load_file(image, chosen, be32(image + EMBLEM_FILE_BUFFER))) {
+    if (chosen && !load_file_at(image, chosen, be32(image + EMBLEM_FILE_BUFFER))) {
         show_message_wait(image, EMBLEM_READ_ERROR_TEXT);
         result = EMBLEM_LOAD_FAILED;
     }
