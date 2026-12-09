@@ -3936,3 +3936,29 @@ fixup_font_glyphs' loop from 1 or to <= 0xFF (characters 0 and 0xFF are neither 
 sample's wait mode 1 -> 2 (cut or skip: nothing plays when the intro starts, so both start it).
 
 `make standalone` after extract_data.py: 10 + 505 passed (1 skipped).
+
+## Toward the native rewrite, step 22: text.c native (batch 146, 2026-12-09)
+
+The font renderer and the text drawers take no `image`: draw_char and its four glue helpers, draw_char_at,
+set_text_colours, gprintf and its number / string entries, the digit drawers, draw_text_cells / _transparent,
+draw_path_numbers, draw_score_row, show_message(_at), the three banners. Screens, fonts and strings are pointers;
+gprintf takes its varargs words as a pointer, read big-endian as the 68000 pushed them.
+
+- **Pinned** (`src/text.c`): the renderer's state in TEXT beside the code -- `text_ink_planes` ($2728A),
+  `text_paper_planes`, `text_double_height`, `digit_buffer` ($2729C, 10 bytes), `gprintf_args` ($272A6), `text_shifts`
+  ($272AA, const: nothing writes it) -- and `text_opaque` ($2A608), `round_banner` ($29776). In world_state.c:
+  `current_player`, `player_colours` ($29478, five words), `astronef_owner_at_start` ($2AE42), `path_cols` /
+  `path_rows` (60 bytes each), `unit_sprite_dy` ($296D6, the 38 words up to the next table the code reads, $29722).
+  The image-model code keeps the macros (TEXT_OPAQUE, PATH_COLS, ...) for the same addresses until it turns native.
+- pen_number keeps the original's quirk: a first digit that wraps to NUL puts the kept '0' in the byte before the
+  buffer (clip_bottom_offset's low byte); gen_batch53's `nul_first` cases check it.
+- Call sites: the image-model callers pass `image + address` as pointers (screens as `screen_back` / `screen_front`);
+  files.c's `text_cells` wrapper is gone. names.txt: `digit_buffer`, `gprintf_args` renamed to the C's,
+  `astronef_owner_at_start` added.
+
+Review (one Sonnet reviewer, the functions against the old C and listing.asm, the pinned bytes against FULL.PRG, the
+call sites): no defect. Noted: the image-model macros are a second view of the same words, to go with their callers.
+
+Results: `make batch` -- `make test` 533 passed (30:29, cold), target mutation 39/40 (2 did not compile). The survivor,
+draw_score_row's `total > 100` -> `> 101`, was a gap: no case totalled exactly 101. gen_batch23 now draws units 35,
+ore 33; the mutant planted by hand fails, the C passes.

@@ -381,7 +381,7 @@ void begin_player_turn(uint8_t *image, int16_t player)
     wr16(image + ACTION_POINTS_SPENT, 0);
     wr16(image + BONUS_ACTION_POINTS, 0);
     redraw_board(image);
-    show_player_banner(image);
+    show_player_banner();
     start_turn_timer(image);
     reset_shots(image);
     redraw_board(image);
@@ -409,8 +409,8 @@ static int key_released(uint8_t *image, uint32_t site)
 static void pause_easter_egg(uint8_t *image)
 {
     show_pak_screen((const char *)(image + EGG_PAK));
-    gprintf(image, 0, EGG_LINE_1_Y, be32(image + SCREEN_BACK_PTR), EGG_LINE_1, 0);
-    gprintf(image, 0, EGG_LINE_2_Y, be32(image + SCREEN_BACK_PTR), EGG_LINE_2, 0);
+    gprintf(0, EGG_LINE_1_Y, screen_back, (const char *)(image + EGG_LINE_1), image);
+    gprintf(0, EGG_LINE_2_Y, screen_back, (const char *)(image + EGG_LINE_2), image);
     swap_screens();
     if (!key_released(image, EGG_KEY_UP_WAIT_PC))
         return;
@@ -495,7 +495,7 @@ void draw_tide_banner(uint8_t *image, int16_t rising, uint32_t map)
     int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
     draw_terrain(image, map, col, row, 1);
     draw_board_units(image, col, row);
-    show_message(image, ROUND_BANNER);
+    show_message(round_banner);
     if (rising)
         sfx_09();
     else
@@ -542,7 +542,7 @@ void turn_landing(uint8_t *image)
 
 static void choose_landing_sites(uint8_t *image)
 {
-    show_round_banner(image);
+    show_round_banner();
     wait_click_or_4s(image);
     int16_t site = 0;
     for (first_player(image); current_player_listed(image); next_player(image)) {
@@ -592,7 +592,7 @@ static void choose_landing_sites(uint8_t *image)
  * redrawn, CURRENT_PLAYER left on the last player. */
 void turn_deployment(uint8_t *image)
 {
-    show_round_banner(image);
+    show_round_banner();
     wait_click_or_4s(image);
     for (first_player(image); current_player_listed(image); next_player(image)) {
         int16_t player = (int16_t)be16(image + CURRENT_PLAYER);
@@ -811,7 +811,7 @@ void game_main(uint8_t *image)
             xbios_setpalette(image, GAME_PALETTE);
             xbios_vsync(image);
             copy_32000_bytes(screen_front, screen_back);
-            show_message(image, GAME_SAVE_DISK_PROMPT);
+            show_message((const char *)(image + GAME_SAVE_DISK_PROMPT));
             swap_screens();
             set_mouse_hidden(0);
             wait_for_press();

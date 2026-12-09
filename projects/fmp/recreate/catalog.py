@@ -262,34 +262,34 @@ FUNCTIONS = (
     Function("show_pak_screen", 0x118a8, ("l",), "menu.c", native=True),
     Function("load_music", 0x26012, (), "sound.c", native=True),
     # batch 18: the 8x8 font renderer (draw_char, register glue, through draw_char_at) and the text colours
-    Function("draw_char_at", 0x26fcc, ("w", "w", "l", "w"), "text.c", result="l"),
-    Function("set_text_colours", 0x26f7c, ("w", "w"), "text.c"),
+    Function("draw_char_at", 0x26fcc, ("w", "w", "l", "w"), "text.c", result="l", native=True),
+    Function("set_text_colours", 0x26f7c, ("w", "w"), "text.c", native=True),
     # batch 19: the number and text drawers on draw_char_at
-    Function("draw_two_digits", 0x25dfc, ("w", "w", "w"), "text.c"),
-    Function("draw_turn_number", 0x15cf2, ("w", "w"), "text.c"),
-    Function("draw_hex_number", 0x14742, ("w", "w", "w"), "text.c"),
-    Function("draw_text_cells", 0x1e9b2, ("w", "w", "w", "w", "l"), "text.c"),
-    Function("draw_text_transparent", 0x1ea0a, ("w", "w", "w", "l"), "text.c"),
+    Function("draw_two_digits", 0x25dfc, ("w", "w", "w"), "text.c", native=True),
+    Function("draw_turn_number", 0x15cf2, ("w", "w"), "text.c", native=True),
+    Function("draw_hex_number", 0x14742, ("w", "w", "w"), "text.c", native=True),
+    Function("draw_text_cells", 0x1e9b2, ("w", "w", "w", "w", "l"), "text.c", native=True),
+    Function("draw_text_transparent", 0x1ea0a, ("w", "w", "w", "l"), "text.c", native=True),
     # batch 20: the path numbers, the computer players' slots, the zone overlay, the astronef panel
-    Function("draw_path_numbers", 0x146ee, ("w",), "text.c"),
+    Function("draw_path_numbers", 0x146ee, ("w",), "text.c", native=True),
     Function("draw_computer_player_slots", 0x1cc22, (), "dialogs.c"),
     Function("draw_zone_overlay", 0x15eb2, ("w", "w"), "panels.c"),
     Function("draw_astronef_panel", 0x15804, ("w", "w", "l", "w"), "panels.c"),
     # batch 21: gprintf (its varargs walked through the image: "rest_at")
-    Function("gprintf", 0x26d66, ("w", "w", "l", "l", "rest_at"), "text.c", result="l"),
+    Function("gprintf", 0x26d66, ("w", "w", "l", "l", "rest_at"), "text.c", result="l", native=True),
     # batch 22: the first gprintf callers
     Function("draw_file_title", 0x1e362, ("l",), "files.c", native=True),
     Function("draw_owned_astronef_slots", 0x1cf1c, (), "dialogs.c"),
     Function("draw_tide_forecast", 0x1c746, ("w", "w"), "dialogs.c"),
     # batch 23: a score row and the landing marker
-    Function("draw_score_row", 0x25c6a, ("w", "w", "w", "w"), "text.c"),
+    Function("draw_score_row", 0x25c6a, ("w", "w", "w", "w"), "text.c", native=True),
     Function("draw_landing_marker", 0x16f10, ("w", "w", "w", "w"), "landing.c"),
     # batch 24: the status panel
     Function("draw_status_panel", 0x159fc, ("w", "w", "w"), "panels.c"),
     # batch 25: the message bar text, the blank input field, the selected unit's panel
     Function("draw_blank_field", 0x1ea5c, ("w", "w", "w", "w", "l"), "files.c", native=True),
-    Function("show_message_at", 0x170c4, ("l", "w"), "text.c"),
-    Function("show_message", 0x170b0, ("l",), "text.c"),
+    Function("show_message_at", 0x170c4, ("l", "w"), "text.c", native=True),
+    Function("show_message", 0x170b0, ("l",), "text.c", native=True),
     Function("draw_selected_unit_panel", 0x1a19c, ("w", "w", "w", "w"), "panels.c"),
     # batch 26: on the 32-bit helpers (lmul32 / lmod_signed, folded into C's * and %)
     Function("remove_item_at", 0x17e00, ("l",), "actions.c"),
@@ -342,14 +342,14 @@ FUNCTIONS = (
     Function("swap_screens", 0x26a4a, (), "screen.c", splice=False, native=True),   # 4 bytes: no room for a jump
     Function("swap_screens_trap5", 0x26a7e, (), "screen.c", irq=True, native=True),   # its trap #5 handler, an exception
     Function("redraw_board", 0x14fb8, (), "panels.c"),
-    Function("show_player_banner", 0x1704e, (), "text.c"),
-    Function("show_round_banner", 0x10580, (), "text.c"),
+    Function("show_player_banner", 0x1704e, (), "text.c", native=True),
+    Function("show_round_banner", 0x10580, (), "text.c", native=True),
     Function("computer_view_update", 0x1eca4, (), "overview.c"),
     # batch 39: more of swap_screens' callers
     Function("begin_player_turn", 0x10888, ("w",), "game.c"),
     Function("draw_scores", 0x25c04, (), "scores.c", native=True),
     Function("ai_rebuild_turrets", 0x20d60, (), "ai_turn.c"),
-    Function("show_message_wait", 0x1ec4e, ("l",), "text.c"),   # its waits' sites move, spliced
+    Function("show_message_wait", 0x1ec4e, ("l",), "text.c", native=True),   # its waits' sites move, spliced
     Function("draw_main_menu", 0x11828, (), "menu.c", native=True),
     Function("animate_shutter_players", 0x1cbb6, ("w",), "dialogs.c"),
     Function("animate_shutter_astronefs", 0x1d1ce, ("w",), "dialogs.c"),
@@ -393,22 +393,22 @@ FUNCTIONS = (
     Function("ldiv_signed", 0x28d00, ("l", "l"), "arith.c", result="l", splice=False, regs=("d0", "d1"), native=True),
     Function("lmod_signed", 0x28d28, ("l", "l"), "arith.c", result="l", splice=False, regs=("d0", "d1"), native=True),
     # batch 49: more register glue -- gprintf's digit helpers, Timer A's rate and vector
-    Function("emit_decimal_digit", 0x26f6c, ("l", "l", "l"), "text.c", result="l", splice=False, regs=("d0", "d1", "a5")),
-    Function("parse_hex_digit", 0x26e9c, ("l",), "text.c", result="w", splice=False, regs=("a4",)),
+    Function("emit_decimal_digit", 0x26f6c, ("l", "l", "l"), "text.c", result="l", splice=False, regs=("d0", "d1", "a5"), native=True),
+    Function("parse_hex_digit", 0x26e9c, ("l",), "text.c", result="w", splice=False, regs=("a4",), native=True),
     Function("set_timer_a_rate", 0x25470, ("l",), "sound.c", splice=False, regs=("d0",), native=True),
     Function("set_timer_a_vector", 0x25462, ("l",), "sound.c", splice=False, regs=("a0",), native=True),
     # batch 50: the mouse cursor's VBL routine and its drawer (d5 the plane mask, register glue: host only)
     Function("draw_cursor_sprite", 0x26b86, ("l",), "cursor.c", splice=False, regs=("d5",), native=True),
     Function("mouse_cursor_vbl", 0x26c88, (), "cursor.c", native=True),
     # batch 51: register glue with several result registers (catalog `outs`)
-    Function("colour_to_plane_masks", 0x26ff8, ("l",), "text.c", splice=False, regs=("d0",), outs=("d1", "d2", "d3", "d4")),
+    Function("colour_to_plane_masks", 0x26ff8, ("l",), "text.c", splice=False, regs=("d0",), outs=("d1", "d2", "d3", "d4"), native=True),
     # batch 52: the font renderer's register entry and gprintf's string loop (glue, host only)
-    Function("draw_char", 0x2702a, ("w", "l", "l", "w", "w"), "text.c", splice=False, regs=("d0", "a0", "a1", "a2", "a3")),
-    Function("gprintf_string", 0x26f54, ("l", "l", "l", "l", "w"), "text.c", splice=False, regs=("a5", "a0", "a1", "a2", "a3")),
+    Function("draw_char", 0x2702a, ("w", "l", "l", "w", "w"), "text.c", splice=False, regs=("d0", "a0", "a1", "a2", "a3"), native=True),
+    Function("gprintf_string", 0x26f54, ("l", "l", "l", "l", "w"), "text.c", splice=False, regs=("a5", "a0", "a1", "a2", "a3"), native=True),
     # batch 53: gprintf's number directives' entries (glue, host only)
-    Function("gprintf_word3", 0x26ed0, ("l", "l", "l", "w"), "text.c", splice=False, regs=("a0", "a1", "a2", "a3")),
-    Function("gprintf_word5", 0x26eea, ("l", "l", "l", "w"), "text.c", splice=False, regs=("a0", "a1", "a2", "a3")),
-    Function("gprintf_long6", 0x26eae, ("l", "l", "l", "w"), "text.c", splice=False, regs=("a0", "a1", "a2", "a3")),
+    Function("gprintf_word3", 0x26ed0, ("l", "l", "l", "w"), "text.c", splice=False, regs=("a0", "a1", "a2", "a3"), native=True),
+    Function("gprintf_word5", 0x26eea, ("l", "l", "l", "w"), "text.c", splice=False, regs=("a0", "a1", "a2", "a3"), native=True),
+    Function("gprintf_long6", 0x26eae, ("l", "l", "l", "w"), "text.c", splice=False, regs=("a0", "a1", "a2", "a3"), native=True),
     # batch 54: the keyboard-mouse VBL routine
     Function("ikbd_vbl", 0x267b4, (), "cursor.c", native=True),
     # batch 55: the sprite engine's blitter by its registers (glue, host only)

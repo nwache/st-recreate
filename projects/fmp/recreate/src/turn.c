@@ -1009,7 +1009,7 @@ static enum pass draw_pass(struct turn_loop *t)
     draw_terrain(image, be32(image + MAP_CURRENT_PTR), word_at(image, VIEW_COL), word_at(image, VIEW_ROW), frame_word(t, TL_REDRAW));
     draw_board_units(image, word_at(image, VIEW_COL), word_at(image, VIEW_ROW));
     if (path)
-        draw_path_numbers(image, word_at(image, PENDING_MOVE_COST));
+        draw_path_numbers(word_at(image, PENDING_MOVE_COST));
     if (mode(image) == MODE_FIRE && t->target_no) {
         draw_fire_mark(t, t->target_col, t->target_row);
         if (t->target2_no)
@@ -1043,7 +1043,7 @@ static enum pass draw_pass(struct turn_loop *t)
     end_unit_action(image);
     if (word_at(image, TIMER_EVENT) == TIMER_EVENT_EXPIRED) {
         sfx_11();
-        show_message(image, TIME_OUT_TEXT);
+        show_message((const char *)(image + TIME_OUT_TEXT));
         swap_screens();
         if (!sample_done(image, TIME_OUT_WAIT_PC))
             return PASS_VOID;
@@ -1175,7 +1175,7 @@ static void play_round(uint8_t *image, int16_t base_points)
 {
     pack_game_state();
     record_astronef_owners(image);
-    show_round_banner(image);
+    show_round_banner();
     int16_t tide = image[TIDE_SCHEDULE + (uint32_t)(int32_t)(int16_t)be16(image + TURN_NUMBER)];
     announce_tide(image, tide);
     set_mouse_hidden(0);
@@ -1206,7 +1206,7 @@ static void play_round(uint8_t *image, int16_t base_points)
             set_mouse_hidden(1);
             xbios_vsync(image);
             copy_32000_bytes(screen_front, screen_back);
-            show_message(image, PENALTY_TEXT);
+            show_message((const char *)(image + PENALTY_TEXT));
             swap_screens();
             wait_click_or_4s(image);
         }

@@ -61,6 +61,14 @@ extern int16_t game_over;                        /* $2AC14: nonzero once the gam
 extern int16_t player_astronefs_owned[MAX_PLAYERS + 1];   /* $2ABFE: the astronefs each player holds */
 extern int16_t player_units_aboard[MAX_PLAYERS + 1];      /* $2AC9E: units already lifted off */
 extern int16_t player_ore_aboard[MAX_PLAYERS + 1];        /* $2ACA8: ore already lifted off */
+extern int16_t current_player;                   /* $2AB74: whose turn it is (CURRENT_PLAYER) */
+extern int16_t player_colours[MAX_PLAYERS + 1];  /* $29478: each slot's palette index (PLAYER_COLOURS) */
+extern int16_t astronef_owner_at_start[MAX_PLAYERS + 1];  /* $2AE42: each astronef slot's owner as the turn began */
+#define PATH_BYTES          60                   /* path_cols / path_rows: a byte per step */
+extern uint8_t path_cols[PATH_BYTES];            /* $2AE68: the planned path's columns (PATH_COLS) ... */
+extern uint8_t path_rows[PATH_BYTES];            /* $2AEA4: ...and rows (PATH_ROWS) */
+#define UNIT_SPRITE_DY_WORDS 38                  /* unit_sprite_dy: to the next table the code reads ($29722) */
+extern const int16_t unit_sprite_dy[UNIT_SPRITE_DY_WORDS];   /* $296D6: per unit sprite, its drop in a panel */
 
 /* one step to a neighbour, by direction 0..5 (hex_step's three word tables, one after the other from $29082): the row
  * delta from an even column, the column delta, the row delta from an odd column */

@@ -47,6 +47,15 @@ FMP_AT(0x2ae28) int16_t time_limit;
 FMP_AT(0x2abfe) int16_t player_astronefs_owned[MAX_PLAYERS + 1];
 FMP_AT(0x2ac9e) int16_t player_units_aboard[MAX_PLAYERS + 1];
 FMP_AT(0x2aca8) int16_t player_ore_aboard[MAX_PLAYERS + 1];
+FMP_AT(0x2ab74) int16_t current_player;
+FMP_AT(0x29478) int16_t player_colours[MAX_PLAYERS + 1] = {0, 12, 11, 10, 1};
+FMP_AT(0x2ae42) int16_t astronef_owner_at_start[MAX_PLAYERS + 1];
+FMP_AT(0x2ae68) uint8_t path_cols[PATH_BYTES];
+FMP_AT(0x2aea4) uint8_t path_rows[PATH_BYTES];
+/* the original's words, to the next table the code reads */
+FMP_AT(0x296d6) const int16_t unit_sprite_dy[UNIT_SPRITE_DY_WORDS] = {
+    4, 9, 4, 4, 9, 3, 7, 6, 6, 9, 6, 5, 9, 6, 5, 4, 5, 10, 5, 3, 10, 6, 4, 3, 7, 7, 7, 7, 7, 7, 7, 7, 5, 3, 3, 3, 3, 4,
+};
 
 /* the original's words: directions 0..5 go, from an even column, to rows +1 +1 +1 0 -1 0 and columns -1 0 +1 +1 0 -1;
  * an odd column's rows are one less where the column changes */

@@ -80,6 +80,7 @@ var 0x00028ef4 pexec_empty_env
 var 0x00011952 emblemes_tos
 var 0x0002ab54 intro_chosen
 var 0x0002ae4c menu_sprites
+var 0x0002ae42 astronef_owner_at_start
 var 0x00028ef5 pexec_empty_cmdline
 fn 0x00011c1c set_trap6_vector
 cmt 0x00011c1c Setexc(0x26 = TRAP #6 vector, keyboard_remap): parks the flag in an unused vector slot so the child EMBLEMES.TOS can read it back with Setexc(0x26, -1).
@@ -324,8 +325,8 @@ var 0x0002a608 text_opaque
 var 0x00027292 text_double_height
 var 0x0002728a text_ink_planes
 var 0x0002728e text_paper_planes
-var 0x000272a6 gprintf_arg_ptr
-var 0x0002729c gprintf_digits
+var 0x000272a6 gprintf_args
+var 0x0002729c digit_buffer
 fn 0x00026e9c parse_hex_digit
 cmt 0x00026e9c Register glue: next format byte (a4) '0'-'9'/'A'-'F' -> 0-15 in d0.
 fn 0x00026eae gprintf_long6

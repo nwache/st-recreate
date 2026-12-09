@@ -60,7 +60,7 @@ void draw_overview_legend(uint8_t *image)
     for (int16_t player = 0; player < (int16_t)be16(image + NUM_PLAYERS); player++, selected = (int16_t)(selected >> 1))
         if (selected & 1)
             legend_mark((int16_t)(player * LEGEND_COLUMN + LEGEND_X), LEGEND_PLAYER_MARK_Y);
-    set_text_colours(image, LEGEND_INK, LEGEND_PAPER);
+    set_text_colours(LEGEND_INK, LEGEND_PAPER);
     for (int16_t kind = 1; kind < LEGEND_KINDS; kind++) {
         uint32_t word = 2u * (uint32_t)kind;
         if (!(be16(image + LEGEND_KIND_BITS + word) & (uint16_t)kinds) || kind == TURRET)
@@ -107,11 +107,11 @@ void draw_overview_frame(uint8_t *image)
     }
     draw_back_sprite(image, FRAME_LEGEND_TOP, LEGEND_SIDE_X0, 0, SCORE_ASTRONEF_SPRITES);
     wr16(image + TEXT_OPAQUE, TEXT_OPAQUE_ON);
-    set_text_colours(image, FRAME_INK, FRAME_PAPER);
+    set_text_colours(FRAME_INK, FRAME_PAPER);
     uint32_t name = PLAYER_NAMES + (uint32_t)((int32_t)(int16_t)be16(image + CURRENT_PLAYER) << PLAYER_NAME_SHIFT);
     int16_t x = (int16_t)(((int16_t)(FRAME_NAME_WIDTH - (int16_t)((int16_t)crt_strlen((const char *)(image + name)) << CELL_SHIFT)) >> 1) + FRAME_NAME_X);
     wr32(image + args, name);
-    gprintf(image, x, FRAME_NAME_Y, be32(image + SCREEN_BACK_PTR), FRAME_NAME_FORMAT, args);
+    gprintf(x, FRAME_NAME_Y, screen_back, (const char *)(image + FRAME_NAME_FORMAT), image + args);
     draw_action_points(image, FRAME_POINTS_X, FRAME_DIGITS_Y);
     int16_t turn = (int16_t)be16(image + TURN_NUMBER);
     draw_back_sprite(image, (int16_t)(turn / 10), FRAME_TURN_X, FRAME_DIGITS_Y, DIGIT_SPRITES);
@@ -168,8 +168,8 @@ void draw_minimap(uint8_t *image)
             uint16_t hex_flags = be16(image + flags);
             flags += HEX_FLAG_BYTES;
             if (hex_flags & selected & MINIMAP_PLAYER_BITS) {
-                set_text_colours(image, MINIMAP_MARK_INK, 0);
-                draw_char_at(image, x, y, be32(image + SCREEN_BACK_PTR), MINIMAP_MARK);
+                set_text_colours(MINIMAP_MARK_INK, 0);
+                draw_char_at(x, y, screen_back, MINIMAP_MARK);
             }
         }
     }
@@ -202,8 +202,8 @@ void draw_minimap(uint8_t *image)
                 colour = (int16_t)be16(image + MINIMAP_PONTOON_COLOUR), ch = MINIMAP_PONTOON_CHAR;
             }
             if ((players & be16(image + VIEW_STATE_F)) && (kind & be16(image + VIEW_STATE_C))) {
-                set_text_colours(image, colour, 0);
-                draw_char_at(image, x, y, be32(image + SCREEN_BACK_PTR), (int16_t)(ch + MINIMAP_CHAR_BASE));
+                set_text_colours(colour, 0);
+                draw_char_at(x, y, screen_back, (int16_t)(ch + MINIMAP_CHAR_BASE));
             }
         }
     }
@@ -430,7 +430,7 @@ void overview_screen(uint8_t *image)
             running = 0;
         draw_overview(image, redraw);
         wr16(image + TEXT_OPAQUE, TEXT_OPAQUE_ON);
-        set_text_colours(image, OVERVIEW_TIMER_INK, OVERVIEW_TIMER_PAPER);
+        set_text_colours(OVERVIEW_TIMER_INK, OVERVIEW_TIMER_PAPER);
         draw_timer(image, OVERVIEW_TIMER_X, OVERVIEW_TIMER_Y);
         int16_t frame_x = (int16_t)be16(image + MINIMAP_FRAME_X), frame_y = (int16_t)be16(image + MINIMAP_FRAME_Y);
         draw_rect(frame_x, frame_y, (int16_t)(frame_x + (int16_t)be16(image + MINIMAP_FRAME_W)), (int16_t)(frame_y + (int16_t)be16(image + MINIMAP_FRAME_H)),

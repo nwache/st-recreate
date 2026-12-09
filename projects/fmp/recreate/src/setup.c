@@ -201,7 +201,7 @@ static int edit_slot_name(uint8_t *image, int16_t slot)
     FRAME_ARRAY(no_args, GPRINTF_LONG_ARG);       /* the blank reads none: an address to hand gprintf */
     crt_strcpy((char *)(image + name), (const char *)(image + slot_name(slot)));
     set_mouse_hidden(1);
-    gprintf(image, NAME_PROMPT_X, NAME_Y, be32(image + SCREEN_FRONT_PTR), NAME_BLANK, no_args);
+    gprintf(NAME_PROMPT_X, NAME_Y, screen_front, (const char *)(image + NAME_BLANK), image + no_args);
     uint32_t back = be32(image + SCREEN_BACK_PTR);
     wr32(image + SCREEN_BACK_PTR, be32(image + SCREEN_FRONT_PTR));
     input_text_field((char *)(image + name), NAME_FIELD_COL, NAME_Y, NAME_FIELD_LEN);   /* given up or not, the text is kept */
@@ -342,7 +342,7 @@ void draw_setup_screen(uint8_t *image, int16_t slot, int16_t computer, int16_t a
     frame_cell((int16_t)be16(image + (CHOSEN_EMBLEM_X + (uint32_t)((int32_t)slot * 2))),
                (int16_t)be16(image + (CHOSEN_EMBLEM_Y + (uint32_t)((int32_t)slot * 2))), SETUP_FRAME_COLOUR);
     frame_cell(computer ? SETUP_COMPUTER_X : SETUP_HUMAN_X, SETUP_KIND_Y, SETUP_FRAME_COLOUR);
-    set_text_colours(image, SETUP_TEXT_INK, SETUP_TEXT_PAPER);
+    set_text_colours(SETUP_TEXT_INK, SETUP_TEXT_PAPER);
     wr16(image + TEXT_OPAQUE, TEXT_OPAQUE_ON);
     uint32_t minutes = (uint32_t)((int32_t)(int16_t)be16(image + TIME_LIMIT) * 2);
     draw_line(SETUP_CLOCK_X, SETUP_CLOCK_Y, (int16_t)(be16(image + (TIME_HAND_DX + minutes)) + SETUP_CLOCK_X),

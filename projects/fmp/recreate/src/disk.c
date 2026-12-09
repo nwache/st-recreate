@@ -153,11 +153,11 @@ int16_t save_or_load_dialog(int16_t saving)
         result = DIALOG_FAILED;
     } else if (saving) {
         if (save_game_file(chosen) < 0) {
-            show_message_wait(LEGACY_IMAGE, LEGACY_ADDRESS("WRITE ERROR"));
+            show_message_wait("WRITE ERROR");
             result = DIALOG_FAILED;
         }
     } else if (load_game_file(chosen) < 0) {
-        show_message_wait(LEGACY_IMAGE, LEGACY_ADDRESS("READ ERROR"));
+        show_message_wait("READ ERROR");
         result = DIALOG_FAILED;
     }
     gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(names));

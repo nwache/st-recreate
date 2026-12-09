@@ -188,7 +188,7 @@ void draw_astronef_panel(uint8_t *image, int16_t x, int16_t y, uint32_t unit, in
     else
         tally = (int16_t)(be16(image + PLAYER_HOLD_COUNTS + 2u * slot) + be16(image + TURRETS_LEFT + 2u * slot) + 2 * tally + 1);
     wr16(image + TEXT_OPAQUE, 0);
-    set_text_colours(image, ASTRONEF_TALLY_INK, ASTRONEF_TALLY_PAPER);
+    set_text_colours(ASTRONEF_TALLY_INK, ASTRONEF_TALLY_PAPER);
     draw_number_sprites(image, tally, (int16_t)(x + ASTRONEF_TALLY_X), (int16_t)(y + ASTRONEF_TALLY_Y));
     y = (int16_t)(y + CARGO_DY);
     for (int16_t i = first; i < (int16_t)(first + ASTRONEF_HOLD_SLOTS); i++, x = (int16_t)(x + CARGO_STEP)) {
@@ -224,16 +224,16 @@ void draw_status_panel(uint8_t *image, int16_t x, int16_t y, int16_t show_timer)
         }
     }
     wr16(image + TEXT_OPAQUE, 0);
-    set_text_colours(image, STATUS_TEXT_INK, STATUS_TEXT_PAPER);
+    set_text_colours(STATUS_TEXT_INK, STATUS_TEXT_PAPER);
     if (show_timer)
         draw_timer(image, (int16_t)(x + STATUS_TIMER_DX), (int16_t)(y + STATUS_TIMER_DY));
     else
         for (int16_t digit = 0; digit < 3; digit++)
             draw_back_sprite(image, 0, (int16_t)(x + STATUS_TIMER_DX + digit * DIGIT_PIXELS), (int16_t)(y + STATUS_TIMER_DY), DIGIT_SPRITES);
     draw_action_points(image, (int16_t)(x + STATUS_POINTS_DX), (int16_t)(y + STATUS_POINTS_DY));
-    draw_turn_number(image, STATUS_TURN_X, STATUS_BOTTOM_Y);
+    draw_turn_number(STATUS_TURN_X, STATUS_BOTTOM_Y);
     wr32(image + args, PLAYER_NAMES + (uint32_t)((int32_t)player << PLAYER_NAME_SHIFT));
-    gprintf(image, STATUS_NAME_X, STATUS_BOTTOM_Y, be32(image + SCREEN_BACK_PTR), STATUS_NAME_FORMAT, args);
+    gprintf(STATUS_NAME_X, STATUS_BOTTOM_Y, screen_back, (const char *)(image + STATUS_NAME_FORMAT), image + args);
 }
 
 /* $1A19C: the unit's panel by its type (a crab's, barge's, layer's, astronef's, else the combat one); in

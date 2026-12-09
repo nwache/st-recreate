@@ -21,7 +21,7 @@ def draw_score_row(rng, shift):
     while True:
         state, pokes = _scene(rng, shift)
         pokes[OWNER_AT_START + shift] = b"".join(word(rng.randrange(0, 5)) for _ in range(5))
-        units, ore = rng.choice(((rng.randrange(0, 60), rng.randrange(0, 40)), (34, 33), (0, 0), (100, 1), (50, 25), (40, 80), (100, 50)))
+        units, ore = rng.choice(((rng.randrange(0, 60), rng.randrange(0, 40)), (34, 33), (35, 33), (0, 0), (100, 1), (50, 25), (40, 80), (100, 50)))
         yield [rng.randrange(1, 5), rng.randrange(0, 160), units, ore], pokes
 
 

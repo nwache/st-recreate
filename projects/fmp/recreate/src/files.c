@@ -1,7 +1,7 @@
 /* files module: the file selector and its helpers, verified against the original on the target (make test;
  * gen_batch22.py and the dialog batches). Native (batch 144): the key table, the selector's rectangle template, the
- * name buffers and the two dialog pointers are defined here, pinned (include/fmp_at.h); text.c (gprintf, the cells, a
- * character, the colours), find_rect_at and the TOS bindings are still image-model callees (LEGACY_IMAGE). */
+ * name buffers and the two dialog pointers are defined here, pinned (include/fmp_at.h); the TOS bindings are still
+ * image-model callees (LEGACY_IMAGE). */
 #include "machine.h"
 #include "fmp_at.h"
 #include "crt0.h"
@@ -63,7 +63,7 @@ int16_t choose_emblem_file(void)
     const char *chosen = file_selector(EMBLEM_DIALOG_COL8, EMBLEM_DIALOG_Y, names, 0, emblem_extension, 0, 0, emblem_pattern);
     int16_t result = 0;
     if (chosen && !load_file(chosen, emblem_file_buffer)) {
-        show_message_wait(LEGACY_IMAGE, LEGACY_ADDRESS("READ ERROR"));
+        show_message_wait("READ ERROR");
         result = EMBLEM_LOAD_FAILED;
     }
     gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(names));
@@ -76,8 +76,8 @@ int16_t choose_emblem_file(void)
 /* gprintf on the back screen with one long argument: `format` (a C string) at (x, y) */
 static void print_one(int16_t x, int16_t y, const char *format, const void *argument)
 {
-    uint32_t args[1] = {LEGACY_ADDRESS(argument)};
-    gprintf(LEGACY_IMAGE, x, y, LEGACY_ADDRESS(screen_back), LEGACY_ADDRESS(format), LEGACY_ADDRESS(args));
+    const void *args[] = {argument};
+    gprintf(x, y, screen_back, format, args);
 }
 
 /* $1E362: the name centred in the selector's title bar (gprintf "%s"); nothing for an empty name */
@@ -94,7 +94,7 @@ void draw_file_title(const char *name)
 /* $1EA5C: text opaque in ink on paper from column col (gprintf "%N%s") */
 void draw_blank_field(int16_t col, int16_t y, int16_t ink, int16_t paper, const char *text)
 {
-    set_text_colours(LEGACY_IMAGE, ink, paper);
+    set_text_colours(ink, paper);
     print_one((int16_t)(col << CELL_SHIFT), y, "%N%s", text);
 }
 
@@ -115,12 +115,6 @@ char *strip_extension(const char *name, const char *extension)
     return stripped_name;
 }
 
-/* the text cells (draw_text_cells, on the image model) of `text` at (col, y) */
-static void text_cells(int16_t col, int16_t y, int16_t ink, int16_t paper, const char *text)
-{
-    draw_text_cells(LEGACY_IMAGE, col, y, ink, paper, LEGACY_ADDRESS(text));
-}
-
 /* the name slot `chosen` picks (the original's muls keeps the low word of the product, sign-extended) */
 static char *name_slot(char *names, int16_t chosen)
 {
@@ -133,7 +127,7 @@ void draw_file_list_page(int16_t col, int16_t y, int16_t first, int16_t last, ch
     for (int16_t n = first; n < (int16_t)(first + FILE_LIST_ROWS); n++, y = (int16_t)(y + FILE_LIST_ROW_STEP)) {
         draw_blank_field(col, y, FILE_LIST_INK, FILE_LIST_PAPER, "........");
         if (n <= last)
-            text_cells(col, y, FILE_LIST_INK, FILE_LIST_PAPER, name_slot(names, n));
+            draw_text_cells(col, y, FILE_LIST_INK, FILE_LIST_PAPER, name_slot(names, n));
     }
 }
 
@@ -151,8 +145,8 @@ static int field_char(uint16_t ch)
 /* the cursor cell: the character at the end of a full field, else a dot after the text */
 static void draw_field_cursor(int16_t col, int16_t y, int16_t last, uint16_t ch)
 {
-    set_text_colours(LEGACY_IMAGE, FIELD_CURSOR_INK, FIELD_CURSOR_PAPER);
-    draw_char_at(LEGACY_IMAGE, (int16_t)((int16_t)(col + last) << CELL_SHIFT), y, LEGACY_ADDRESS(screen_back), (int16_t)ch);
+    set_text_colours(FIELD_CURSOR_INK, FIELD_CURSOR_PAPER);
+    draw_char_at((int16_t)((int16_t)(col + last) << CELL_SHIFT), y, screen_back, (int16_t)ch);
 }
 
 /* $1EAAE: up to max_len characters typed into a dot-filled field at (col, y): digits, letters and space go in while
@@ -323,7 +317,7 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
                 chosen = (int16_t)(button + first);
                 set_mouse_hidden(1);
                 draw_blank_field(col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, "        ");
-                text_cells(col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, name_slot(names, chosen));
+                draw_text_cells(col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, name_slot(names, chosen));
                 set_mouse_hidden(0);
             } else {
                 chosen = RECT_NONE;
@@ -346,7 +340,7 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
             draw_blank_field(col, field_y, TYPED_NAME_INK, TYPED_NAME_PAPER, default_name ? default_name : "........");
             if (!sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), 0, SELECTOR_TYPE_RELEASE_PC))
                 return 0;
-            set_text_colours(LEGACY_IMAGE, TYPED_NAME_INK, TYPED_NAME_PAPER);
+            set_text_colours(TYPED_NAME_INK, TYPED_NAME_PAPER);
             int16_t typed = input_text_field(selector_typed_name, col, field_y, SELECTOR_FIELD_LEN);
             screen_back = saved_back;
             return typed ? strip_extension(selector_typed_name, extension) : 0;

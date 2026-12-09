@@ -56,7 +56,7 @@ void draw_owned_astronef_slots(uint8_t *image)
 {
     FRAME_ARRAY(no_args, GPRINTF_LONG_ARG);         /* the format reads none: an address to hand gprintf */
     fill_rect(SHUTTER_SLOTS_X0, SHUTTER_SLOTS_Y0, SHUTTER_SLOTS_X1, SHUTTER_SLOTS_Y1, SHUTTER_SLOTS_COLOUR);
-    set_text_colours(image, SLOT_MARK_INK, SLOT_MARK_PAPER);
+    set_text_colours(SLOT_MARK_INK, SLOT_MARK_PAPER);
     for (int16_t player = 1; player <= (int16_t)be16(image + NUM_PLAYERS); player++) {
         uint32_t word = 2u * (uint32_t)(int32_t)player;
         uint32_t astronef = be32(image + UNIT_TABLE_PTR) + (uint32_t)((int32_t)(int16_t)be16(image + PLAYER_ASTRONEF + word) << UNIT_RECORD_SHIFT);
@@ -65,7 +65,7 @@ void draw_owned_astronef_slots(uint8_t *image)
         int16_t x = (int16_t)(((player - 1) << 4) + SHUTTER_SLOT_X);
         fill_rect(x, SHUTTER_SLOTS_Y0, (int16_t)((player << 4) + SHUTTER_SLOT_X), SHUTTER_SLOTS_Y1, (int16_t)be16(image + PLAYER_COLOURS + word));
         if (be16(image + ASTRONEF_CHOSEN + word) == 1)
-            gprintf(image, x, SLOT_MARK_Y, be32(image + SCREEN_BACK_PTR), SLOT_MARK_FORMAT, no_args);
+            gprintf(x, SLOT_MARK_Y, screen_back, (const char *)(image + SLOT_MARK_FORMAT), image + no_args);
     }
     draw_sprite_bottom(SHUTTER_FRAME, SHUTTER_SLOTS_X0, SHUTTER_SLOTS_Y0, screen_back, image + be32(image + PANEL_FRAME_SPRITES));
 }
@@ -76,7 +76,7 @@ void draw_tide_forecast(uint8_t *image, int16_t turns, int16_t from)
 {
     FRAME_ARRAY(no_args, GPRINTF_LONG_ARG);         /* the format reads none: an address to hand gprintf */
     fill_rect(SHUTTER_SLOTS_X0, SHUTTER_SLOTS_Y0, SHUTTER_SLOTS_X1, SHUTTER_SLOTS_Y1, FORECAST_BAND_COLOUR);
-    gprintf(image, FORECAST_X, FORECAST_LABEL_Y, be32(image + SCREEN_BACK_PTR), FORECAST_FORMAT, no_args);
+    gprintf(FORECAST_X, FORECAST_LABEL_Y, screen_back, (const char *)(image + FORECAST_FORMAT), image + no_args);
     int16_t end = (int16_t)(turns + from);
     for (int16_t turn = from; turn < (int16_t)(from + FORECAST_TURNS); turn++) {
         int16_t x = (int16_t)(((int16_t)(turn - from) << 4) + FORECAST_X), x1 = (int16_t)(x + FORECAST_CELL);
@@ -133,7 +133,7 @@ void prompt_insert_disk(uint8_t *image, uint32_t text, int16_t prompt_while)
     set_mouse_hidden(1);
     while ((int16_t)game_disk_present(image) == prompt_while) {
         copy_32000_bytes(screen_front, screen_back);
-        show_message(image, text);
+        show_message((const char *)(image + text));
         swap_screens();
         wait_for_press();
         swap_screens();
@@ -302,9 +302,9 @@ void propose_alliance(uint8_t *image)
         FRAME_ARRAY(no_args, GPRINTF_LONG_ARG);
         set_mouse_hidden(1);
         xbios_vsync(image);
-        set_text_colours(image, ALLIANCE_OK_INK, 0);
-        gprintf(image, (int16_t)(((accepted - 1) << 4) + SHUTTER_SLOT_X), ALLIANCE_OK_Y, be32(image + SCREEN_FRONT_PTR), ALLIANCE_OK,
-                no_args);
+        set_text_colours(ALLIANCE_OK_INK, 0);
+        gprintf((int16_t)(((accepted - 1) << 4) + SHUTTER_SLOT_X), ALLIANCE_OK_Y, screen_front, (const char *)(image + ALLIANCE_OK),
+                image + no_args);
         set_mouse_hidden(0);
         if (!input_released_polled())
             return;

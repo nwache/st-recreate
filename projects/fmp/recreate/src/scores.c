@@ -119,7 +119,7 @@ void draw_scores(void)
     copy_32000_bytes(screen_front, screen_back);
     for (int16_t rank = 1; rank <= num_players; rank++) {
         const int16_t *row = score_rows[rank];
-        draw_score_row(LEGACY_IMAGE, row[SCORE_PLAYER_WORD], (int16_t)(first_y + (rank - 1) * SCORE_ROW_STEP),
+        draw_score_row(row[SCORE_PLAYER_WORD], (int16_t)(first_y + (rank - 1) * SCORE_ROW_STEP),
                        row[SCORE_UNITS_WORD], row[SCORE_ORE_WORD]);
     }
     swap_screens();
@@ -160,7 +160,7 @@ int g_game_halted;
 void halt_reset_computer(void)
 {
     copy_32000_bytes(pak_screen_buffer, screen_back);
-    show_message(LEGACY_IMAGE, LEGACY_ADDRESS("RESET YOUR COMPUTER"));
+    show_message("RESET YOUR COMPUTER");
     swap_screens();
 #ifdef FMP_TARGET
     (void)sched_stop_at(FMP_ADDR(HALT_PC));      /* rings the hang's PC: test_splice's run ends there, as the original's */
@@ -187,7 +187,7 @@ void end_of_game(void)
     int16_t winner = score_rows[1][SCORE_PLAYER_WORD];
     crt_strcpy(winner_text, player_names[winner]);
     crt_strcat(winner_text, " WINS !");
-    show_message_at(LEGACY_IMAGE, LEGACY_ADDRESS(winner_text), WINNER_TEXT_Y);
+    show_message_at(winner_text, WINNER_TEXT_Y);
     swap_screens();
     uint16_t playing;
     do

@@ -320,7 +320,7 @@ void capture_astronef(uint8_t *image, uint32_t astronef, int16_t new_owner, int1
     }
     sfx_13();
     record_astronef_owners(image);
-    show_message(image, CAPTURE_MESSAGE);
+    show_message((const char *)(image + CAPTURE_MESSAGE));
     swap_screens();
     if (!be16(image + (PLAYER_KIND + (uint32_t)((int32_t)new_owner * 2)))) {
         set_mouse_hidden(0);
@@ -336,7 +336,7 @@ void capture_astronef(uint8_t *image, uint32_t astronef, int16_t new_owner, int1
 uint32_t ask_robot_takeover(uint8_t *image)
 {
     copy_32000_bytes(screen_front, screen_back);
-    show_message(image, ROBOT_PROMPT);
+    show_message((const char *)(image + ROBOT_PROMPT));
     swap_screens();
     if (!sched_wait8(image, LAST_KEY, 0, ROBOT_KEY_UP_WAIT_PC))
         return 0;
