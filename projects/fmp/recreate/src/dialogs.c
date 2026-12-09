@@ -241,7 +241,7 @@ static int16_t alliance_choice(uint8_t *image)
         if (!select_poll(&pressed))
             return -1;
         if (pressed == SELECT_RIGHT)
-            return (int16_t)(find_rect_at(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), PLAYER_SLOT_RECTS) + 1);
+            return (int16_t)(find_rect_at_at(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), PLAYER_SLOT_RECTS) + 1);
     }
 }
 
@@ -334,7 +334,7 @@ int16_t choose_owned_astronef(uint8_t *image)
                 return chosen;
             if (pressed != SELECT_RIGHT)
                 continue;
-            slot = find_rect_at(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), PLAYER_SLOT_RECTS);
+            slot = find_rect_at_at(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), PLAYER_SLOT_RECTS);
         }
         if (slot < 0)
             break;
@@ -396,7 +396,7 @@ int16_t astronef_dialog(uint8_t *image)
         if (!pressed) {
             armed = 1;
         } else if (armed == 1) {
-            int16_t answer = find_rect_at(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), TAKE_OFF_RECTS);
+            int16_t answer = find_rect_at_at(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), TAKE_OFF_RECTS);
             if (answer >= 0) {
                 if (answer == choice)
                     asking = 0;

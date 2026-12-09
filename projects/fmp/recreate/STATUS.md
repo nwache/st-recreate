@@ -3908,3 +3908,31 @@ timed out). Survivors: three flags set to 2 for 1 (tested for truth), strip_exte
 (a typed name never starts with '.' or is empty -- the field is cut at its first dot and an empty one returns 0 -- so
 the copy always overwrites byte 0), and input_text_field's capped-wait return 1 for 0 (the kit's void case, whose result
 is not compared; on target the wait has no cap).
+
+## Toward the native rewrite, step 21: menu.c native (batch 145, 2026-12-09)
+
+The main menu takes no `image`: find_rect_at (a table of words), fixup_font_glyphs, unpack_pak_screen,
+show_pak_screen, flash_menu_button, draw_main_menu, show_credits, detect_keyboard_layout, play_intro_sequence,
+run_emblemes, set_trap6_vector and main_menu.
+
+- **Pinned** (`src/menu.c`): `main_menu_buttons` ($28EAE, six buttons and the terminator entry), `pexec_empty_env` /
+  `pexec_empty_cmdline` ($28EF4 / $28EF5) and `emblemes_tos` ($11952, "emblemes.tos": Pexec is a declared call that
+  logs its argument words, so these addresses are the original's), `loading_saved_game`, `intro_chosen`,
+  `menu_sprites`; in text.c, `text_font` ($2A604, a relocated pointer to the font at $272B2). The .PAK and file names
+  are C literals (their addresses reach no logged call). names.txt gains three names.
+- **The layout flag is a byte**: the menu reads and writes the high byte of ikbd.c's keyboard_remap word (remap_flag(),
+  big-endian), as the original's bchg.b / move.b / clr.b; ikbd's word test sees the same.
+- Image-model callers use `find_rect_at_at` (13); files.c passes its rectangles natively. detect_keyboard_layout reads
+  Keytbl's vector through LOW_MEMORY + value (0 on target), which keeps the host build from warning on its folded model.
+
+Review (one Sonnet reviewer, the twelve against listing.asm and the old C -- the glyph offsets, the intro's calls,
+waits and clips, main_menu's d6, the flag's byte operations, Keytbl's vector --, the pinned bytes and relocation
+against FULL.PRG, the call sites): no defect. Applied (binary identical): two dead macros removed (MAIN_MENU_BUTTONS,
+KEYBOARD_REMAP), comments.
+
+Results: `make batch --smoke` -- `make test` 529 passed (29:24, the cache cold), target mutation 35/40 (2 did not
+compile, 3 timed out), Hatari smoke ok. Survivors, all equivalent: two set_mouse_hidden(2) for 1 (tested for truth),
+fixup_font_glyphs' loop from 1 or to <= 0xFF (characters 0 and 0xFF are neither letters nor digits), and the intro
+sample's wait mode 1 -> 2 (cut or skip: nothing plays when the intro starts, so both start it).
+
+`make standalone` after extract_data.py: 10 + 505 passed (1 skipped).

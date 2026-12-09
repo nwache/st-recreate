@@ -580,7 +580,7 @@ int16_t look_at_board(uint8_t *image)
         if (!select_poll(&pressed))
             break;                                     /* the kit's cap ran out: the case is void */
         if (pressed) {
-            done = find_rect_at(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), PANEL_BUTTONS) == LOOK_DONE_BUTTON;
+            done = find_rect_at_at(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), PANEL_BUTTONS) == LOOK_DONE_BUTTON;
             break;
         }
         if (be16(image + TIMER_EVENT)) {
@@ -665,7 +665,7 @@ void drag_status_panel(uint8_t *image, uint32_t x, uint32_t y, int16_t grab_x, i
 int16_t handle_unit_panel_click(uint8_t *image, int16_t selected, uint32_t panel_x, uint32_t panel_y, uint32_t scroll, int16_t x,
                                 int16_t y)
 {
-    int16_t button = find_rect_at(image, x, y, be32(image + UNIT_PANEL_RECTS_PTR));
+    int16_t button = find_rect_at_at(image, x, y, be32(image + UNIT_PANEL_RECTS_PTR));
     if (be16(image + LIST_FORCE_SCROLL_DOWN))
         button = UNIT_BUTTON_SCROLL_DOWN;
     else if (be16(image + LIST_FORCE_SCROLL_UP))

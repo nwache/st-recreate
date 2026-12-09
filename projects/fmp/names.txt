@@ -77,6 +77,9 @@ fn 0x00028636 copy_160_byte_blocks
 fn 0x0001192a run_emblemes
 cmt 0x0001192a Main-menu case 3: set_trap6_vector, then Pexec(0, "emblemes.tos", "", "") -- FULL.PRG runs EMBLEMES.TOS as a child.
 var 0x00028ef4 pexec_empty_env
+var 0x00011952 emblemes_tos
+var 0x0002ab54 intro_chosen
+var 0x0002ae4c menu_sprites
 var 0x00028ef5 pexec_empty_cmdline
 fn 0x00011c1c set_trap6_vector
 cmt 0x00011c1c Setexc(0x26 = TRAP #6 vector, keyboard_remap): parks the flag in an unused vector slot so the child EMBLEMES.TOS can read it back with Setexc(0x26, -1).

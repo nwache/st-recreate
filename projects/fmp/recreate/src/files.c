@@ -317,7 +317,7 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
         }
         int16_t pointer_x = mouse_x, pointer_y = mouse_y;
         if (sched_poll8(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), SELECTOR_CLICK_PC) == SELECTOR_CLICK)
-            button = find_rect_at(LEGACY_IMAGE, pointer_x, pointer_y, LEGACY_ADDRESS(rects));
+            button = find_rect_at(pointer_x, pointer_y, rects);
         if (button >= 0 && button < FILE_LIST_ROWS) {
             if ((int16_t)(first + button) < count) {
                 chosen = (int16_t)(button + first);

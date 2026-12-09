@@ -409,7 +409,7 @@ void overview_screen(uint8_t *image)
                 return;
             if (pressed == SELECT_RIGHT) {
                 x = (int16_t)be16(image + MOUSE_X), y = (int16_t)be16(image + MOUSE_Y);
-                choice = find_rect_at(image, x, y, OVERVIEW_LEGEND_RECTS);
+                choice = find_rect_at_at(image, x, y, OVERVIEW_LEGEND_RECTS);
                 if (choice >= 0 && choice < OV_CHOICES)
                     redraw = overview_choose(image, choice, x, y, redraw, &running);
             } else {
@@ -417,7 +417,7 @@ void overview_screen(uint8_t *image)
                     return;
                 if (pressed == SELECT_LEFT) {
                     x = (int16_t)be16(image + MOUSE_X), y = (int16_t)be16(image + MOUSE_Y);
-                    choice = find_rect_at(image, x, y, OVERVIEW_LEGEND_RECTS);
+                    choice = find_rect_at_at(image, x, y, OVERVIEW_LEGEND_RECTS);
                     if ((choice >= OV_KIND_FIRST && choice <= OV_KIND_LAST) || choice == OV_ZONES) {
                         overview_preview(image, choice);
                         redraw = 1;

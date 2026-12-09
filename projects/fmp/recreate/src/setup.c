@@ -237,7 +237,7 @@ void player_setup_screen(uint8_t *image)
 {
     int16_t compact = 1, computers = 0, redraw = 0;
     set_mouse_cursor_shape_at(image, SETUP_CURSOR_SHAPE, 0);
-    unpack_pak_screen(image, SETUP_PAK);
+    unpack_pak_screen((const char *)(image + SETUP_PAK));
     wr32(image + EMBLEM_FILE_BUFFER, (uint32_t)gemdos_malloc(image, EMBLEM_FILE_BYTES));
     wr32(image + EMBLEM_CHOICE_SPRITES, (uint32_t)load_file_at(image, EMBLEM_CHOICES_FILE, 0));
     crt_memset(image + be32(image + EMBLEM_SPRITES), EMBLEM_BANK_BYTES, 0);
@@ -262,7 +262,7 @@ void player_setup_screen(uint8_t *image)
             return;
         int16_t button;
         if ((buttons >> 8) == SELECT_RIGHT) {
-            button = find_rect_at(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), SETUP_BUTTONS);
+            button = find_rect_at_at(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), SETUP_BUTTONS);
         } else {
             uint8_t key = image[LAST_KEY];
             if (key == SCANCODE_CONTROL)

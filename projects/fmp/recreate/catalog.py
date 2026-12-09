@@ -20,7 +20,7 @@ from recreate_kit.batch.schema import ARG_BYTES, RESULT_MASK, VARARGS, Function 
 
 
 FUNCTIONS = (
-    Function("find_rect_at", 0x171fe, ("w", "w", "l"), "menu.c", result="w"),
+    Function("find_rect_at", 0x171fe, ("w", "w", "l"), "menu.c", result="w", native=True),
     Function("first_unit_of_type_in_list", 0x1f670, ("w", "l"), "ai_script.c", result="w"),
     Function("remove_from_unit_list", 0x1f6b8, ("w", "l"), "ai_script.c", result="l", returns_zero=True),
     Function("find_ai_command", 0x1fe60, ("l", "w"), "ai_script.c", result="l"),
@@ -114,7 +114,7 @@ FUNCTIONS = (
     Function("can_fire_at", 0x13e74, ("w", "w", "w", "w", "w"), "combat.c", result="l"),
     Function("hex_step_on_board", 0x1685a, ("w", "w", "w"), "hex.c", result="l", native=True),
     Function("place_initial_ore", 0x17138, (), "landing.c"),
-    Function("fixup_font_glyphs", 0x115e0, (), "menu.c"),
+    Function("fixup_font_glyphs", 0x115e0, (), "menu.c", native=True),
     # batch 5
     Function("crt_memmove", 0x28dcc, ("l", "l", "w"), "crt0.c", native=True),
     Function("crt_memset", 0x28df6, ("l", "w", "w"), "crt0.c", native=True),   # likewise
@@ -259,7 +259,7 @@ FUNCTIONS = (
     Function("draw_barge_panel", 0x15706, ("w", "w", "l"), "panels.c"),
     # batch 17: the resource loaders
     Function("load_sprites", 0x23bea, (), "sprites.c", native=True),
-    Function("show_pak_screen", 0x118a8, ("l",), "menu.c"),
+    Function("show_pak_screen", 0x118a8, ("l",), "menu.c", native=True),
     Function("load_music", 0x26012, (), "sound.c", native=True),
     # batch 18: the 8x8 font renderer (draw_char, register glue, through draw_char_at) and the text colours
     Function("draw_char_at", 0x26fcc, ("w", "w", "l", "w"), "text.c", result="l"),
@@ -319,7 +319,7 @@ FUNCTIONS = (
     Function("draw_line", 0x27b04, ("w", "w", "w", "w", "w"), "gfx.c", native=True),
     Function("draw_rect", 0x27a88, ("w", "w", "w", "w", "w"), "gfx.c", native=True),
     Function("draw_hex_outline", 0x15f6a, ("w", "w", "w"), "panels.c"),
-    Function("flash_menu_button", 0x11b9a, ("w",), "menu.c"),
+    Function("flash_menu_button", 0x11b9a, ("w",), "menu.c", native=True),
     Function("draw_tile32_aligned", 0x16062, ("w", "w", "w", "l", "l"), "gfx.c", native=True),
     Function("draw_tile16_aligned", 0x16138, ("w", "w", "w", "l", "l"), "gfx.c", native=True),
     # batch 33: the unit icon
@@ -350,7 +350,7 @@ FUNCTIONS = (
     Function("draw_scores", 0x25c04, (), "scores.c", native=True),
     Function("ai_rebuild_turrets", 0x20d60, (), "ai_turn.c"),
     Function("show_message_wait", 0x1ec4e, ("l",), "text.c"),   # its waits' sites move, spliced
-    Function("draw_main_menu", 0x11828, (), "menu.c"),
+    Function("draw_main_menu", 0x11828, (), "menu.c", native=True),
     Function("animate_shutter_players", 0x1cbb6, ("w",), "dialogs.c"),
     Function("animate_shutter_astronefs", 0x1d1ce, ("w",), "dialogs.c"),
     # batch 40: the view's animations and looks
@@ -359,7 +359,7 @@ FUNCTIONS = (
     Function("show_hex_terrain", 0x15dce, ("w", "w"), "panels.c"),
     Function("look_at_board", 0x14eac, (), "panels.c", result="w"),
     # batch 41: the credits, the set-up screen, the disk prompts
-    Function("show_credits", 0x11902, (), "menu.c"),
+    Function("show_credits", 0x11902, (), "menu.c", native=True),
     Function("draw_setup_screen", 0x1ddb8, ("w", "w", "w"), "setup.c"),
     Function("prompt_insert_disk", 0x1d2d0, ("l", "w"), "dialogs.c"),
     Function("prompt_game_disk", 0x1d29e, (), "dialogs.c"),
@@ -522,7 +522,7 @@ FUNCTIONS = (
     Function("gemdos_fsfirst", 0x28c88, ("l", "w"), "tos.c", result="l"),
     Function("gemdos_fsnext", 0x28ca4, (), "tos.c", result="l"),
     Function("list_save_files", 0x1e44a, ("w", "l", "l"), "files.c", result="w", native=True),
-    Function("detect_keyboard_layout", 0x11c34, (), "menu.c"),
+    Function("detect_keyboard_layout", 0x11c34, (), "menu.c", native=True),
     # batch 89: the sample player's Timer A handlers, diffed as interrupts (entered through an exception frame; spliced
     # through an interrupt stub, atari/splice/splice.py)
     Function("sample_irq_once", 0x24b02, (), "sound.c", irq=True, native=True),
@@ -559,7 +559,7 @@ FUNCTIONS = (
     # batch 98: the hidden "ROBOT ?" question (host only: its key waits poll sites the splice moves)
     Function("ask_robot_takeover", 0x145f4, (), "combat.c", result="l"),
     # batch 99: the intro (host only: its waits poll sites the splice moves)
-    Function("play_intro_sequence", 0x11960, (), "menu.c"),
+    Function("play_intro_sequence", 0x11960, (), "menu.c", native=True),
     # batch 100: the music's Timer A handler, run as an interrupt (as batch 89's)
     Function("music_irq", 0x24bd6, (), "sound.c", irq=True, native=True),
     # batch 101: the TOS trap stubs (host only: every caller is spliced C, which traps through tos_trap.S)
@@ -579,7 +579,7 @@ FUNCTIONS = (
     Function("xbios_flopwr", 0x28b3c, ("l", "l", "w", "w", "w", "w", "w"), "tos.c", result="l"),
     Function("xbios_flopfmt", 0x28b6e, ("l", "l", "w", "w", "w", "w", "w", "l", "w"), "tos.c", result="l"),
     # batch 105: the keyboard layout parked in the TRAP #6 vector for EMBLEMES.TOS
-    Function("set_trap6_vector", 0x11c1c, (), "menu.c", result="l"),
+    Function("set_trap6_vector", 0x11c1c, (), "menu.c", result="l", native=True),
     # batch 106: register glue -- a4 set to the small-data base, a byte sent to the IKBD (host only: register glue)
     Function("crt0_set_a4", 0x28cf8, ("l",), "crt0.c", splice=False, regs=("a4",), outs=("a4",), native=True),
     Function("ikbd_send_byte", 0x26868, ("l",), "ikbd.c", splice=False, regs=("d1",), native=True),
@@ -609,10 +609,10 @@ FUNCTIONS = (
     Function("prompt_save_disk", 0x1d274, (), "dialogs.c"),
     Function("save_game_dialog", 0x1d328, (), "disk.c", native=True),
     # batch 116: the emblem editor as a child program, on the kit's declared Pexec (mode 0 only)
-    Function("run_emblemes", 0x1192a, (), "menu.c", result="l"),
+    Function("run_emblemes", 0x1192a, (), "menu.c", result="l", native=True),
     # batch 117: the main menu; a case ends in the game it starts, at game_main's entry (its own stop, batch 123). Host
     # only: its waits poll sites the splice moves
-    Function("main_menu", 0x1165a, (), "menu.c"),
+    Function("main_menu", 0x1165a, (), "menu.c", native=True),
     # batch 118: the human player's turn on the board. x / y are the original's d4 / d5, kept across passes (a first
     # pass that skips the click reads them as play_turn left them). Spliced through register stubs
     Function("human_turn_loop", 0x11c72, ("w", "w"), "turn.c", regs=("d4", "d5")),

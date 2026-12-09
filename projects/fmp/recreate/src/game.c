@@ -408,7 +408,7 @@ static int key_released(uint8_t *image, uint32_t site)
  * then the dimmed palette back and the board redrawn */
 static void pause_easter_egg(uint8_t *image)
 {
-    show_pak_screen(image, EGG_PAK);
+    show_pak_screen((const char *)(image + EGG_PAK));
     gprintf(image, 0, EGG_LINE_1_Y, be32(image + SCREEN_BACK_PTR), EGG_LINE_1, 0);
     gprintf(image, 0, EGG_LINE_2_Y, be32(image + SCREEN_BACK_PTR), EGG_LINE_2, 0);
     swap_screens();
@@ -903,7 +903,7 @@ void fmp_main(uint8_t *image)
     ikbd_install_mode3();
     install_timer_c();
     init_mouse_cursor();
-    fixup_font_glyphs(image);
+    fixup_font_glyphs();
     wr32(image + PAK_SCREEN_BUFFER, (uint32_t)gemdos_malloc(image, PAK_SCREEN_BYTES));
     wr16(image + BOARD_SCROLL_Y, 0);
     wr16(image + BOARD_SCROLL_X, 0);
@@ -913,5 +913,5 @@ void fmp_main(uint8_t *image)
     wr16(image + INTRO_CHOSEN, 0);
     if (sched_stop_at(MAIN_MENU_PC))
         return;
-    main_menu(image);
+    main_menu();
 }

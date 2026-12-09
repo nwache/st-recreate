@@ -385,7 +385,7 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
             if (input != SELECT_RIGHT)
                 act = 0;
             else
-                input = find_rect_at(image, x, y, ASTRONEF_VIEW_BUTTONS);
+                input = find_rect_at_at(image, x, y, ASTRONEF_VIEW_BUTTONS);
         }
         if (act) {
             if (input >= 0 && be16(image + STATUS_PANEL_SHOWN)) {

@@ -13,6 +13,10 @@
 #include "cursor.h"
 #include "tos.h"
 #include "sched.h"
+#include "fmp_at.h"
+
+/* the 8x8 font in TEXT, pinned (batch 145: menu.c's fixup_font_glyphs reads it natively) */
+FMP_AT(0x2a604) uint8_t *text_font = (uint8_t *)(uintptr_t)FMP_ADDR(0x272b2u);
 
 /* $26FF8 (glue: d0 the colour; d1-d4 out): a word per plane, all ones when the colour has that plane's bit */
 void colour_to_plane_masks(uint8_t *image, uint32_t colour, uint32_t *masks)

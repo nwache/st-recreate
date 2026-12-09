@@ -68,7 +68,7 @@ extern const uint16_t *key_bit_table;            /* $2A18A: the table in use (ke
 extern volatile uint8_t arrow_key_bits;          /* $2A19A: the modifier / arrow keys held, a bit each */
 #define SCANCODES           128                  /* a scancode, its release bit off */
 extern const uint8_t scancode_remap_table[SCANCODES];   /* $2A1D0: a scancode's translation when keyboard_remap */
-extern uint16_t keyboard_remap;                  /* $2A18E: the keyboard layout in use (KEYBOARD_REMAP) */
+extern uint16_t keyboard_remap;                  /* $2A18E: the keyboard layout in use (menu.c sets its high byte) */
 extern volatile uint8_t last_key;                /* $2A198 (LAST_KEY) */
 extern volatile uint8_t mouse_buttons;           /* $2A19C (MOUSE_BUTTONS) */
 extern volatile uint8_t key_mouse_direction;     /* $2A1A0 (KEY_MOUSE_DIRECTION) */

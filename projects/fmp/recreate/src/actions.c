@@ -483,7 +483,7 @@ static void transporter_click(uint8_t *image, uint32_t unit_ref, uint32_t carrie
                               int16_t x, int16_t y, const struct click_rules *rules)
 {
     int16_t unit_no = (int16_t)be16(image + unit_ref), carried = (int16_t)be16(image + carried_ref);
-    int16_t button = find_rect_at(image, x, y, be32(image + UNIT_PANEL_RECTS_PTR));
+    int16_t button = find_rect_at_at(image, x, y, be32(image + UNIT_PANEL_RECTS_PTR));
     if (button >= 0 && be16(image + STATUS_PANEL_SHOWN)) {
         if (button < rules->slot_buttons)
             carried = rules->slot_click(image, unit_no, button, carried);
@@ -662,7 +662,7 @@ void handle_barge_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref,
     static const struct click_rules barge = { CARGO_SLOTS, barge_slot_click, barge_own_hex_slot, crab_put_down };
     int16_t unit_no = (int16_t)be16(image + unit_ref), carried = (int16_t)be16(image + carried_ref);
     compact_cargo(image + unit_record(image, unit_no));
-    int16_t button = find_rect_at(image, x, y, be32(image + UNIT_PANEL_RECTS_PTR));
+    int16_t button = find_rect_at_at(image, x, y, be32(image + UNIT_PANEL_RECTS_PTR));
     if (button >= 0 && be16(image + STATUS_PANEL_SHOWN)) {
         if (button < CARGO_SLOTS)
             carried = barge_slot_click_at(image, unit_no, button, carried, locked);
@@ -758,7 +758,7 @@ void handle_astronef_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_r
     int16_t unit_no = (int16_t)be16(image + unit_ref), carried = (int16_t)be16(image + carried_ref);
     uint32_t astronef = unit_record(image, unit_no);
     uint32_t list = be32(image + PLAYER_UNIT_LISTS + 4u * image[astronef + UNIT_SLOT]);
-    int16_t button = find_rect_at(image, x, y, be32(image + UNIT_PANEL_RECTS_PTR));
+    int16_t button = find_rect_at_at(image, x, y, be32(image + UNIT_PANEL_RECTS_PTR));
     if (be16(image + LIST_FORCE_SCROLL_DOWN))
         button = UNIT_BUTTON_SCROLL_DOWN;
     else if (be16(image + LIST_FORCE_SCROLL_UP))

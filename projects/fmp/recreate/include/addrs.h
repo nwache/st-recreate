@@ -27,6 +27,5 @@ extern unsigned char fmp_ghidra_zero[];
 #define PLAYER_BUFFER_100  FMP_ADDR(0x2ac8au)
 
 /* main_menu's hit rectangles (find_rect_at's table format) */
-#define MAIN_MENU_BUTTONS  FMP_ADDR(0x28eaeu)
 
 #endif

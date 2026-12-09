@@ -771,7 +771,7 @@ static int rows_enabled(const uint8_t *image, int16_t rows)
 static enum next board_click(struct turn_loop *t)
 {
     uint8_t *image = t->image;
-    int16_t button = find_rect_at(image, t->x, t->y, PANEL_BUTTONS);
+    int16_t button = find_rect_at_at(image, t->x, t->y, PANEL_BUTTONS);
     if (button >= 0 && word_at(image, STATUS_PANEL_SHOWN)) {
         switch (button) {
         case PANEL_BUTTON_DRAG:
