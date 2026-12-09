@@ -900,7 +900,7 @@ void fmp_main(uint8_t *image)
     wr32(image + KEY_BIT_TABLE, ARROW_KEY_TABLE);
     init_screens();
     wr32(image + INITIAL_SCREEN_FRONT, be32(image + SCREEN_FRONT_PTR));
-    ikbd_install_mode3(image);
+    ikbd_install_mode3();
     install_timer_c(image);
     init_mouse_cursor(image);
     fixup_font_glyphs(image);

@@ -1,5 +1,9 @@
-/* ikbd module: the IKBD driver, verified against the original by test/test_catalog.py (gen_batch106.py ...). */
+/* ikbd module: the IKBD driver, verified against the original on the target (make test; gen_batch106.py ...). Native
+ * (batch 135): the driver's state -- the packet handlers and lengths, the packet, the keys, joysticks and mouse, the
+ * key and remap tables -- is defined here, pinned (include/fmp_at.h), its initializers FULL.PRG's. What the ACIA
+ * interrupt writes and the main program reads is volatile. */
 #include "machine.h"
+#include "fmp_at.h"
 #include "hw.h"
 #include "ikbd.h"
 #include "misc.h"
@@ -8,11 +12,57 @@
 #include "menu.h"
 #include "board_view.h"
 
+/* the packet handlers, by header - $f6 (their entries in the original, inside ikbd_read_byte's code) */
+#define IKBD_JOYSTICK0_PACKET FMP_ADDR(0x269c0u)
+#define IKBD_JOYSTICK1_PACKET FMP_ADDR(0x269c8u)
+#define IKBD_IGNORE_PACKET  FMP_ADDR(0x269f0u)
+#define IKBD_MOUSE_PACKET   FMP_ADDR(0x269f2u)
+
+FMP_AT(0x2a15e) const uint32_t ikbd_packet_handlers[IKBD_PACKET_KINDS] = {
+    IKBD_IGNORE_PACKET, IKBD_IGNORE_PACKET, IKBD_MOUSE_PACKET, IKBD_MOUSE_PACKET, IKBD_MOUSE_PACKET, IKBD_MOUSE_PACKET,
+    IKBD_IGNORE_PACKET, IKBD_IGNORE_PACKET, IKBD_JOYSTICK0_PACKET, IKBD_JOYSTICK1_PACKET,
+};
+FMP_AT(0x2a186) uint32_t saved_acia_vector;
+FMP_AT(0x2a1c4) const uint16_t key_bits[KEY_BITS_ENTRIES] = {0x8039, 0x0148, 0x0250, 0x044b, 0x084d, 0};
+FMP_AT(0x2a18a) const uint16_t *key_bit_table = key_bits;
+FMP_AT(0x2a18e) uint16_t keyboard_remap;
+FMP_AT(0x2a190) uint8_t ikbd_installed;
+FMP_AT(0x2a192) volatile uint16_t ikbd_mode = IKBD_MODE_NONE;
+FMP_AT(0x2a194) volatile uint16_t ikbd_packet_len;
+FMP_AT(0x2a196) volatile uint16_t ikbd_packet_index;
+FMP_AT(0x2a198) volatile uint8_t last_key;
+FMP_AT(0x2a19a) volatile uint8_t arrow_key_bits;
+FMP_AT(0x2a19c) volatile uint8_t mouse_buttons;
+FMP_AT(0x2a19e) volatile uint16_t joystick0_state;
+FMP_AT(0x2a1a0) volatile uint8_t key_mouse_direction;
+FMP_AT(0x2a1a4) volatile uint16_t joystick1_state;
+FMP_AT(0x2a1ac) volatile int16_t mouse_x;
+FMP_AT(0x2a1ae) volatile int16_t mouse_y;
+FMP_AT(0x2a1b0) uint8_t ikbd_packet[IKBD_PACKET_BYTES];
+FMP_AT(0x2a1ba) const uint8_t ikbd_packet_lengths[IKBD_PACKET_KINDS] = {8, 6, 3, 3, 3, 3, 7, 3, 2, 2};
+FMP_AT(0x2a1d0) const uint8_t scancode_remap_table[SCANCODES] = {
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
+    0x1e, 0x2c, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x10, 0x1f,
+    0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x33, 0x28, 0x29, 0x2a, 0x2b, 0x11, 0x2d, 0x2e, 0x2f,
+    0x30, 0x31, 0x32, 0x27, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f,
+    0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f,
+    0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f,
+    0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a, 0x6b, 0x6c, 0x6d, 0x6e, 0x6f,
+    0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x7b, 0x7c, 0x7d, 0x7e, 0x7f,
+};
+FMP_AT(0x2a250) int16_t mouse_dx;
+FMP_AT(0x2a252) int16_t mouse_dy;
+
+/* a word's high byte, which the original addresses on its own (the 68000 is big-endian) */
+static inline volatile uint8_t *high_byte(volatile uint16_t *word)
+{
+    return (volatile uint8_t *)word;
+}
+
 /* $26868 (glue: d1 the byte): until the ACIA's transmit register is empty (its status's TDRE bit), then the byte into
  * its data port; d0 kept */
-void ikbd_send_byte(uint8_t *image, uint32_t byte)
+void ikbd_send_byte(uint32_t byte)
 {
-    (void)image;
     while (!(hw_read8(ACIA_STATUS) & ACIA_TX_EMPTY))
         ;
     hw_write8(ACIA_DATA, (uint8_t)byte);
@@ -21,120 +71,122 @@ void ikbd_send_byte(uint8_t *image, uint32_t byte)
 /* the VBL queue's slot holding `routine`, among the first IKBD_VBL_SLOTS; the last of them when none does (the
  * original's dbeq leaves its pointer past the slot it last tested). The last slot is not tested: it is the one returned
  * whether it holds the routine or not */
-static uint32_t vbl_slot_holding(uint8_t *image, uint32_t routine)
+static uint32_t *vbl_slot_holding(uint32_t routine)
 {
-    uint32_t slot = be32(image + IKBD_VBL_QUEUE);
-    for (int n = 0; n < IKBD_VBL_SLOTS - 1; n++, slot += IKBD_VBL_SLOT_BYTES)
-        if (be32(image + slot) == routine)
+    uint32_t *slot = (uint32_t *)(uintptr_t)be32(LOW_MEMORY + IKBD_VBL_QUEUE);
+    for (int n = 0; n < IKBD_VBL_SLOTS - 1; n++, slot++)
+        if (*slot == routine)
             break;
     return slot;
 }
 
 /* $2673E (the two installs' shared tail): ikbd_vbl in the VBL queue's first free slot, the ACIA vector saved and
  * acia_interrupt put in it, the driver marked in */
-static void ikbd_hook(uint8_t *image)
+static void ikbd_hook(void)
 {
-    wr32(image + vbl_slot_holding(image, 0), IKBD_VBL);
-    wr32(image + SAVED_ACIA_VECTOR, be32(image + ACIA_VECTOR));
-    wr32(image + ACIA_VECTOR, ACIA_INTERRUPT);
-    image[IKBD_INSTALLED] = IKBD_INSTALLED_ON;
+    *vbl_slot_holding(0) = IKBD_VBL;
+    saved_acia_vector = be32(LOW_MEMORY + ACIA_VECTOR);
+    wr32(LOW_MEMORY + ACIA_VECTOR, ACIA_INTERRUPT);
+    ikbd_installed = IKBD_INSTALLED_ON;
 }
 
 /* $2671A (supervisor, interrupts masked): the IKBD reset, then the hooks */
-void ikbd_reset_install_sv(uint8_t *image)
+void ikbd_reset_install_sv(void)
 {
     mask_interrupts();
-    ikbd_send_byte(image, IKBD_CMD_RESET);
-    ikbd_send_byte(image, IKBD_CMD_RESET_ARG);
-    ikbd_hook(image);
+    ikbd_send_byte(IKBD_CMD_RESET);
+    ikbd_send_byte(IKBD_CMD_RESET_ARG);
+    ikbd_hook();
 }
 
 /* $2672E (supervisor, interrupts masked as above): joystick event reporting and the mouse as cursor keys, then the
  * hooks */
-void ikbd_mode0_install_sv(uint8_t *image)
+void ikbd_mode0_install_sv(void)
 {
     mask_interrupts();
-    ikbd_send_byte(image, IKBD_CMD_JOYSTICK_EVENTS);
-    ikbd_send_byte(image, IKBD_CMD_MOUSE_KEYCODES);
-    ikbd_hook(image);
+    ikbd_send_byte(IKBD_CMD_JOYSTICK_EVENTS);
+    ikbd_send_byte(IKBD_CMD_MOUSE_KEYCODES);
+    ikbd_hook();
 }
 
 /* $2683C (supervisor, interrupts masked): ikbd_vbl's slot cleared (the last searched when it is in none), the ACIA
  * vector put back, the IKBD reset command, the driver marked out */
-void ikbd_remove_sv(uint8_t *image)
+void ikbd_remove_sv(void)
 {
     mask_interrupts();
-    wr32(image + vbl_slot_holding(image, IKBD_VBL), 0);
-    wr32(image + ACIA_VECTOR, be32(image + SAVED_ACIA_VECTOR));
-    ikbd_send_byte(image, IKBD_CMD_RESET);
-    image[IKBD_INSTALLED] = 0;
+    *vbl_slot_holding(IKBD_VBL) = 0;
+    wr32(LOW_MEMORY + ACIA_VECTOR, saved_acia_vector);
+    ikbd_send_byte(IKBD_CMD_RESET);
+    ikbd_installed = 0;
 }
 
 /* $266A2: mode 0, the mouse; installed through Supexec (ikbd_mode0_install_sv). All registers kept */
-void ikbd_install_mode0(uint8_t *image)
+void ikbd_install_mode0(void)
 {
-    wr16(image + IKBD_MODE, IKBD_MODE_MOUSE);
-    SUPEXEC(image, IKBD_MODE0_INSTALL_SV, ikbd_mode0_install_sv);
+    ikbd_mode = IKBD_MODE_MOUSE;
+    SUPEXEC_NATIVE(IKBD_MODE0_INSTALL_SV, ikbd_mode0_install_sv);
 }
 
 /* $266C2: mode 2, installed through Supexec (ikbd_reset_install_sv) */
-void ikbd_install_mode2(uint8_t *image)
+void ikbd_install_mode2(void)
 {
-    wr16(image + IKBD_MODE, IKBD_MODE_2);
-    SUPEXEC(image, IKBD_RESET_INSTALL_SV, ikbd_reset_install_sv);
+    ikbd_mode = IKBD_MODE_2;
+    SUPEXEC_NATIVE(IKBD_RESET_INSTALL_SV, ikbd_reset_install_sv);
 }
 
 /* $266E2: mode 3, the mouse with the joystick fire as its button, installed through the same routine as mode 2 */
-void ikbd_install_mode3(uint8_t *image)
+void ikbd_install_mode3(void)
 {
-    wr16(image + IKBD_MODE, IKBD_MODE_MOUSE_FIRE);
-    SUPEXEC(image, IKBD_RESET_INSTALL_SV, ikbd_reset_install_sv);
+    ikbd_mode = IKBD_MODE_MOUSE_FIRE;
+    SUPEXEC_NATIVE(IKBD_RESET_INSTALL_SV, ikbd_reset_install_sv);
 }
 
 /* $26702: the driver removed through Supexec (ikbd_remove_sv); the mode left as it is */
-void ikbd_remove(uint8_t *image)
+void ikbd_remove(void)
 {
-    SUPEXEC(image, IKBD_REMOVE_SV, ikbd_remove_sv);
+    SUPEXEC_NATIVE(IKBD_REMOVE_SV, ikbd_remove_sv);
 }
 
 /* the packet handlers ($269C0 / $269C8): the joystick's report into its state word -- the byte as the word's low half;
  * the high half the report too in mode 0, else the report without its fire bit */
-static void joystick_packet(uint8_t *image, uint32_t state)
+static void joystick_packet(volatile uint16_t *state)
 {
-    uint8_t report = image[IKBD_PACKET_DATA];
-    wr16(image + state, report);
-    if (be16(image + IKBD_MODE) != IKBD_MODE_MOUSE)
-        image[state] = (uint8_t)((image[state] & ~JOYSTICK_FIRE) | (report & ~JOYSTICK_FIRE));
+    uint8_t report = ikbd_packet[IKBD_PACKET_DATA];
+    *state = report;
+    volatile uint8_t *high = high_byte(state);
+    if (ikbd_mode != IKBD_MODE_MOUSE)
+        *high = (uint8_t)((*high & ~JOYSTICK_FIRE) | (report & ~JOYSTICK_FIRE));
     else
-        image[state] = report;
+        *high = report;
 }
 
-/* $269F2: a relative mouse packet -- the header's buttons into MOUSE_BUTTONS and (either one) bit 7 of joystick 1's
- * state, dx / dy sign-extended into MOUSE_DX / MOUSE_DY and added to the pointer, then clamp_mouse_position */
-static void mouse_packet(uint8_t *image)
+/* $269F2: a relative mouse packet -- the header's buttons into mouse_buttons and (either one) bit 7 of joystick 1's
+ * state, dx / dy sign-extended into mouse_dx / mouse_dy and added to the pointer, then clamp_mouse_position */
+static void mouse_packet(void)
 {
-    uint8_t buttons = image[IKBD_PACKET_HEADER] & MOUSE_PACKET_BUTTONS;
-    image[MOUSE_BUTTONS] = buttons;
-    image[JOYSTICK1_STATE] = (uint8_t)((image[JOYSTICK1_STATE] & ~JOYSTICK_FIRE) | (buttons ? JOYSTICK_FIRE : 0));
-    int16_t dx = (int8_t)image[IKBD_PACKET_DATA], dy = (int8_t)image[IKBD_PACKET_DATA2];
-    wr16(image + MOUSE_DX, (uint16_t)dx);
-    wr16(image + MOUSE_X, (uint16_t)(be16(image + MOUSE_X) + dx));
-    wr16(image + MOUSE_DY, (uint16_t)dy);
-    wr16(image + MOUSE_Y, (uint16_t)(be16(image + MOUSE_Y) + dy));
-    clamp_mouse_position(image);
+    uint8_t buttons = ikbd_packet[IKBD_PACKET_HEADER] & MOUSE_PACKET_BUTTONS;
+    mouse_buttons = buttons;
+    volatile uint8_t *fire = high_byte(&joystick1_state);
+    *fire = (uint8_t)((*fire & ~JOYSTICK_FIRE) | (buttons ? JOYSTICK_FIRE : 0));
+    int16_t dx = (int8_t)ikbd_packet[IKBD_PACKET_DATA], dy = (int8_t)ikbd_packet[IKBD_PACKET_DATA2];
+    mouse_dx = dx;
+    mouse_x = (int16_t)(mouse_x + dx);
+    mouse_dy = dy;
+    mouse_y = (int16_t)(mouse_y + dy);
+    clamp_mouse_position(LEGACY_IMAGE);
 }
 
-/* a complete packet to the handler IKBD_PACKET_HANDLERS holds for it (the original pushes the pointer and rts's
- * to it); the status's low byte comes back as the handler leaves it in d2: the joysticks' load IKBD_MODE there */
-static uint8_t dispatch_packet(uint8_t *image, uint8_t status)
+/* a complete packet to the handler ikbd_packet_handlers holds for it (the original pushes the pointer and rts's
+ * to it); the status's low byte comes back as the handler leaves it in d2: the joysticks' load ikbd_mode there */
+static uint8_t dispatch_packet(uint8_t status)
 {
-    uint32_t handler = be32(image + IKBD_PACKET_HANDLERS + image[IKBD_PACKET]);
+    uint32_t handler = ikbd_packet_handlers[ikbd_packet[IKBD_PACKET_OFFSET] / IKBD_HANDLER_BYTES];
     if (handler == IKBD_JOYSTICK0_PACKET || handler == IKBD_JOYSTICK1_PACKET) {
-        joystick_packet(image, handler == IKBD_JOYSTICK0_PACKET ? JOYSTICK0_STATE : JOYSTICK1_STATE);
-        return (uint8_t)be16(image + IKBD_MODE);
+        joystick_packet(handler == IKBD_JOYSTICK0_PACKET ? &joystick0_state : &joystick1_state);
+        return (uint8_t)ikbd_mode;
     }
     if (handler == IKBD_MOUSE_PACKET)
-        mouse_packet(image);
+        mouse_packet();
 #ifndef FMP_TARGET
     else if (handler != IKBD_IGNORE_PACKET)
         os_refused(0);                           /* the game's table holds only these four (host: refused) */
@@ -142,32 +194,31 @@ static uint8_t dispatch_packet(uint8_t *image, uint8_t status)
     return status;
 }
 
-/* a scancode below the packet headers: a key of KEY_BIT_TABLE sets (pressed) or clears (released) its bit in
- * ARROW_KEY_BITS; any other is LAST_KEY, 0 for a release, through SCANCODE_REMAP_TABLE when KEYBOARD_REMAP. Returns
+/* a scancode below the packet headers: a key of key_bit_table sets (pressed) or clears (released) its bit in
+ * arrow_key_bits; any other is last_key, 0 for a release, through scancode_remap_table when keyboard_remap. Returns
  * the low byte the original leaves in d2: the key's bit (pressed) or its complement (released), the end marker's 0
  * for any other key */
-static uint8_t scancode(uint8_t *image, uint8_t code)
+static uint8_t scancode(uint8_t code)
 {
     uint8_t key = code & SCANCODE_MASK;
-    uint32_t entry_at = be32(image + KEY_BIT_TABLE);
+    const uint16_t *entry_at = key_bit_table;
     uint16_t entry;
-    while ((entry = be16(image + entry_at)) != 0) {
-        entry_at += 2;
+    while ((entry = *entry_at++) != 0) {
         if ((uint8_t)entry == key) {
             uint8_t bit = (uint8_t)(entry >> 8);
             if (code & SCANCODE_RELEASE) {
-                image[ARROW_KEY_BITS] &= (uint8_t)~bit;
+                arrow_key_bits &= (uint8_t)~bit;
                 return (uint8_t)~bit;
             }
-            image[ARROW_KEY_BITS] |= bit;
+            arrow_key_bits |= bit;
             return bit;
         }
     }
     if (code & SCANCODE_RELEASE)
         key = 0;
-    if (be16(image + KEYBOARD_REMAP))
-        key = image[SCANCODE_REMAP_TABLE + key];
-    image[LAST_KEY] = key;
+    if (keyboard_remap)
+        key = scancode_remap_table[key];
+    last_key = key;
     return 0;
 }
 
@@ -175,8 +226,8 @@ static uint8_t scancode(uint8_t *image, uint8_t code)
  * packet header (it opens the packet: the header, its length, index 2, the handler's offset) or the next byte of the
  * open packet, handled when the packet is complete. From the MIDI ACIA: read and dropped. Either way, when the status
  * byte -- or what has replaced it in d2, see scancode() and dispatch_packet() -- has its overrun bit, the data port
- * is read again; then KEY_MOUSE_DIRECTION from ARROW_KEY_BITS and joystick 0 (and 1 in mode 3), joystick 0 cleared */
-void ikbd_read_byte(uint8_t *image)
+ * is read again; then key_mouse_direction from arrow_key_bits and joystick 0 (and 1 in mode 3), joystick 0 cleared */
+void ikbd_read_byte(void)
 {
     uint32_t data_port = ACIA_DATA;
     uint8_t status = hw_read8(ACIA_STATUS);      /* d2's low byte from here on */
@@ -186,39 +237,39 @@ void ikbd_read_byte(uint8_t *image)
         (void)hw_read8(MIDI_ACIA_DATA);
     } else if (status & ACIA_RX_FULL) {
         uint8_t byte = hw_read8(ACIA_DATA);
-        uint16_t index = be16(image + IKBD_PACKET_INDEX);
+        uint16_t index = ikbd_packet_index;
         if (index) {
-            image[IKBD_PACKET + (int16_t)index] = byte;   /* (0,a0,d1.w): the index is signed */
-            wr16(image + IKBD_PACKET_INDEX, (uint16_t)(index + 1));
-            if (index >= be16(image + IKBD_PACKET_LEN)) {
-                wr16(image + IKBD_PACKET_INDEX, 0);
-                status = dispatch_packet(image, status);
+            ikbd_packet[(int16_t)index] = byte;   /* (0,a0,d1.w): the index is signed */
+            ikbd_packet_index = (uint16_t)(index + 1);
+            if (index >= ikbd_packet_len) {
+                ikbd_packet_index = 0;
+                status = dispatch_packet(status);
             }
         } else if (byte >= IKBD_PACKET_FIRST_HEADER) {
             uint8_t kind = (uint8_t)(byte - IKBD_PACKET_FIRST_HEADER);
-            image[IKBD_PACKET_HEADER] = byte;
-            wr16(image + IKBD_PACKET_LEN, image[IKBD_PACKET_LENGTHS + kind]);
-            wr16(image + IKBD_PACKET_INDEX, IKBD_PACKET_FIRST_INDEX);
-            image[IKBD_PACKET] = (uint8_t)(kind * IKBD_HANDLER_BYTES);
+            ikbd_packet[IKBD_PACKET_HEADER] = byte;
+            ikbd_packet_len = ikbd_packet_lengths[kind];
+            ikbd_packet_index = IKBD_PACKET_FIRST_INDEX;
+            ikbd_packet[IKBD_PACKET_OFFSET] = (uint8_t)(kind * IKBD_HANDLER_BYTES);
         } else {
-            status = scancode(image, byte);
+            status = scancode(byte);
         }
     }
     if (status & ACIA_OVERRUN)
         (void)hw_read8(data_port);
-    uint8_t direction = image[ARROW_KEY_BITS] | image[JOYSTICK0_STATE];
-    if (be16(image + IKBD_MODE) == IKBD_MODE_MOUSE_FIRE)
-        direction |= image[JOYSTICK1_STATE];
-    image[KEY_MOUSE_DIRECTION] = direction;
-    wr16(image + JOYSTICK0_STATE, 0);
+    uint8_t direction = arrow_key_bits | *high_byte(&joystick0_state);
+    if (ikbd_mode == IKBD_MODE_MOUSE_FIRE)
+        direction |= *high_byte(&joystick1_state);
+    key_mouse_direction = direction;
+    joystick0_state = 0;
 }
 
 /* $26880 (the ACIA interrupt, registers kept): ikbd_read_byte until the MFP's GPIP shows the ACIAs' line idle (high),
  * then the in-service bit cleared */
-void acia_interrupt(uint8_t *image)
+void acia_interrupt(void)
 {
     do
-        ikbd_read_byte(image);
+        ikbd_read_byte();
     while (!(hw_read8(MFP_GPIP) & GPIP_ACIA_IRQ));
     hw_bclr8(MFP_ISRB, ISRB_ACIA);
 }

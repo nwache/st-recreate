@@ -582,21 +582,21 @@ FUNCTIONS = (
     Function("set_trap6_vector", 0x11c1c, (), "menu.c", result="l"),
     # batch 106: register glue -- a4 set to the small-data base, a byte sent to the IKBD (host only: register glue)
     Function("crt0_set_a4", 0x28cf8, ("l",), "crt0.c", splice=False, regs=("a4",), outs=("a4",), native=True),
-    Function("ikbd_send_byte", 0x26868, ("l",), "ikbd.c", splice=False, regs=("d1",)),
+    Function("ikbd_send_byte", 0x26868, ("l",), "ikbd.c", splice=False, regs=("d1",), native=True),
     # batch 107: the IKBD driver's supervisor install / remove routines (spliced from batch 108: mask_interrupts)
-    Function("ikbd_reset_install_sv", 0x2671a, (), "ikbd.c"),
-    Function("ikbd_mode0_install_sv", 0x2672e, (), "ikbd.c"),
-    Function("ikbd_remove_sv", 0x2683c, (), "ikbd.c"),
+    Function("ikbd_reset_install_sv", 0x2671a, (), "ikbd.c", native=True),
+    Function("ikbd_mode0_install_sv", 0x2672e, (), "ikbd.c", native=True),
+    Function("ikbd_remove_sv", 0x2683c, (), "ikbd.c", native=True),
     # batch 108: their Supexec wrappers, the driver's mode set first
-    Function("ikbd_install_mode0", 0x266a2, (), "ikbd.c"),
-    Function("ikbd_install_mode2", 0x266c2, (), "ikbd.c"),
-    Function("ikbd_install_mode3", 0x266e2, (), "ikbd.c"),
-    Function("ikbd_remove", 0x26702, (), "ikbd.c"),
+    Function("ikbd_install_mode0", 0x266a2, (), "ikbd.c", native=True),
+    Function("ikbd_install_mode2", 0x266c2, (), "ikbd.c", native=True),
+    Function("ikbd_install_mode3", 0x266e2, (), "ikbd.c", native=True),
+    Function("ikbd_remove", 0x26702, (), "ikbd.c", native=True),
     # batch 110: the Timer C shim, run as an interrupt (as the other handlers)
     Function("timer_c_etv_shim", 0x2649e, (), "platform.c", irq=True),
     # batch 111: the ACIA interrupt and its byte reader (host only: the interrupt path, as the other handlers)
-    Function("acia_interrupt", 0x26880, (), "ikbd.c", irq=True),
-    Function("ikbd_read_byte", 0x268aa, (), "ikbd.c"),
+    Function("acia_interrupt", 0x26880, (), "ikbd.c", irq=True, native=True),
+    Function("ikbd_read_byte", 0x268aa, (), "ikbd.c", native=True),
     # batch 112: the file selector (host only, as input_text_field: its waits poll through the scheduled-write model)
     Function("file_selector", 0x1e55e, ("w", "w", "l", "w", "l", "l", "w", "l"), "files.c", result="l"),
     # batch 113: the two dialogs over the file selector (host only, as file_selector)

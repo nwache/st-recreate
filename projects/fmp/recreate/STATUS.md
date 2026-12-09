@@ -3639,3 +3639,28 @@ Results: `make batch` -- `make test` 526 passed (26:02, the cache cold), target 
 Survivors: memmove's `dst < src` for `<=`, equivalent (they differ at dst == src, which has returned already); crt0's
 stop test negated, unreachable under the harness -- on target `sched_stop_at` rings the doorbell, which ends every
 crt0 case at main's entry before the test is read (it returns 0 there), and the Hatari smoke run is what reaches main.
+
+## Toward the native rewrite, step 11: ikbd.c native, the input state pinned (batch 135, 2026-12-09)
+
+The IKBD driver takes no `image`: ikbd_send_byte, the three supervisor routines, their four Supexec wrappers, the ACIA
+interrupt and ikbd_read_byte.
+
+- **The driver's state pinned** (`src/ikbd.c`, $2A15E..$2A253, initializers FULL.PRG's): the packet handler table (ten
+  relocated entries into ikbd_read_byte's handlers, `FMP_ADDR` values the splice relocates to the same targets),
+  `saved_acia_vector`, `key_bit_table` (a pointer, initially to `key_bits` at $2A1C4: five modifier keys and a 0;
+  game.c points it at ARROW_KEY_TABLE), `keyboard_remap`, `ikbd_installed`, `ikbd_mode` (0xFFFF before any install --
+  the pinned check refused a first transcription that had shifted the two by a word), the packet's words and bytes,
+  `last_key`, `arrow_key_bits`, `mouse_buttons`, the joysticks, `key_mouse_direction`, `mouse_x` / `mouse_y`, the packet
+  lengths, the 128-byte `scancode_remap_table` and `mouse_dx` / `mouse_dy`. What the ACIA interrupt writes and the main
+  program polls is volatile. names.txt gains `key_bits`. The image-model modules keep MOUSE_X, MOUSE_BUTTONS, LAST_KEY,
+  KEYBOARD_REMAP, KEY_MOUSE_DIRECTION and KEY_BIT_TABLE for the same bytes.
+- A joystick report's high byte is the word's first byte (`high_byte`, big-endian), as the original addresses it.
+
+Review (one Sonnet reviewer, every function against listing.asm and the old C -- the packet index's bound (at most 8
+of the 10 bytes), the handler index, the VBL slot search --, the pinned bytes and fixups scripted against FULL.PRG, the
+volatile set): no defect. Nits applied (binary identical): the handler entries defined once, a comment, an include.
+Noted, not this batch: the ACIA interrupt (level 6) can preempt ikbd_vbl's mouse_x read-modify-write (level 4), as in
+the original.
+
+Results: `make batch --smoke` -- `make test` 525 passed (26:28, the cache cold), target mutation 14/14 (1 did not
+compile), Hatari smoke ok (next due b140).

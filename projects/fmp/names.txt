@@ -168,6 +168,7 @@ var 0x0002a1b1 ikbd_packet_header
 var 0x0002a1b2 ikbd_packet_data
 var 0x0002a1b3 ikbd_packet_data2
 var 0x0002a1ba ikbd_packet_lengths
+var 0x0002a1c4 key_bits
 var 0x0002a1d0 scancode_remap_table
 var 0x0002a19e joystick0_state
 var 0x0002a1a4 joystick1_state
