@@ -10,6 +10,7 @@
 #include "cursor.h"
 #include "menu.h"
 #include "board_view.h"
+#include "screen.h"
 
 
 /* ---- choose_emblem_file ($1E28A) ---- */
@@ -19,7 +20,7 @@ uint32_t begin_file_dialog(uint8_t *image)
 {
     set_mouse_hidden(1);
     xbios_vsync(image);
-    copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(screen_front, screen_back);
     return (uint32_t)gemdos_malloc(image, SAVE_NAMES_BYTES);
 }
 
@@ -44,7 +45,7 @@ int16_t choose_emblem_file(uint8_t *image)
         result = EMBLEM_LOAD_FAILED;
     }
     gemdos_mfree(image, names);
-    copy_32000_bytes(image, be32(image + SCREEN_BACK_PTR), be32(image + SCREEN_FRONT_PTR));
+    copy_32000_bytes(screen_back, screen_front);
     set_mouse_hidden(0);
     xbios_vsync(image);
     return result;
@@ -58,7 +59,7 @@ void draw_file_title(uint8_t *image, uint32_t name)
     if (!length)
         return;
     int16_t x = (int16_t)((int16_t)(TITLE_WIDTH - (int16_t)(length << CELL_SHIFT)) / 2 + TITLE_X0);
-    fill_rect(image, TITLE_X0, TITLE_Y0, TITLE_X1, TITLE_Y1, TITLE_COLOUR);
+    fill_rect(TITLE_X0, TITLE_Y0, TITLE_X1, TITLE_Y1, TITLE_COLOUR);
     wr32(image + args, name);
     gprintf(image, x, TITLE_Y0, be32(image + SCREEN_BACK_PTR), TITLE_FORMAT, args);
 }
@@ -262,7 +263,7 @@ uint32_t file_selector(uint8_t *image, int16_t col8, int16_t y, uint32_t names, 
     uint32_t saved_back = be32(image + SCREEN_BACK_PTR);
     wr32(image + SCREEN_BACK_PTR, be32(image + SCREEN_FRONT_PTR));
     int16_t x = (int16_t)(col8 << CELL_SHIFT);
-    draw_sprite(image, 0, x, y, be32(image + SCREEN_BACK_PTR), be32(image + DIR_SPRITES));
+    draw_sprite(0, x, y, screen_back, image + be32(image + DIR_SPRITES));
     for (uint32_t n = 0; n < SELECTOR_RECTS; n++) {
         uint32_t from = SELECTOR_RECTS_TEMPLATE + n * RECT_ENTRY_BYTES, to = rects + n * RECT_ENTRY_BYTES;
         wr16(image + to + RECT_ID, be16(image + from + RECT_ID));

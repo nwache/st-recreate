@@ -131,8 +131,8 @@ var 0x0002940d near_row_deltas_even
 var 0x0002b1a0 coverage_unit_limit
 fn 0x0002899a set_clip_rows
 cmt 0x0002899a (top, bottom) -> row byte offsets top*160, bottom*160, kept in TEXT-segment variables.
-var 0x00027294 clip_top_row_offset
-var 0x00027298 clip_bottom_row_offset
+var 0x00027294 clip_top_offset
+var 0x00027298 clip_bottom_offset
 
 # IKBD driver: own ACIA interrupt ($118) + VBL-queue routine. ikbd_mode 3 also ORs the joystick fire into mouse_buttons.
 fn 0x000266a2 ikbd_install_mode0
@@ -356,10 +356,17 @@ cmt 0x00028156 As draw_sprite, but y is the sprite's bottom row.
 proto 0x00028156 index@4:2 x@6:2 y@8:2 screen@10:4 bank@14:4
 fn 0x0002832a blit_sprite_clipped
 cmt 0x0002832a Register glue: a0 = screen address, a1 = sprite data, a2 = width-1 in words, a3 = rows-1, d4 = shift, d5 bit 14 = opaque copy (else masked). Edge masks / source skip from sprite_clip_* set by the caller.
-var 0x0002a6e8 sprite_clip_skip
-var 0x0002a6ec sprite_clip_left_mask
-var 0x0002a6ee sprite_clip_right_mask
+var 0x0002a6e8 sprite_source_skip
+var 0x0002a6ec sprite_left_mask
+var 0x0002a6ee sprite_right_mask
 var 0x0002a730 bit_reverse_table
+var 0x0002a6ea sprite_clip_spare
+var 0x0002a6f0 right_clip_masks
+var 0x0002a710 left_clip_masks
+var 0x0002a830 mirror_row_buffer
+var 0x0001623c tile32_top_masks
+var 0x0001627c tile32_bottom_masks
+var 0x0001633c tile16_masks
 fn 0x0002868c get_pixel
 cmt 0x0002868c Colour index 0-15 of pixel (x, y) in screen_back.
 fn 0x000286dc fill_rect

@@ -132,7 +132,7 @@ void blink_turn_marker(uint8_t *image)
     image[BLINK_PHASE + 1] ^= 1;
     wr32(image + BLINK_SAVED_BACK, be32(image + SCREEN_BACK_PTR));
     wr32(image + SCREEN_BACK_PTR, be32(image + SCREEN_FRONT_PTR));
-    fill_rect(image, BLINK_BOX_X0, BLINK_BOX_Y0, BLINK_BOX_X1, BLINK_BOX_Y1, (int16_t)be16(image + BLINK_COLOUR));
+    fill_rect(BLINK_BOX_X0, BLINK_BOX_Y0, BLINK_BOX_X1, BLINK_BOX_Y1, (int16_t)be16(image + BLINK_COLOUR));
     wr32(image + SCREEN_BACK_PTR, be32(image + BLINK_SAVED_BACK));
 }
 
@@ -810,7 +810,7 @@ void game_main(uint8_t *image)
             set_mouse_hidden(1);
             xbios_setpalette(image, GAME_PALETTE);
             xbios_vsync(image);
-            copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
+            copy_32000_bytes(screen_front, screen_back);
             show_message(image, GAME_SAVE_DISK_PROMPT);
             swap_screens();
             set_mouse_hidden(0);
@@ -907,7 +907,7 @@ void fmp_main(uint8_t *image)
     wr32(image + PAK_SCREEN_BUFFER, (uint32_t)gemdos_malloc(image, PAK_SCREEN_BYTES));
     wr16(image + BOARD_SCROLL_Y, 0);
     wr16(image + BOARD_SCROLL_X, 0);
-    set_clip_rows(image, CLIP_TOP_ROW, CLIP_BOTTOM_ROW);
+    set_clip_rows(CLIP_TOP_ROW, CLIP_BOTTOM_ROW);
     load_cadre();
     wr16(image + LOADING_SAVED_GAME, 0);
     wr16(image + INTRO_CHOSEN, 0);

@@ -68,7 +68,7 @@ void minimap_click_to_view(uint8_t *image, int16_t x, int16_t y)
 static void dissolve_pixel(uint8_t *image, uint32_t to, uint32_t from, int16_t x, int16_t y)
 {
     wr32(image + SCREEN_BACK_PTR, from);
-    int16_t colour = (int16_t)get_pixel(image, x, y);
+    int16_t colour = (int16_t)get_pixel(x, y);
     wr32(image + SCREEN_BACK_PTR, to);
     plot_pixel(x, y, colour);
 }

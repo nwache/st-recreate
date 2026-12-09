@@ -113,7 +113,7 @@ void draw_scores(uint8_t *image)
 {
     compute_scores(image);
     int16_t first_y = (int16_t)(SCORES_MIDDLE_Y - (int16_t)(((int16_t)be16(image + NUM_PLAYERS) - 2) * SCORE_ROW_STEP));
-    copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(screen_front, screen_back);
     uint32_t row = SCORE_ROWS + SCORE_ROW_BYTES;
     for (int16_t rank = 1; rank <= (int16_t)be16(image + NUM_PLAYERS); rank++, row += SCORE_ROW_BYTES)
         draw_score_row(image, (int16_t)be16(image + row + SCORE_ROW_PLAYER), (int16_t)(first_y + (rank - 1) * SCORE_ROW_STEP),
@@ -154,7 +154,7 @@ int g_game_halted;
 
 void halt_reset_computer(uint8_t *image)
 {
-    copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER), be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(image + be32(image + PAK_SCREEN_BUFFER), screen_back);
     show_message(image, RESET_MESSAGE);
     swap_screens();
 #ifdef FMP_TARGET
@@ -176,8 +176,8 @@ void end_of_game(uint8_t *image)
     sfx_13();
     draw_terrain(image, be32(image + MAP_CURRENT_PTR), (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW), 1);
     load_file(image, END_PICTURE, be32(image + PAK_SCREEN_BUFFER));
-    draw_sprite(image, 0, END_PICTURE_X, 0, be32(image + SCREEN_BACK_PTR), be32(image + PAK_SCREEN_BUFFER));
-    copy_32000_bytes(image, be32(image + SCREEN_BACK_PTR), be32(image + PAK_SCREEN_BUFFER));
+    draw_sprite(0, END_PICTURE_X, 0, screen_back, image + be32(image + PAK_SCREEN_BUFFER));
+    copy_32000_bytes(screen_back, image + be32(image + PAK_SCREEN_BUFFER));
     FRAME_ARRAY(winner_text, WINNER_TEXT_BYTES);
     int16_t winner = (int16_t)be16(image + (SCORE_ROWS + SCORE_ROW_BYTES + SCORE_ROW_PLAYER));
     crt_strcpy((char *)(image + winner_text), (const char *)(image + (PLAYER_NAMES + (uint32_t)((int32_t)winner * PLAYER_NAME_BYTES))));
@@ -192,7 +192,7 @@ void end_of_game(uint8_t *image)
     sfx_13();
     if (!input_released_polled(image) || !press_waited(image, END_PRESS_BUTTON_PC, END_PRESS_KEY_PC))
         return;
-    copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER), be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(image + be32(image + PAK_SCREEN_BUFFER), screen_back);
     swap_screens();
     draw_scores(image);
     if (!input_released_polled(image) || !press_waited(image, END_SCORES_BUTTON_PC, END_SCORES_KEY_PC))

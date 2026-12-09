@@ -123,7 +123,7 @@ void init_screens(void)
     clip_y_min = 0;
     clip_y_max = CLIP_BOTTOM_EDGE;
     install_swap_trap();
-    nop_stub(LEGACY_IMAGE);
+    nop_stub();
 }
 
 /* $2652C: the back screen's block freed, the trap #5 vector put back */

@@ -103,9 +103,9 @@ void compact_player_slots(uint8_t *image)
 }
 
 /* a frame round the emblem cell at (x, y) */
-static void frame_cell(uint8_t *image, int16_t x, int16_t y, int16_t colour)
+static void frame_cell(int16_t x, int16_t y, int16_t colour)
 {
-    draw_rect(image, (int16_t)(x - 1), (int16_t)(y - 1), (int16_t)(x + SETUP_CELL_FRAME), (int16_t)(y + SETUP_CELL_FRAME), colour);
+    draw_rect((int16_t)(x - 1), (int16_t)(y - 1), (int16_t)(x + SETUP_CELL_FRAME), (int16_t)(y + SETUP_CELL_FRAME), colour);
 }
 
 /* player_setup_screen's files, buttons and waits */
@@ -250,7 +250,7 @@ void player_setup_screen(uint8_t *image)
     wr16(image + be32(image + PAK_SCREEN_BUFFER) + PAK_SCREEN_PALETTE, 0);
     xbios_setpalette(image, be32(image + PAK_SCREEN_BUFFER) + PAK_SCREEN_PALETTE);
     xbios_vsync(image);
-    copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER) + PAK_SCREEN_PIXELS, be32(image + SCREEN_FRONT_PTR));
+    copy_32000_bytes(image + (be32(image + PAK_SCREEN_BUFFER) + PAK_SCREEN_PIXELS), screen_front);
     draw_setup_screen(image, (int16_t)be16(image + SETUP_SLOT), computers, 0);
     for (int16_t slot = 0; slot < SETUP_SLOTS; slot++) {
         wr16(image + PLAYER_SLOT_USED + 2u * (uint32_t)slot, 0);
@@ -336,20 +336,20 @@ void player_setup_screen(uint8_t *image)
 void draw_setup_screen(uint8_t *image, int16_t slot, int16_t computer, int16_t all_framed)
 {
     set_mouse_hidden(1);
-    copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER) + PAK_PICTURE_OFFSET, be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(image + (be32(image + PAK_SCREEN_BUFFER) + PAK_PICTURE_OFFSET), screen_back);
     draw_setup_icons(image, (int16_t)be16(image + SETUP_ICONS_FIRST));
     draw_chosen_emblems(image);
-    frame_cell(image, (int16_t)be16(image + (CHOSEN_EMBLEM_X + (uint32_t)((int32_t)slot * 2))),
+    frame_cell((int16_t)be16(image + (CHOSEN_EMBLEM_X + (uint32_t)((int32_t)slot * 2))),
                (int16_t)be16(image + (CHOSEN_EMBLEM_Y + (uint32_t)((int32_t)slot * 2))), SETUP_FRAME_COLOUR);
-    frame_cell(image, computer ? SETUP_COMPUTER_X : SETUP_HUMAN_X, SETUP_KIND_Y, SETUP_FRAME_COLOUR);
+    frame_cell(computer ? SETUP_COMPUTER_X : SETUP_HUMAN_X, SETUP_KIND_Y, SETUP_FRAME_COLOUR);
     set_text_colours(image, SETUP_TEXT_INK, SETUP_TEXT_PAPER);
     wr16(image + TEXT_OPAQUE, TEXT_OPAQUE_ON);
     uint32_t minutes = (uint32_t)((int32_t)(int16_t)be16(image + TIME_LIMIT) * 2);
-    draw_line(image, SETUP_CLOCK_X, SETUP_CLOCK_Y, (int16_t)(be16(image + (TIME_HAND_DX + minutes)) + SETUP_CLOCK_X),
+    draw_line(SETUP_CLOCK_X, SETUP_CLOCK_Y, (int16_t)(be16(image + (TIME_HAND_DX + minutes)) + SETUP_CLOCK_X),
               (int16_t)(be16(image + (TIME_HAND_DY + minutes)) + SETUP_CLOCK_Y), 0);
     if (all_framed) {
         for (int16_t player = 1; player <= (int16_t)be16(image + NUM_PLAYERS); player++)
-            frame_cell(image, (int16_t)be16(image + (CHOSEN_EMBLEM_X + (uint32_t)((int32_t)(player - 1) * 2))),
+            frame_cell((int16_t)be16(image + (CHOSEN_EMBLEM_X + (uint32_t)((int32_t)(player - 1) * 2))),
                        (int16_t)be16(image + (CHOSEN_EMBLEM_Y + (uint32_t)((int32_t)(player - 1) * 2))),
                        (int16_t)be16(image + (PLAYER_COLOURS + (uint32_t)((int32_t)player * 2))));
     } else if (be16(image + (PLAYER_SLOT_USED + (uint32_t)((int32_t)slot * 2)))) {

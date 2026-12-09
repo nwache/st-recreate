@@ -17,7 +17,7 @@ the original was laid out -- a window from $10000 to $2BB50 -- and puts in it on
   * at each spliced function's entry, `jmp <its stub>`: the entry addresses the C hands out (the vectors it
     installs, the routines it Supexec's) and the ones test_splice.py enters by;
   * at timer_a_idle_irq ($24B00), an `rte` of its own (RTE_ENTRIES): the Timer A vector between sounds;
-  * the few bytes the C writes into what was the original's self-modifying code (SINKS): storage, zeros;
+  * the few bytes the original writes into its own code (SINKS, splice.SELF_MODIFIED): storage, zeros;
   * everywhere else below $28E70 (the original's TEXT) the word ILLEGAL ($4AFC): code that is gone, which traps if
     anything ever jumps there; from $28E70 (the original's DATA, its BSS, the undeclared globals) zeros.
 
@@ -52,15 +52,8 @@ ILLEGAL = 0x4afc
 CODE_FILL = f"0x{ILLEGAL:04x}{ILLEGAL:04x}"
 RTE = 0x4e73
 RTE_ENTRIES = {0x24b00: "timer_a_idle_irq"}
-# {address: (bytes, why)}: what the C writes inside the original's code. Nothing reads it back.
-SINKS = {
-    0x27cc8: (14, "draw_line's up-steep plotting loop: the colour's four instructions copied over it (gfx.c)"),
-    0x27d04: (14, "...down-steep"),
-    0x27d46: (14, "...up-flat"),
-    0x27d80: (14, "...down-flat"),
-    0x27f6d: (1, "draw_hline's bra.s displacement, the span's branch patched in (gfx.c fill_spans)"),
-    0x287bd: (1, "fill_rect's bra.s displacement, likewise"),
-}
+# the original's self-modifying code (splice.SELF_MODIFIED): storage of zeros, so the window holds its bytes
+SINKS = splice.SELF_MODIFIED
 # {address: why}: an address the C or the data holds inside the original's code that nothing jumps to or reads
 TOKENS = {
     0x269c0: "ikbd_joystick0_packet: the IKBD handler table's entry, compared by acia_interrupt's C (ikbd.c)",

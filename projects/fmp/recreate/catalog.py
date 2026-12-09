@@ -99,9 +99,9 @@ FUNCTIONS = (
     Function("unit_at_screen", 0x13b52, ("w", "w", "l", "l", "w"), "combat.c", result="l"),
     Function("copy_sprite", 0x1e07a, ("l", "l"), "setup.c"),
     # batch 4
-    Function("nop_stub", 0x289c2, (), "gfx.c"),
-    Function("set_clip_y", 0x28982, ("w", "w"), "gfx.c"),
-    Function("set_clip_rows", 0x2899a, ("w", "w"), "gfx.c"),
+    Function("nop_stub", 0x289c2, (), "gfx.c", native=True),
+    Function("set_clip_y", 0x28982, ("w", "w"), "gfx.c", native=True),
+    Function("set_clip_rows", 0x2899a, ("w", "w"), "gfx.c", native=True),
     Function("sfx_none", 0x257ea, (), "sound.c", native=True),
     Function("wait_input_released", 0x19546, (), "platform.c"),
     Function("disable_keyclick_sv", 0x192ec, (), "platform.c"),
@@ -178,9 +178,9 @@ FUNCTIONS = (
     Function("move_mouse_one_hex", 0x1465c, ("w",), "board_view.c"),
     Function("minimap_click_to_view", 0x1c0d4, ("w", "w"), "board_view.c"),
     # batch 9: screen copies, the cursor's background, the sample player's control words
-    Function("copy_160_byte_blocks", 0x28636, ("l", "l", "w"), "gfx.c"),
-    Function("copy_32000_bytes", 0x28620, ("l", "l"), "gfx.c"),
-    Function("get_pixel", 0x2868c, ("w", "w"), "gfx.c", result="w"),
+    Function("copy_160_byte_blocks", 0x28636, ("l", "l", "w"), "gfx.c", native=True),
+    Function("copy_32000_bytes", 0x28620, ("l", "l"), "gfx.c", native=True),
+    Function("get_pixel", 0x2868c, ("w", "w"), "gfx.c", result="w", native=True),
     Function("save_cursor_background", 0x26b16, (), "cursor.c", native=True),
     Function("restore_cursor_background", 0x26b5e, (), "cursor.c", native=True),
     Function("set_mouse_hidden", 0x26c3c, ("w",), "cursor.c", native=True),
@@ -189,8 +189,8 @@ FUNCTIONS = (
     Function("stop_looping_sample", 0x249f2, (), "sound.c", native=True),
     Function("stop_music", 0x26000, (), "sound.c", native=True),
     # batch 10: the sprite engine (with blit_sprite_clipped, its register-glue tail)
-    Function("draw_sprite", 0x2810c, ("w", "w", "w", "l", "l"), "gfx.c"),
-    Function("draw_sprite_bottom", 0x28156, ("w", "w", "w", "l", "l"), "gfx.c"),
+    Function("draw_sprite", 0x2810c, ("w", "w", "w", "l", "l"), "gfx.c", native=True),
+    Function("draw_sprite_bottom", 0x28156, ("w", "w", "w", "l", "l"), "gfx.c", native=True),
     # batch 11: sprite drawers on draw_sprite, the setup emblems, the unit info view
     Function("draw_number_sprites", 0x1a2aa, ("w", "w", "w"), "panels.c"),
     Function("draw_timer", 0x15c1a, ("w", "w"), "panels.c"),
@@ -249,8 +249,8 @@ FUNCTIONS = (
     Function("save_game_file", 0x1d4ba, ("l",), "disk.c", result="w"),
     Function("load_game_file", 0x1d4e0, ("l",), "disk.c", result="w"),
     # batch 15: the rectangle fill (asm, self-modifying) and the horizontal clip
-    Function("fill_rect", 0x286dc, ("w", "w", "w", "w", "w"), "gfx.c"),
-    Function("set_clip_x", 0x2896a, ("w", "w"), "gfx.c"),
+    Function("fill_rect", 0x286dc, ("w", "w", "w", "w", "w"), "gfx.c", native=True),
+    Function("set_clip_x", 0x2896a, ("w", "w"), "gfx.c", native=True),
     # batch 16: the unit info panels
     Function("draw_panel_frame", 0x15474, ("w", "w", "l"), "panels.c"),
     Function("draw_combat_unit_panel", 0x154e4, ("w", "w", "l"), "panels.c"),
@@ -302,7 +302,7 @@ FUNCTIONS = (
     Function("dissolve_screen", 0x14bd8, ("l", "l"), "board_view.c"),
     Function("ai_kind5_sink_human_unit", 0x23a2c, (), "ai_tactics.c"),
     # batch 29: draw_hline on fill_rect's span code, the cursor shape, the action mode
-    Function("draw_hline", 0x27e96, ("w", "w", "w", "w"), "gfx.c"),
+    Function("draw_hline", 0x27e96, ("w", "w", "w", "w"), "gfx.c", native=True),
     Function("set_mouse_cursor_shape", 0x26adc, ("w", "l"), "cursor.c", result="l", native=True),
     Function("set_action_mode", 0x113d8, ("w",), "game.c"),
     # batch 30: strip_extension, the minimap
@@ -316,12 +316,12 @@ FUNCTIONS = (
     Function("draw_file_list_page", 0x1e4e8, ("w", "w", "w", "w", "l"), "files.c"),
     Function("fire_at_target", 0x1448e, ("w", "w", "w", "w", "w"), "combat.c"),
     # batch 32: draw_line and its callers
-    Function("draw_line", 0x27b04, ("w", "w", "w", "w", "w"), "gfx.c"),
-    Function("draw_rect", 0x27a88, ("w", "w", "w", "w", "w"), "gfx.c"),
+    Function("draw_line", 0x27b04, ("w", "w", "w", "w", "w"), "gfx.c", native=True),
+    Function("draw_rect", 0x27a88, ("w", "w", "w", "w", "w"), "gfx.c", native=True),
     Function("draw_hex_outline", 0x15f6a, ("w", "w", "w"), "panels.c"),
     Function("flash_menu_button", 0x11b9a, ("w",), "menu.c"),
-    Function("draw_tile32_aligned", 0x16062, ("w", "w", "w", "l", "l"), "gfx.c"),
-    Function("draw_tile16_aligned", 0x16138, ("w", "w", "w", "l", "l"), "gfx.c"),
+    Function("draw_tile32_aligned", 0x16062, ("w", "w", "w", "l", "l"), "gfx.c", native=True),
+    Function("draw_tile16_aligned", 0x16138, ("w", "w", "w", "l", "l"), "gfx.c", native=True),
     # batch 33: the unit icon
     Function("draw_unit_icon", 0x15004, ("w", "w", "w", "l"), "panels.c"),
     Function("draw_board_units", 0x1490e, ("w", "w"), "panels.c"),
@@ -413,7 +413,7 @@ FUNCTIONS = (
     Function("ikbd_vbl", 0x267b4, (), "cursor.c", native=True),
     # batch 55: the sprite engine's blitter by its registers (glue, host only)
     Function("blit_sprite_clipped", 0x2832a, ("l", "l", "w", "w", "w", "l"), "gfx.c", splice=False,
-             regs=("a0", "a1", "a2", "a3", "d4", "d5")),
+             regs=("a0", "a1", "a2", "a3", "d4", "d5"), native=True),
     # batch 56: Supexec (the oracle runs the routine nested; the C calls its C)
     Function("xbios_supexec", 0x2791c, ("l",), "tos.c"),   # d0: the routine's leftover, which no caller reads
     Function("install_timer_c", 0x194be, (), "platform.c"),

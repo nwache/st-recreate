@@ -10,6 +10,7 @@
 #include "text.h"
 #include "cursor.h"
 #include "panels.h"
+#include "screen.h"
 
 /* $1D7F8: a loaded .PAK container starts with a long offset per entry, from the container's start */
 uint32_t pak_entry(uint8_t *image, uint32_t container, int16_t index)
@@ -127,7 +128,7 @@ static void restore_dialog_screen(uint8_t *image)
     set_mouse_hidden(1);
     xbios_vsync(image);
     xbios_vsync(image);
-    copy_32000_bytes(image, be32(image + SCREEN_BACK_PTR), be32(image + SCREEN_FRONT_PTR));
+    copy_32000_bytes(screen_back, screen_front);
     set_mouse_hidden(0);
     xbios_vsync(image);
 }

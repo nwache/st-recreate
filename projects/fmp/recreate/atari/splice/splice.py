@@ -121,6 +121,18 @@ SHADOW_REGISTERS = "%d4-%d7"
 SHADOW_LONGS = 4
 
 
+# THE ORIGINAL'S SELF-MODIFYING CODE: {address: (bytes, why)}, what the original writes into its own code. Nothing else
+# reads it back, and the native C does not run that code, so it no longer writes them (batch 137): test_splice leaves
+# these bytes out of the comparison, the standalone program keeps zeros there.
+SELF_MODIFIED = {
+    0x27cc8: (14, "draw_line's up-steep plotting loop: the colour's four instructions copied over it"),
+    0x27d04: (14, "...down-steep"),
+    0x27d46: (14, "...up-flat"),
+    0x27d80: (14, "...down-flat"),
+    0x27f6d: (1, "draw_hline's bra.s displacement, the span's branch patched in"),
+    0x287bd: (1, "fill_rect's bra.s displacement, likewise"),
+}
+
 # THE START-UP: _start's and crt0's entries take one stub that does what C cannot, the original crt0's stack move
 # (basepage + text + data + BSS + CRT0_STACK_BYTES, even), a4 set to the small-data base as crt0_set_a4 does (no
 # original code should run, but any that did would need it), then the C crt0(basepage): the Mshrink, main and

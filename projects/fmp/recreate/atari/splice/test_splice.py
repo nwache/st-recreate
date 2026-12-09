@@ -14,7 +14,7 @@ test_catalog.py draws (the same seed), every one of them.
 
 FMP_SPLICE_PROGRAM=standalone runs the standalone FULL.PRG (atari/standalone/) in the spliced one's place, through the
 same entries: there every byte of the original's code is ILLEGAL, so a C that read one, wrote one or jumped into one
-differs or traps. Its sinks (the bytes the C writes into what was self-modifying code) are left out of the comparison.
+differs or traps. The sinks (the bytes the original writes into its own code, splice.SELF_MODIFIED) are left out.
 
 Both programs are loaded at LOAD_BASE, NOT at the Ghidra base 0x10000: at 0x10000 an absolute address
 that never got its fixup (a constant used without FMP_ADDR, a dropped relocation) would hold the right
@@ -53,13 +53,15 @@ if PROGRAM == "standalone":
     sys.path.insert(0, str(HERE.parent / "standalone"))
     import standalone                # noqa: E402
     SPLICED_PRG, SPLICED_ELF, ELF_SECTION = standalone.BUILD / "FULL.PRG", standalone.BUILD / "standalone.elf", standalone.SECTION
-    SINKS = [(at, at + n) for at, (n, _) in standalone.SINKS.items()]
 elif PROGRAM == "splice":
     # FMP_SPLICE_DIR: a splice built elsewhere (splice.py --build; the kit's target mutants, project.toml [batch.target])
     SPLICED_PRG = Path(os.environ.get(SPLICE_DIR_VARIABLE, RECREATE / "build" / "splice")) / "FULL.PRG"
-    SPLICED_ELF, ELF_SECTION, SINKS = SPLICED_PRG.with_name("splice.elf"), ".splice", []
+    SPLICED_ELF, ELF_SECTION = SPLICED_PRG.with_name("splice.elf"), ".splice"
 else:
     raise SystemExit(f"FMP_SPLICE_PROGRAM={PROGRAM}: splice or standalone")
+# the original's self-modifying code (splice.SELF_MODIFIED): the original writes it, the C does not -- left out of
+# the comparison, for either program
+SINKS = [(at, at + n) for at, (n, _) in splice.SELF_MODIFIED.items()]
 LOAD_BASE = 0x14000                  # not the Ghidra base: see the module docstring
 SHIFT = LOAD_BASE - splice.GHIDRA_TEXT
 SCRATCH_FLOOR = 0x50000               # the lowest scratch buffer the generators place (project.toml's heap_base note)

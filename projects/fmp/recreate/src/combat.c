@@ -311,7 +311,7 @@ void capture_astronef(uint8_t *image, uint32_t astronef, int16_t new_owner, int1
     }
     set_mouse_hidden(1);
     xbios_vsync(image);
-    copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(screen_front, screen_back);
     if (left == 1) {
         for (int16_t slot = 1; slot <= players; slot++)
             wr16(image + (ASTRONEF_OWNER_AT_TURN_START + (uint32_t)((int32_t)slot * 2)), (uint16_t)new_owner);
@@ -335,7 +335,7 @@ void capture_astronef(uint8_t *image, uint32_t astronef, int16_t new_owner, int1
  * 1; any other key 0. human_turn_loop asks it on the same key. 0 too when the kit's cap ends a wait (the case is void) */
 uint32_t ask_robot_takeover(uint8_t *image)
 {
-    copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(screen_front, screen_back);
     show_message(image, ROBOT_PROMPT);
     swap_screens();
     if (!sched_wait8(image, LAST_KEY, 0, ROBOT_KEY_UP_WAIT_PC))

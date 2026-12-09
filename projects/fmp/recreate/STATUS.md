@@ -3693,3 +3693,42 @@ Results: `make batch` -- `make test` 526 passed (28:09, the cache cold), target 
 Survivors, both equivalent: install_mouse_vbl_sv's slot loop starting at 1 (six tests instead of seven end on slot 6
 when none is free, as the original's seven do: the same slot either way); mouse_cursor_vbl's `past_bottom >= 0` for
 `> 0` (at 0 the row count is 15 - 0, the default).
+
+## Toward the native rewrite, step 13: gfx.c native, the self-modifying code left behind (batch 137, 2026-12-09)
+
+The drawing primitives take no `image`: nop_stub, set_clip_y / rows / x, copy_160_byte_blocks, copy_32000_bytes,
+get_pixel, draw_sprite, draw_sprite_bottom, blit_sprite_clipped (glue), fill_rect, draw_hline, draw_line, draw_rect,
+draw_tile32_aligned and draw_tile16_aligned. Screens and banks are pointers.
+
+- **Pinned** (`src/gfx.c`, initializers scripted from FULL.PRG): the window (batch 131's), `clip_top_offset` /
+  `clip_bottom_offset` (longs in TEXT, $27294), the sprite clip words ($2A6E8..$2A6EF), `right_clip_masks`,
+  `left_clip_masks`, `bit_reverse_table`, `mirror_row_buffer` (160 bytes, to the DATA's end at $2A8D0), fill_rect's
+  `fill_left_masks` / `fill_right_masks` / `fill_colour_planes`, and the tile masks ($1623C, $1627C, $1633C). draw_hline
+  carries byte-identical copies of the fill tables ($27FC8..$280C7): the C uses fill_rect's for both.
+- **The original's self-modifying code is left behind.** fill_rect and draw_hline rewrite a `bra.s` displacement into
+  their unrolled runs; draw_line copies the colour's four bset / bclr instructions over the plotting code of the loop it
+  runs. Only that code reads those bytes, and the native C does not run it, so the C no longer writes them: the list
+  (58 bytes, `splice.SELF_MODIFIED`, moved from standalone.py's SINKS) is left out of test_splice's comparison for the
+  splice as for the standalone program. draw_line plots by the colour's bits: the patch table at $27D98 holds bset for
+  plane p exactly where bit p of the colour is set (scripted, all sixteen colours).
+- Two offset helpers in place of the repeated arithmetic: `row_bytes(y)` (the word product y * 160) and
+  `group_bytes(x)` (a group's byte offset from the unsigned word); `group_offset` keeps the signed form draw_sprite
+  and the tiles need.
+- ~105 call sites rewritten by a script: `image + address` for screens and banks, `screen_back` / `screen_front` for
+  `image + be32(image + SCREEN_BACK_PTR / SCREEN_FRONT_PTR)`, long calls re-wrapped. Three static helpers in overview.c
+  and setup.c lost their unused `image`. names.txt: seven new names, five renames to the C's.
+
+Review (one Sonnet reviewer: every function against listing.asm and the old C -- all five blit paths, the word widths,
+the clip order, draw_line's outcodes, divs and steps --; the tables, scalars and ranges scripted against FULL.PRG; the
+patch table's bits; the 58 self-modified bytes against every reader in the listing; ~100 call sites; a compile of every
+file pinned and unpinned): no defect. Applied: the offset helpers, the names, gfx.h's include, a note that
+mirror_row_buffer holds a screen row only (a wider mirrored row would overflow, as the original's would into its BSS;
+the game mirrors none), menu.c's `screen_back + INTRO_BAND_OFFSET`. Noted, unreachable in the game: rows = -32768 at
+the clip (`subq.w` overflow), a window wider than 32767 for draw_line's signs, blit_sprite_clipped's glue entered with
+last_row -1 or a shift past 15. Deferred: the image-model writers that still reach the back screen through
+SCREEN_BACK_PTR (files.c, menu.c, board_view.c's dissolve, gfx.h's draw_back_sprite) until they turn native.
+
+Results: `make batch` -- `make test` 527 passed (30:05, the cache cold), target mutation 33/40 (2 did not compile).
+The seven survivors are equivalent: the five window clamps' `<` / `>` for `<=` / `>=` (at equality the clamp assigns
+the value already there), draw_line's `dy <= 0` (with dy 0 the row step it flips is never taken: a flat line's error
+never reaches dx, a single point takes no step), draw_sprite_bottom's flag 1 -> 2 (tested for truth).

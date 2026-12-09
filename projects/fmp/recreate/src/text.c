@@ -327,8 +327,7 @@ void draw_score_row(uint8_t *image, int16_t player, int16_t y, int16_t units, in
         uint32_t word = 2u * (uint32_t)(int32_t)slot;
         if ((int16_t)be16(image + ASTRONEF_OWNER_AT_START + word) != player)
             continue;
-        fill_rect(image, SCORE_EMBLEM_X + 1, swatch_y, SCORE_EMBLEM_X + 2, (int16_t)(swatch_y + SCORE_SWATCH_ROWS),
-                  (int16_t)be16(image + PLAYER_COLOURS + word));
+        fill_rect(SCORE_EMBLEM_X + 1, swatch_y, SCORE_EMBLEM_X + 2, (int16_t)(swatch_y + SCORE_SWATCH_ROWS), (int16_t)be16(image + PLAYER_COLOURS + word));
         swatch_y = (int16_t)(swatch_y + SCORE_SWATCH_STEP);
     }
 }
@@ -355,7 +354,7 @@ static void banner_backdrop(uint8_t *image)
 {
     set_mouse_hidden(1);
     xbios_vsync(image);
-    copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(screen_front, screen_back);
 }
 
 /* $1704E: the current player's name as a banner, shown for up to BANNER_FRAMES VBLs or until a press */

@@ -51,8 +51,8 @@ void draw_landing_marker(uint8_t *image, int16_t x, int16_t y, int16_t orientati
 {
     draw_back_sprite(image, LANDING_HULL, x, y, SHOT_SPRITES);
     uint8_t slot = image[unit_record(image, unit_no) + UNIT_SLOT];
-    fill_rect(image, (int16_t)(x + LANDING_SWATCH_LO), (int16_t)(y + LANDING_SWATCH_LO), (int16_t)(x + LANDING_SWATCH_HI),
-              (int16_t)(y + LANDING_SWATCH_HI), (int16_t)be16(image + PLAYER_COLOURS + 2u * slot));
+    fill_rect((int16_t)(x + LANDING_SWATCH_LO), (int16_t)(y + LANDING_SWATCH_LO), (int16_t)(x + LANDING_SWATCH_HI), (int16_t)(y + LANDING_SWATCH_HI),
+              (int16_t)be16(image + PLAYER_COLOURS + 2u * slot));
     static const int16_t offsets[2][3][2] = {                  /* (dx, dy) per turret, by orientation */
         {{LANDING_NEAR, -LANDING_ROW}, {LANDING_NEAR, LANDING_ROW}, {-LANDING_FAR, 0}},
         {{LANDING_FAR, 0}, {-LANDING_NEAR, LANDING_ROW}, {-LANDING_NEAR, -LANDING_ROW}},
@@ -315,7 +315,7 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
         draw_board_units(image, view_col, view_row);
         if (placed) {
             swap_screens();
-            copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
+            copy_32000_bytes(screen_front, screen_back);
             if (landing_sound_ends(image, LANDING_TOUCHDOWN_WAIT_PC) == 1) {
                 sfx_04();
                 landing_sound_ends(image, LANDING_STEP_WAIT_PC);

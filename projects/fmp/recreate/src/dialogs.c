@@ -41,12 +41,12 @@ int32_t game_disk_present(uint8_t *image)
 /* $1CC22: the slots' band, then each active computer player's slot in its colour */
 void draw_computer_player_slots(uint8_t *image)
 {
-    fill_rect(image, SHUTTER_SLOTS_X0, SHUTTER_SLOTS_Y0, SHUTTER_SLOTS_X1, SHUTTER_SLOTS_Y1, SHUTTER_SLOTS_COLOUR);
+    fill_rect(SHUTTER_SLOTS_X0, SHUTTER_SLOTS_Y0, SHUTTER_SLOTS_X1, SHUTTER_SLOTS_Y1, SHUTTER_SLOTS_COLOUR);
     for (int16_t player = 1; player <= (int16_t)be16(image + NUM_PLAYERS); player++) {
         uint32_t word = 2u * (uint32_t)(int32_t)player;
         if (be16(image + PLAYER_ACTIVE + word) && be16(image + PLAYER_KIND + word))
-            fill_rect(image, (int16_t)(((player - 1) << 4) + SHUTTER_SLOT_X), SHUTTER_SLOTS_Y0,
-                      (int16_t)((player << 4) + SHUTTER_SLOT_X), SHUTTER_SLOTS_Y1, (int16_t)be16(image + PLAYER_COLOURS + word));
+            fill_rect((int16_t)(((player - 1) << 4) + SHUTTER_SLOT_X), SHUTTER_SLOTS_Y0, (int16_t)((player << 4) + SHUTTER_SLOT_X), SHUTTER_SLOTS_Y1,
+                      (int16_t)be16(image + PLAYER_COLOURS + word));
     }
 }
 
@@ -55,7 +55,7 @@ void draw_computer_player_slots(uint8_t *image)
 void draw_owned_astronef_slots(uint8_t *image)
 {
     FRAME_ARRAY(no_args, GPRINTF_LONG_ARG);         /* the format reads none: an address to hand gprintf */
-    fill_rect(image, SHUTTER_SLOTS_X0, SHUTTER_SLOTS_Y0, SHUTTER_SLOTS_X1, SHUTTER_SLOTS_Y1, SHUTTER_SLOTS_COLOUR);
+    fill_rect(SHUTTER_SLOTS_X0, SHUTTER_SLOTS_Y0, SHUTTER_SLOTS_X1, SHUTTER_SLOTS_Y1, SHUTTER_SLOTS_COLOUR);
     set_text_colours(image, SLOT_MARK_INK, SLOT_MARK_PAPER);
     for (int16_t player = 1; player <= (int16_t)be16(image + NUM_PLAYERS); player++) {
         uint32_t word = 2u * (uint32_t)(int32_t)player;
@@ -63,13 +63,11 @@ void draw_owned_astronef_slots(uint8_t *image)
         if (image[astronef + UNIT_OWNER] != (uint16_t)be16(image + CURRENT_PLAYER))
             continue;
         int16_t x = (int16_t)(((player - 1) << 4) + SHUTTER_SLOT_X);
-        fill_rect(image, x, SHUTTER_SLOTS_Y0, (int16_t)((player << 4) + SHUTTER_SLOT_X), SHUTTER_SLOTS_Y1,
-                  (int16_t)be16(image + PLAYER_COLOURS + word));
+        fill_rect(x, SHUTTER_SLOTS_Y0, (int16_t)((player << 4) + SHUTTER_SLOT_X), SHUTTER_SLOTS_Y1, (int16_t)be16(image + PLAYER_COLOURS + word));
         if (be16(image + ASTRONEF_CHOSEN + word) == 1)
             gprintf(image, x, SLOT_MARK_Y, be32(image + SCREEN_BACK_PTR), SLOT_MARK_FORMAT, no_args);
     }
-    draw_sprite_bottom(image, SHUTTER_FRAME, SHUTTER_SLOTS_X0, SHUTTER_SLOTS_Y0, be32(image + SCREEN_BACK_PTR),
-                       be32(image + PANEL_FRAME_SPRITES));
+    draw_sprite_bottom(SHUTTER_FRAME, SHUTTER_SLOTS_X0, SHUTTER_SLOTS_Y0, screen_back, image + be32(image + PANEL_FRAME_SPRITES));
 }
 
 /* $1C746: the band and the "+1".."+4" labels, then a cell per turn from `from`: blank past turn 25 or past
@@ -77,26 +75,26 @@ void draw_owned_astronef_slots(uint8_t *image)
 void draw_tide_forecast(uint8_t *image, int16_t turns, int16_t from)
 {
     FRAME_ARRAY(no_args, GPRINTF_LONG_ARG);         /* the format reads none: an address to hand gprintf */
-    fill_rect(image, SHUTTER_SLOTS_X0, SHUTTER_SLOTS_Y0, SHUTTER_SLOTS_X1, SHUTTER_SLOTS_Y1, FORECAST_BAND_COLOUR);
+    fill_rect(SHUTTER_SLOTS_X0, SHUTTER_SLOTS_Y0, SHUTTER_SLOTS_X1, SHUTTER_SLOTS_Y1, FORECAST_BAND_COLOUR);
     gprintf(image, FORECAST_X, FORECAST_LABEL_Y, be32(image + SCREEN_BACK_PTR), FORECAST_FORMAT, no_args);
     int16_t end = (int16_t)(turns + from);
     for (int16_t turn = from; turn < (int16_t)(from + FORECAST_TURNS); turn++) {
         int16_t x = (int16_t)(((int16_t)(turn - from) << 4) + FORECAST_X), x1 = (int16_t)(x + FORECAST_CELL);
         if (turn > FORECAST_LAST_TURN || turn >= end) {
-            fill_rect(image, x, FORECAST_TOP, x1, FORECAST_BOTTOM, FORECAST_NONE);
+            fill_rect(x, FORECAST_TOP, x1, FORECAST_BOTTOM, FORECAST_NONE);
             continue;
         }
         switch (image[TIDE_SCHEDULE + (uint32_t)(int32_t)turn]) {
         case TIDE_LOW_VALUE:
-            fill_rect(image, x, FORECAST_TOP, x1, FORECAST_LOW_LINE, FORECAST_SKY);
-            fill_rect(image, x, FORECAST_LOW_LINE, x1, FORECAST_BOTTOM, FORECAST_WATER);
+            fill_rect(x, FORECAST_TOP, x1, FORECAST_LOW_LINE, FORECAST_SKY);
+            fill_rect(x, FORECAST_LOW_LINE, x1, FORECAST_BOTTOM, FORECAST_WATER);
             break;
         case TIDE_HIGH_VALUE:
-            fill_rect(image, x, FORECAST_TOP, x1, FORECAST_HIGH_LINE, FORECAST_SKY);
-            fill_rect(image, x, FORECAST_HIGH_LINE, x1, FORECAST_BOTTOM, FORECAST_WATER);
+            fill_rect(x, FORECAST_TOP, x1, FORECAST_HIGH_LINE, FORECAST_SKY);
+            fill_rect(x, FORECAST_HIGH_LINE, x1, FORECAST_BOTTOM, FORECAST_WATER);
             break;
         case TIDE_FLOOD_VALUE:
-            fill_rect(image, x, FORECAST_TOP, x1, FORECAST_BOTTOM, FORECAST_WATER);
+            fill_rect(x, FORECAST_TOP, x1, FORECAST_BOTTOM, FORECAST_WATER);
             break;
         default:
             break;
@@ -107,15 +105,15 @@ void draw_tide_forecast(uint8_t *image, int16_t turns, int16_t from)
 /* the shutter's two halves `offset` pixels open from the middle, then the screens swapped */
 static void shutter_frame(uint8_t *image, int16_t offset)
 {
-    draw_sprite_bottom(image, 0, (int16_t)(SHUTTER_LEFT_X - offset), SHUTTER_Y, be32(image + SCREEN_BACK_PTR), be32(image + SHUTTER_SPRITES));
-    draw_sprite_bottom(image, 1, (int16_t)(offset + SHUTTER_RIGHT_X), SHUTTER_Y, be32(image + SCREEN_BACK_PTR), be32(image + SHUTTER_SPRITES));
+    draw_sprite_bottom(0, (int16_t)(SHUTTER_LEFT_X - offset), SHUTTER_Y, screen_back, image + be32(image + SHUTTER_SPRITES));
+    draw_sprite_bottom(1, (int16_t)(offset + SHUTTER_RIGHT_X), SHUTTER_Y, screen_back, image + be32(image + SHUTTER_SPRITES));
     swap_screens();
 }
 
 /* $1CBB6: one frame of the shutter opening over the computer players' slots (on the unpacked .PAK screen) */
 void animate_shutter_players(uint8_t *image, int16_t offset)
 {
-    copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER), be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(image + be32(image + PAK_SCREEN_BUFFER), screen_back);
     draw_computer_player_slots(image);
     shutter_frame(image, offset);
 }
@@ -123,7 +121,7 @@ void animate_shutter_players(uint8_t *image, int16_t offset)
 /* $1D1CE: ...and over the owned astronefs' slots */
 void animate_shutter_astronefs(uint8_t *image, int16_t offset)
 {
-    copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER), be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(image + be32(image + PAK_SCREEN_BUFFER), screen_back);
     draw_owned_astronef_slots(image);
     shutter_frame(image, offset);
 }
@@ -134,7 +132,7 @@ void prompt_insert_disk(uint8_t *image, uint32_t text, int16_t prompt_while)
 {
     set_mouse_hidden(1);
     while ((int16_t)game_disk_present(image) == prompt_while) {
-        copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
+        copy_32000_bytes(screen_front, screen_back);
         show_message(image, text);
         swap_screens();
         wait_for_press(image);
@@ -158,7 +156,7 @@ void prompt_game_disk(uint8_t *image)
 /* the tide forecast for the next turn over the saved screen, the shutter `offset` pixels open */
 static void forecast_frame(uint8_t *image, int16_t layers, int16_t offset)
 {
-    copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER), be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(image + be32(image + PAK_SCREEN_BUFFER), screen_back);
     draw_tide_forecast(image, layers, (int16_t)(be16(image + TURN_NUMBER) + 1));
     shutter_frame(image, offset);
 }
@@ -182,8 +180,8 @@ void tide_forecast_screen(uint8_t *image)
 {
     set_mouse_hidden(1);
     xbios_vsync(image);
-    copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
-    copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + PAK_SCREEN_BUFFER));
+    copy_32000_bytes(screen_front, screen_back);
+    copy_32000_bytes(screen_front, image + be32(image + PAK_SCREEN_BUFFER));
     int16_t layers = count_weather_layers(image, (int16_t)be16(image + CURRENT_PLAYER));
     if (layers && (int16_t)be16(image + TURN_NUMBER) < FORECAST_LAST_TURN) {
         shutter_frame(image, 0);
@@ -255,8 +253,8 @@ static int open_shutter_dialog(uint8_t *image, uint32_t *cursor, void (*frame)(u
     *cursor = set_mouse_cursor_shape_at(image, CURSOR_SHAPE_KEEP, 0);
     set_mouse_hidden(1);
     xbios_vsync(image);
-    copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
-    copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + PAK_SCREEN_BUFFER));
+    copy_32000_bytes(screen_front, screen_back);
+    copy_32000_bytes(screen_front, image + be32(image + PAK_SCREEN_BUFFER));
     set_mouse_cursor_shape_at(image, SHUTTER_CURSOR_SHAPE, 0);
     set_mouse_hidden(0);
     shutter_frame(image, 0);
@@ -356,10 +354,10 @@ int16_t choose_owned_astronef(uint8_t *image)
  * shutter `offset` pixels open */
 static void take_off_frame(uint8_t *image, int16_t boxed, int16_t box_x, int16_t offset)
 {
-    copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER), be32(image + SCREEN_BACK_PTR));
-    draw_sprite_bottom(image, TAKE_OFF_SPRITE, SHUTTER_LEFT_X, SHUTTER_Y, be32(image + SCREEN_BACK_PTR), be32(image + SHUTTER_SPRITES));
+    copy_32000_bytes(image + be32(image + PAK_SCREEN_BUFFER), screen_back);
+    draw_sprite_bottom(TAKE_OFF_SPRITE, SHUTTER_LEFT_X, SHUTTER_Y, screen_back, image + be32(image + SHUTTER_SPRITES));
     if (boxed)
-        draw_rect(image, box_x, TAKE_OFF_BOX_Y0, (int16_t)(box_x + TAKE_OFF_BOX_W), TAKE_OFF_BOX_Y1, TAKE_OFF_BOX_COLOUR);
+        draw_rect(box_x, TAKE_OFF_BOX_Y0, (int16_t)(box_x + TAKE_OFF_BOX_W), TAKE_OFF_BOX_Y1, TAKE_OFF_BOX_COLOUR);
     shutter_frame(image, offset);
 }
 
@@ -378,8 +376,8 @@ int16_t astronef_dialog(uint8_t *image)
     set_mouse_hidden(1);
     xbios_vsync(image);
     xbios_vsync(image);
-    copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
-    copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + PAK_SCREEN_BUFFER));
+    copy_32000_bytes(screen_front, screen_back);
+    copy_32000_bytes(screen_front, image + be32(image + PAK_SCREEN_BUFFER));
     set_mouse_cursor_shape_at(image, SHUTTER_CURSOR_SHAPE, 0);
     set_mouse_hidden(0);
     shutter_frame(image, 0);

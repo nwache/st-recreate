@@ -38,7 +38,7 @@ as a window from $10000 to $2BB50 and puts in it only what is not the original's
 | data | each block of `data.S` at its own address |
 | entries | at each of the 452 spliced functions' entries, `jmp <stub>`: the addresses the C hands out (vectors it installs, routines it Supexec's) and the ones `test_splice.py` enters by |
 | own code | an `rte` at `timer_a_idle_irq` ($24B00, the Timer A vector between sounds) |
-| sinks | the 58 bytes the C writes into what was the original's self-modifying code (`draw_line`'s plotting loops, `draw_hline`'s and `fill_rect`'s branch displacements): zeros, read by nothing |
+| sinks | the 58 bytes the original writes into its own self-modifying code (`draw_line`'s plotting loops, `draw_hline`'s and `fill_rect`'s branch displacements; `splice.SELF_MODIFIED`): zeros, read and written by nothing since the C stopped writing them (batch 137) |
 | fill | below $28E70 (the original's TEXT) the word ILLEGAL ($4AFC), which traps anything that jumps there; from $28E70 (DATA, BSS, the undeclared globals) zeros |
 
 The stubs and the compiled C follow from $2BB50, linked in the splice's order, so they are the same bytes at
@@ -62,7 +62,7 @@ not done.
 2. **`test_splice.py` on the standalone program** (`FMP_SPLICE_PROGRAM=standalone`, in `make standalone`).
    Every spliced function's cases against the original on Musashi, entered at the original addresses as for
    the splice. Every byte taken out is ILLEGAL or zero here, so a C that read one diverges and a jump into one
-   traps; no run may write one (the sinks aside, which both programs write and the comparison leaves out).
+   traps; no run may write one (the sinks aside, which the original writes and the comparison leaves out).
 3. **`smoke.py --side standalone`** (Hatari, EmuTOS, 1 MB). The same script as the spliced program's: boot
    from `AUTO\` with drive A: empty, PROBLEM2, a computer turn and back to a human. It
    also reads back bytes of the original's code area and requires the fill there.
@@ -71,8 +71,8 @@ What the checks cannot see: a block is kept from the lowest address the C *holds
 judges the address held, not the bytes read from it. A C path that read below a table's base, or back from an
 end pointer, into bytes left out would read fill; only a `test_splice.py` case that reaches that path shows it.
 Likewise a `TOKENS` address is exempt because the C only compares it; nothing but the cases and the smoke would
-notice a C that came to jump through one. And `make standalone` leaves the sinks out of its comparison: the
-values the C writes there are compared by `make splice`, whose objects are the same.
+notice a C that came to jump through one. And both comparisons leave the sinks out: only the original's own code,
+which no longer runs, wrote or read them.
 
 ## Limits
 

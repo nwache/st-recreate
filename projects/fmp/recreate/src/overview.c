@@ -31,9 +31,9 @@ void tide_colours(uint8_t *image)
 }
 
 /* a LEGEND_MARK x LEGEND_MARK mark in LEGEND_MARK_COLOUR */
-static void legend_mark(uint8_t *image, int16_t x, int16_t y)
+static void legend_mark(int16_t x, int16_t y)
 {
-    fill_rect(image, x, y, (int16_t)(x + LEGEND_MARK), (int16_t)(y + LEGEND_MARK), LEGEND_MARK_COLOUR);
+    fill_rect(x, y, (int16_t)(x + LEGEND_MARK), (int16_t)(y + LEGEND_MARK), LEGEND_MARK_COLOUR);
 }
 
 /* $1B38E: with the small font in for the call, transparent text: each player's column -- its emblem and a
@@ -53,27 +53,27 @@ void draw_overview_legend(uint8_t *image)
             int16_t y = (int16_t)(n * LEGEND_ASTRONEF_STEP + LEGEND_ASTRONEF_Y);
             uint32_t slot = OWNED_ASTRONEF_SLOTS + (uint32_t)((int32_t)(int16_t)(player + 1) * OWNED_SLOTS_STRIDE + n * 2);
             int16_t colour = (int16_t)be16(image + (PLAYER_COLOURS + (uint32_t)((int32_t)(int16_t)be16(image + slot) * 2)));
-            fill_rect(image, (int16_t)(x + LEGEND_SWATCH_DX0), y, (int16_t)(x + LEGEND_SWATCH_DX1), (int16_t)(y + LEGEND_SWATCH_ROWS), colour);
+            fill_rect((int16_t)(x + LEGEND_SWATCH_DX0), y, (int16_t)(x + LEGEND_SWATCH_DX1), (int16_t)(y + LEGEND_SWATCH_ROWS), colour);
         }
     }
     int16_t selected = (int16_t)be16(image + VIEW_STATE_F), kinds = (int16_t)be16(image + VIEW_STATE_B);
     for (int16_t player = 0; player < (int16_t)be16(image + NUM_PLAYERS); player++, selected = (int16_t)(selected >> 1))
         if (selected & 1)
-            legend_mark(image, (int16_t)(player * LEGEND_COLUMN + LEGEND_X), LEGEND_PLAYER_MARK_Y);
+            legend_mark((int16_t)(player * LEGEND_COLUMN + LEGEND_X), LEGEND_PLAYER_MARK_Y);
     set_text_colours(image, LEGEND_INK, LEGEND_PAPER);
     for (int16_t kind = 1; kind < LEGEND_KINDS; kind++) {
         uint32_t word = 2u * (uint32_t)kind;
         if (!(be16(image + LEGEND_KIND_BITS + word) & (uint16_t)kinds) || kind == TURRET)
             continue;
         int16_t x = (int16_t)be16(image + LEGEND_KIND_X + word), y = (int16_t)be16(image + LEGEND_KIND_Y + word);
-        legend_mark(image, x, (int16_t)(y + LEGEND_KIND_DY));
+        legend_mark(x, (int16_t)(y + LEGEND_KIND_DY));
     }
     if (be16(image + VIEW_STATE_D))
-        legend_mark(image, LEGEND_ORE_X, LEGEND_ORE_Y);
+        legend_mark(LEGEND_ORE_X, LEGEND_ORE_Y);
     if (be16(image + MINIMAP_HIGH_WATER))
-        legend_mark(image, LEGEND_WATER_X, LEGEND_WATER_Y1);
+        legend_mark(LEGEND_WATER_X, LEGEND_WATER_Y1);
     if (be16(image + MINIMAP_LOW_WATER))
-        legend_mark(image, LEGEND_WATER_X, LEGEND_WATER_Y2);
+        legend_mark(LEGEND_WATER_X, LEGEND_WATER_Y2);
     wr32(image + TEXT_FONT_PTR, font);
 }
 
@@ -83,17 +83,17 @@ void draw_overview_legend(uint8_t *image)
 void draw_overview_frame(uint8_t *image)
 {
     FRAME_ARRAY(args, GPRINTF_LONG_ARG);
-    fill_rect(image, 0, 0, FRAME_LEFT_X1, SCREEN_MAX_Y, FRAME_LEFT_COLOUR);
-    fill_rect(image, MINIMAP_BOX_X0, MINIMAP_BOX_Y0, MINIMAP_BOX_X1, MINIMAP_BOX_Y1, MINIMAP_BOX_COLOUR);
-    fill_rect(image, LEGEND_SIDE_X0, 0, SCREEN_MAX_X, SCREEN_MAX_Y, LEGEND_SIDE_COLOUR);
+    fill_rect(0, 0, FRAME_LEFT_X1, SCREEN_MAX_Y, FRAME_LEFT_COLOUR);
+    fill_rect(MINIMAP_BOX_X0, MINIMAP_BOX_Y0, MINIMAP_BOX_X1, MINIMAP_BOX_Y1, MINIMAP_BOX_COLOUR);
+    fill_rect(LEGEND_SIDE_X0, 0, SCREEN_MAX_X, SCREEN_MAX_Y, LEGEND_SIDE_COLOUR);
     for (uint32_t i = 0; i < FRAME_DECORS; i++)
         draw_back_sprite(image, (int16_t)be16(image + FRAME_DECOR_SPRITE + 2 * i), (int16_t)be16(image + FRAME_DECOR_X + 2 * i),
                          (int16_t)be16(image + FRAME_DECOR_Y + 2 * i), SCORE_ASTRONEF_SPRITES);
     uint32_t screen = be32(image + SCREEN_BACK_PTR);
     for (uint32_t i = 0; i < FRAME_PIECES; i++)
-        draw_sprite_bottom(image, (int16_t)i, (int16_t)be16(image + FRAME_PIECE_X + 2 * i), (int16_t)be16(image + FRAME_PIECE_Y + 2 * i),
-                           screen, be32(image + FRAME_PIECE_SPRITES));
-    draw_sprite_bottom(image, FRAME_CORNER, FRAME_CORNER_X, FRAME_CORNER_Y, screen, be32(image + FRAME_PIECE_SPRITES));
+        draw_sprite_bottom((int16_t)i, (int16_t)be16(image + FRAME_PIECE_X + 2 * i), (int16_t)be16(image + FRAME_PIECE_Y + 2 * i), image + screen,
+                           image + be32(image + FRAME_PIECE_SPRITES));
+    draw_sprite_bottom(FRAME_CORNER, FRAME_CORNER_X, FRAME_CORNER_Y, image + screen, image + be32(image + FRAME_PIECE_SPRITES));
     for (uint32_t i = 0; i < FRAME_DECORS; i++) {
         int16_t kind = (int16_t)be16(image + FRAME_KIND_SPRITE + 2 * i);
         int16_t x = (int16_t)be16(image + FRAME_DECOR_X + 2 * i), y = (int16_t)be16(image + FRAME_DECOR_Y + 2 * i);
@@ -119,11 +119,11 @@ void draw_overview_frame(uint8_t *image)
 }
 
 /* a minimap hex: a 5 x 5 diamond -- a line, a 4 x 2 block, a line -- in its colour */
-static void minimap_hex(uint8_t *image, int16_t x, int16_t y, int16_t colour)
+static void minimap_hex(int16_t x, int16_t y, int16_t colour)
 {
-    draw_hline(image, (int16_t)(x + 2), (int16_t)(y + 1), (int16_t)(x + 4), colour);
-    fill_rect(image, (int16_t)(x + 1), (int16_t)(y + 2), (int16_t)(x + 5), (int16_t)(y + 4), colour);
-    draw_hline(image, (int16_t)(x + 2), (int16_t)(y + 5), (int16_t)(x + 4), colour);
+    draw_hline((int16_t)(x + 2), (int16_t)(y + 1), (int16_t)(x + 4), colour);
+    fill_rect((int16_t)(x + 1), (int16_t)(y + 2), (int16_t)(x + 5), (int16_t)(y + 4), colour);
+    draw_hline((int16_t)(x + 2), (int16_t)(y + 5), (int16_t)(x + 4), colour);
 }
 
 /* $1B5D0: the board in the overview's box (the horizontal clip set to it, the small font in, both put back):
@@ -162,7 +162,7 @@ void draw_minimap(uint8_t *image)
                 uint32_t shade = MINIMAP_CLASS_SHADES + (uint32_t)((int32_t)tide * MINIMAP_SHADES_PER_TIDE + (int32_t)class * 2);
                 colour = (int16_t)be16(image + (MINIMAP_SHADE_COLOURS + (uint32_t)((int32_t)(int16_t)be16(image + shade) * 2)));
             }
-            minimap_hex(image, x, y, colour);
+            minimap_hex(x, y, colour);
             if (!be16(image + VIEW_STATE_D))
                 continue;
             uint16_t hex_flags = be16(image + flags);
@@ -224,7 +224,7 @@ void draw_overview(uint8_t *image, int16_t redraw)
         draw_minimap(image);
         wr32(image + SCREEN_BACK_PTR, back);
     }
-    copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER), be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(image + be32(image + PAK_SCREEN_BUFFER), screen_back);
 }
 
 /* $1ECA4: while the computer plays, the overview instead of the board (the tide's colours, drawn afresh), the
@@ -345,7 +345,7 @@ static void overview_preview(uint8_t *image, int16_t choice)
     else
         wr16(image + VIEW_STATE_C, kinds ^ be16(image + (LEGEND_KIND_BITS + 2u * (uint32_t)(choice - OV_KIND_BASE))));
     set_mouse_hidden(1);
-    copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(screen_front, screen_back);
     draw_minimap(image);
     wr16(image + VIEW_STATE_C, kinds);           /* (the zones path restores a stale word the original never set: the loop's
                                                   * tail recomputes VIEW_STATE_C before anything reads it) */
@@ -388,7 +388,7 @@ void overview_screen(uint8_t *image)
     wr16(image + MINIMAP_FRAME_H, OVERVIEW_FRAME_H);
     draw_overview(image, 1);
     swap_screens();
-    copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(screen_front, screen_back);
     int16_t running = 1, redraw = reg_low(fmp_regs.d4), x = 0, y = 0;
     while (running) {
         int16_t choice = -1;
@@ -433,8 +433,8 @@ void overview_screen(uint8_t *image)
         set_text_colours(image, OVERVIEW_TIMER_INK, OVERVIEW_TIMER_PAPER);
         draw_timer(image, OVERVIEW_TIMER_X, OVERVIEW_TIMER_Y);
         int16_t frame_x = (int16_t)be16(image + MINIMAP_FRAME_X), frame_y = (int16_t)be16(image + MINIMAP_FRAME_Y);
-        draw_rect(image, frame_x, frame_y, (int16_t)(frame_x + (int16_t)be16(image + MINIMAP_FRAME_W)),
-                  (int16_t)(frame_y + (int16_t)be16(image + MINIMAP_FRAME_H)), OVERVIEW_FRAME_COLOUR);
+        draw_rect(frame_x, frame_y, (int16_t)(frame_x + (int16_t)be16(image + MINIMAP_FRAME_W)), (int16_t)(frame_y + (int16_t)be16(image + MINIMAP_FRAME_H)),
+                  OVERVIEW_FRAME_COLOUR);
         swap_screens();
         if (redraw) {
             redraw = 0;

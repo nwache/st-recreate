@@ -959,7 +959,7 @@ static void draw_fire_mark(struct turn_loop *t, int16_t col, int16_t row)
     uint8_t *image = t->image;
     int16_t y = (int16_t)(hex_screen_y(col) + word_at(image, FIRE_MARK_DY + 2u * (uint16_t)t->mark_frame));
     int16_t x = hex_screen_x(col, row);
-    draw_sprite(image, t->mark_frame, x, y, be32(image + SCREEN_BACK_PTR), be32(image + SPRITE_BANK_2AEEA));
+    draw_sprite(t->mark_frame, x, y, screen_back, image + be32(image + SPRITE_BANK_2AEEA));
 }
 
 /* a shot under way (FIRE_ACTIVE): the victim drawn for its first frames, the flash over it (the record-0 scratch
@@ -980,7 +980,7 @@ static void draw_shot(struct turn_loop *t)
             crt_memset(image + be32(image + UNIT_TABLE_PTR), UNIT_RECORD_BYTES, 0);
         int16_t y = hex_screen_y(word_at(image, FIRE_COL));
         int16_t x = hex_screen_x(word_at(image, FIRE_COL), word_at(image, FIRE_ROW));
-        draw_sprite(image, word_at(image, FIRE_STEP), x, y, back, be32(image + FLASH_SPRITES));
+        draw_sprite(word_at(image, FIRE_STEP), x, y, image + back, image + be32(image + FLASH_SPRITES));
     }
     set_word(image, FIRE_STEP, (int16_t)(word_at(image, FIRE_STEP) + 1));
     if (word_at(image, FIRE_STEP) < word_at(image, FIRE_TIMER))
@@ -1205,7 +1205,7 @@ static void play_round(uint8_t *image, int16_t base_points)
                 points = 0;
             set_mouse_hidden(1);
             xbios_vsync(image);
-            copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
+            copy_32000_bytes(screen_front, screen_back);
             show_message(image, PENALTY_TEXT);
             swap_screens();
             wait_click_or_4s(image);

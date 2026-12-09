@@ -53,8 +53,8 @@ void unpack_pak_screen(uint8_t *image, uint32_t name)
 {
     uint32_t screen = be32(image + SCREEN_BACK_PTR);
     load_file(image, name, screen + PAK_SCREEN_LOAD);
-    decompress_pak_data(image + be32(image + SCREEN_BACK_PTR) + PAK_SCREEN_LOAD + PAK_FILE_HEADER,
-                        image + be32(image + PAK_SCREEN_BUFFER), image + be32(image + SCREEN_BACK_PTR));
+    decompress_pak_data(screen_back + PAK_SCREEN_LOAD + PAK_FILE_HEADER,
+                        image + be32(image + PAK_SCREEN_BUFFER), screen_back);
 }
 
 /* $118A8: a full-screen .PAK unpacked (unpack_pak_screen), its palette set and its pixels copied to the back screen */
@@ -62,7 +62,7 @@ void show_pak_screen(uint8_t *image, uint32_t name)
 {
     unpack_pak_screen(image, name);
     xbios_setpalette(image, be32(image + PAK_SCREEN_BUFFER) + PAK_SCREEN_PALETTE);
-    copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER) + PAK_SCREEN_PIXELS, be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(image + (be32(image + PAK_SCREEN_BUFFER) + PAK_SCREEN_PIXELS), screen_back);
 }
 
 /* $11B9A: MAIN_MENU_BUTTONS[button] outlined straight on the front screen (the back pointer swapped for it), the
@@ -75,7 +75,7 @@ void flash_menu_button(uint8_t *image, int16_t button)
     uint32_t back = be32(image + SCREEN_BACK_PTR);
     wr32(image + SCREEN_BACK_PTR, be32(image + SCREEN_FRONT_PTR));
     int16_t x = (int16_t)be16(image + rect + RECT_X_MIN), y = (int16_t)be16(image + rect + RECT_Y_MIN);
-    draw_rect(image, x, y, (int16_t)(x + MENU_FLASH_WIDTH), (int16_t)(y + MENU_FLASH_HEIGHT), MENU_FLASH_COLOUR);
+    draw_rect(x, y, (int16_t)(x + MENU_FLASH_WIDTH), (int16_t)(y + MENU_FLASH_HEIGHT), MENU_FLASH_COLOUR);
     wr32(image + SCREEN_BACK_PTR, back);
     set_mouse_hidden(0);
 }
@@ -84,8 +84,8 @@ void flash_menu_button(uint8_t *image, int16_t button)
 static void draw_layout_button(uint8_t *image, uint32_t screen)
 {
     uint32_t button = MAIN_MENU_BUTTONS + (uint32_t)(MENU_LAYOUT * RECT_ENTRY_BYTES);
-    draw_sprite(image, (int16_t)(image[KEYBOARD_REMAP] + KEYBOARD_SPRITE_FIRST), (int16_t)be16(image + button + RECT_X_MIN),
-                (int16_t)be16(image + button + RECT_Y_MIN), screen, be32(image + MENU_SPRITES));
+    draw_sprite((int16_t)(image[KEYBOARD_REMAP] + KEYBOARD_SPRITE_FIRST), (int16_t)be16(image + button + RECT_X_MIN),
+                (int16_t)be16(image + button + RECT_Y_MIN), image + screen, image + be32(image + MENU_SPRITES));
 }
 
 /* $11828: the main menu -- ecran1.pak behind the buttons' sprites (sprite n at MAIN_MENU_BUTTONS[n]'s top left),
@@ -95,8 +95,8 @@ void draw_main_menu(uint8_t *image)
     show_pak_screen(image, MAIN_MENU_PAK);
     uint32_t button = MAIN_MENU_BUTTONS;
     for (int16_t index = 0; index < MAIN_MENU_BUTTON_SPRITES; index++, button += RECT_ENTRY_BYTES)
-        draw_sprite(image, index, (int16_t)be16(image + button + RECT_X_MIN), (int16_t)be16(image + button + RECT_Y_MIN),
-                    be32(image + SCREEN_BACK_PTR), be32(image + MENU_SPRITES));
+        draw_sprite(index, (int16_t)be16(image + button + RECT_X_MIN), (int16_t)be16(image + button + RECT_Y_MIN), screen_back,
+                    image + be32(image + MENU_SPRITES));
     draw_layout_button(image, be32(image + SCREEN_BACK_PTR));
     swap_screens();
 }
@@ -122,7 +122,7 @@ void detect_keyboard_layout(uint8_t *image)
 /* the menu picture (the full-screen buffer past its header) on the back screen */
 static void intro_picture(uint8_t *image)
 {
-    copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER) + INTRO_PICTURE_OFFSET, be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(image + (be32(image + PAK_SCREEN_BUFFER) + INTRO_PICTURE_OFFSET), screen_back);
 }
 
 /* $11960: the intro. The menu picture shown, the music loaded, maree3.son played with its pitch falling, and after 2 s
@@ -146,8 +146,8 @@ void play_intro_sequence(uint8_t *image)
     wr16(image + CLIP_Y_MAX, INTRO_TITLE_CLIP_Y);
     for (int16_t y = INTRO_TITLE_FROM_Y; y >= INTRO_TITLE_TO_Y; y--) {
         intro_picture(image);
-        draw_sprite_bottom(image, 0, INTRO_TITLE_X, y, be32(image + SCREEN_BACK_PTR), title);
-        draw_sprite_bottom(image, 1, INTRO_TITLE_X, INTRO_TITLE_BASE_Y, be32(image + SCREEN_BACK_PTR), title);
+        draw_sprite_bottom(0, INTRO_TITLE_X, y, screen_back, image + title);
+        draw_sprite_bottom(1, INTRO_TITLE_X, INTRO_TITLE_BASE_Y, screen_back, image + title);
         swap_screens();
     }
     if (!sample_waited_out(INTRO_SAMPLE_WAIT_PC))
@@ -158,14 +158,14 @@ void play_intro_sequence(uint8_t *image)
     start_music(music_steps);
     uint32_t loop_block = load_pak_resource_at(image, INTRO_LOOP_PAK, entries);
     uint32_t sprite = be32(image + entries);
-    copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + PAK_SCREEN_BUFFER));
-    copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER), be32(image + SCREEN_BACK_PTR));
+    copy_32000_bytes(screen_front, image + be32(image + PAK_SCREEN_BUFFER));
+    copy_32000_bytes(image + be32(image + PAK_SCREEN_BUFFER), screen_back);
     wr16(image + CLIP_Y_MIN, INTRO_LOOP_CLIP_Y);
     for (int16_t y = INTRO_LOOP_FROM;;) {
-        copy_160_byte_blocks(image, be32(image + PAK_SCREEN_BUFFER) + INTRO_BAND_OFFSET, be32(image + SCREEN_BACK_PTR) + INTRO_BAND_OFFSET,
+        copy_160_byte_blocks(image + (be32(image + PAK_SCREEN_BUFFER) + INTRO_BAND_OFFSET), screen_back + INTRO_BAND_OFFSET,
                              INTRO_BAND_BLOCKS);
-        draw_sprite(image, 0, INTRO_LOOP_X, (int16_t)(y >> 1), be32(image + SCREEN_BACK_PTR), sprite);
-        draw_sprite_bottom(image, 1, INTRO_LOOP_X, INTRO_LOOP_BASE_Y, be32(image + SCREEN_BACK_PTR), sprite);
+        draw_sprite(0, INTRO_LOOP_X, (int16_t)(y >> 1), screen_back, image + sprite);
+        draw_sprite_bottom(1, INTRO_LOOP_X, INTRO_LOOP_BASE_Y, screen_back, image + sprite);
         swap_screens();
         if (image[MOUSE_BUTTONS] || image[LAST_KEY])
             break;
