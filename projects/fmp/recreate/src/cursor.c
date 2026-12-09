@@ -1,132 +1,209 @@
-/* cursor module helpers, verified against the original by test/test_catalog.py (gen_batch9.py). */
+/* cursor module: the mouse cursor, verified against the original on the target (make test; gen_batch9.py and the
+ * cursor's batches). Native (batch 136): the cursor's state, its shapes and the key-mouse step tables are defined here,
+ * pinned (include/fmp_at.h), initializers FULL.PRG's; what the VBL routines share with the main program is volatile. */
 #include "machine.h"
+#include "fmp_at.h"
 #include "cursor.h"
 #include "gfx.h"
-#include "board_view.h"
+#include "ikbd.h"
+#include "screen.h"
 #include "tos.h"
 
+FMP_AT(0x2a1a8) volatile uint8_t mouse_clamped = MOUSE_CLAMP_ON;
+FMP_AT(0x2a1aa) uint16_t key_mouse_speed = 2;
+FMP_AT(0x2a254) int16_t mouse_box[MOUSE_BOX_WORDS] = {0, 0, 319, 199};
+FMP_AT(0x2a264) uint32_t *mouse_vbl_slot;
+FMP_AT(0x2a268) int16_t cursor_height = CURSOR_ROWS;
+FMP_AT(0x2a26a) int16_t cursor_drawn_x;
+FMP_AT(0x2a26c) int16_t cursor_drawn_y;
+FMP_AT(0x2a26e) int16_t cursor_x;
+FMP_AT(0x2a270) int16_t cursor_y;
+FMP_AT(0x2a272) uint8_t *cursor_drawn_screen;
+FMP_AT(0x2a276) volatile uint8_t cursor_visible;
+FMP_AT(0x2a278) uint8_t *cursor_screen_addr;
+FMP_AT(0x2a27c) uint8_t cursor_background[CURSOR_ROWS][CURSOR_ROW_BYTES];
+/* the cursor shapes, in their order in memory (shape_slots below picks them, not in this order) */
+FMP_AT(0x2a3c4) const uint16_t cursor_shape_data[CURSOR_SHAPE_COUNT][CURSOR_SHAPE_WORDS] = {
+    {0x0000, 0x6000, 0x7000, 0x7800, 0x7c00, 0x7e00, 0x7f00, 0x7f80,
+     0x7fc0, 0x7e00, 0x6600, 0x0600, 0x0300, 0x0300, 0x0000, 0x0000,
+     0xe000, 0xf000, 0xf800, 0xfc00, 0xfe00, 0xff00, 0xff80, 0xffc0,
+     0xffe0, 0xffe0, 0xff00, 0xef00, 0x0780, 0x0780, 0x0780, 0x0000},
+    {0x0000, 0x0100, 0x0100, 0x0100, 0x0100, 0x0100, 0x7c7c, 0x0100,
+     0x0100, 0x0100, 0x0100, 0x0100, 0x0000, 0x0000, 0x0000, 0x0000,
+     0x0100, 0x0380, 0x0380, 0x0380, 0x0380, 0x7ffc, 0xfc7e, 0x7ffc,
+     0x0380, 0x0380, 0x0380, 0x0380, 0x0100, 0x0000, 0x0000, 0x0000},
+    {0x0000, 0x0000, 0x0300, 0x0300, 0x0780, 0x0780, 0x0fc0, 0x0fc0,
+     0x1fe0, 0x1fe0, 0x0300, 0x0300, 0x0300, 0x0000, 0x0000, 0x0000,
+     0x0000, 0x0300, 0x0780, 0x0780, 0x0fc0, 0x0fc0, 0x1fe0, 0x1fe0,
+     0x3ff0, 0x3ff0, 0x3ff0, 0x0780, 0x0780, 0x0780, 0x0000, 0x0000},
+    {0x0000, 0x0000, 0x0300, 0x0300, 0x0300, 0x1fe0, 0x1fe0, 0x0fc0,
+     0x0fc0, 0x0780, 0x0780, 0x0300, 0x0300, 0x0000, 0x0000, 0x0000,
+     0x0000, 0x0780, 0x0780, 0x0780, 0x3ff0, 0x3ff0, 0x3ff0, 0x1fe0,
+     0x1fe0, 0x0fc0, 0x0fc0, 0x0780, 0x0780, 0x0300, 0x0000, 0x0000},
+    {0x0000, 0x0000, 0x0000, 0x0000, 0x0700, 0x07c0, 0x07f0, 0x7ffc,
+     0x7ffc, 0x07f0, 0x07c0, 0x0700, 0x0000, 0x0000, 0x0000, 0x0000,
+     0x0000, 0x0000, 0x0000, 0x0e00, 0x0f80, 0x0fe0, 0xfff8, 0xfffe,
+     0xfffe, 0xfff8, 0x0fe0, 0x0f80, 0x0e00, 0x0000, 0x0000, 0x0000},
+    {0x0000, 0x0000, 0x0000, 0x0000, 0x00e0, 0x03e0, 0x0fe0, 0x3ffe,
+     0x3ffe, 0x0fe0, 0x03e0, 0x00e0, 0x0000, 0x0000, 0x0000, 0x0000,
+     0x0000, 0x0000, 0x0000, 0x0070, 0x01f0, 0x07f0, 0x1fff, 0x7fff,
+     0x7fff, 0x1fff, 0x07f0, 0x01f0, 0x0070, 0x0000, 0x0000, 0x0000},
+    {0x0380, 0x0c60, 0x1010, 0x2808, 0x2808, 0x5004, 0x5004, 0x5004,
+     0x2808, 0x2008, 0x1018, 0x0c78, 0x019c, 0x000e, 0x0007, 0x0000,
+     0x03e0, 0x0c70, 0x1018, 0x280c, 0x280c, 0x5006, 0x5006, 0x5006,
+     0x280c, 0x200c, 0x1018, 0x0c78, 0x01fc, 0x001e, 0x000f, 0x0007},
+    {0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+     0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+     0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+     0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000},
+    {0x7ffe, 0xa005, 0xa005, 0xa005, 0xa005, 0xa005, 0xa005, 0x9ff9,
+     0x8001, 0x8001, 0x8ff1, 0x9609, 0x9609, 0x5609, 0x3ffe, 0x0000,
+     0x7ffe, 0xfffd, 0xfffd, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff,
+     0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0x7fff, 0x3ffe, 0x0000},
+};
+FMP_AT(0x2a37c) const uint16_t *const cursor_shapes[CURSOR_SHAPE_COUNT] = {
+    cursor_shape_data[0], cursor_shape_data[1], cursor_shape_data[2], cursor_shape_data[4], cursor_shape_data[3],
+    cursor_shape_data[5], cursor_shape_data[6], cursor_shape_data[8], cursor_shape_data[7],
+};
+FMP_AT(0x2a3a0) const uint16_t *cursor_shape = cursor_shape_data[0];
+/* past CURSOR_RIGHT_X, by pixel: the planes' word keeping the cursor's pixels left of the screen's edge */
+FMP_AT(0x2a3a4) const uint16_t cursor_edge_masks[CURSOR_EDGE_PIXELS] = {
+    0xffff, 0xfffe, 0xfffc, 0xfff8, 0xfff0, 0xffe0, 0xffc0, 0xff80,
+    0xff00, 0xfe00, 0xfc00, 0xf800, 0xf000, 0xe000, 0xc000, 0x8000,
+};
+/* ikbd_vbl's step per KEY_MOUSE_DIRECTION (16 directions and a pad word each), in TEXT */
+FMP_AT(0x26770) const int16_t key_mouse_dx[KEY_MOUSE_STEPS] = {0, 0, 0, 0, -1, -1, -1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0};
+FMP_AT(0x26792) const int16_t key_mouse_dy[KEY_MOUSE_STEPS] = {0, -1, 1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, 0, 0, 0, 0};
+
+/* the screen byte of the cursor's top-left group: x's group (a byte offset, as a word: `adda.w`) on row y */
+static uint8_t *cursor_at(uint8_t *screen)
+{
+    screen += (int16_t)(uint16_t)(((uint16_t)cursor_x & ~(PIXEL_GROUP - 1)) >> 1);
+    return screen + (int16_t)(uint16_t)(cursor_y * SCREEN_ROW_BYTES);
+}
+
 /* height + 1 rows of CURSOR_ROW_BYTES from `from` to `to`, the screen side stepping a whole row */
-static void copy_cursor_rows(uint8_t *image, uint32_t from, uint32_t from_step, uint32_t to, uint32_t to_step, int16_t height)
+static void copy_cursor_rows(const uint8_t *from, uint32_t from_step, uint8_t *to, uint32_t to_step, int16_t height)
 {
     for (int16_t row = 0; row <= height; row++, from += from_step, to += to_step)
         for (uint32_t at = 0; at < CURSOR_ROW_BYTES; at++)
-            image[to + at] = image[from + at];
+            to[at] = from[at];
 }
 
-/* $26B16 (asm): the block under the cursor on the front screen saved to CURSOR_BACKGROUND, and where it was
- * taken from to CURSOR_SCREEN_ADDR; nothing without a cursor (negative height). The offsets are added as words
- * (`adda.w`). */
-void save_cursor_background(uint8_t *image)
+/* $26B16 (asm): the block under the cursor on the front screen saved to cursor_background, and where it was taken from
+ * to cursor_screen_addr; nothing without a cursor (negative height). The offsets are added as words (`adda.w`). */
+void save_cursor_background(void)
 {
-    int16_t height = (int16_t)be16(image + CURSOR_HEIGHT);
+    int16_t height = cursor_height;
     if (height < 0)
         return;
-    uint32_t at = be32(image + SCREEN_FRONT_PTR);
-    at += (uint32_t)(int32_t)(int16_t)(uint16_t)((be16(image + CURSOR_X) & ~(PIXEL_GROUP - 1)) >> 1);
-    at += (uint32_t)(int32_t)(int16_t)(uint16_t)(be16(image + CURSOR_Y) * SCREEN_ROW_BYTES);
-    wr32(image + CURSOR_SCREEN_ADDR, at);
-    copy_cursor_rows(image, at, SCREEN_ROW_BYTES, CURSOR_BACKGROUND, CURSOR_ROW_BYTES, height);
+    uint8_t *at = cursor_at(screen_front);
+    cursor_screen_addr = at;
+    copy_cursor_rows(at, SCREEN_ROW_BYTES, cursor_background[0], CURSOR_ROW_BYTES, height);
 }
 
-/* $26B5E (asm): CURSOR_BACKGROUND put back where it was saved from */
-void restore_cursor_background(uint8_t *image)
+/* $26B5E (asm): cursor_background put back where it was saved from */
+void restore_cursor_background(void)
 {
-    int16_t height = (int16_t)be16(image + CURSOR_HEIGHT);
+    int16_t height = cursor_height;
     if (height < 0)
         return;
-    copy_cursor_rows(image, CURSOR_BACKGROUND, CURSOR_ROW_BYTES, be32(image + CURSOR_SCREEN_ADDR), SCREEN_ROW_BYTES, height);
+    copy_cursor_rows(cursor_background[0], CURSOR_ROW_BYTES, cursor_screen_addr, SCREEN_ROW_BYTES, height);
 }
 
 /* $26C3C (asm): 0 shows the cursor (once: the drawn position and screen are forgotten so the next VBL draws it
  * afresh); else it is hidden, and its background put back when it was drawn on the front screen */
-void set_mouse_hidden(uint8_t *image, int16_t hide)
+void set_mouse_hidden(int16_t hide)
 {
     if (!hide) {
-        if (image[CURSOR_VISIBLE])
+        if (cursor_visible)
             return;
-        wr16(image + CURSOR_DRAWN_X, 0);
-        wr16(image + CURSOR_DRAWN_Y, 0);
-        wr32(image + CURSOR_DRAWN_SCREEN, 0);
-        image[CURSOR_VISIBLE] = CURSOR_SHOWN;
+        cursor_drawn_x = 0;
+        cursor_drawn_y = 0;
+        cursor_drawn_screen = 0;
+        __asm__ volatile("" ::: "memory");       /* the stores above first, as the original orders them: the VBL reads them */
+        cursor_visible = CURSOR_SHOWN;
         return;
     }
-    if (!image[CURSOR_VISIBLE])
+    if (!cursor_visible)
         return;
-    image[CURSOR_VISIBLE] = 0;
-    if (be32(image + SCREEN_FRONT_PTR) == be32(image + CURSOR_DRAWN_SCREEN))
-        restore_cursor_background(image);
+    cursor_visible = 0;
+    if (screen_front == cursor_drawn_screen)
+        restore_cursor_background();
 }
 
-/* $26ADC: the cursor's shape: kept (-1), the caller's (0), or shape n of CURSOR_SHAPES (n * 4 a word, so a
- * negative n reads below the table); the previous shape back */
-uint32_t set_mouse_cursor_shape(uint8_t *image, int16_t shape, uint32_t custom)
+/* $26ADC: the cursor's shape: kept (-1), the caller's (0), or shape n of cursor_shapes (n * 4 a word, so a negative n
+ * reads below the table, and n past 9 the pinned words after it -- defined only in the pinned layout); the previous
+ * shape back */
+const uint16_t *set_mouse_cursor_shape(int16_t shape, const uint16_t *custom)
 {
-    uint32_t previous = be32(image + CURSOR_SHAPE);
+    const uint16_t *previous = cursor_shape;
     if (shape == CURSOR_SHAPE_CUSTOM)
-        wr32(image + CURSOR_SHAPE, custom);
+        cursor_shape = custom;
     else if (shape != CURSOR_SHAPE_KEEP)
-        wr32(image + CURSOR_SHAPE, be32(image + (CURSOR_SHAPES + (uint32_t)(int32_t)(int16_t)(shape * 4) - 4)));
+        cursor_shape = *(const uint16_t *const *)((const uint8_t *)cursor_shapes + (int16_t)(shape * 4) - 4);
     return previous;
 }
 
 /* one axis: below its min it becomes the min, and -- tested on the value as it was -- above its max the max */
-static void clamp_axis(uint8_t *image, uint32_t value, uint32_t min, uint32_t max)
+static void clamp_axis(volatile int16_t *value, int16_t min, int16_t max)
 {
-    int16_t was = (int16_t)be16(image + value);
-    if (was < (int16_t)be16(image + min))
-        wr16(image + value, be16(image + min));
-    if (was > (int16_t)be16(image + max))
-        wr16(image + value, be16(image + max));
+    int16_t was = *value;
+    if (was < min)
+        *value = min;
+    if (was > max)
+        *value = max;
 }
 
-/* $267DE (asm): when MOUSE_CLAMPED, the pointer pulled back into its box */
-void clamp_mouse_position(uint8_t *image)
+/* $267DE (asm): when mouse_clamped, the pointer pulled back into its box */
+void clamp_mouse_position(void)
 {
-    if (!image[MOUSE_CLAMPED])
+    if (!mouse_clamped)
         return;
-    clamp_axis(image, MOUSE_X, MOUSE_MIN_X, MOUSE_MAX_X);
-    clamp_axis(image, MOUSE_Y, MOUSE_MIN_Y, MOUSE_MAX_Y);
+    clamp_axis(&mouse_x, mouse_box[MOUSE_BOX_MIN_X], mouse_box[MOUSE_BOX_MAX_X]);
+    clamp_axis(&mouse_y, mouse_box[MOUSE_BOX_MIN_Y], mouse_box[MOUSE_BOX_MAX_Y]);
 }
 
 /* $26C18 (supervisor): mouse_cursor_vbl in the first free slot of the VBL queue (_vblqueue's first seven; the
- * seventh when none is free, as the original's dbeq leaves it), and the slot noted in MOUSE_VBL_SLOT */
-void install_mouse_vbl_sv(uint8_t *image)
+ * seventh when none is free, as the original's dbeq leaves it), and the slot noted in mouse_vbl_slot */
+void install_mouse_vbl_sv(void)
 {
-    uint32_t base = be32(image + VBLQUEUE), slot = base;
-    for (int n = 0; n < VBL_SLOTS_SEARCHED; n++, slot += VBL_SLOT_BYTES)
-        if (!be32(image + slot))
+    uint32_t *base = (uint32_t *)(uintptr_t)be32(LOW_MEMORY + VBLQUEUE), *slot = base;
+    for (int n = 0; n < VBL_SLOTS_SEARCHED; n++, slot++)
+        if (!*slot)
             break;
-    if (slot == base + VBL_SLOT_BYTES * VBL_SLOTS_SEARCHED)
-        slot -= VBL_SLOT_BYTES;                  /* none free: the last one tested */
-    wr32(image + slot, MOUSE_CURSOR_VBL);
-    wr32(image + MOUSE_VBL_SLOT, slot);
+    if (slot == base + VBL_SLOTS_SEARCHED)
+        slot--;                                  /* none free: the last one tested */
+    *slot = MOUSE_CURSOR_VBL;
+    mouse_vbl_slot = slot;
 }
 
 /* $26C32 (supervisor): the slot install_mouse_vbl_sv took cleared */
-void remove_mouse_vbl_sv(uint8_t *image)
+void remove_mouse_vbl_sv(void)
 {
-    wr32(image + be32(image + MOUSE_VBL_SLOT), 0);
+    *mouse_vbl_slot = 0;
 }
 
-/* $26B86 (glue: d5 the plane mask): the cursor shape's CURSOR_HEIGHT + 1 rows (a data word then, 16 words on,
- * its mask word, each ANDed with the plane mask's low word) shifted by CURSOR_X & 15 across two 16-pixel groups
- * at CURSOR_SCREEN_ADDR, the same bits in all four planes: the mask's pixels cleared, the data's set */
-void draw_cursor_sprite(uint8_t *image, uint32_t plane_mask)
+/* $26B86 (glue: d5 the plane mask): the cursor shape's cursor_height + 1 rows (a data word then, 16 words on, its
+ * mask word, each ANDed with the plane mask's low word) shifted by cursor_x & 15 across two 16-pixel groups at
+ * cursor_screen_addr, the same bits in all four planes: the mask's pixels cleared, the data's set */
+void draw_cursor_sprite(uint32_t plane_mask)
 {
-    int16_t rows = (int16_t)be16(image + CURSOR_HEIGHT);
+    int16_t rows = cursor_height;
     if (rows < 0)
         return;
-    uint32_t shape = be32(image + CURSOR_SHAPE), at = be32(image + CURSOR_SCREEN_ADDR);
-    unsigned shift = be16(image + CURSOR_X) & (PIXEL_GROUP - 1);
+    const uint16_t *shape = cursor_shape;
+    uint8_t *at = cursor_screen_addr;
+    unsigned shift = (uint16_t)cursor_x & (PIXEL_GROUP - 1);
     uint16_t mask = (uint16_t)plane_mask;
-    for (int16_t row = rows; row >= 0; row--, shape += 2, at += SCREEN_ROW_BYTES - PLANES * 2) {
-        uint32_t data = ((uint32_t)(be16(image + shape) & mask) << 16) >> shift;
-        uint32_t keep = ~(((uint32_t)(be16(image + shape + CURSOR_MASK_OFFSET) & mask) << 16) >> shift);
+    for (int16_t row = rows; row >= 0; row--, shape++, at += SCREEN_ROW_BYTES - PLANES * 2) {
+        uint32_t data = ((uint32_t)(shape[0] & mask) << 16) >> shift;
+        uint32_t keep = ~(((uint32_t)(shape[CURSOR_MASK_OFFSET / 2] & mask) << 16) >> shift);
         for (int plane = 0; plane < PLANES; plane++, at += 2) {
-            uint32_t pair = ((uint32_t)be16(image + at) << 16 | be16(image + at + PLANES * 2)) & keep;
+            uint32_t pair = ((uint32_t)be16(at) << 16 | be16(at + PLANES * 2)) & keep;
             pair |= data;
-            wr16(image + at + PLANES * 2, (uint16_t)pair);
-            wr16(image + at, (uint16_t)(pair >> 16));
+            wr16(at + PLANES * 2, (uint16_t)pair);
+            wr16(at, (uint16_t)(pair >> 16));
         }
     }
 }
@@ -134,31 +211,42 @@ void draw_cursor_sprite(uint8_t *image, uint32_t plane_mask)
 /* $26C88 (a VBL routine): while the cursor is shown, at the mouse -- unless neither it nor the front screen moved
  * -- the old background put back (only on the same screen), the right edge's plane mask and the bottom's row
  * count worked out, the new background saved and the cursor drawn; where and on which screen noted */
-void mouse_cursor_vbl(uint8_t *image)
+void mouse_cursor_vbl(void)
 {
-    if (!image[CURSOR_VISIBLE])
+    if (!cursor_visible)
         return;
-    int16_t x = (int16_t)be16(image + MOUSE_X), y = (int16_t)be16(image + MOUSE_Y);
-    wr16(image + CURSOR_X, (uint16_t)x);
-    wr16(image + CURSOR_Y, (uint16_t)y);
-    if (be32(image + SCREEN_FRONT_PTR) == be32(image + CURSOR_DRAWN_SCREEN)) {
-        if (x == (int16_t)be16(image + CURSOR_DRAWN_X) && y == (int16_t)be16(image + CURSOR_DRAWN_Y))
+    int16_t x = mouse_x, y = mouse_y;
+    cursor_x = x;
+    cursor_y = y;
+    if (screen_front == cursor_drawn_screen) {
+        if (x == cursor_drawn_x && y == cursor_drawn_y)
             return;
-        restore_cursor_background(image);
+        restore_cursor_background();
     }
     uint32_t plane_mask = CURSOR_ALL_PLANES;
-    int16_t past_right = (int16_t)(be16(image + CURSOR_X) - CURSOR_RIGHT_X);
+    int16_t past_right = (int16_t)(cursor_x - CURSOR_RIGHT_X);
     if (past_right > 0)
-        plane_mask = be16(image + (CURSOR_EDGE_MASKS + (uint32_t)(int32_t)(int16_t)(past_right * 2)));
-    wr16(image + CURSOR_HEIGHT, CURSOR_ROWS - 1);
-    int16_t past_bottom = (int16_t)(be16(image + CURSOR_Y) - CURSOR_BOTTOM_Y);
+        plane_mask = *(const uint16_t *)((const uint8_t *)cursor_edge_masks + (int16_t)(past_right * 2));
+    cursor_height = CURSOR_ROWS - 1;
+    int16_t past_bottom = (int16_t)(cursor_y - CURSOR_BOTTOM_Y);
     if (past_bottom > 0)
-        wr16(image + CURSOR_HEIGHT, (uint16_t)(CURSOR_ROWS - 1 - past_bottom));
-    save_cursor_background(image);
-    draw_cursor_sprite(image, plane_mask);
-    wr16(image + CURSOR_DRAWN_X, be16(image + CURSOR_X));
-    wr16(image + CURSOR_DRAWN_Y, be16(image + CURSOR_Y));
-    wr32(image + CURSOR_DRAWN_SCREEN, be32(image + SCREEN_FRONT_PTR));
+        cursor_height = (int16_t)(CURSOR_ROWS - 1 - past_bottom);
+    save_cursor_background();
+    draw_cursor_sprite(plane_mask);
+    cursor_drawn_x = cursor_x;
+    cursor_drawn_y = cursor_y;
+    cursor_drawn_screen = screen_front;
+}
+
+/* `value` added to the word in one `add.w` to memory, as the original adds: an interrupt cannot fall between the read
+ * and the write (the ACIA's, level 6, adds a mouse packet to the same words; a load and a store apart could lose it) */
+static void add_word_uninterrupted(volatile int16_t *word, int16_t value)
+{
+#ifdef FMP_TARGET
+    __asm__ volatile("add.w %1,%0" : "+m"(*word) : "d"(value) : "cc");
+#else
+    *word = (int16_t)(*word + value);
+#endif
 }
 
 /* the low word of `value` shifted left by `count` as lsl.w does it: the count taken mod 64, 16 or more clearing it */
@@ -168,27 +256,27 @@ static uint16_t lsl_word(int16_t value, uint16_t count)
     return count >= WORD_BITS ? 0 : (uint16_t)((uint16_t)value << count);
 }
 
-/* $267B4 (a VBL routine): the joystick / arrow keys' direction (KEY_MOUSE_DIRECTION's low four bits) moves the mouse
- * a step of the direction tables, shifted left by KEY_MOUSE_SPEED; then clamp_mouse_position, which it runs into */
-void ikbd_vbl(uint8_t *image)
+/* $267B4 (a VBL routine): the joystick / arrow keys' direction (key_mouse_direction's low four bits) moves the mouse
+ * a step of the direction tables, shifted left by key_mouse_speed; then clamp_mouse_position, which it runs into */
+void ikbd_vbl(void)
 {
-    uint16_t speed = be16(image + KEY_MOUSE_SPEED);
-    uint32_t step = 2u * (image[KEY_MOUSE_DIRECTION] & KEY_MOUSE_DIRECTIONS);
-    wr16(image + MOUSE_X, (uint16_t)(be16(image + MOUSE_X) + lsl_word((int16_t)be16(image + KEY_MOUSE_DX + step), speed)));
-    wr16(image + MOUSE_Y, (uint16_t)(be16(image + MOUSE_Y) + lsl_word((int16_t)be16(image + KEY_MOUSE_DY + step), speed)));
-    clamp_mouse_position(image);
+    uint16_t speed = key_mouse_speed;
+    unsigned step = key_mouse_direction & KEY_MOUSE_DIRECTIONS;
+    add_word_uninterrupted(&mouse_x, (int16_t)lsl_word(key_mouse_dx[step], speed));
+    add_word_uninterrupted(&mouse_y, (int16_t)lsl_word(key_mouse_dy[step], speed));
+    clamp_mouse_position();
 }
 
 /* $26D2E: the mouse centred and mouse_cursor_vbl hooked into the VBL queue (install_mouse_vbl_sv, by Supexec) */
-void init_mouse_cursor(uint8_t *image)
+void init_mouse_cursor(void)
 {
-    wr16(image + MOUSE_X, MOUSE_START_X);
-    wr16(image + MOUSE_Y, MOUSE_START_Y);
-    SUPEXEC(image, INSTALL_MOUSE_VBL_SV, install_mouse_vbl_sv);
+    mouse_x = MOUSE_START_X;
+    mouse_y = MOUSE_START_Y;
+    SUPEXEC_NATIVE(INSTALL_MOUSE_VBL_SV, install_mouse_vbl_sv);
 }
 
 /* $26D52: ...and unhooked (remove_mouse_vbl_sv, by Supexec) */
-void remove_mouse_cursor(uint8_t *image)
+void remove_mouse_cursor(void)
 {
-    SUPEXEC(image, REMOVE_MOUSE_VBL_SV, remove_mouse_vbl_sv);
+    SUPEXEC_NATIVE(REMOVE_MOUSE_VBL_SV, remove_mouse_vbl_sv);
 }

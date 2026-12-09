@@ -3664,3 +3664,32 @@ the original.
 
 Results: `make batch --smoke` -- `make test` 525 passed (26:28, the cache cold), target mutation 14/14 (1 did not
 compile), Hatari smoke ok (next due b140).
+
+## Toward the native rewrite, step 12: cursor.c native, the cursor's state and shapes pinned (batch 136, 2026-12-09)
+
+The mouse cursor takes no `image`: save / restore_cursor_background, set_mouse_hidden, set_mouse_cursor_shape,
+clamp_mouse_position, the two VBL-queue routines, draw_cursor_sprite, the two VBL routines (mouse_cursor_vbl, ikbd_vbl)
+and init / remove_mouse_cursor.
+
+- **Pinned** (`src/cursor.c`, initializers FULL.PRG's): `mouse_clamped` ($2A1A8), `key_mouse_speed` ($2A1AA),
+  `mouse_box` ($2A254: x min, y min, x max, y max), `mouse_vbl_slot`, the cursor's words and pointers ($2A264..$2A27B,
+  the height initially 16), `cursor_background` (16 x 16 bytes), `cursor_shapes` ($2A37C: nine relocated pointers into
+  `cursor_shape_data` -- $2A3C4, nine 32-word shapes -- in the original's order 0,1,2,4,3,5,6,8,7), `cursor_shape`,
+  `cursor_edge_masks` and, in TEXT, `key_mouse_dx` / `key_mouse_dy` ($26770 / $26792, 17 words each). names.txt gains
+  nine names and four renames to the C's (mouse_box and its words, cursor_visible, cursor_shapes, cursor_shape).
+- Image-model callers pass shapes through `set_mouse_cursor_shape_at` (addresses in, address out). tos.c's host
+  Supexec table gained a native column; platform.c's host etv stand-in takes the word alone.
+- **One instruction where the original had one** (new gotcha): ikbd_vbl adds its step to `mouse_x` / `mouse_y` with a
+  single `add.w` to memory (`add_word_uninterrupted`, inline asm on target; checked in the object code), as the original
+  does -- a volatile `x = x + d` is a load and a store, and an ACIA mouse packet (level 6) between them was lost.
+  set_mouse_hidden orders its plain stores before the volatile `cursor_visible` with a compiler barrier.
+
+Review (one Sonnet reviewer, every function against listing.asm and the old C, the pinned bytes and the ten fixups
+scripted against FULL.PRG, the volatile set, every call site): no defect; its two concurrency points (the add above,
+the store order) are applied, the batch rerun after them. Noted: set_mouse_cursor_shape's n past 9 and below 1 read the
+pinned words around the table, defined in the pinned layout only.
+
+Results: `make batch` -- `make test` 526 passed (28:09, the cache cold), target mutation 38/40 (1 did not compile).
+Survivors, both equivalent: install_mouse_vbl_sv's slot loop starting at 1 (six tests instead of seven end on slot 6
+when none is free, as the original's seven do: the same slot either way); mouse_cursor_vbl's `past_bottom >= 0` for
+`> 0` (at 0 the row count is 15 - 0, the default).

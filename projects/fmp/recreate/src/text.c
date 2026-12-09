@@ -353,7 +353,7 @@ void show_message(uint8_t *image, uint32_t text)
 /* the banners' start: the cursor hidden, a VBL, the front screen copied to the back to draw on */
 static void banner_backdrop(uint8_t *image)
 {
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     xbios_vsync(image);
     copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
 }
@@ -400,5 +400,5 @@ void show_message_wait(uint8_t *image, uint32_t text)
         if (!sched_poll16(image, MOUSE_BUTTONS, BUTTONS_DOWN_WAIT_PC, &buttons))
             return;
     while (!(buttons >> 8));                     /* MOUSE_BUTTONS is the word's high byte */
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
 }

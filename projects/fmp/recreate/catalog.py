@@ -181,9 +181,9 @@ FUNCTIONS = (
     Function("copy_160_byte_blocks", 0x28636, ("l", "l", "w"), "gfx.c"),
     Function("copy_32000_bytes", 0x28620, ("l", "l"), "gfx.c"),
     Function("get_pixel", 0x2868c, ("w", "w"), "gfx.c", result="w"),
-    Function("save_cursor_background", 0x26b16, (), "cursor.c"),
-    Function("restore_cursor_background", 0x26b5e, (), "cursor.c"),
-    Function("set_mouse_hidden", 0x26c3c, ("w",), "cursor.c"),
+    Function("save_cursor_background", 0x26b16, (), "cursor.c", native=True),
+    Function("restore_cursor_background", 0x26b5e, (), "cursor.c", native=True),
+    Function("set_mouse_hidden", 0x26c3c, ("w",), "cursor.c", native=True),
     Function("stop_sample", 0x24a24, (), "sound.c", native=True),
     Function("rewind_sample", 0x24a0e, (), "sound.c", native=True),
     Function("stop_looping_sample", 0x249f2, (), "sound.c", native=True),
@@ -303,7 +303,7 @@ FUNCTIONS = (
     Function("ai_kind5_sink_human_unit", 0x23a2c, (), "ai_tactics.c"),
     # batch 29: draw_hline on fill_rect's span code, the cursor shape, the action mode
     Function("draw_hline", 0x27e96, ("w", "w", "w", "w"), "gfx.c"),
-    Function("set_mouse_cursor_shape", 0x26adc, ("w", "l"), "cursor.c", result="l"),
+    Function("set_mouse_cursor_shape", 0x26adc, ("w", "l"), "cursor.c", result="l", native=True),
     Function("set_action_mode", 0x113d8, ("w",), "game.c"),
     # batch 30: strip_extension, the minimap
     Function("strip_extension", 0x1e3d6, ("l", "l"), "files.c", result="l"),
@@ -312,7 +312,7 @@ FUNCTIONS = (
     Function("load_sounds", 0x255b8, (), "sound.c", native=True),
     Function("load_cadre", 0x23c88, (), "sprites.c", native=True),
     Function("draw_overview", 0x1b590, ("w",), "overview.c"),
-    Function("clamp_mouse_position", 0x267de, (), "cursor.c"),
+    Function("clamp_mouse_position", 0x267de, (), "cursor.c", native=True),
     Function("draw_file_list_page", 0x1e4e8, ("w", "w", "w", "w", "l"), "files.c"),
     Function("fire_at_target", 0x1448e, ("w", "w", "w", "w", "w"), "combat.c"),
     # batch 32: draw_line and its callers
@@ -374,8 +374,8 @@ FUNCTIONS = (
     Function("ym_silence_all", 0x254be, (), "sound.c", native=True),
     Function("restore_mfp_state", 0x2552a, (), "sound.c", native=True),
     # batch 45: the supervisor installers' vector and VBL-queue stores
-    Function("install_mouse_vbl_sv", 0x26c18, (), "cursor.c"),
-    Function("remove_mouse_vbl_sv", 0x26c32, (), "cursor.c"),
+    Function("install_mouse_vbl_sv", 0x26c18, (), "cursor.c", native=True),
+    Function("remove_mouse_vbl_sv", 0x26c32, (), "cursor.c", native=True),
     Function("install_timer_c_sv", 0x19600, (), "platform.c"),
     Function("remove_timer_c_sv", 0x19616, (), "platform.c"),
     # batch 46: the turn loop's hotkeys (host only: its key waits go through the scheduled-write model)
@@ -398,8 +398,8 @@ FUNCTIONS = (
     Function("set_timer_a_rate", 0x25470, ("l",), "sound.c", splice=False, regs=("d0",), native=True),
     Function("set_timer_a_vector", 0x25462, ("l",), "sound.c", splice=False, regs=("a0",), native=True),
     # batch 50: the mouse cursor's VBL routine and its drawer (d5 the plane mask, register glue: host only)
-    Function("draw_cursor_sprite", 0x26b86, ("l",), "cursor.c", splice=False, regs=("d5",)),
-    Function("mouse_cursor_vbl", 0x26c88, (), "cursor.c"),
+    Function("draw_cursor_sprite", 0x26b86, ("l",), "cursor.c", splice=False, regs=("d5",), native=True),
+    Function("mouse_cursor_vbl", 0x26c88, (), "cursor.c", native=True),
     # batch 51: register glue with several result registers (catalog `outs`)
     Function("colour_to_plane_masks", 0x26ff8, ("l",), "text.c", splice=False, regs=("d0",), outs=("d1", "d2", "d3", "d4")),
     # batch 52: the font renderer's register entry and gprintf's string loop (glue, host only)
@@ -410,7 +410,7 @@ FUNCTIONS = (
     Function("gprintf_word5", 0x26eea, ("l", "l", "l", "w"), "text.c", splice=False, regs=("a0", "a1", "a2", "a3")),
     Function("gprintf_long6", 0x26eae, ("l", "l", "l", "w"), "text.c", splice=False, regs=("a0", "a1", "a2", "a3")),
     # batch 54: the keyboard-mouse VBL routine
-    Function("ikbd_vbl", 0x267b4, (), "cursor.c"),
+    Function("ikbd_vbl", 0x267b4, (), "cursor.c", native=True),
     # batch 55: the sprite engine's blitter by its registers (glue, host only)
     Function("blit_sprite_clipped", 0x2832a, ("l", "l", "w", "w", "w", "l"), "gfx.c", splice=False,
              regs=("a0", "a1", "a2", "a3", "d4", "d5")),
@@ -418,8 +418,8 @@ FUNCTIONS = (
     Function("xbios_supexec", 0x2791c, ("l",), "tos.c"),   # d0: the routine's leftover, which no caller reads
     Function("install_timer_c", 0x194be, (), "platform.c"),
     Function("remove_timer_c", 0x194d2, (), "platform.c"),
-    Function("init_mouse_cursor", 0x26d2e, (), "cursor.c"),
-    Function("remove_mouse_cursor", 0x26d52, (), "cursor.c"),
+    Function("init_mouse_cursor", 0x26d2e, (), "cursor.c", native=True),
+    Function("remove_mouse_cursor", 0x26d52, (), "cursor.c", native=True),
     # batch 57: the MFP state the sample player saves (the kit's opt-in MFP read slots)
     Function("save_mfp_state", 0x25560, (), "sound.c", native=True),
     # batch 58: the sample player's two starts (supervisor; on the MFP read slots and the hardware / PSG ledgers)

@@ -173,7 +173,7 @@ static void mouse_packet(void)
     mouse_x = (int16_t)(mouse_x + dx);
     mouse_dy = dy;
     mouse_y = (int16_t)(mouse_y + dy);
-    clamp_mouse_position(LEGACY_IMAGE);
+    clamp_mouse_position();
 }
 
 /* a complete packet to the handler ikbd_packet_handlers holds for it (the original pushes the pointer and rts's

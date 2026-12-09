@@ -192,7 +192,7 @@ void install_timer_c_etv_sv(uint8_t *image)
 #ifndef FMP_TARGET
 /* the routines etv_timer may hold whose C exists, by entry (off target the call runs the C). The game installs none:
  * TOS's own is there. set_mouse_hidden stands in for one, a routine taking one word, so a case can pin the call. */
-static const struct { uint32_t entry; void (*routine)(uint8_t *image, int16_t ms); } etv_routines[] = {
+static const struct { uint32_t entry; void (*routine)(int16_t ms); } etv_routines[] = {
     {ETV_STAND_IN, set_mouse_hidden},
 };
 #endif
@@ -216,7 +216,7 @@ void timer_c_etv_shim(uint8_t *image)
         os_refused(0);
         return;
     }
-    etv_routines[n].routine(image, ms);
+    etv_routines[n].routine(ms);
 #endif
     hw_bclr8(MFP_ISRB, ISRB_TIMER_C);
 }

@@ -17,7 +17,7 @@
  * the back one, a block Malloc'd for the selector's names; the block back */
 uint32_t begin_file_dialog(uint8_t *image)
 {
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     xbios_vsync(image);
     copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
     return (uint32_t)gemdos_malloc(image, SAVE_NAMES_BYTES);
@@ -45,7 +45,7 @@ int16_t choose_emblem_file(uint8_t *image)
     }
     gemdos_mfree(image, names);
     copy_32000_bytes(image, be32(image + SCREEN_BACK_PTR), be32(image + SCREEN_FRONT_PTR));
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
     xbios_vsync(image);
     return result;
 }
@@ -234,9 +234,9 @@ static int16_t selector_key_button(uint8_t key)
 /* the list redrawn from `first` with the pointer hidden */
 static void selector_redraw(uint8_t *image, int16_t col, int16_t y, int16_t first, int16_t count, uint32_t names)
 {
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     draw_file_list_page(image, col, y, first, count, names);
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
 }
 
 /* the name slot `chosen` picks (the original's muls keeps the low word of the product, sign-extended) */
@@ -257,7 +257,7 @@ uint32_t file_selector(uint8_t *image, int16_t col8, int16_t y, uint32_t names, 
 {
     FRAME_ARRAY(rects, SELECTOR_RECTS_BYTES);
     int16_t count = list_save_files(image, attr, pattern, names);
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     xbios_vsync(image);
     uint32_t saved_back = be32(image + SCREEN_BACK_PTR);
     wr32(image + SCREEN_BACK_PTR, be32(image + SCREEN_FRONT_PTR));
@@ -276,7 +276,7 @@ uint32_t file_selector(uint8_t *image, int16_t col8, int16_t y, uint32_t names, 
     y = (int16_t)(y + SELECTOR_LIST_DY);
     int16_t field_y = (int16_t)(y + SELECTOR_FIELD_DY), first = 0, chosen = RECT_NONE;
     draw_file_list_page(image, col, y, first, count, names);
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
     for (;;) {
         uint16_t key_word;
         if (!sched_poll16(image, LAST_KEY, SELECTOR_KEY_PC, &key_word))
@@ -294,10 +294,10 @@ uint32_t file_selector(uint8_t *image, int16_t col8, int16_t y, uint32_t names, 
         if (button >= 0 && button < FILE_LIST_ROWS) {
             if ((int16_t)(first + button) < count) {
                 chosen = (int16_t)(button + first);
-                set_mouse_hidden(image, 1);
+                set_mouse_hidden(1);
                 draw_blank_field(image, col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, SELECTOR_BLANK_NAME);
                 draw_text_cells(image, col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, selector_name(names, chosen));
-                set_mouse_hidden(image, 0);
+                set_mouse_hidden(0);
             } else {
                 chosen = RECT_NONE;
             }
@@ -315,7 +315,7 @@ uint32_t file_selector(uint8_t *image, int16_t col8, int16_t y, uint32_t names, 
             wr32(image + SCREEN_BACK_PTR, saved_back);
             return 0;
         } else if (button == BUTTON_TYPE_NAME && mode == SELECTOR_SAVE_MODE) {
-            set_mouse_hidden(image, 1);
+            set_mouse_hidden(1);
             draw_blank_field(image, col, field_y, TYPED_NAME_INK, TYPED_NAME_PAPER, default_name ? default_name : SELECTOR_DOTS_NAME);
             if (!sched_wait8(image, MOUSE_BUTTONS, 0, SELECTOR_TYPE_RELEASE_PC))
                 return 0;

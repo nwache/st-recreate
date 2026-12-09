@@ -539,7 +539,7 @@ int32_t animate_path(uint8_t *image, int16_t x, int16_t y, int16_t unit_no, int1
  * board redrawn and the cursor shown */
 void show_hex_terrain(uint8_t *image, int16_t col, int16_t row)
 {
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     xbios_vsync(image);
     copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
     int16_t x = (SCREEN_PIXELS - TERRAIN_VIEW_WIDTH) / 2, y = (SCREEN_ROWS - TERRAIN_VIEW_HEIGHT) / 2;
@@ -553,7 +553,7 @@ void show_hex_terrain(uint8_t *image, int16_t col, int16_t row)
     if (!sched_wait8(image, LAST_KEY, 0, TERRAIN_KEY_UP_WAIT_PC))
         return;
     redraw_board(image);
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
 }
 
 /* $14EAC: a free look at the board with the status panel (moved left of LOOK_PANEL_MAX_X meanwhile) until a key
@@ -603,7 +603,7 @@ void drag_unit_panel(uint8_t *image, int16_t unit_no, uint32_t x, uint32_t y, in
 {
     int16_t dx = (int16_t)(grab_x - (int16_t)be16(image + BOARD_SCROLL_X) - (int16_t)be16(image + x));
     int16_t dy = (int16_t)(grab_y - (int16_t)be16(image + BOARD_SCROLL_Y) - (int16_t)be16(image + y));
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     for (;;) {
         uint16_t pressed;
         if (!select_poll(image, &pressed))
@@ -620,7 +620,7 @@ void drag_unit_panel(uint8_t *image, int16_t unit_no, uint32_t x, uint32_t y, in
         swap_screens();
     }
     wr16(image + x, be16(image + x) & PANEL_X_SNAP);
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
     translate_rect_table((int16_t)be16(image + x), (int16_t)be16(image + y), image + be32(image + UNIT_PANEL_RECTS_PTR),
                          image + be32(image + ACTIVE_BUTTONS_PTR));
 }
@@ -633,7 +633,7 @@ void drag_status_panel(uint8_t *image, uint32_t x, uint32_t y, int16_t grab_x, i
 {
     int16_t dx = (int16_t)(grab_x - (int16_t)be16(image + BOARD_SCROLL_X) - (int16_t)be16(image + x));
     int16_t dy = (int16_t)(grab_y - (int16_t)be16(image + BOARD_SCROLL_Y) - (int16_t)be16(image + y));
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     for (;;) {
         uint16_t pressed;
         if (!select_poll(image, &pressed))
@@ -655,7 +655,7 @@ void drag_status_panel(uint8_t *image, uint32_t x, uint32_t y, int16_t grab_x, i
         swap_screens();
     }
     wr16(image + x, be16(image + x) & PANEL_X_SNAP);
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
     translate_rect_table((int16_t)be16(image + x), (int16_t)be16(image + y), image + PANEL_BUTTONS, image + PANEL_BUTTONS_TEMPLATE);
 }
 

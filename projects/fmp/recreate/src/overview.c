@@ -344,7 +344,7 @@ static void overview_preview(uint8_t *image, int16_t choice)
         image[VIEW_STATE_D + 1] ^= 1;
     else
         wr16(image + VIEW_STATE_C, kinds ^ be16(image + (LEGEND_KIND_BITS + 2u * (uint32_t)(choice - OV_KIND_BASE))));
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
     draw_minimap(image);
     wr16(image + VIEW_STATE_C, kinds);           /* (the zones path restores a stale word the original never set: the loop's
@@ -357,7 +357,7 @@ static void overview_preview(uint8_t *image, int16_t choice)
         if (!select_poll(image, &pressed))
             return;
     } while (pressed);
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
     wr16(image + VIEW_STATE_D, zones);
 }
 
@@ -370,8 +370,8 @@ static void overview_preview(uint8_t *image, int16_t choice)
  * overview in full and then waits for a release. */
 void overview_screen(uint8_t *image)
 {
-    uint32_t cursor = set_mouse_cursor_shape(image, CURSOR_SHAPE_KEEP, 0);
-    set_mouse_cursor_shape(image, OVERVIEW_CURSOR_SHAPE, 0);
+    uint32_t cursor = set_mouse_cursor_shape_at(image, CURSOR_SHAPE_KEEP, 0);
+    set_mouse_cursor_shape_at(image, OVERVIEW_CURSOR_SHAPE, 0);
     uint16_t scroll_x = be16(image + BOARD_SCROLL_X), scroll_y = be16(image + BOARD_SCROLL_Y);
     wr16(image + BOARD_SCROLL_Y, 0);
     wr16(image + BOARD_SCROLL_X, 0);
@@ -445,7 +445,7 @@ void overview_screen(uint8_t *image)
             running = 0;
     }
     wr16(image + PANEL_BUTTONS_ENABLED, buttons);
-    set_mouse_cursor_shape(image, CURSOR_SHAPE_CUSTOM, cursor);
+    set_mouse_cursor_shape_at(image, CURSOR_SHAPE_CUSTOM, cursor);
     wr16(image + BOARD_SCROLL_X, scroll_x);
     wr16(image + BOARD_SCROLL_Y, scroll_y);
     wr16(image + VIEW_COL, (uint16_t)(int16_t)((int16_t)(be16(image + MINIMAP_FRAME_Y) - MINIMAP_TOP) / MINIMAP_ROW_PIXELS));

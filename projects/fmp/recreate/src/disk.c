@@ -124,11 +124,11 @@ int32_t transfer_game_file(uint8_t *image, uint32_t name, uint32_t open_fn, uint
 /* the screen as it was before a dialog, back from the back screen (pointer hidden over the copy) */
 static void restore_dialog_screen(uint8_t *image)
 {
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     xbios_vsync(image);
     xbios_vsync(image);
     copy_32000_bytes(image, be32(image + SCREEN_BACK_PTR), be32(image + SCREEN_FRONT_PTR));
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
     xbios_vsync(image);
 }
 
@@ -166,14 +166,14 @@ int16_t save_or_load_dialog(uint8_t *image, int16_t saving)
 void save_game_dialog(uint8_t *image)
 {
     wr16(image + TIMER_RUNNING, 0);
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     xbios_vsync(image);
     prompt_save_disk(image);
-    uint32_t cursor = set_mouse_cursor_shape(image, CURSOR_SHAPE_KEEP, 0);
-    set_mouse_cursor_shape(image, SAVE_DIALOG_CURSOR_SHAPE, 0);
-    set_mouse_hidden(image, 0);
+    uint32_t cursor = set_mouse_cursor_shape_at(image, CURSOR_SHAPE_KEEP, 0);
+    set_mouse_cursor_shape_at(image, SAVE_DIALOG_CURSOR_SHAPE, 0);
+    set_mouse_hidden(0);
     save_or_load_dialog(image, 1);
-    set_mouse_cursor_shape(image, CURSOR_SHAPE_CUSTOM, cursor);
+    set_mouse_cursor_shape_at(image, CURSOR_SHAPE_CUSTOM, cursor);
     redraw_board(image);
     wr16(image + TIMER_RUNNING, 1);
 }

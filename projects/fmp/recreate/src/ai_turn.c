@@ -311,7 +311,7 @@ static void ai_gather(uint8_t *image)
  * points kept back are returned. What is left is banked in steps of 5, at most 10. */
 void computer_turn(uint8_t *image, int16_t base_points, int16_t kind)
 {
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     xbios_vsync(image);
     wr16(image + SKIP_REQUESTED, 0);
     update_unit_stuck_flags(image, word_of(image, CURRENT_PLAYER));

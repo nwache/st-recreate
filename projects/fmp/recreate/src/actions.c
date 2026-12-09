@@ -189,7 +189,7 @@ void end_unit_action(uint8_t *image)
         carried = place_item_at(image, (int16_t)be16(image + CARRIED_COL), (int16_t)be16(image + CARRIED_ROW), carried, selected,
                                 (int16_t)be16(image + CURRENT_PLAYER));
         wr16(image + CARRIED_ITEM, (uint16_t)carried);
-        set_mouse_hidden(image, 0);
+        set_mouse_hidden(0);
     } else {
         if (selected >= DISCARD_UNIT_FIRST && selected <= DISCARD_UNIT_LAST) {
             if (carried < ORE_FIRST)
@@ -200,7 +200,7 @@ void end_unit_action(uint8_t *image)
         uint32_t into = unit_record(image, selected);
         wr16(image + CARRIED_ITEM, (uint16_t)(carried < ORE_FIRST ? load_unit_into(image, carried, into) : load_ore_into(image, carried, into)));
     }
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
 }
 
 /* $19B14: `item` (a unit, or ore) put down at (col, row), which must be in TURRET_RING_HEXES: ore on a hex clear of

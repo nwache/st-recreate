@@ -72,6 +72,11 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   constant index into it from the initializer: FMP's sfx_09 kept its sonful.pak length although gen_batch60 poked
   random lengths there (batch 133). Generators keep such tables as the original has them, and vary only what the
   game varies.
+- **volatile does not make one instruction.** Where the original adds to memory in one instruction (`add.w d1,mouse_x`)
+  that an interrupt cannot split, a volatile `x = x + d` in C is a load and a store, and an interrupt between them
+  that writes the same word is lost (FMP's ikbd_vbl against the ACIA's mouse packets, batch 136). Keep the single
+  instruction where a higher-priority interrupt shares the word (FMP: `add_word_uninterrupted`, inline `add.w`), and
+  order plain stores before the volatile flag that publishes them with a compiler barrier.
 
 ## Generators
 

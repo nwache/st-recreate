@@ -184,10 +184,10 @@ var 0x0002a198 last_key
 var 0x0002a19c mouse_buttons
 var 0x0002a1ac mouse_x
 var 0x0002a1ae mouse_y
-var 0x0002a254 mouse_min_x
-var 0x0002a256 mouse_min_y
-var 0x0002a258 mouse_max_x
-var 0x0002a25a mouse_max_y
+var 0x0002a254 mouse_box
+var 0x0002a256 mouse_box_min_y
+var 0x0002a258 mouse_box_max_x
+var 0x0002a25a mouse_box_max_y
 var 0x0002a18e keyboard_remap
 fn 0x00011c34 detect_keyboard_layout
 cmt 0x00011c34 keyboard_remap = 1 unless Keytbl's unshifted table maps scancode 0x10 to 'a' (an AZERTY keyboard).
@@ -202,7 +202,7 @@ fn 0x00026c88 mouse_cursor_vbl
 fn 0x00026c32 remove_mouse_vbl_sv
 fn 0x00026c3c set_mouse_hidden
 cmt 0x00026c3c (0) show the cursor, (1) hide it and restore the background under it.
-var 0x0002a276 mouse_cursor_visible
+var 0x0002a276 cursor_visible
 
 # 200 Hz timer C hook
 fn 0x000194be install_timer_c
@@ -289,9 +289,18 @@ pre 0x1170e choice is a button index 0-5 from a key or a click; -1 = click outsi
 
 # ---- Mouse cursor sprite (asm, 16-px wide, 4 planes) ----
 fn 0x00026adc set_mouse_cursor_shape
-cmt 0x00026adc (shape, custom): -1 keep, 0 use the caller's shape pointer, n > 0 shape n of mouse_cursor_shapes. Returns the previous shape pointer (pushed first, popped into d0).
-var 0x0002a37c mouse_cursor_shapes
-var 0x0002a3a0 mouse_cursor_shape
+cmt 0x00026adc (shape, custom): -1 keep, 0 use the caller's shape pointer, n > 0 shape n of cursor_shapes. Returns the previous shape pointer (pushed first, popped into d0).
+var 0x0002a37c cursor_shapes
+var 0x0002a3a0 cursor_shape
+var 0x0002a3a4 cursor_edge_masks
+var 0x0002a3c4 cursor_shape_data
+var 0x0002a1a8 mouse_clamped
+var 0x0002a1aa key_mouse_speed
+var 0x0002a26a cursor_drawn_x
+var 0x0002a26c cursor_drawn_y
+var 0x0002a272 cursor_drawn_screen
+var 0x00026770 key_mouse_dx
+var 0x00026792 key_mouse_dy
 fn 0x00026b16 save_cursor_background
 cmt 0x00026b16 Copies the 16x(cursor_height+1) block under the cursor from screen_front to cursor_background (16 bytes a row).
 fn 0x00026b5e restore_cursor_background
@@ -1443,7 +1452,7 @@ cmt 0x000266a2 Installs the IKBD driver in mode 0 (mouse) through a supervisor c
 cmt 0x000266c2 Installs the IKBD driver in mode 2.
 cmt 0x000266e2 Installs the IKBD driver in mode 3: mouse plus the joystick fire OR-ed into mouse_buttons.
 cmt 0x00026702 Removes the IKBD driver (restores the ACIA vector and the VBL slot).
-cmt 0x000267b4 VBL routine: in joystick / arrow-key mode, moves the mouse by the direction table (0x26770 / 0x26792) scaled by the speed shift, then clamps it.
+cmt 0x000267b4 VBL routine: in joystick / arrow-key mode, moves the mouse by the direction tables (key_mouse_dx / key_mouse_dy) scaled by key_mouse_speed, then clamps it.
 cmt 0x0002683c Supervisor: removes ikbd_vbl from the VBL queue and restores the ACIA vector.
 cmt 0x00026880 ACIA interrupt ($118): reads bytes while the ACIA has data (MFP GPIP bit 4), then acknowledges ISRB bit 6.
 cmt 0x00026a4e Saves the TRAP #5 vector and installs swap_screens_trap5 (Setexc).
@@ -1478,7 +1487,7 @@ cmt 0x00011960 The intro: a sample with a pitch sweep, then the title sprites sc
 cmt 0x00015f6a (x, y, colour): the six edges of a 32x32 hex with its top vertex at (x, y).
 cmt 0x00025b7c Fills score_rows: per player its units and ore (aboard held astronefs + already lifted off) and astronefs owned, then sort_scores.
 cmt 0x0002657e (name, entries_out): loads name.PAK: reads the packed length then the unpacked length, Mallocs unpacked + 8, reads the packed bytes into the top of the block (word-aligned), decompresses them in place towards the bottom with the back screen as scratch tables, then stores a pointer per container entry ({word count; long offset[count]}) in entries_out. Returns the block, to Mfree later.
-cmt 0x000267de Keeps the mouse inside mouse_min/max_x/y when clamping is on (0x2a1a8).
+cmt 0x000267de Keeps the mouse inside mouse_box when mouse_clamped is on.
 cmt 0x00026f7c (ink, paper): the two text colours as plane masks for draw_char.
 cmt 0x00026fcc (x, y, screen, ch): one character with the current font and colours (draw_char).
 cmt 0x00027a88 (x0, y0, x1, y1, colour): rectangle outline: two spans and two vertical lines.

@@ -309,7 +309,7 @@ void capture_astronef(uint8_t *image, uint32_t astronef, int16_t new_owner, int1
             held++;
         }
     }
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     xbios_vsync(image);
     copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
     if (left == 1) {
@@ -323,7 +323,7 @@ void capture_astronef(uint8_t *image, uint32_t astronef, int16_t new_owner, int1
     show_message(image, CAPTURE_MESSAGE);
     swap_screens();
     if (!be16(image + (PLAYER_KIND + (uint32_t)((int32_t)new_owner * 2)))) {
-        set_mouse_hidden(image, 0);
+        set_mouse_hidden(0);
         xbios_vsync(image);
     }
     wait_click_or_4s(image);

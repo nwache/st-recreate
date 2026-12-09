@@ -102,10 +102,10 @@ int32_t dos_open(uint8_t *image, uint32_t name, int32_t mode)
 int32_t dos_close(uint8_t *image, uint32_t handle) { return tos_fclose(image, gemdos_handle(handle)); }
 
 #ifndef FMP_TARGET
-/* the routines the game hands Supexec, by entry, and their C (off target the call runs the C) */
-static const struct { uint32_t entry; void (*routine)(uint8_t *image); } supexec_routines[] = {
-    {INSTALL_TIMER_C_SV, install_timer_c_sv}, {REMOVE_TIMER_C_SV, remove_timer_c_sv},
-    {INSTALL_MOUSE_VBL_SV, install_mouse_vbl_sv}, {REMOVE_MOUSE_VBL_SV, remove_mouse_vbl_sv},
+/* the routines the game hands Supexec, by entry, and their C, image-model or native (off target the call runs it) */
+static const struct { uint32_t entry; void (*routine)(uint8_t *image); void (*native)(void); } supexec_routines[] = {
+    {INSTALL_TIMER_C_SV, install_timer_c_sv, 0}, {REMOVE_TIMER_C_SV, remove_timer_c_sv, 0},
+    {INSTALL_MOUSE_VBL_SV, 0, install_mouse_vbl_sv}, {REMOVE_MOUSE_VBL_SV, 0, remove_mouse_vbl_sv},
 };
 #endif
 
@@ -118,7 +118,8 @@ int32_t xbios_supexec(uint8_t *image, uint32_t routine)
 #else
     for (unsigned n = 0; n < sizeof supexec_routines / sizeof supexec_routines[0]; n++)
         if (supexec_routines[n].entry == routine)
-            return SUPEXEC(image, routine, supexec_routines[n].routine);
+            return supexec_routines[n].native ? SUPEXEC_NATIVE(routine, supexec_routines[n].native)
+                                              : SUPEXEC(image, routine, supexec_routines[n].routine);
     return os_refused(0);
 #endif
 }

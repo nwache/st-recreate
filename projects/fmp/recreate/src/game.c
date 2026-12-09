@@ -367,7 +367,7 @@ void set_action_mode(uint8_t *image, int16_t mode)
 {
     stop_looping_sample();
     wr16(image + ACTION_MODE, (uint16_t)mode);
-    set_mouse_cursor_shape(image, CURSOR_SHAPE_CUSTOM, be32(image + (MODE_CURSOR_SHAPES + (uint32_t)((int32_t)mode * 4))));
+    set_mouse_cursor_shape_at(image, CURSOR_SHAPE_CUSTOM, be32(image + (MODE_CURSOR_SHAPES + (uint32_t)((int32_t)mode * 4))));
 }
 
 /* $10888: `player`'s turn begins -- their view and panel back, a human's four panel rows on the last turn, the
@@ -475,7 +475,7 @@ int32_t handle_hotkeys(uint8_t *image)
         return 1;
     case KEY_OVERVIEW:
     case KEY_OVERVIEW_2:
-        set_mouse_hidden(image, 0);
+        set_mouse_hidden(0);
         overview_screen(image);
         key_released(image, OVERVIEW_KEY_UP_WAIT_PC);
         return 1;
@@ -604,7 +604,7 @@ void turn_deployment(uint8_t *image)
         begin_player_turn(image, player);
         int16_t site = (int16_t)be16(image + PLAYER_LANDING_SITE + word);
         clear_zone_overlay(site);
-        set_mouse_hidden(image, 0);
+        set_mouse_hidden(0);
         if (!be16(image + PLAYER_KIND + word) || (int16_t)be16(image + DEPLOY_BY_HAND + word) == 1) {
             human_deploy(image, player, site);
         } else {
@@ -642,7 +642,7 @@ int16_t turn21_take_off_decision(uint8_t *image)
         if (!select_released_polled(image))
             return 0;
         begin_player_turn(image, player);
-        set_mouse_hidden(image, 0);
+        set_mouse_hidden(0);
         answers[player] = ask_take_off(image, player);
         save_player_state(image, player);
     }
@@ -654,7 +654,7 @@ int16_t turn21_take_off_decision(uint8_t *image)
         if (!select_released_polled(image))
             return 0;
         begin_player_turn(image, player);
-        set_mouse_hidden(image, 0);
+        set_mouse_hidden(0);
         for (int16_t slot = 1; slot <= TAKE_OFF_SLOT_LAST; slot++) {
             uint32_t slot_word = (uint32_t)((int32_t)slot * 2);
             uint32_t astronef = unit_record(image, (int16_t)be16(image + (PLAYER_ASTRONEF + slot_word)));
@@ -807,13 +807,13 @@ void game_main(uint8_t *image)
     int loading = be16(image + LOADING_SAVED_GAME) != 0;
     if (loading) {
         do {
-            set_mouse_hidden(image, 1);
+            set_mouse_hidden(1);
             xbios_setpalette(image, GAME_PALETTE);
             xbios_vsync(image);
             copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
             show_message(image, GAME_SAVE_DISK_PROMPT);
             swap_screens();
-            set_mouse_hidden(image, 0);
+            set_mouse_hidden(0);
             wait_for_press(image);
         } while (save_or_load_dialog(image, 0) < 0);
         wr16(image + CURRENT_PLAYER, 1);
@@ -902,7 +902,7 @@ void fmp_main(uint8_t *image)
     wr32(image + INITIAL_SCREEN_FRONT, be32(image + SCREEN_FRONT_PTR));
     ikbd_install_mode3();
     install_timer_c(image);
-    init_mouse_cursor(image);
+    init_mouse_cursor();
     fixup_font_glyphs(image);
     wr32(image + PAK_SCREEN_BUFFER, (uint32_t)gemdos_malloc(image, PAK_SCREEN_BYTES));
     wr16(image + BOARD_SCROLL_Y, 0);

@@ -132,7 +132,7 @@ void animate_shutter_astronefs(uint8_t *image, int16_t offset)
  * banner over a copy of the front screen until a press; the cursor hidden meanwhile */
 void prompt_insert_disk(uint8_t *image, uint32_t text, int16_t prompt_while)
 {
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     while ((int16_t)game_disk_present(image) == prompt_while) {
         copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
         show_message(image, text);
@@ -140,7 +140,7 @@ void prompt_insert_disk(uint8_t *image, uint32_t text, int16_t prompt_while)
         wait_for_press(image);
         swap_screens();
     }
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
 }
 
 /* $1D274: until the game disk is out (the save disk in its place) */
@@ -180,7 +180,7 @@ static int16_t press_or_timer(uint8_t *image)
  * then the board redrawn */
 void tide_forecast_screen(uint8_t *image)
 {
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     xbios_vsync(image);
     copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
     copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + PAK_SCREEN_BUFFER));
@@ -205,7 +205,7 @@ void tide_forecast_screen(uint8_t *image)
         if (press_or_timer(image) < 0)
             return;
     }
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
     redraw_board(image);
 }
 
@@ -252,13 +252,13 @@ static int16_t alliance_choice(uint8_t *image)
  * frame (`frame`) with the shutter sound -- then the open frame until the release; 0 when the kit's cap ran out */
 static int open_shutter_dialog(uint8_t *image, uint32_t *cursor, void (*frame)(uint8_t *, int16_t))
 {
-    *cursor = set_mouse_cursor_shape(image, CURSOR_SHAPE_KEEP, 0);
-    set_mouse_hidden(image, 1);
+    *cursor = set_mouse_cursor_shape_at(image, CURSOR_SHAPE_KEEP, 0);
+    set_mouse_hidden(1);
     xbios_vsync(image);
     copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
     copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + PAK_SCREEN_BUFFER));
-    set_mouse_cursor_shape(image, SHUTTER_CURSOR_SHAPE, 0);
-    set_mouse_hidden(image, 0);
+    set_mouse_cursor_shape_at(image, SHUTTER_CURSOR_SHAPE, 0);
+    set_mouse_hidden(0);
     shutter_frame(image, 0);
     uint16_t pressed = wait_press(image);
     if (!pressed)
@@ -276,8 +276,8 @@ static int open_shutter_dialog(uint8_t *image, uint32_t *cursor, void (*frame)(u
 /* ...and their close: the cursor put back and shown, the board redrawn */
 static void close_shutter_dialog(uint8_t *image, uint32_t cursor)
 {
-    set_mouse_cursor_shape(image, CURSOR_SHAPE_CUSTOM, cursor);
-    set_mouse_hidden(image, 0);
+    set_mouse_cursor_shape_at(image, CURSOR_SHAPE_CUSTOM, cursor);
+    set_mouse_hidden(0);
     redraw_board(image);
 }
 
@@ -302,12 +302,12 @@ void propose_alliance(uint8_t *image)
     }
     if (accepted) {
         FRAME_ARRAY(no_args, GPRINTF_LONG_ARG);
-        set_mouse_hidden(image, 1);
+        set_mouse_hidden(1);
         xbios_vsync(image);
         set_text_colours(image, ALLIANCE_OK_INK, 0);
         gprintf(image, (int16_t)(((accepted - 1) << 4) + SHUTTER_SLOT_X), ALLIANCE_OK_Y, be32(image + SCREEN_FRONT_PTR), ALLIANCE_OK,
                 no_args);
-        set_mouse_hidden(image, 0);
+        set_mouse_hidden(0);
         if (!input_released_polled(image))
             return;
         for (int16_t vbl = 0; vbl < ALLIANCE_OK_VBLS && !image[MOUSE_BUTTONS] && !image[LAST_KEY]; vbl++)
@@ -374,14 +374,14 @@ int16_t astronef_dialog(uint8_t *image)
     if ((int16_t)be16(image + (ASTRONEFS_OWNED + (uint32_t)((int32_t)player * 2))) > 1)
         return choose_owned_astronef(image);
     int16_t choice = 0, blink = 0, picked = 0, asking = 1, armed;
-    uint32_t cursor = set_mouse_cursor_shape(image, CURSOR_SHAPE_KEEP, 0);
-    set_mouse_hidden(image, 1);
+    uint32_t cursor = set_mouse_cursor_shape_at(image, CURSOR_SHAPE_KEEP, 0);
+    set_mouse_hidden(1);
     xbios_vsync(image);
     xbios_vsync(image);
     copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
     copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + PAK_SCREEN_BUFFER));
-    set_mouse_cursor_shape(image, SHUTTER_CURSOR_SHAPE, 0);
-    set_mouse_hidden(image, 0);
+    set_mouse_cursor_shape_at(image, SHUTTER_CURSOR_SHAPE, 0);
+    set_mouse_hidden(0);
     shutter_frame(image, 0);
     uint16_t pressed = wait_press(image);
     if (!pressed)
@@ -410,10 +410,10 @@ int16_t astronef_dialog(uint8_t *image)
         take_off_frame(image, !picked || blink, (int16_t)(choice * TAKE_OFF_BOX_STRIDE + TAKE_OFF_BOX_X), SHUTTER_OPEN);
         blink ^= 1;
     }
-    set_mouse_hidden(image, 0);
-    set_mouse_cursor_shape(image, CURSOR_SHAPE_CUSTOM, cursor);
+    set_mouse_hidden(0);
+    set_mouse_cursor_shape_at(image, CURSOR_SHAPE_CUSTOM, cursor);
     redraw_board(image);
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     if (!choice)
         for (int16_t slot = 1; slot <= (int16_t)be16(image + NUM_PLAYERS); slot++) {
             uint32_t astronef = unit_record(image, (int16_t)be16(image + (PLAYER_ASTRONEF + (uint32_t)((int32_t)slot * 2))));

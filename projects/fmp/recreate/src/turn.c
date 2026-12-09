@@ -485,7 +485,7 @@ static void click_fire(struct turn_loop *t)
         refuse(image);
         set_word(image, SELECTED_UNIT, ready_shooter(image, clicked_unit(t), 1));
         if (selected(image)) {
-            set_mouse_cursor_shape(image, CURSOR_SHAPE_CUSTOM, be32(image + SHOOTER_CURSOR));
+            set_mouse_cursor_shape_at(image, CURSOR_SHAPE_CUSTOM, be32(image + SHOOTER_CURSOR));
             t->shooter_no = selected(image);
             accept(image);
         }
@@ -494,7 +494,7 @@ static void click_fire(struct turn_loop *t)
         int16_t clicked = fire_target(t), col = frame_word(t, TL_COL), row = frame_word(t, TL_ROW);
         if ((uint16_t)can_fire_at(image, clicked, selected(image), col, row, 1)) {
             t->target_no = clicked, t->target_col = col, t->target_row = row;
-            set_mouse_cursor_shape(image, CURSOR_SHAPE_CUSTOM, be32(image + TARGET_CURSOR));
+            set_mouse_cursor_shape_at(image, CURSOR_SHAPE_CUSTOM, be32(image + TARGET_CURSOR));
             uint32_t unit = unit_record(image, selected(image));
             image[unit + UNIT_FACING] = (uint8_t)ring_direction(image, unit_col(image, unit), unit_row(image, unit),
                                                                 t->target_col, t->target_row);
@@ -814,7 +814,7 @@ static enum next board_click(struct turn_loop *t)
                 select_released(image);
                 return NEXT_DRAW;
             case PANEL_BUTTON_OVERVIEW:
-                set_mouse_hidden(image, 0);
+                set_mouse_hidden(0);
                 CALL_WITH_REG_WORD(fmp_regs.d4, t->x, overview_screen(image));   /* the original's x is in d4 */
                 set_frame_word(t, TL_REDRAW, 1);
                 select_released(image);
@@ -1023,11 +1023,11 @@ static enum pass draw_pass(struct turn_loop *t)
         if (word_at(image, STATUS_PANEL_SHOWN))
             draw_selected_unit_panel(image, frame_word(t, TL_PANEL_X), frame_word(t, TL_PANEL_Y), selected(image), frame_word(t, TL_SCROLL));
         if (word_at(image, CARRIED_ITEM)) {
-            set_mouse_hidden(image, 1);
+            set_mouse_hidden(1);
             draw_unit_icon(image, word_at(image, CARRIED_ITEM), (int16_t)(t->x - HEX_CENTRE - word_at(image, BOARD_SCROLL_X)),
                            (int16_t)(t->y - HEX_CENTRE - word_at(image, BOARD_SCROLL_Y)), be32(image + SCREEN_BACK_PTR));
         } else
-            set_mouse_hidden(image, 0);
+            set_mouse_hidden(0);
         if (!word_at(image, ACTION_POINTS) && mode(image) == MODE_MOVE) {
             set_action_mode(image, MODE_PATH);
             set_word(image, SELECTED_UNIT, 0);
@@ -1073,7 +1073,7 @@ void human_turn_loop(uint8_t *image, int16_t x, int16_t y)
     set_word(image, FIRE_ACTIVE, 0);
     set_word(image, PENDING_MOVE_COST, 0);
     redraw_board(image);
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
     set_action_mode(image, MODE_PATH);
     set_word(image, SELECTED_UNIT, 0);
     for (;;) {
@@ -1178,7 +1178,7 @@ static void play_round(uint8_t *image, int16_t base_points)
     show_round_banner(image);
     int16_t tide = image[TIDE_SCHEDULE + (uint32_t)(int32_t)(int16_t)be16(image + TURN_NUMBER)];
     announce_tide(image, tide);
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
     FOR_EACH_PLAYER(image) {
         int16_t player = (int16_t)be16(image + CURRENT_PLAYER);
         check_mountain_tanks(image, player, 1);
@@ -1203,14 +1203,14 @@ static void play_round(uint8_t *image, int16_t base_points)
             points = (int16_t)(points - PENALTY_POINTS);
             if (points < 0)
                 points = 0;
-            set_mouse_hidden(image, 1);
+            set_mouse_hidden(1);
             xbios_vsync(image);
             copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
             show_message(image, PENALTY_TEXT);
             swap_screens();
             wait_click_or_4s(image);
         }
-        set_mouse_hidden(image, 0);
+        set_mouse_hidden(0);
         slot = 2u * (uint32_t)(int32_t)(int16_t)be16(image + CURRENT_PLAYER);
         int16_t kind = (int16_t)be16(image + (PLAYER_KIND + slot));
         if (!kind)

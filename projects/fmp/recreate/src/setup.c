@@ -200,14 +200,14 @@ static int edit_slot_name(uint8_t *image, int16_t slot)
     FRAME_ARRAY(name, NAME_EDIT_BYTES);
     FRAME_ARRAY(no_args, GPRINTF_LONG_ARG);       /* the blank reads none: an address to hand gprintf */
     crt_strcpy((char *)(image + name), (const char *)(image + slot_name(slot)));
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     gprintf(image, NAME_PROMPT_X, NAME_Y, be32(image + SCREEN_FRONT_PTR), NAME_BLANK, no_args);
     uint32_t back = be32(image + SCREEN_BACK_PTR);
     wr32(image + SCREEN_BACK_PTR, be32(image + SCREEN_FRONT_PTR));
     input_text_field(image, name, NAME_FIELD_COL, NAME_Y, NAME_FIELD_LEN);   /* given up or not, the text is kept */
     crt_strcpy((char *)(image + slot_name(slot)), (const char *)(image + name));
     wr32(image + SCREEN_BACK_PTR, back);
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
     xbios_vsync(image);
     return 1;
 }
@@ -236,7 +236,7 @@ static int input_up(uint8_t *image, uint32_t site)
 void player_setup_screen(uint8_t *image)
 {
     int16_t compact = 1, computers = 0, redraw = 0;
-    set_mouse_cursor_shape(image, SETUP_CURSOR_SHAPE, 0);
+    set_mouse_cursor_shape_at(image, SETUP_CURSOR_SHAPE, 0);
     unpack_pak_screen(image, SETUP_PAK);
     wr32(image + EMBLEM_FILE_BUFFER, (uint32_t)gemdos_malloc(image, EMBLEM_FILE_BYTES));
     wr32(image + EMBLEM_CHOICE_SPRITES, (uint32_t)load_file(image, EMBLEM_CHOICES_FILE, 0));
@@ -335,7 +335,7 @@ void player_setup_screen(uint8_t *image)
  * player's emblem framed in its colour (`all_framed`) or the slot's name; screens swapped */
 void draw_setup_screen(uint8_t *image, int16_t slot, int16_t computer, int16_t all_framed)
 {
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER) + PAK_PICTURE_OFFSET, be32(image + SCREEN_BACK_PTR));
     draw_setup_icons(image, (int16_t)be16(image + SETUP_ICONS_FIRST));
     draw_chosen_emblems(image);
@@ -356,6 +356,6 @@ void draw_setup_screen(uint8_t *image, int16_t slot, int16_t computer, int16_t a
         draw_file_title(image, PLAYER_NAMES + (uint32_t)((int32_t)(int16_t)(slot + 1) * PLAYER_NAME_BYTES));
     }
     swap_screens();
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
     xbios_vsync(image);
 }

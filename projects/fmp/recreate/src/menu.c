@@ -70,14 +70,14 @@ void show_pak_screen(uint8_t *image, uint32_t name)
 void flash_menu_button(uint8_t *image, int16_t button)
 {
     uint32_t rect = MAIN_MENU_BUTTONS + (uint32_t)((int32_t)button * RECT_ENTRY_BYTES);
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     xbios_vsync(image);
     uint32_t back = be32(image + SCREEN_BACK_PTR);
     wr32(image + SCREEN_BACK_PTR, be32(image + SCREEN_FRONT_PTR));
     int16_t x = (int16_t)be16(image + rect + RECT_X_MIN), y = (int16_t)be16(image + rect + RECT_Y_MIN);
     draw_rect(image, x, y, (int16_t)(x + MENU_FLASH_WIDTH), (int16_t)(y + MENU_FLASH_HEIGHT), MENU_FLASH_COLOUR);
     wr32(image + SCREEN_BACK_PTR, back);
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
 }
 
 /* the keyboard layout's sprite (5 + KEYBOARD_REMAP) at the sixth button's top left, on `screen` */
@@ -133,7 +133,7 @@ static void intro_picture(uint8_t *image)
 void play_intro_sequence(uint8_t *image)
 {
     FRAME_ARRAY(entries, INTRO_ENTRIES_BYTES);
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     xbios_vsync(image);
     intro_picture(image);
     swap_screens();
@@ -237,7 +237,7 @@ static void main_menu_loop(uint8_t *image)
     uint32_t block = load_pak_resource_at(image, MENU_ICONS_PAK, entries);
     wr32(image + MENU_SPRITES, be32(image + entries));
     draw_main_menu(image);
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
     for (;;) {
         int16_t choice = menu_key_choice(image[LAST_KEY]);
         if (choice != RECT_NONE)
@@ -283,10 +283,10 @@ static void main_menu_loop(uint8_t *image)
             break;
         case MENU_LAYOUT:
             image[KEYBOARD_REMAP] ^= 1;
-            set_mouse_hidden(image, 1);
+            set_mouse_hidden(1);
             xbios_vsync(image);
             draw_layout_button(image, be32(image + SCREEN_FRONT_PTR));
-            set_mouse_hidden(image, 0);
+            set_mouse_hidden(0);
             if (!input_released_polled(image))
                 return;
             break;

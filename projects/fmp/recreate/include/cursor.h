@@ -1,69 +1,78 @@
-/* The mouse cursor's C side (src/cursor.c): the background saved under it. */
+/* The mouse cursor (src/cursor.c): the background saved under it, its shapes, the VBL routines that draw it and move
+ * it by the keys, the clamp. Native (batch 136): its state is defined in cursor.c, pinned (include/fmp_at.h). */
 #ifndef FMP_CURSOR_H
 #define FMP_CURSOR_H
 
 #include <stdint.h>
 
 #include "fmp.h"
+#include "world_state.h"
 
-#define CURSOR_HEIGHT       FMP_ADDR(0x2a268u)   /* word: rows - 1; negative = no cursor */
-#define CURSOR_X            FMP_ADDR(0x2a26eu)
-#define CURSOR_Y            FMP_ADDR(0x2a270u)
-#define CURSOR_SCREEN_ADDR  FMP_ADDR(0x2a278u)   /* pointer: where the background was saved from */
-#define CURSOR_BACKGROUND   FMP_ADDR(0x2a27cu)   /* 16 bytes a row */
-#define CURSOR_VISIBLE      FMP_ADDR(0x2a276u)   /* byte: 0xff shown, 0 hidden */
-#define CURSOR_DRAWN_X      FMP_ADDR(0x2a26au)   /* word: set_mouse_hidden(0) clears it (where the cursor was drawn) */
-#define CURSOR_DRAWN_Y      FMP_ADDR(0x2a26cu)
-#define CURSOR_DRAWN_SCREEN FMP_ADDR(0x2a272u)   /* pointer: the screen the cursor was drawn on */
-#define SCREEN_FRONT_PTR    FMP_ADDR(0x2ab48u)
+#define SCREEN_FRONT_PTR    FMP_ADDR(0x2ab48u)   /* screen_front (screen.h), for the image-model code */
 #define CURSOR_ROW_BYTES    16                   /* one 16-pixel group, four planes */
+#define CURSOR_ROWS         16
 #define CURSOR_SHOWN        0xff
+extern int16_t cursor_height;                    /* $2A268: rows - 1; negative = no cursor */
+extern int16_t cursor_drawn_x, cursor_drawn_y;   /* $2A26A, $2A26C: where the cursor was drawn (set_mouse_hidden clears) */
+extern int16_t cursor_x, cursor_y;               /* $2A26E, $2A270 */
+extern uint8_t *cursor_drawn_screen;             /* $2A272: the screen the cursor was drawn on */
+extern volatile uint8_t cursor_visible;          /* $2A276: CURSOR_SHOWN or 0 */
+extern uint8_t *cursor_screen_addr;              /* $2A278: where the background was saved from */
+extern uint8_t cursor_background[CURSOR_ROWS][CURSOR_ROW_BYTES];   /* $2A27C */
 
-void save_cursor_background(uint8_t *image);                                           /* $26B16 */
-void restore_cursor_background(uint8_t *image);                                        /* $26B5E */
-void set_mouse_hidden(uint8_t *image, int16_t hide);                                   /* $26C3C */
+void save_cursor_background(void);                                                     /* $26B16 */
+void restore_cursor_background(void);                                                  /* $26B5E */
+void set_mouse_hidden(int16_t hide);                                                   /* $26C3C */
 
-#define CURSOR_SHAPE        FMP_ADDR(0x2a3a0u)   /* pointer: the mouse cursor's current shape */
-#define CURSOR_SHAPES       FMP_ADDR(0x2a37cu)   /* pointer per shape 1..: the shapes set_mouse_cursor_shape can pick */
+#define CURSOR_SHAPE_COUNT  9                    /* the shapes cursor_shapes picks from */
+#define CURSOR_SHAPE_WORDS  32                   /* a shape: 16 data words, then 16 mask words */
+#define CURSOR_MASK_OFFSET  32                   /* ...the mask's byte offset */
+extern const uint16_t cursor_shape_data[CURSOR_SHAPE_COUNT][CURSOR_SHAPE_WORDS];   /* $2A3C4 */
+extern const uint16_t *const cursor_shapes[CURSOR_SHAPE_COUNT];   /* $2A37C: shapes 1.. for set_mouse_cursor_shape */
+#define CURSOR_SHAPES       FMP_ADDR(0x2a37cu)   /* ...the same table, for the image-model code */
+extern const uint16_t *cursor_shape;             /* $2A3A0: the current shape */
 #define CURSOR_SHAPE_KEEP   (-1)
 #define CURSOR_SHAPE_CUSTOM 0
 #define MODE_CURSOR_SHAPES  FMP_ADDR(0x2986au)   /* pointer per action mode: its cursor shape */
-#define MOUSE_CLAMPED       FMP_ADDR(0x2a1a8u)   /* byte: the pointer is kept inside the box below */
-#define MOUSE_MIN_X         FMP_ADDR(0x2a254u)   /* words: the box, x min, y min, x max, y max */
-#define MOUSE_MIN_Y         FMP_ADDR(0x2a256u)
-#define MOUSE_MAX_X         FMP_ADDR(0x2a258u)
-#define MOUSE_MAX_Y         FMP_ADDR(0x2a25au)
-void clamp_mouse_position(uint8_t *image);                                             /* $267DE */
-uint32_t set_mouse_cursor_shape(uint8_t *image, int16_t shape, uint32_t custom);       /* $26ADC */
-#define VBLQUEUE            0x456u               /* TOS system variable: pointer to the VBL routines' slots (absolute) */
+#define MOUSE_CLAMP_ON      0xff
+extern volatile uint8_t mouse_clamped;           /* $2A1A8: the pointer is kept inside mouse_box */
+enum { MOUSE_BOX_MIN_X, MOUSE_BOX_MIN_Y, MOUSE_BOX_MAX_X, MOUSE_BOX_MAX_Y, MOUSE_BOX_WORDS };
+extern int16_t mouse_box[MOUSE_BOX_WORDS];       /* $2A254: x min, y min, x max, y max */
+void clamp_mouse_position(void);                                                       /* $267DE */
+const uint16_t *set_mouse_cursor_shape(int16_t shape, const uint16_t *custom);         /* $26ADC */
+/* ...for callers still on the image model: the custom shape as an address, the previous one returned as one */
+static inline uint32_t set_mouse_cursor_shape_at(uint8_t *image, int16_t shape, uint32_t custom)
+{
+    return LEGACY_ADDRESS(set_mouse_cursor_shape(shape, (const uint16_t *)(image + custom)));
+}
+#define VBLQUEUE            0x456u               /* TOS system variable: pointer to the VBL routines' slots (LOW_MEMORY) */
 #define VBL_SLOTS_SEARCHED  7                    /* install_mouse_vbl_sv looks at the first seven */
-#define VBL_SLOT_BYTES      4u                   /* a slot: a routine's address */
-#define MOUSE_CURSOR_VBL    FMP_ADDR(0x26c88u)   /* the VBL routine that draws the cursor (asm) */
-#define MOUSE_VBL_SLOT      FMP_ADDR(0x2a264u)   /* pointer: the queue slot it was put in */
-void install_mouse_vbl_sv(uint8_t *image);                                             /* $26C18 */
-void remove_mouse_vbl_sv(uint8_t *image);                                              /* $26C32 */
+#define MOUSE_CURSOR_VBL    FMP_ADDR(0x26c88u)   /* mouse_cursor_vbl's entry, put in the queue */
+extern uint32_t *mouse_vbl_slot;                 /* $2A264: the queue slot it was put in */
+void install_mouse_vbl_sv(void);                                                       /* $26C18 */
+void remove_mouse_vbl_sv(void);                                                        /* $26C32 */
 #define INSTALL_MOUSE_VBL_SV FMP_ADDR(0x26c18u)  /* the two routines' entries, for Supexec */
 #define REMOVE_MOUSE_VBL_SV FMP_ADDR(0x26c32u)
 #define MOUSE_START_X       160                  /* init_mouse_cursor: the screen's middle */
 #define MOUSE_START_Y       100
-void init_mouse_cursor(uint8_t *image);                                                /* $26D2E */
-void remove_mouse_cursor(uint8_t *image);                                              /* $26D52 */
-#define CURSOR_MASK_OFFSET  32                   /* a cursor shape: 16 data words, then 16 mask words */
-#define CURSOR_ROWS         16
+void init_mouse_cursor(void);                                                          /* $26D2E */
+void remove_mouse_cursor(void);                                                        /* $26D52 */
 #define CURSOR_ALL_PLANES   0xffffffffu          /* mouse_cursor_vbl's plane mask away from the right edge ... */
-#define CURSOR_RIGHT_X      304                  /* ... and past this x, a word per pixel from CURSOR_EDGE_MASKS */
-#define CURSOR_EDGE_MASKS   FMP_ADDR(0x2a3a4u)
+#define CURSOR_RIGHT_X      304                  /* ... and past this x, a word per pixel from cursor_edge_masks */
+#define CURSOR_EDGE_PIXELS  16                   /* the masks: one per pixel past CURSOR_RIGHT_X */
+extern const uint16_t cursor_edge_masks[CURSOR_EDGE_PIXELS];   /* $2A3A4 */
 #define CURSOR_BOTTOM_Y     184                  /* past this y the cursor loses a row a pixel */
-void draw_cursor_sprite(uint8_t *image, uint32_t plane_mask);                         /* $26B86 (glue) */
-void mouse_cursor_vbl(uint8_t *image);                                                 /* $26C88 */
-#define KEY_MOUSE_DIRECTION FMP_ADDR(0x2a1a0u)   /* byte: the joystick / arrow keys' direction bits (low four) */
+void draw_cursor_sprite(uint32_t plane_mask);                                          /* $26B86 (glue) */
+void mouse_cursor_vbl(void);                                                           /* $26C88 */
+#define KEY_MOUSE_DIRECTION FMP_ADDR(0x2a1a0u)   /* key_mouse_direction (ikbd.h), for the image-model code */
 #define KEY_MOUSE_DIRECTIONS 0xf
-#define KEY_MOUSE_SPEED     FMP_ADDR(0x2a1aau)   /* word: ikbd_vbl's step, as a left shift */
-#define KEY_MOUSE_DX        FMP_ADDR(0x26770u)   /* word per direction, in TEXT: the step across ... */
-#define KEY_MOUSE_DY        FMP_ADDR(0x26792u)   /* ... and down */
+#define KEY_MOUSE_STEPS     17                   /* a step table: 16 directions and a pad word */
+extern uint16_t key_mouse_speed;                 /* $2A1AA: ikbd_vbl's step, as a left shift */
+extern const int16_t key_mouse_dx[KEY_MOUSE_STEPS];   /* $26770, in TEXT: the step across per direction ... */
+extern const int16_t key_mouse_dy[KEY_MOUSE_STEPS];   /* $26792: ... and down */
 #define LSL_COUNT_MASK      63                   /* a register shift count: mod 64 */
 #define WORD_BITS           16
-void ikbd_vbl(uint8_t *image);                                                         /* $267B4 */
+void ikbd_vbl(void);                                                                   /* $267B4 */
 void set_action_mode(uint8_t *image, int16_t mode);                                    /* $113D8 */
 
 #endif

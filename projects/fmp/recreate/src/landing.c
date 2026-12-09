@@ -259,10 +259,10 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
     if (!select_released_polled(image))
         return 0;
     int16_t orientation = 0, placed = 0, zone = 0;
-    set_mouse_hidden(image, 0);
+    set_mouse_hidden(0);
     wr16(image + VIEW_STATE_E, 1);
     overview_screen(image);
-    set_mouse_hidden(image, 1);
+    set_mouse_hidden(1);
     sfx_12();
     scroll_view_to(image, 0, 0, (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW));
     animate_path(image, 0, DEPLOY_PATH_Y, astronef_no, orientation, DEPLOY_PATH_XS, DEPLOY_PATH_YS, 1);
@@ -271,7 +271,7 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
         int16_t x = (int16_t)be16(image + MOUSE_X), y = (int16_t)be16(image + MOUSE_Y);
         int16_t redraw = (int16_t)handle_hotkeys(image);
         if (redraw)
-            set_mouse_hidden(image, 1);
+            set_mouse_hidden(1);
         wr16(image + SCROLL_ROWS, 0);
         wr16(image + SCROLL_COLS, 0);
         if (edge_scroll(image, x, y))
@@ -338,8 +338,8 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
 {
     if (!select_released_polled(image))
         return;
-    set_mouse_cursor_shape(image, CURSOR_SHAPE_CUSTOM, be32(image + DEPLOY_CURSOR));
-    set_mouse_hidden(image, 0);
+    set_mouse_cursor_shape_at(image, CURSOR_SHAPE_CUSTOM, be32(image + DEPLOY_CURSOR));
+    set_mouse_hidden(0);
     uint32_t list = be32(image + (PLAYER_UNIT_LISTS + (uint32_t)((int32_t)player * 4)));
     int16_t astronef_no = (int16_t)be16(image + (PLAYER_ASTRONEF + (uint32_t)((int32_t)player * 2)));
     wr16(image + (PLAYER_HOLD_COUNTS + (uint32_t)((int32_t)player * 2)), (uint16_t)count_unit_list(image + list));
@@ -431,11 +431,11 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
         }
         if (carried) {
             if (!shown)
-                set_mouse_hidden(image, 1);
+                set_mouse_hidden(1);
             draw_unit_icon(image, carried, (int16_t)(x - DEPLOY_ICON_OFFSET - be16(image + BOARD_SCROLL_X)),
                            (int16_t)(y - DEPLOY_ICON_OFFSET - be16(image + BOARD_SCROLL_Y)), be32(image + SCREEN_BACK_PTR));
         } else if (shown) {
-            set_mouse_hidden(image, 0);
+            set_mouse_hidden(0);
         }
         shown = carried;
         swap_screens();
