@@ -7,14 +7,12 @@
 
 #include "fmp.h"
 #include "world_state.h"
+#include "menu.h"
 
 #define TIDE                FMP_ADDR(0x2ab5au)   /* 0 normal, 1 low, 2 high */
 #define TIDE_NORMAL         0
 #define TIDE_LOW            1                    /* (most readers take any other value as high) */
 #define TIDE_HIGH           2                    /* (play_turn switches on exactly 0, 1, 2) */
-#define MINIMAP_TIDE        FMP_ADDR(0x2b1d0u)   /* the tide the minimap colours were set for */
-#define MINIMAP_LOW_WATER   FMP_ADDR(0x2b1d4u)
-#define MINIMAP_HIGH_WATER  FMP_ADDR(0x2b1d6u)
 #define SETTINGS_ENTRIES    32
 #define SETTINGS_ENTRY_WORDS 2                   /* an entry: the default, a pad word */
 extern const uint16_t settings_defaults[SETTINGS_ENTRIES][SETTINGS_ENTRY_WORDS];   /* $162BC, in TEXT */
@@ -73,11 +71,11 @@ int input_released_polled(void);   /* ...as scheduled-write polls of its two rea
 void disable_keyclick_sv(void);                                                         /* $192EC */
 #define DISABLE_KEYCLICK_SV FMP_ADDR(0x192ecu)   /* its entry, as main hands it to Supexec */
 int16_t edge_scroll(int16_t x, int16_t y);                                             /* $1937E */
-void tide_colours(uint8_t *image);                                                     /* $1B90E */
+void tide_colours(void);                                                                /* $1B90E */
 #define COMPUTER_VIEW_SHOWN FMP_ADDR(0x2abf4u)   /* word: the overview stands in for the board while the computer plays */
 #define AI_GRAPH_SLOTS_BYTES 0x29a0              /* computer_view_update: each class's neighbour slots, from the back screen */
-void computer_view_update(uint8_t *image);                                             /* $1ECA4 */
-void carve_graph_slots(uint8_t *image, uint32_t pointers, uint32_t slots);         /* in $1ECA4 and $1ECF4 */
+void computer_view_update(void);                                                        /* $1ECA4 */
+void carve_graph_slots(uint8_t **pointers, uint8_t *slots);                             /* in $1ECA4 and $1ECF4 */
 uint8_t *pack_bytes(const uint8_t *var, uint8_t *cursor, int16_t size);                 /* $1D644 */
 uint8_t *unpack_bytes(uint8_t *var, uint8_t *cursor, int16_t size);                    /* $1D66C */
 
@@ -170,11 +168,13 @@ static inline int32_t load_file_at(uint8_t *image, uint32_t name, uint32_t buffe
 int16_t list_save_files(int16_t attr, const char *pattern, char *names);                /* $1E44A */
 #define FSEEK_FROM_END      2
 /* ---- draw_overview_legend: the overview's right-hand side ---- */
-#define SMALL_FONT          FMP_ADDR(0x29420u)   /* the legend's font (swapped in for the call, then back) */
-#define LEGEND_KIND_BITS    FMP_ADDR(0x2949cu)   /* word per unit type: its bit in VIEW_STATE_B */
-#define LEGEND_KIND_X       FMP_ADDR(0x29adau)   /* word per unit type: its marker's x ... */
-#define LEGEND_KIND_Y       FMP_ADDR(0x29aecu)   /* ...and y */
+#define SMALL_FONT_GLYPHS   11                   /* small_font: the legend's and the minimap's glyphs, 8 rows each */
+#define SMALL_FONT_BYTES    (SMALL_FONT_GLYPHS * 8)
+extern uint8_t small_font[SMALL_FONT_BYTES];   /* $29420: swapped in for the legend and the minimap */
+#define LEGEND_KIND_ENTRIES 10                   /* legend_kind_bits: per unit type 0..9 */
+extern const uint16_t legend_kind_bits[LEGEND_KIND_ENTRIES];   /* $2949C: per unit type, its bit in view_kinds */
 #define LEGEND_KINDS        9                    /* unit types 1..8 have a marker, except the turret */
+extern const int16_t legend_kind_x[LEGEND_KINDS], legend_kind_y[LEGEND_KINDS];   /* $29ADA, $29AEC: each marker's place */
 #define LEGEND_X            0xb0                 /* a column per player, 32 px apart: its emblem, then its astronefs */
 #define LEGEND_COLUMN       32
 #define LEGEND_EMBLEM_Y     0x40
@@ -192,9 +192,9 @@ int16_t list_save_files(int16_t attr, const char *pattern, char *names);        
 #define LEGEND_ORE_X        0xf3                 /* the ore, low water and high water marks */
 #define LEGEND_ORE_Y        0x79
 #define LEGEND_WATER_X      0x113
-#define LEGEND_WATER_Y1     0x99                 /* (MINIMAP_HIGH_WATER's mark) */
-#define LEGEND_WATER_Y2     0xb9                 /* (MINIMAP_LOW_WATER's) */
-void draw_overview_legend(uint8_t *image);                                             /* $1B38E */
+#define LEGEND_WATER_Y1     0x99                 /* (minimap_high_water's mark) */
+#define LEGEND_WATER_Y2     0xb9                 /* (minimap_low_water's) */
+void draw_overview_legend(void);                                                        /* $1B38E */
 /* ---- draw_overview_frame ---- */
 #define SCREEN_MAX_X        0x13f
 #define SCREEN_MAX_Y        0xc7
@@ -214,24 +214,20 @@ void draw_overview_legend(uint8_t *image);                                      
 #define FRAME_POINTS_X      0xc4                 /* the action points and the turn number, on one row */
 #define FRAME_TURN_X        0xac
 #define FRAME_DIGITS_Y      0x2d
-#define FRAME_DECOR_X       FMP_ADDR(0x29afeu)   /* word per decoration (16): x, y, sprite (SCORE_ASTRONEF_SPRITES) */
-#define FRAME_DECOR_Y       FMP_ADDR(0x29b1eu)
-#define FRAME_DECOR_SPRITE  FMP_ADDR(0x29b3eu)
-#define FRAME_DECORS        16
-#define FRAME_KIND_SPRITE   FMP_ADDR(0x29b5eu)   /* word per decoration slot: the unit sprite shown there, < 0 none */
-#define FRAME_PIECE_X       FMP_ADDR(0x29b7eu)   /* word per frame piece (11): x, bottom y (FRAME_PIECE_SPRITES) */
-#define FRAME_PIECE_Y       FMP_ADDR(0x29b94u)
-#define FRAME_PIECES        11
-#define FRAME_PIECE_SPRITES FMP_ADDR(0x2b1bcu)
-#define FRAME_ORE_SLOT      12                   /* that slot shows the ore icon (SPRITE_BANK_2B110's 1), 3 px in */
+#define FRAME_DECORS        16                   /* the decorations: x, y, sprite (score_astronef_sprites) */
+extern const int16_t frame_decor_x[FRAME_DECORS], frame_decor_y[FRAME_DECORS], frame_decor_sprite[FRAME_DECORS];   /* $29AFE.. */
+extern const int16_t frame_kind_sprite[FRAME_DECORS];   /* $29B5E: the unit sprite shown in each slot, < 0 none */
+#define FRAME_PIECES        11                   /* the frame pieces: x, bottom y (frame_piece_sprites) */
+extern const int16_t frame_piece_x[FRAME_PIECES], frame_piece_y[FRAME_PIECES];   /* $29B7E, $29B94 */
+#define FRAME_ORE_SLOT      12                   /* that slot shows the ore icon (icon_sprites' 1), 3 px in */
 #define FRAME_ORE_DXY       3
-#define FRAME_NAME_FORMAT   FMP_ADDR(0x1c0d0u)   /* "%s", in TEXT */
+#define FRAME_NAME_FORMAT   "%s"                 /* the original's at $1C0D0, in TEXT */
 #define FRAME_NAME_X        0xae                 /* the name centred in 0x88 px from here, at y 0x20 */
 #define FRAME_NAME_WIDTH    0x88
 #define FRAME_NAME_Y        0x20
 #define FRAME_INK           10
 #define FRAME_PAPER         4
-void draw_overview_frame(uint8_t *image);                                              /* $1BE38 */
+void draw_overview_frame(void);                                                         /* $1BE38 */
 /* ---- draw_minimap: the whole board, 5 px a hex, in the overview's box ---- */
 #define MINIMAP_CLIP_X0     0x0c                 /* the box, set as the horizontal clip for the call */
 #define MINIMAP_CLIP_X1     0xa4
@@ -240,38 +236,38 @@ void draw_overview_frame(uint8_t *image);                                       
 #define MINIMAP_HEX_STEP    6
 #define MINIMAP_ODD_X       7                    /* an odd column: its 24 hexes from x 7; an even one 23 from x 10 */
 #define MINIMAP_EVEN_X      10
-#define MINIMAP_ZONE_COLOURS FMP_ADDR(0x29756u)  /* word per landing-zone value (low 4 bits): its colour */
-#define MINIMAP_CLASS_SHADES FMP_ADDR(0x290d0u)  /* 5 words per tide: a terrain class's shade ... */
-#define MINIMAP_SHADES_PER_TIDE 10               /* ...bytes */
-#define MINIMAP_SHADE_COLOURS FMP_ADDR(0x28f22u) /* ...and word per shade: its colour */
-#define MINIMAP_SHOW_ZONES  VIEW_STATE_E         /* word: landing zones instead of terrain */
 #define MINIMAP_ZONE_BITS   0xf
-#define MINIMAP_PLAYER_SHIFT 4                   /* VIEW_STATE_F's player bits, moved to hex_flags' occupation bits */
+extern const int16_t minimap_zone_colours[MINIMAP_ZONE_BITS + 1];   /* $29756: per landing-zone value, its colour */
+extern const int16_t minimap_class_shades[TIDES * TERRAIN_CLASS_COUNT];   /* $290D0: per tide, a terrain class's shade ... */
+#define MINIMAP_SHADES      5
+extern const int16_t minimap_shade_colours[MINIMAP_SHADES];   /* $28F22: ...and per shade, its colour */
+#define MINIMAP_PLAYER_SHIFT 4                   /* view_players' bits, moved to hex_flags' occupation bits */
 #define MINIMAP_PLAYER_BITS 0xf0
 #define MINIMAP_MARK_INK    1
 #define MINIMAP_MARK        '*'
 #define MINIMAP_ORE_KIND    0x200                /* the second pass's kind bit, player bits and character for ore */
 #define MINIMAP_ORE_COLOUR  1
 #define MINIMAP_ORE_CHAR    9
-#define MINIMAP_PLAYER_BITS_OF FMP_ADDR(0x29490u) /* word per owner: its bit for VIEW_STATE_F */
-#define MINIMAP_SLOT_COLOURS FMP_ADDR(0x29484u)  /* word per slot: its colour */
-#define MINIMAP_PONTOON_KIND (LEGEND_KIND_BITS + 2 * PONTOON)  /* a pontoon's kind bit, read as such ... */
-#define MINIMAP_PONTOON_COLOUR FMP_ADDR(0x2948eu) /* ...and colour */
+#define MINIMAP_OWNERS      6                    /* minimap_owner_bits: per unit owner 0..5 */
+extern const uint16_t minimap_owner_bits[MINIMAP_OWNERS];   /* $29490: per owner, its bit in view_players */
+extern const int16_t minimap_slot_colours[MAX_PLAYERS + 1];   /* $29484: per slot, its colour */
+extern const int16_t minimap_pontoon_colour;     /* $2948E: a pontoon's colour (its kind bit: legend_kind_bits[PONTOON]) */
 #define MINIMAP_PONTOON_CHAR (PONTOON - 1)
 #define MINIMAP_WRECK_CHAR  10                   /* a destroyed turret */
 #define MINIMAP_ALL_PLAYERS 0xffff
 #define MINIMAP_CHAR_BASE   0x20                 /* the small font's glyph n is character n + 0x20 */
-void draw_minimap(uint8_t *image);                                                     /* $1B5D0 */
-void draw_overview(uint8_t *image, int16_t redraw);                                    /* $1B590 */
-#define OVERVIEW_ALL_KINDS  0xffff               /* overview_screen: VIEW_STATE_C with VIEW_STATE_A set ... */
-#define OVERVIEW_FIXED_KINDS 0x300               /* ... else VIEW_STATE_B's kinds and these two, always shown */
-#define OV_KIND_BASE        5                    /* a choice's LEGEND_KIND_BITS entry: choice - 5 */
+void draw_minimap(void);                                                                /* $1B5D0 */
+void draw_overview(int16_t redraw);                                                     /* $1B590 */
+#define OVERVIEW_ALL_KINDS  0xffff               /* overview_screen: minimap_kinds with view_all_kinds set ... */
+#define OVERVIEW_FIXED_KINDS 0x300               /* ... else view_kinds' kinds and these two, always shown */
+#define OV_KIND_BASE        5                    /* a choice's legend_kind_bits entry: choice - 5 */
 #define PREVIEW_VBLS        3                    /* ...each preview frame lasts three VBLs */
 #define OVERVIEW_TIDE_KEY   SCANCODE_ENTER       /* keypad Enter cycles the minimap's tide */
 #define TIDE_KEY_UP_WAIT_PC 0x1bab4u             /* ...and its release, waited for at the original's re-read of LAST_KEY */
 #define SELECT_LEFT         1                    /* poll_select_input: the left button (or Tab), the right (or Return) */
 #define SELECT_RIGHT        2
-#define OVERVIEW_LEGEND_RECTS FMP_ADDR(0x294b0u) /* the overview's legend and minimap hit rects: their ids are the choices */
+#define OVERVIEW_LEGEND_ENTRIES 17               /* the legend's and the minimap's hit rects (their ids are the choices), ended */
+extern const int16_t overview_legend_rects[OVERVIEW_LEGEND_ENTRIES][RECT_ENTRY_WORDS];   /* $294B0 */
 #define OVERVIEW_FRAME_W    60                   /* the board view's frame on the minimap */
 #define OVERVIEW_FRAME_H    45
 #define OVERVIEW_FRAME_COLOUR 1
@@ -280,7 +276,7 @@ void draw_overview(uint8_t *image, int16_t redraw);                             
 #define OVERVIEW_TIMER_INK  1
 #define OVERVIEW_TIMER_PAPER 13
 #define OVERVIEW_CURSOR_SHAPE 1                  /* the overview's cursor: CURSOR_SHAPES' first */
-void overview_screen(uint8_t *image);                                                  /* $1B952 */
+void overview_screen(void);                                                             /* $1B952 */
 uint32_t return_zero(uint8_t *image);                                                  /* $11192 */
 
 /* a supervisor routine's `move #$2700,sr`: interrupts masked (IPL 7) on target, nothing a host case can see; Supexec,

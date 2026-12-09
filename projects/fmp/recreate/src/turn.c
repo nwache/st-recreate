@@ -815,7 +815,7 @@ static enum next board_click(struct turn_loop *t)
                 return NEXT_DRAW;
             case PANEL_BUTTON_OVERVIEW:
                 set_mouse_hidden(0);
-                CALL_WITH_REG_WORD(fmp_regs.d4, t->x, overview_screen(image));   /* the original's x is in d4 */
+                CALL_WITH_REG_WORD(fmp_regs.d4, t->x, overview_screen());   /* the original's x is in d4 */
                 set_frame_word(t, TL_REDRAW, 1);
                 select_released();
                 return NEXT_DRAW;

@@ -69,7 +69,7 @@ FUNCTIONS = (
     Function("init_alliances", 0x11518, (), "game.c"),
     Function("record_astronef_owners", 0x1159e, (), "game.c"),
     # batch 3
-    Function("tide_colours", 0x1b90e, (), "overview.c"),
+    Function("tide_colours", 0x1b90e, (), "overview.c", native=True),
     Function("pak_entry", 0x1d7f8, ("l", "w"), "disk.c", result="l", native=True),
     Function("init_settings_record", 0x19304, ("l", "w"), "platform.c", native=True),
     Function("poll_select_input", 0x194e6, (), "platform.c", result="l", native=True),
@@ -296,8 +296,8 @@ FUNCTIONS = (
     Function("destroy_item_at", 0x1a5d4, ("w", "w", "w"), "actions.c"),
     Function("compact_player_slots", 0x1e0f0, (), "setup.c"),
     # batch 27: the overview's legend
-    Function("draw_overview_legend", 0x1b38e, (), "overview.c"),
-    Function("draw_overview_frame", 0x1be38, (), "overview.c"),
+    Function("draw_overview_legend", 0x1b38e, (), "overview.c", native=True),
+    Function("draw_overview_frame", 0x1be38, (), "overview.c", native=True),
     # batch 28: the dissolve transition, the kind-5 computer's sinking of a human unit
     Function("dissolve_screen", 0x14bd8, ("l", "l"), "board_view.c", native=True),
     Function("ai_kind5_sink_human_unit", 0x23a2c, (), "ai_tactics.c"),
@@ -307,11 +307,11 @@ FUNCTIONS = (
     Function("set_action_mode", 0x113d8, ("w",), "game.c"),
     # batch 30: strip_extension, the minimap
     Function("strip_extension", 0x1e3d6, ("l", "l"), "files.c", result="l", native=True),
-    Function("draw_minimap", 0x1b5d0, (), "overview.c"),
+    Function("draw_minimap", 0x1b5d0, (), "overview.c", native=True),
     # batch 31: two loaders, the overview, the mouse clamp, the file list page, firing at a target
     Function("load_sounds", 0x255b8, (), "sound.c", native=True),
     Function("load_cadre", 0x23c88, (), "sprites.c", native=True),
-    Function("draw_overview", 0x1b590, ("w",), "overview.c"),
+    Function("draw_overview", 0x1b590, ("w",), "overview.c", native=True),
     Function("clamp_mouse_position", 0x267de, (), "cursor.c", native=True),
     Function("draw_file_list_page", 0x1e4e8, ("w", "w", "w", "w", "l"), "files.c", native=True),
     Function("fire_at_target", 0x1448e, ("w", "w", "w", "w", "w"), "combat.c"),
@@ -344,7 +344,7 @@ FUNCTIONS = (
     Function("redraw_board", 0x14fb8, (), "panels.c"),
     Function("show_player_banner", 0x1704e, (), "text.c", native=True),
     Function("show_round_banner", 0x10580, (), "text.c", native=True),
-    Function("computer_view_update", 0x1eca4, (), "overview.c"),
+    Function("computer_view_update", 0x1eca4, (), "overview.c", native=True),
     # batch 39: more of swap_screens' callers
     Function("begin_player_turn", 0x10888, ("w",), "game.c"),
     Function("draw_scores", 0x25c04, (), "scores.c", native=True),
@@ -368,7 +368,7 @@ FUNCTIONS = (
     Function("drag_status_panel", 0x1b08e, ("l", "l", "w", "w", "w", "w", "w", "w", "w"), "panels.c"),
     Function("handle_unit_panel_click", 0x1b184, ("w", "l", "l", "l", "w", "w"), "panels.c", result="w"),
     # batch 43: the overview screen (host only: its polls and waits go through the scheduled-write model)
-    Function("overview_screen", 0x1b952, (), "overview.c"),
+    Function("overview_screen", 0x1b952, (), "overview.c", native=True),
     # batch 44: the sample player's MFP and YM2149 glue (supervisor code; the kit's hardware-write and PSG ledgers)
     Function("enable_timer_a", 0x254a4, (), "sound.c", native=True),
     Function("ym_silence_all", 0x254be, (), "sound.c", native=True),

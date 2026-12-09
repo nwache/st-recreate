@@ -14,6 +14,7 @@
 #include "cursor.h"
 #include "scores.h"
 #include "menu.h"
+#include "screen.h"
 
 /* $1F104: players 1..num_players */
 uint32_t landing_site_taken(uint8_t *image, int16_t site)
@@ -247,15 +248,15 @@ static void ai_fight(uint8_t *image)
     for (;;) {
         wr16(image + CAPTURE_PLAN + PLAN_SCORE, 0);
         wr16(image + SHOT_PLAN + PLAN_SCORE, 0);
-        computer_view_update(image);
+        computer_view_update();
         if (ai_plan_astronef_capture(image, astronef_plan)) {
             ai_exec_astronef_capture(image, astronef_plan);
             ai_rebuild_turrets(image);
             continue;
         }
-        computer_view_update(image);
+        computer_view_update();
         ai_rebuild_turrets(image);
-        computer_view_update(image);
+        computer_view_update();
         int16_t captured = ai_try_capture(image);
         int16_t attacked = ai_try_attack(image);
         if (!attacked) {
@@ -268,7 +269,7 @@ static void ai_fight(uint8_t *image)
             ai_exec_fire(image, SHOT_PLAN);
         }
     }
-    computer_view_update(image);
+    computer_view_update();
     add_points(image, word_of(image, ACTION_POINTS_SPENT));
     for (;;) {                                    /* spent-- != 0 && points > 0: the count is left one below zero */
         int16_t spent = word_of(image, ACTION_POINTS_SPENT);
@@ -278,7 +279,7 @@ static void ai_fight(uint8_t *image)
         ai_split_mountain_tanks(image);
     }
     wr16(image + ACTION_POINTS_SPENT, 0);
-    computer_view_update(image);
+    computer_view_update();
 }
 
 /* $1EF8A-$1F024 (in computer_turn), before AI_RETURN_TURN: a weather layer fetches ore to build a crab (none, or fewer than AI_CRABS_WANTED) or a tank
@@ -292,13 +293,13 @@ static void ai_gather(uint8_t *image)
         ai_layer_fetch_and_build(image, TANK);
     else if (word_of(image, AI_CRABS) < AI_CRABS_WANTED && word_of(image, RESERVE_HAS_CRAB))
         ai_layer_fetch_and_build(image, CRAB);
-    computer_view_update(image);
+    computer_view_update();
     while (word_of(image, ACTION_POINTS) > 0 && ai_astronefs_load_ore(image))
         ;
     wr16(image + AI_HAUL_STOP, 0);
     for (int16_t tries = 0; !word_of(image, AI_HAUL_STOP) && word_of(image, ACTION_POINTS) > 0 && tries < AI_HAUL_TRIES; tries++) {
         ai_ore_haul_step(image);
-        computer_view_update(image);
+        computer_view_update();
     }
 }
 
@@ -331,8 +332,8 @@ void computer_turn(uint8_t *image, int16_t base_points, int16_t kind)
     redraw_board(image);
     wr16(image + AI_HAUL_STOP, 0);
     wr16(image + AI_LIST_CHANGED, 0);
-    carve_graph_slots(image, AI_GRAPH_NEIGHBOURS_2, be32(image + PAK_SCREEN_BUFFER));
-    computer_view_update(image);
+    carve_graph_slots((uint8_t **)(image + AI_GRAPH_NEIGHBOURS_2), pak_screen_buffer);
+    computer_view_update();
     if (kind == AI_KIND_SINKER)
         ai_kind5_sink_human_unit(image);
     ai_free_stranded(image);

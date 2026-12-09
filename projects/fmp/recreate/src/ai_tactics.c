@@ -959,7 +959,7 @@ void ai_split_mountain_tanks(uint8_t *image)
 {
     int16_t player;
 restart:
-    computer_view_update(image);
+    computer_view_update();
     if ((int16_t)be16(image + ACTION_POINTS) <= 0)
         return;
     player = (int16_t)be16(image + CURRENT_PLAYER);
@@ -1002,7 +1002,7 @@ int16_t ai_astronefs_load_ore(uint8_t *image)
             loaded = 1;
             const uint16_t load[] = {be16(image + PLAYER_ASTRONEF + 2u * (uint32_t)p), (uint16_t)col, (uint16_t)row};
             ai_run_action(image, AI_ACT_LOAD, load);
-            computer_view_update(image);
+            computer_view_update();
             if (!be16(image + ACTION_POINTS))
                 return 0;
         }
@@ -1142,7 +1142,7 @@ int16_t ai_choose_astronef_move(uint8_t *image, uint32_t plan, uint32_t hexes, u
         const uint16_t move[] = {(uint16_t)unit_no, 1, (uint16_t)(PATH_COLS >> 16), (uint16_t)PATH_COLS, (uint16_t)(PATH_ROWS >> 16),
                                  (uint16_t)PATH_ROWS};
         ai_run_action(image, AI_ACT_MOVE, move);
-        computer_view_update(image);
+        computer_view_update();
         ai_build_move_graphs(image);
         if ((int16_t)be16(image + ACTION_POINTS) <= 0)
             return 0;
@@ -1178,14 +1178,14 @@ void ai_return_to_astronefs(uint8_t *image, int16_t mode)
             found = ai_choose_astronef_move(image, plan, hexes, astronef_of_hex, 0);
             if (found)
                 ai_exec_board_astronef(image, plan);
-            computer_view_update(image);
+            computer_view_update();
         }
         return;
     }
     ai_build_move_graphs(image);
     while ((int16_t)be16(image + ACTION_POINTS) > 0 && found) {
         found = ai_choose_astronef_move(image, plan, hexes, astronef_of_hex, 1);
-        computer_view_update(image);
+        computer_view_update();
         ai_build_move_graphs(image);
     }
 }
@@ -1548,7 +1548,7 @@ void ai_ore_haul_step(uint8_t *image)
         if (!replan)
             return;                                           /* the points ran out */
         drop_first_ai_command(image, haul);                   /* loaded but no longer full: a new haul */
-        computer_view_update(image);
+        computer_view_update();
         haul = 0;
     }
 }

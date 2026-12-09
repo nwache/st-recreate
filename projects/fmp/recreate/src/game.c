@@ -476,7 +476,7 @@ int32_t handle_hotkeys(uint8_t *image)
     case KEY_OVERVIEW:
     case KEY_OVERVIEW_2:
         set_mouse_hidden(0);
-        overview_screen(image);
+        overview_screen();
         key_released(image, OVERVIEW_KEY_UP_WAIT_PC);
         return 1;
     case KEY_LOOK:

@@ -261,7 +261,7 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
     int16_t orientation = 0, placed = 0, zone = 0;
     set_mouse_hidden(0);
     wr16(image + VIEW_STATE_E, 1);
-    overview_screen(image);
+    overview_screen();
     set_mouse_hidden(1);
     sfx_12();
     scroll_view_to(image, 0, 0, (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW));

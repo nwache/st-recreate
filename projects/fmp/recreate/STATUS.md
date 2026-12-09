@@ -3962,3 +3962,32 @@ call sites): no defect. Noted: the image-model macros are a second view of the s
 Results: `make batch` -- `make test` 533 passed (30:29, cold), target mutation 39/40 (2 did not compile). The survivor,
 draw_score_row's `total > 100` -> `> 101`, was a gap: no case totalled exactly 101. gen_batch23 now draws units 35,
 ore 33; the mutant planted by hand fails, the C passes.
+
+## Toward the native rewrite, step 23: overview.c native (batch 147, 2026-12-09)
+
+The overview takes no `image`: tide_colours, draw_overview_legend, draw_overview_frame, draw_minimap, draw_overview,
+computer_view_update, overview_screen (and the carve_graph_slots helper, ai_turn.c's call on native pointers).
+
+- **Pinned** (`src/overview.c`, initializers scripted from FULL.PRG, const: the game only reads them): the minimap's
+  shade colours ($28F22) and class shades ($290D0), `small_font` ($29420, 11 glyphs), the slot, pontoon and owner
+  tables ($29484..$2949B), `legend_kind_bits` ($2949C, 10 words: PONTOON's is $294AC), `overview_legend_rects` ($294B0,
+  17 rectangles), `minimap_zone_colours` ($29756), the legend marks' places and the frame's decorations and pieces
+  ($29ADA..$29BA9); the minimap's tide and water words. In world_state.c: the view's selections (`view_all_kinds`,
+  `view_kinds`, `minimap_kinds`, `view_hex_marks`, `view_players` at $2AE38..$2AE40, `minimap_show_zones` $2ABD2 --
+  the VIEW_STATE_* macros stay for the image-model code), `panel_buttons_enabled`, `timer_event` (volatile: game.c's
+  Timer C handler writes it), `computer_view_shown`, `ai_graph_neighbours` ($2B264).
+- **A wrong extent corrected**: batch 146 sized `unit_sprite_dy` to $29722, taking two direct reads of its entries 38
+  and 56 ($29722, $29746) for other tables; it is 64 words, up to the zone colours at $29756 (the frame reads 38, 54
+  and 56). The bytes were the original's either way.
+- The original's byte toggles (eor.b / bchg on a word's low byte) are whole-word xors in the C: those words only hold
+  0, 1 or a few low bits.
+- names.txt: 27 names.
+
+Review (one Sonnet reviewer, the seven against listing.asm and the old C, the pinned bytes and sections against
+FULL.PRG and each other, the call sites): no defect. Applied (binary identical): `timer_event` volatile, comments
+naming the removed macros.
+
+Results: `make batch` -- `make test` 530 passed (25:41), target mutation 35/40 (1 did not compile). Survivors, all
+equivalent: the right click's `choice >= 0 && < OV_CHOICES` as `||` (a -1 reaches overview_choose, which matches no
+case and returns the flag unchanged), draw_overview(2) for 1 (tested for nonzero), the second pass's first `kind` (set
+from each hex before it is read), the initial x and y (read only by the minimap click, which sets them first).

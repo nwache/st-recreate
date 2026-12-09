@@ -647,7 +647,7 @@ void drag_status_panel(uint8_t *image, uint32_t x, uint32_t y, int16_t grab_x, i
             draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 0);
             draw_board_units(image, col, row);
         } else {
-            draw_overview(image, 0);
+            draw_overview(0);
         }
         if (unit_no && !overview)
             draw_selected_unit_panel(image, unit_x, unit_y, unit_no, scroll);

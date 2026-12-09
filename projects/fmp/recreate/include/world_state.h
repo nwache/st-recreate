@@ -67,8 +67,19 @@ extern int16_t astronef_owner_at_start[MAX_PLAYERS + 1];  /* $2AE42: each astron
 #define PATH_BYTES          60                   /* path_cols / path_rows: a byte per step */
 extern uint8_t path_cols[PATH_BYTES];            /* $2AE68: the planned path's columns (PATH_COLS) ... */
 extern uint8_t path_rows[PATH_BYTES];            /* $2AEA4: ...and rows (PATH_ROWS) */
-#define UNIT_SPRITE_DY_WORDS 38                  /* unit_sprite_dy: to the next table the code reads ($29722) */
+#define UNIT_SPRITE_DY_WORDS 64                  /* unit_sprite_dy: up to minimap_zone_colours (the code reads 38 and 56 too) */
 extern const int16_t unit_sprite_dy[UNIT_SPRITE_DY_WORDS];   /* $296D6: per unit sprite, its drop in a panel */
+/* the view's selections, which a player's view state keeps (player_view_state) */
+extern int16_t view_all_kinds;                   /* $2AE38: the minimap shows every kind (VIEW_STATE_A) */
+extern int16_t view_kinds;                       /* $2AE3A: the kinds chosen, legend_kind_bits (VIEW_STATE_B) */
+extern int16_t minimap_kinds;                    /* $2AE3C: the kinds the minimap shows now (VIEW_STATE_C) */
+extern int16_t view_hex_marks;                   /* $2AE3E: the chosen players' hexes marked (VIEW_STATE_D) */
+extern int16_t minimap_show_zones;               /* $2ABD2: landing zones instead of terrain (VIEW_STATE_E) */
+extern int16_t view_players;                     /* $2AE40: the players chosen, a bit each from bit 0 (VIEW_STATE_F) */
+extern int16_t panel_buttons_enabled;            /* $2ABF8: the button rows that respond (PANEL_BUTTONS_ENABLED) */
+extern volatile int16_t timer_event;             /* $2AE34: the countdown ran out (2: game.c's Timer C handler), or a look ended (1) */
+extern int16_t computer_view_shown;              /* $2ABF4: the overview stands in for the board (COMPUTER_VIEW_SHOWN) */
+extern uint8_t *ai_graph_neighbours[AI_MOVE_CLASSES];   /* $2B264: each class's move-graph neighbour slots */
 
 /* one step to a neighbour, by direction 0..5 (hex_step's three word tables, one after the other from $29082): the row
  * delta from an even column, the column delta, the row delta from an odd column */
