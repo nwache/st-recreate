@@ -3492,3 +3492,43 @@ Results: `make batch --smoke` -- `make test` 529 passed (26:50, the cache cold: 
 batch_check's 1800 s step limit), target mutation pak.c 16/17, sprites.c 5/7 (2 did not compile), Hatari smoke ok. The
 three survivors are equivalent: `sizeof x / sizeof x[1]` for `sizeof x[0]` (dictionary, banks, maps) -- every element
 has the same size.
+
+## Toward the native rewrite, step 7: screen.c native, the chips compared on target (batch 131, 2026-12-09)
+
+random16, load_pak_resource, swap_screens, its trap #5 handler swap_screens_trap5, install_swap_trap,
+remove_swap_trap, init_screens and free_screens take no `image`.
+
+- **Pinned** (`src/screen.c`, `FMP_AT`): `random_seed` ($2A15A, the original's two words 0x349A, 0xACDC: high half,
+  low half), `screen_front` / `screen_back` ($2AB48 / $2AB70), `screen_back_alloc` ($2BB4C), `saved_trap5_vector`
+  ($2A260), `swap_wait_flag` / `swap_wait_polls` ($2A25C / $2A25E; names.txt gains both). The clip box
+  (`clip_y_min` .. `clip_x_max`, $2A6E0..$2A6E7, initially 0, 199, 0, 319) is defined in gfx.c, the module that
+  draws through it. The image-model macros for the same words stay until their callers turn native.
+- **load_pak_resource** takes the name and the entry array as pointers and returns the block. Its frame arrays are now
+  C locals, and ".PAK" is a C literal (the same bytes as the original's at $2669C). The image-model loaders (menu.c,
+  sound.c) call it through `load_pak_resource_at` (screen.h: addresses in, address out). sprites.c's wrapper is gone.
+- **TOS system variables** (`TOS_SYSVARS`, tos.h): V_BAS_AD and FRCLOCK are low memory, at the same address wherever
+  the program loads, so native code reads them from 0. `zero_base()` (world_state.h) hides that zero from GCC, which
+  refuses a dereference through a constant null base once it inlines one (-Warray-bounds: target build an error, host
+  build a warning). `LEGACY_IMAGE` uses it too, so the host build stays warning-free where it inlines a TOS model.
+- swap_screens_trap5's Setexc handler is still `SWAP_TRAP_HANDLER` (the entry at $26A7E: the original's, or its splice
+  stub). The release link will hand over the C function instead.
+
+**A harness gap closed** (`atari/splice/test_splice.py`): since the host differential was retired (batch 128),
+the target comparison covered memory and the TOS ledgers but not the chips. The first run's surviving mutant
+`(base >> 9)` in swap_screens_trap5's Shifter write showed it: batch 38 had pinned that write on the host. test_splice
+now also compares the ordered PSG accesses (`psg_events`), the modeled hardware reads (`hw_events`) and the hardware
+stores (`hw_writes`) of the two programs. No case here waives an address, so both streams are compared whole. Not
+compared: the scheduled waits' per-site arrivals (on target the C polls memory itself and never reaches the original's
+sites). Positive control: the `>> 9` mutant planted by hand fails both swap cases on `hw_writes`.
+
+Review (one Sonnet reviewer, the eight against listing.asm and the old C, the pinned addresses and initial bytes, the
+literal, every call site, zero_base): no defect. Nits applied: comment wording (zero_base's cost, PAK_ENTRY_BYTES,
+target-only native reads). Deferred from it: the image-model code reads the native pointers and clip words through
+`*(uint32_t *)` / `*(uint16_t *)` casts. That is safe while the calls between them are opaque across files (as in
+batches 127-130), but needs care once callers get inlined (strict aliasing, no -fno-strict-aliasing).
+
+Results: `make batch` -- first run `make test` 533 passed (23:06, the cache cold: the catalog changed), mutation 21/25;
+after the ledger comparison `make test` 524 passed (8:59, warm; the item count follows measured costs), target mutation
+22/25 (1 did not compile). The `>> 9` mutant is now killed. The three survivors are load_pak_resource's, as in batch 14:
+Fopen's mode 0 -> 1 (the model ignores the mode) and the handle test `< 1` / `<= 0` for `< 0` (the model's handles
+start at 6, and an unstaged name is refused on both sides rather than answered).

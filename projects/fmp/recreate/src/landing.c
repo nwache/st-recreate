@@ -314,7 +314,7 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
             draw_zone_overlay(image, view_col, view_row);
         draw_board_units(image, view_col, view_row);
         if (placed) {
-            swap_screens(image);
+            swap_screens();
             copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
             if (landing_sound_ends(image, LANDING_TOUCHDOWN_WAIT_PC) == 1) {
                 sfx_04(image);
@@ -323,7 +323,7 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
             return zone;
         }
         draw_landing_marker(image, x, y, orientation, astronef_no);
-        swap_screens(image);
+        swap_screens();
     }
 }
 
@@ -349,7 +349,7 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
     draw_board_units(image, col, row);
     if (be16(image + STATUS_PANEL_SHOWN))
         draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
-    swap_screens(image);
+    swap_screens();
     FRAME_ARRAY(panel, 4);                            /* the astronef panel's corner: x, then y (drag_unit_panel's refs) */
     wr16(image + panel, 0);
     wr16(image + panel + 2, 0);
@@ -438,7 +438,7 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
             set_mouse_hidden(image, 0);
         }
         shown = carried;
-        swap_screens(image);
+        swap_screens();
         if (be16(image + TIMER_EVENT)) {
             wr16(image + TIMER_EVENT, 0);
             if (carried)

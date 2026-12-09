@@ -109,7 +109,7 @@ static void shutter_frame(uint8_t *image, int16_t offset)
 {
     draw_sprite_bottom(image, 0, (int16_t)(SHUTTER_LEFT_X - offset), SHUTTER_Y, be32(image + SCREEN_BACK_PTR), be32(image + SHUTTER_SPRITES));
     draw_sprite_bottom(image, 1, (int16_t)(offset + SHUTTER_RIGHT_X), SHUTTER_Y, be32(image + SCREEN_BACK_PTR), be32(image + SHUTTER_SPRITES));
-    swap_screens(image);
+    swap_screens();
 }
 
 /* $1CBB6: one frame of the shutter opening over the computer players' slots (on the unpacked .PAK screen) */
@@ -136,9 +136,9 @@ void prompt_insert_disk(uint8_t *image, uint32_t text, int16_t prompt_while)
     while ((int16_t)game_disk_present(image) == prompt_while) {
         copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
         show_message(image, text);
-        swap_screens(image);
+        swap_screens();
         wait_for_press(image);
-        swap_screens(image);
+        swap_screens();
     }
     set_mouse_hidden(image, 0);
 }

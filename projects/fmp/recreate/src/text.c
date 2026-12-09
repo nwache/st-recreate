@@ -363,7 +363,7 @@ void show_player_banner(uint8_t *image)
 {
     banner_backdrop(image);
     show_message(image, PLAYER_NAMES + (uint32_t)((int32_t)(int16_t)be16(image + CURRENT_PLAYER) * PLAYER_NAME_BYTES));
-    swap_screens(image);
+    swap_screens();
     for (int16_t frames = 0; frames < BANNER_FRAMES; frames++) {
         xbios_vsync(image);
         uint16_t pressed;                             /* select_poll: each poll counted at poll_select_input's site, as a */
@@ -380,7 +380,7 @@ void show_round_banner(uint8_t *image)
     image[ROUND_BANNER + ROUND_TENS] = (uint8_t)(turn / 10 + '0');
     image[ROUND_BANNER + ROUND_TENS + 1] = (uint8_t)(turn % 10 + '0');
     show_message(image, ROUND_BANNER);
-    swap_screens(image);
+    swap_screens();
 }
 
 /* show_message_wait's two waits on MOUSE_BUTTONS (the IKBD interrupt writes it), at the instructions re-reading it */
@@ -392,7 +392,7 @@ void show_message_wait(uint8_t *image, uint32_t text)
 {
     banner_backdrop(image);
     show_message(image, text);
-    swap_screens(image);
+    swap_screens();
     if (!sched_wait8(image, MOUSE_BUTTONS, 0, BUTTONS_UP_WAIT_PC))
         return;
     uint16_t buttons;

@@ -235,7 +235,7 @@ void computer_view_update(uint8_t *image)
     wr16(image + VIEW_STATE_D, 0);
     tide_colours(image);
     draw_overview(image, 1);
-    swap_screens(image);
+    swap_screens();
     carve_graph_slots(image, AI_GRAPH_NEIGHBOURS, be32(image + SCREEN_BACK_PTR));
     wr16(image + COMPUTER_VIEW_SHOWN, 1);
 }
@@ -351,7 +351,7 @@ static void overview_preview(uint8_t *image, int16_t choice)
                                                   * tail recomputes VIEW_STATE_C before anything reads it) */
     uint16_t pressed;
     do {
-        swap_screens(image);
+        swap_screens();
         for (int vbl = 0; vbl < PREVIEW_VBLS; vbl++)
             xbios_vsync(image);
         if (!select_poll(image, &pressed))
@@ -387,7 +387,7 @@ void overview_screen(uint8_t *image)
     wr16(image + MINIMAP_FRAME_W, OVERVIEW_FRAME_W);
     wr16(image + MINIMAP_FRAME_H, OVERVIEW_FRAME_H);
     draw_overview(image, 1);
-    swap_screens(image);
+    swap_screens();
     copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
     int16_t running = 1, redraw = reg_low(fmp_regs.d4), x = 0, y = 0;
     while (running) {
@@ -435,7 +435,7 @@ void overview_screen(uint8_t *image)
         int16_t frame_x = (int16_t)be16(image + MINIMAP_FRAME_X), frame_y = (int16_t)be16(image + MINIMAP_FRAME_Y);
         draw_rect(image, frame_x, frame_y, (int16_t)(frame_x + (int16_t)be16(image + MINIMAP_FRAME_W)),
                   (int16_t)(frame_y + (int16_t)be16(image + MINIMAP_FRAME_H)), OVERVIEW_FRAME_COLOUR);
-        swap_screens(image);
+        swap_screens();
         if (redraw) {
             redraw = 0;
             if (!overview_released(image))

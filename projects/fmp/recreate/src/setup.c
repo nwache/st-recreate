@@ -305,7 +305,7 @@ void player_setup_screen(uint8_t *image)
             redraw = 1;
         }
         xbios_random(image);
-        random16(image);
+        random16();
         if (redraw == 1) {
             draw_setup_screen(image, (int16_t)be16(image + SETUP_SLOT), computers, 0);
             if (!input_up(image, SETUP_RELEASE_PC))
@@ -355,7 +355,7 @@ void draw_setup_screen(uint8_t *image, int16_t slot, int16_t computer, int16_t a
     } else if (be16(image + (PLAYER_SLOT_USED + (uint32_t)((int32_t)slot * 2)))) {
         draw_file_title(image, PLAYER_NAMES + (uint32_t)((int32_t)(int16_t)(slot + 1) * PLAYER_NAME_BYTES));
     }
-    swap_screens(image);
+    swap_screens();
     set_mouse_hidden(image, 0);
     xbios_vsync(image);
 }

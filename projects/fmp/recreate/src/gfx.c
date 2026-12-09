@@ -1,6 +1,14 @@
 /* gfx module helpers, verified against the original by test/test_catalog.py (gen_batch4.py). */
 #include "machine.h"
 #include "gfx.h"
+#include "fmp_at.h"
+
+/* the drawing window as native data (batch 131: init_screens sets it), pinned; the image-model code here reads the same
+ * words through CLIP_Y_MIN ... CLIP_X_MAX */
+FMP_AT(0x2a6e0) int16_t clip_y_min;
+FMP_AT(0x2a6e2) int16_t clip_y_max = CLIP_BOTTOM_EDGE;
+FMP_AT(0x2a6e4) int16_t clip_x_min;
+FMP_AT(0x2a6e6) int16_t clip_x_max = CLIP_RIGHT_EDGE;
 
 /* $289C2 */
 void nop_stub(uint8_t *image)

@@ -41,10 +41,19 @@ static inline uint8_t *unit_record_at(int16_t unit_no)
     return unit_table + ((int32_t)unit_no << UNIT_RECORD_SHIFT);
 }
 
+/* address 0 as a base pointer: the empty asm hides the zero from GCC, which refuses a dereference through a constant
+ * null base (-Warray-bounds) once it inlines one; it costs a register clear at most */
+static inline uint8_t *zero_base(void)
+{
+    uint8_t *base;
+    __asm__("" : "=r"(base) : "0"((uint8_t *)0));
+    return base;
+}
+
 /* THE TRANSITION: native code calling a function still on the image model passes LEGACY_IMAGE. On the ST every
  * address is real and the image model's `image` is 0, so this is the same call the image-model callers make; it goes
  * once its callee turns native. */
-#define LEGACY_IMAGE        ((uint8_t *)0)
+#define LEGACY_IMAGE        zero_base()
 /* ...and code still on the image model hands a native callee the word at `address` as a real pointer */
 #define LEGACY_WORD(image, address) ((int16_t *)((image) + (address)))
 /* ...and passes its own data to an image-model callee as the address that callee takes */

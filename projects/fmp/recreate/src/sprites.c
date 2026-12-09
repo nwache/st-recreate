@@ -1,5 +1,5 @@
 /* The sprite and map resources, verified against the original on the target (make test; gen_batch17.py). Native
- * (batch 130): the banks' pointers are defined here, pinned; load_pak_resource is still on the image model. */
+ * (batch 130): the banks' pointers are defined here, pinned. */
 #include "fmp_at.h"
 #include "screen.h"
 #include "sprites.h"
@@ -24,12 +24,6 @@ FMP_AT(0x2b1bc) uint8_t *frame_piece_sprites;
 FMP_AT(0x2ab64) uint8_t *map_low;
 FMP_AT(0x2ab68) uint8_t *map_high;
 
-/* name + ".PAK" loaded (load_pak_resource), each container entry's pointer into entries */
-static uint8_t *load_resource(const char *name, uint8_t **entries)
-{
-    return (uint8_t *)(uintptr_t)load_pak_resource(LEGACY_IMAGE, LEGACY_ADDRESS(name), LEGACY_ADDRESS(entries));
-}
-
 /* $23BEA: toutspr.pak, each entry's pointer into its sprite bank pointer; then maree.pak, its four maps into
  * the normal, low and high tide maps and the landing zone map */
 void load_sprites(void)
@@ -40,10 +34,10 @@ void load_sprites(void)
     };
     static uint8_t **const maps[] = {&map_normal, &map_low, &map_high, &landing_zone_map};
     uint8_t *entries[RESOURCE_ENTRIES];
-    toutspr_block = load_resource("toutspr", entries);
+    toutspr_block = load_pak_resource("toutspr", entries);
     for (unsigned i = 0; i < sizeof banks / sizeof banks[0]; i++)
         *banks[i] = entries[i];
-    maree_block = load_resource("maree", entries);
+    maree_block = load_pak_resource("maree", entries);
     for (unsigned i = 0; i < sizeof maps / sizeof maps[0]; i++)
         *maps[i] = entries[i];
 }
@@ -52,6 +46,6 @@ void load_sprites(void)
 void load_cadre(void)
 {
     uint8_t *entries[RESOURCE_ENTRIES];
-    cadre_pak = load_resource("cadre", entries);
+    cadre_pak = load_pak_resource("cadre", entries);
     cadre_data = entries[0];
 }

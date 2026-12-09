@@ -113,6 +113,8 @@ var 0x0002ab48 screen_front
 var 0x0002ab70 screen_back
 var 0x0002bb4c screen_back_alloc
 var 0x0002a260 saved_trap5_vector
+var 0x0002a25c swap_wait_flag
+var 0x0002a25e swap_wait_polls
 var 0x0002a6e0 clip_y_min
 var 0x0002a6e2 clip_y_max
 var 0x0002a6e4 clip_x_min

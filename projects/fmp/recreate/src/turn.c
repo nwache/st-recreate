@@ -1036,18 +1036,18 @@ static enum pass draw_pass(struct turn_loop *t)
         draw_status_panel(image, word_at(image, PANEL_X), word_at(image, PANEL_Y), 1);
     set_frame_word(t, TL_REDRAW, 0);
     if (!word_at(image, TIMER_EVENT)) {
-        swap_screens(image);
+        swap_screens();
         return PASS_ON;
     }
     end_unit_action(image);
     if (word_at(image, TIMER_EVENT) == TIMER_EVENT_EXPIRED) {
         sfx_11(image);
         show_message(image, TIME_OUT_TEXT);
-        swap_screens(image);
+        swap_screens();
         if (!sample_done(image, TIME_OUT_WAIT_PC))
             return PASS_VOID;
     } else
-        swap_screens(image);
+        swap_screens();
     set_action_mode(image, MODE_PATH);
     set_word(image, SELECTED_UNIT, 0);
     set_word(image, TIMER_EVENT, 0);
@@ -1206,7 +1206,7 @@ static void play_round(uint8_t *image, int16_t base_points)
             xbios_vsync(image);
             copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
             show_message(image, PENALTY_TEXT);
-            swap_screens(image);
+            swap_screens();
             wait_click_or_4s(image);
         }
         set_mouse_hidden(image, 0);

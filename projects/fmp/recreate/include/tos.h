@@ -14,7 +14,11 @@
 #include <stdint.h>
 
 #include "addrs.h"
+#include "world_state.h"         /* zero_base, for TOS_SYSVARS */
 
+/* the TOS system variables ($400 up) and the kit's polls of them: low memory, at the same address wherever the program
+ * loads, so native code reads them from 0 (sched_poll32 takes the base as the image model's `image`) */
+#define TOS_SYSVARS         zero_base()
 #define TOS_TRAP_SAVE       FMP_ADDR(0x2a60cu)   /* the stubs' a1, a2, return address */
 #define TOS_TRAP_SAVE_BYTES 12
 

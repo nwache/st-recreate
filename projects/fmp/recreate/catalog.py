@@ -136,7 +136,7 @@ FUNCTIONS = (
     Function("hex_step", 0x1682a, ("l", "l", "w"), "hex.c", native=True),
     Function("hex_direction_to", 0x169be, ("w", "w", "w", "w"), "hex.c", result="w", native=True),
     Function("hex_flags_clear", 0x16aa4, ("w", "w", "w"), "hex.c", result="l", native=True),
-    Function("random16", 0x26548, (), "screen.c", result="l"),
+    Function("random16", 0x26548, (), "screen.c", result="l", native=True),
     Function("randomize_tides", 0x1140a, (), "game.c"),
     Function("collect_neighbour_hexes", 0x1119c, ("w", "w", "w", "w", "l"), "game.c", result="l"),
     Function("unit_neighbour_hexes", 0x11212, ("l", "l", "w"), "game.c"),
@@ -244,7 +244,7 @@ FUNCTIONS = (
     Function("load_file", 0x19414, ("l", "l"), "platform.c", result="l"),
     Function("unload_music", 0x26088, (), "sound.c"),
     Function("alloc_path_maps", 0x163bc, (), "pathfind.c"),
-    Function("load_pak_resource", 0x2657e, ("l", "l"), "screen.c", result="l"),
+    Function("load_pak_resource", 0x2657e, ("l", "l"), "screen.c", result="l", native=True),
     Function("transfer_game_file", 0x1d510, ("l", "l", "l"), "disk.c", result="l"),
     Function("save_game_file", 0x1d4ba, ("l",), "disk.c", result="w"),
     Function("load_game_file", 0x1d4e0, ("l",), "disk.c", result="w"),
@@ -339,8 +339,8 @@ FUNCTIONS = (
     Function("wait_for_press", 0x1952e, (), "platform.c"),
     Function("input_text_field", 0x1eaae, ("l", "w", "w", "w"), "files.c", result="w"),
     # batch 38: swap_screens (its trap #5 handler on the host; on target the C traps) and its callers
-    Function("swap_screens", 0x26a4a, (), "screen.c", splice=False),   # 4 bytes: no room for a jump
-    Function("swap_screens_trap5", 0x26a7e, (), "screen.c", irq=True),   # its trap #5 handler, an exception
+    Function("swap_screens", 0x26a4a, (), "screen.c", splice=False, native=True),   # 4 bytes: no room for a jump
+    Function("swap_screens_trap5", 0x26a7e, (), "screen.c", irq=True, native=True),   # its trap #5 handler, an exception
     Function("redraw_board", 0x14fb8, (), "panels.c"),
     Function("show_player_banner", 0x1704e, (), "text.c"),
     Function("show_round_banner", 0x10580, (), "text.c"),
@@ -508,10 +508,10 @@ FUNCTIONS = (
     Function("turn21_take_off_decision", 0x10fb6, (), "game.c", result="w"),
     # batch 85: BIOS Setexc (the kit's new model) and the swap trap / screens around it
     Function("bios_setexc", 0x278ec, ("w", "l"), "tos.c", result="l"),
-    Function("install_swap_trap", 0x26a4e, (), "screen.c"),
-    Function("remove_swap_trap", 0x26a68, (), "screen.c"),
-    Function("init_screens", 0x264c6, (), "screen.c"),
-    Function("free_screens", 0x2652c, (), "screen.c"),
+    Function("install_swap_trap", 0x26a4e, (), "screen.c", native=True),
+    Function("remove_swap_trap", 0x26a68, (), "screen.c", native=True),
+    Function("init_screens", 0x264c6, (), "screen.c", native=True),
+    Function("free_screens", 0x2652c, (), "screen.c", native=True),
     # batch 86: the end of the game (host only: they hang on target; the run is diffed at the hang)
     Function("halt_reset_computer", 0x25f9e, (), "scores.c", stop=0x25fc4),
     Function("end_of_game", 0x25e88, (), "scores.c", stop=0x25fc4),

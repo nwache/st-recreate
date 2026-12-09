@@ -118,7 +118,7 @@ void draw_scores(uint8_t *image)
     for (int16_t rank = 1; rank <= (int16_t)be16(image + NUM_PLAYERS); rank++, row += SCORE_ROW_BYTES)
         draw_score_row(image, (int16_t)be16(image + row + SCORE_ROW_PLAYER), (int16_t)(first_y + (rank - 1) * SCORE_ROW_STEP),
                        (int16_t)be16(image + row + SCORE_ROW_UNITS), (int16_t)be16(image + row + SCORE_ROW_ORE));
-    swap_screens(image);
+    swap_screens();
 }
 
 /* end_of_game's own waits, each at the instruction re-reading its byte (scheduled-write sites): the fanfare's end,
@@ -156,7 +156,7 @@ void halt_reset_computer(uint8_t *image)
 {
     copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER), be32(image + SCREEN_BACK_PTR));
     show_message(image, RESET_MESSAGE);
-    swap_screens(image);
+    swap_screens();
 #ifdef FMP_TARGET
     (void)sched_stop_at(FMP_ADDR(HALT_PC));      /* rings the hang's PC: test_splice's run ends there, as the original's */
     for (;;)
@@ -183,7 +183,7 @@ void end_of_game(uint8_t *image)
     crt_strcpy(image, winner_text, PLAYER_NAMES + (uint32_t)((int32_t)winner * PLAYER_NAME_BYTES));
     crt_strcat(image, winner_text, WINS_SUFFIX);
     show_message_at(image, winner_text, WINNER_TEXT_Y);
-    swap_screens(image);
+    swap_screens();
     uint16_t playing;
     do
         if (!sched_poll16(image, SAMPLE_PLAYING, END_FANFARE_WAIT_PC, &playing))
@@ -193,7 +193,7 @@ void end_of_game(uint8_t *image)
     if (!input_released_polled(image) || !press_waited(image, END_PRESS_BUTTON_PC, END_PRESS_KEY_PC))
         return;
     copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER), be32(image + SCREEN_BACK_PTR));
-    swap_screens(image);
+    swap_screens();
     draw_scores(image);
     if (!input_released_polled(image) || !press_waited(image, END_SCORES_BUTTON_PC, END_SCORES_KEY_PC))
         return;

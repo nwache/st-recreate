@@ -202,6 +202,12 @@ def _run_both(images, shift, function, args, pokes, label):
     o_regs, s_regs = regs_out
     for ledger in ("events", "dosound", "heap", "malloc_calls"):     # what a TOS call leaves off the image
         assert o_regs[ledger] == s_regs[ledger], f"{label}: {ledger} differ: original {o_regs[ledger]}, splice {s_regs[ledger]}"
+    # ...and what the chips see, off the image too: the ordered PSG accesses, the modeled hardware reads and every store
+    # to hardware (the Shifter's video base, the MFP), as the retired host differential compared them (batch 131: no
+    # case of this project waives an address, so both streams are compared whole). The scheduled waits' per-site
+    # arrivals are not: on target the C polls memory itself (sched_target.c) and never arrives at the original's sites.
+    for ledger in ("psg_events", "hw_events", "hw_writes"):
+        assert o_regs[ledger] == s_regs[ledger], f"{label}: {ledger} differ: original {o_regs[ledger]}, splice {s_regs[ledger]}"
     if stop or function.stop:                         # ended mid-run (a case's stop, the halt): no registers, no result
         return
     end = ENDS.get(function.entry)                    # without one (last fn in names.txt), assume all are written

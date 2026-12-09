@@ -24,6 +24,10 @@
  * byte rows, rows x groups x 4 plane words}; the index picks the entry (scaled as a word, so it may be negative) ---- */
 #define CLIP_X_MIN          FMP_ADDR(0x2a6e4u)
 #define CLIP_X_MAX          FMP_ADDR(0x2a6e6u)
+#define CLIP_RIGHT_EDGE     319                  /* the whole low-res screen: the original's initial box, init_screens' */
+#define CLIP_BOTTOM_EDGE    199
+extern int16_t clip_y_min, clip_y_max;           /* $2A6E0, $2A6E2: the same words as native data (gfx.c) */
+extern int16_t clip_x_min, clip_x_max;           /* $2A6E4, $2A6E6 */
 #define SPRITE_SOURCE_SKIP  FMP_ADDR(0x2a6e8u)   /* word: source bytes skipped a row by the side clips */
 #define SPRITE_CLIP_SPARE   FMP_ADDR(0x2a6eau)   /* word: draw_sprite zeroes it, nothing reads it here */
 #define SPRITE_LEFT_MASK    FMP_ADDR(0x2a6ecu)   /* word: the first plane word's mask (a left clip) */

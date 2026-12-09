@@ -443,7 +443,7 @@ void redraw_board(uint8_t *image)
     draw_board_units(image, col, row);
     if (be16(image + STATUS_PANEL_SHOWN))
         draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
-    swap_screens(image);
+    swap_screens();
 }
 
 /* $20C74: a shot at screen (x, y): the shot sound, then FIRE_TIMER frames (FIRE_TIMER re-read each pass) of the
@@ -467,7 +467,7 @@ void animate_shot(uint8_t *image, int16_t x, int16_t y)
         draw_sprite(image, frame, x, y, be32(image + SCREEN_BACK_PTR), be32(image + FLASH_SPRITES));
         if (be16(image + STATUS_PANEL_SHOWN))
             draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
-        swap_screens(image);
+        swap_screens();
     }
     wr16(image + SHOT_ANIMATING, 0);
 }
@@ -496,7 +496,7 @@ int16_t scroll_view_to(uint8_t *image, int16_t col, int16_t row, int16_t to_col,
             col = (int16_t)(col + col_step);
         if (row != to_row)
             row = (int16_t)(row + row_step);
-        swap_screens(image);
+        swap_screens();
         if (skip_pressed(image)) {
             stopped = 1;
             break;
@@ -522,7 +522,7 @@ int32_t animate_path(uint8_t *image, int16_t x, int16_t y, int16_t unit_no, int1
             draw_landing_marker(image, x, y, orientation, unit_no);
             x = (int16_t)(x + ((int16_t)be16(image + step_xs + 2u * (uint32_t)step) >> 1));
             y = (int16_t)(y + ((int16_t)be16(image + step_ys + 2u * (uint32_t)step) >> 1));
-            swap_screens(image);
+            swap_screens();
             if (skip_pressed(image) && skippable)
                 return 1;
         }
@@ -549,7 +549,7 @@ void show_hex_terrain(uint8_t *image, int16_t col, int16_t row)
     draw_sprite(image, (int16_t)be16(image + (TERRAIN_CLASS_SPRITES + (uint32_t)((int32_t)class * 2))), (int16_t)(x + TERRAIN_SPRITE_DX),
                 (int16_t)(y + TERRAIN_SPRITE_DY), be32(image + SCREEN_BACK_PTR), be32(image + SPRITE_BANK_2AF04));
     draw_hex_outline(image, (int16_t)(x + TERRAIN_OUTLINE_DX), (int16_t)(y + TERRAIN_SPRITE_DY), 0);
-    swap_screens(image);
+    swap_screens();
     if (!sched_wait8(image, LAST_KEY, 0, TERRAIN_KEY_UP_WAIT_PC))
         return;
     redraw_board(image);
@@ -571,7 +571,7 @@ int16_t look_at_board(uint8_t *image)
         draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 0);
         draw_board_units(image, col, row);
         draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 0);
-        swap_screens(image);
+        swap_screens();
         if (image[LAST_KEY]) {
             done = image[LAST_KEY] == SCANCODE_RETURN;
             break;
@@ -617,7 +617,7 @@ void drag_unit_panel(uint8_t *image, int16_t unit_no, uint32_t x, uint32_t y, in
         draw_board_units(image, col, row);
         draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
         draw_selected_unit_panel(image, (int16_t)be16(image + x), (int16_t)be16(image + y), unit_no, scroll);
-        swap_screens(image);
+        swap_screens();
     }
     wr16(image + x, be16(image + x) & PANEL_X_SNAP);
     set_mouse_hidden(image, 0);
@@ -652,7 +652,7 @@ void drag_status_panel(uint8_t *image, uint32_t x, uint32_t y, int16_t grab_x, i
         if (unit_no && !overview)
             draw_selected_unit_panel(image, unit_x, unit_y, unit_no, scroll);
         draw_status_panel(image, (int16_t)be16(image + x), (int16_t)be16(image + y), 1);
-        swap_screens(image);
+        swap_screens();
     }
     wr16(image + x, be16(image + x) & PANEL_X_SNAP);
     set_mouse_hidden(image, 0);
@@ -699,7 +699,7 @@ static void unit_move_frame(uint8_t *image, int16_t unit_no, int16_t x, int16_t 
     draw_unit_icon(image, unit_no, x, y, be32(image + SCREEN_BACK_PTR));
     if (be16(image + STATUS_PANEL_SHOWN))
         draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
-    swap_screens(image);
+    swap_screens();
 }
 
 /* the path hex `step`'s screen position */
@@ -764,6 +764,6 @@ void animate_unit_move(uint8_t *image, int16_t unit_no, int16_t steps, uint32_t 
     draw_unit_icon(image, unit_no, x, y, be32(image + SCREEN_BACK_PTR));
     if (be16(image + STATUS_PANEL_SHOWN))
         draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
-    swap_screens(image);
+    swap_screens();
     stop_looping_sample(image);
 }

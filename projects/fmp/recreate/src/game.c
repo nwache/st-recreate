@@ -299,7 +299,7 @@ void update_others_stuck_flags(uint8_t *image, int16_t player)
 void randomize_tides(uint8_t *image)
 {
     for (uint32_t turn = 0; turn < TIDE_SCHEDULE_TURNS; turn++)
-        image[TIDE_SCHEDULE + turn] = (uint8_t)(random16(image) % TIDES);
+        image[TIDE_SCHEDULE + turn] = (uint8_t)(random16() % TIDES);
 }
 
 /* $10006: the panel's button table placed at (dx, dy) (translate_rect_table), the hexes around the unit listed
@@ -411,7 +411,7 @@ static void pause_easter_egg(uint8_t *image)
     show_pak_screen(image, EGG_PAK);
     gprintf(image, 0, EGG_LINE_1_Y, be32(image + SCREEN_BACK_PTR), EGG_LINE_1, 0);
     gprintf(image, 0, EGG_LINE_2_Y, be32(image + SCREEN_BACK_PTR), EGG_LINE_2, 0);
-    swap_screens(image);
+    swap_screens();
     if (!key_released(image, EGG_KEY_UP_WAIT_PC))
         return;
     uint16_t key;
@@ -440,7 +440,7 @@ int32_t handle_hotkeys(uint8_t *image)
         if (be16(image + TIMER_RUNNING)) {
             xbios_setpalette(image, PAUSE_PALETTE);
             wr16(image + TIMER_RUNNING, 0);
-            if ((int16_t)random16(image) % EGG_ODDS == 0 && (int16_t)game_disk_present(image))
+            if ((int16_t)random16() % EGG_ODDS == 0 && (int16_t)game_disk_present(image))
                 pause_easter_egg(image);
         } else {
             xbios_setpalette(image, GAME_PALETTE);
@@ -812,7 +812,7 @@ void game_main(uint8_t *image)
             xbios_vsync(image);
             copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
             show_message(image, GAME_SAVE_DISK_PROMPT);
-            swap_screens(image);
+            swap_screens();
             set_mouse_hidden(image, 0);
             wait_for_press(image);
         } while (save_or_load_dialog(image, 0) < 0);
@@ -898,7 +898,7 @@ void fmp_main(uint8_t *image)
     SUPEXEC(image, DISABLE_KEYCLICK_SV, disable_keyclick_sv);
     wr32(image + TIMER_C_COUNT, 0);
     wr32(image + KEY_BIT_TABLE, ARROW_KEY_TABLE);
-    init_screens(image);
+    init_screens();
     wr32(image + INITIAL_SCREEN_FRONT, be32(image + SCREEN_FRONT_PTR));
     ikbd_install_mode3(image);
     install_timer_c(image);

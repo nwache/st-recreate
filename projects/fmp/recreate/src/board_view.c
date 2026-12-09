@@ -29,8 +29,8 @@ void init_dissolve_order(uint8_t *image)
         image[DISSOLVE_Y + step] = (uint8_t)(step % DISSOLVE_CELL);
     }
     for (int swap = 0; swap < DISSOLVE_SWAPS; swap++) {
-        uint32_t a = random16(image) & 0xff;
-        uint32_t b = random16(image) & 0xff;
+        uint32_t a = random16() & 0xff;
+        uint32_t b = random16() & 0xff;
         swap_bytes(image, DISSOLVE_X + a, DISSOLVE_X + b);
         swap_bytes(image, DISSOLVE_Y + a, DISSOLVE_Y + b);
     }

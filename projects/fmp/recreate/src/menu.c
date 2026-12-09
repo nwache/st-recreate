@@ -98,14 +98,14 @@ void draw_main_menu(uint8_t *image)
         draw_sprite(image, index, (int16_t)be16(image + button + RECT_X_MIN), (int16_t)be16(image + button + RECT_Y_MIN),
                     be32(image + SCREEN_BACK_PTR), be32(image + MENU_SPRITES));
     draw_layout_button(image, be32(image + SCREEN_BACK_PTR));
-    swap_screens(image);
+    swap_screens();
 }
 
 /* $11902: credits.pak shown until a press (wait_for_press) */
 void show_credits(uint8_t *image)
 {
     show_pak_screen(image, CREDITS_PAK);
-    swap_screens(image);
+    swap_screens();
     wait_for_press(image);
 }
 
@@ -136,10 +136,10 @@ void play_intro_sequence(uint8_t *image)
     set_mouse_hidden(image, 1);
     xbios_vsync(image);
     intro_picture(image);
-    swap_screens(image);
+    swap_screens();
     load_music(image);
     uint32_t sample = (uint32_t)load_file(image, INTRO_SAMPLE_NAME, 0);
-    uint32_t title_block = load_pak_resource(image, INTRO_TITLE_PAK, entries);
+    uint32_t title_block = load_pak_resource_at(image, INTRO_TITLE_PAK, entries);
     uint32_t title = be32(image + entries);
     play_sample(image, sample, INTRO_SAMPLE_LENGTH, INTRO_SAMPLE_RATE, 1, INTRO_SAMPLE_REPEATS, 1, INTRO_SAMPLE_PITCH_STEP, 0);
     wait_2s(image);
@@ -148,7 +148,7 @@ void play_intro_sequence(uint8_t *image)
         intro_picture(image);
         draw_sprite_bottom(image, 0, INTRO_TITLE_X, y, be32(image + SCREEN_BACK_PTR), title);
         draw_sprite_bottom(image, 1, INTRO_TITLE_X, INTRO_TITLE_BASE_Y, be32(image + SCREEN_BACK_PTR), title);
-        swap_screens(image);
+        swap_screens();
     }
     if (!sample_waited_out(image, INTRO_SAMPLE_WAIT_PC))
         return;
@@ -156,7 +156,7 @@ void play_intro_sequence(uint8_t *image)
     gemdos_mfree(image, title_block);
     gemdos_mfree(image, sample);
     start_music(image, MUSIC_STEPS);
-    uint32_t loop_block = load_pak_resource(image, INTRO_LOOP_PAK, entries);
+    uint32_t loop_block = load_pak_resource_at(image, INTRO_LOOP_PAK, entries);
     uint32_t sprite = be32(image + entries);
     copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + PAK_SCREEN_BUFFER));
     copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER), be32(image + SCREEN_BACK_PTR));
@@ -166,7 +166,7 @@ void play_intro_sequence(uint8_t *image)
                              INTRO_BAND_BLOCKS);
         draw_sprite(image, 0, INTRO_LOOP_X, (int16_t)(y >> 1), be32(image + SCREEN_BACK_PTR), sprite);
         draw_sprite_bottom(image, 1, INTRO_LOOP_X, INTRO_LOOP_BASE_Y, be32(image + SCREEN_BACK_PTR), sprite);
-        swap_screens(image);
+        swap_screens();
         if (image[MOUSE_BUTTONS] || image[LAST_KEY])
             break;
         if (--y <= INTRO_LOOP_TO) {
@@ -234,7 +234,7 @@ static void main_menu_loop(uint8_t *image)
     FRAME_ARRAY(entries, MENU_PAK_ENTRIES_BYTES);
     clear_game_halted();
     detect_keyboard_layout(image);
-    uint32_t block = load_pak_resource(image, MENU_ICONS_PAK, entries);
+    uint32_t block = load_pak_resource_at(image, MENU_ICONS_PAK, entries);
     wr32(image + MENU_SPRITES, be32(image + entries));
     draw_main_menu(image);
     set_mouse_hidden(image, 0);

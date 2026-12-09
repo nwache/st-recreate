@@ -60,6 +60,14 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   `timer_a_idle_irq` (a `var`, installed as the Timer A vector) and, until the copy protection was removed, the
   `bra.w` at `copy_protection_check_sv` (Supexec'd). Filling everything that is not kept with ILLEGAL (FMP's `atari/standalone/`) and checking every
   address the C holds against what is kept finds such code; the walk does not.
+- **Native code and absolute low memory.** The TOS system variables (V_BAS_AD, FRCLOCK) sit at fixed addresses
+  wherever the program loads, so native C reads them from address 0. GCC refuses a dereference through a constant
+  null base once it inlines one (`-Warray-bounds`: an error in the target build, a warning on the host), so hide the
+  zero behind an empty asm (FMP's `zero_base()`, include/world_state.h).
+- **What the target comparison sees.** Retiring a host differential can silently drop checks the host made: FMP's
+  test_splice compared memory and the TOS ledgers but not the chips until batch 131, when a surviving mutant in the
+  Shifter write showed it. It now compares the PSG, hardware-read and hardware-write ledgers as well. When a mutant
+  survives that an older batch pinned, ask what the current harness still compares.
 
 ## Generators
 

@@ -59,7 +59,7 @@ void unload_music(uint8_t *image)
 void load_music(uint8_t *image)
 {
     FRAME_ARRAY(entries, MUSIC_ENTRIES_BYTES);
-    wr32(image + MUSIC_BLOCK, load_pak_resource(image, MUSIC_NAME, entries));
+    wr32(image + MUSIC_BLOCK, load_pak_resource_at(image, MUSIC_NAME, entries));
     uint32_t step = MUSIC_STEPS;
     for (int16_t order = 0; image[MUSIC_ORDER + (uint32_t)(int32_t)order] != MUSIC_ORDER_END; order++, step += MUSIC_STEP_BYTES)
         wr32(image + step, be32(image + (entries + (uint32_t)((int32_t)image[MUSIC_ORDER + (uint32_t)(int32_t)order] * 4))));
@@ -69,7 +69,7 @@ void load_music(uint8_t *image)
 /* $255B8: sonful.pak, its entry pointers straight into SOUND_SAMPLES */
 void load_sounds(uint8_t *image)
 {
-    wr32(image + SOUNDS_BLOCK, load_pak_resource(image, SOUNDS_NAME, SOUND_SAMPLES));
+    wr32(image + SOUNDS_BLOCK, load_pak_resource_at(image, SOUNDS_NAME, SOUND_SAMPLES));
 }
 
 /* $254A4 (supervisor): Timer A's interrupt unmasked and enabled (bit 5 of IMRA and IERA), the MFP's end of
