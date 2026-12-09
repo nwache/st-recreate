@@ -169,11 +169,25 @@ def ai_find_shooters(rng, shift):
         yield [rng.choice((1, 2, 3, 4, state.current_player)), OUT, rng.choice((0, 1))], {**pokes, OUT: _noise(rng, 2)}
 
 
+LAST_UNIT_CARRIER_EVERY = 4    # one case in 4: the table's last record an empty crab of the asked player (batch 141)
+CRAB, CARGO = 5, 0xc
+
+
 @case("ai_find_carriers")
 def ai_find_carriers(rng, shift):
+    """...and one case in LAST_UNIT_CARRIER_EVERY unit 84, the walk's last record, an empty crab of the asked player
+    on the board, so a walk one record short shows"""
     while True:
         state, pokes = _with_passengers(rng, shift)
-        yield [rng.choice((1, 2, 3, 4)), OUT], {**pokes, OUT: _noise(rng, 2)}
+        player = rng.choice((1, 2, 3, 4))
+        if rng.randrange(LAST_UNIT_CARRIER_EVERY) == 0:
+            table = bytearray(pokes[UNIT_TABLE])
+            last = (UNITS - 1) * RECORD
+            table[last + OWNER], table[last + TYPE], table[last + FLAGS] = player, CRAB, FREE
+            table[last + TRANSPORTER:last + TRANSPORTER + 2] = bytes(2)
+            table[last + CARGO:last + CARGO + 4] = bytes(4)
+            pokes[UNIT_TABLE] = bytes(table)
+        yield [player, OUT], {**pokes, OUT: _noise(rng, 2)}
 
 
 @case("pick_up_at", count=100)

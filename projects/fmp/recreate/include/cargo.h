@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "fmp.h"
+#include "world_state.h"
 
 #define PLAYER_LANDING_SITE FMP_ADDR(0x2abc8u)   /* word per player 1..4: the site each landed on */
 #define HEX_LIST_END_COL    0                    /* a hex list ends at a negative column */
@@ -35,14 +36,13 @@ void destroy_unit(uint8_t *image, int16_t unit_no);                             
 #ifndef NEUTRAL_OWNER
 #define NEUTRAL_OWNER       5                    /* a pontoon taken from the reserve belongs to no player */
 #endif
-#define SAVED_COL           FMP_ADDR(0x2bb06u)   /* move_unit_temp's saved position (sign-extended words) */
-#define SAVED_ROW           FMP_ADDR(0x2bb08u)
-#define SAVED_COL2          FMP_ADDR(0x2bb0au)
-#define SAVED_ROW2          FMP_ADDR(0x2bb0cu)
-#define SHOOTER_COLS        FMP_ADDR(0x2b678u)   /* word per candidate: the hex it acts from */
-#define SHOOTER_ROWS        FMP_ADDR(0x2b876u)
-void move_unit_temp(uint8_t *image, uint32_t unit, int16_t index);                     /* $247EE */
-void restore_unit_pos(uint8_t *image, uint32_t unit);                                  /* $24876 */
+extern int16_t saved_col, saved_row;             /* $2BB06, $2BB08: move_unit_temp's saved position (sign-extended) */
+extern int16_t saved_col2, saved_row2;           /* $2BB0A, $2BB0C: ...a barge's second hex */
+#define CANDIDATES          255                  /* the candidate lists' words, up to capture_plan at $2BA74 */
+extern int16_t shooter_cols[CANDIDATES];         /* $2B678: per candidate, the hex it acts from (CANDIDATE_COLS) */
+extern int16_t shooter_rows[CANDIDATES];         /* $2B876 */
+void move_unit_temp(uint8_t *unit, int16_t index);                                     /* $247EE */
+void restore_unit_pos(uint8_t *unit);                                                   /* $24876 */
 int16_t take_unit_from_reserve(uint8_t *image, int16_t type, uint32_t builder);        /* $1A566 */
 void clear_ore_in_zone(uint8_t *image, int16_t player);                                /* $171C2 */
 #define MAP_NORMAL_PTR      FMP_ADDR(0x2ab5cu)   /* pointer to the normal-tide terrain map, a byte per hex */
@@ -60,6 +60,6 @@ uint32_t landing_site_taken(uint8_t *image, int16_t site);                      
 #define SITE_CONFLICTS      FMP_ADDR(0x29780u)   /* word per site: the sites too close to land beside it */
 #define LANDING_SITES       15
 uint32_t nearby_site_taken(uint8_t *image, int16_t site);                              /* $1F136 */
-uint32_t transporter_full(uint8_t *image, uint32_t unit);                              /* $248A6 */
+uint32_t transporter_full(const uint8_t *unit);                                         /* $248A6 */
 
 #endif

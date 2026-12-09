@@ -1529,6 +1529,10 @@ var 0x0002b27c shooter_units
 cmt 0x0002b27c Candidate list (unit pointers) filled by ai_find_shooters / ai_find_carriers; shooter_cols / shooter_rows hold the hex each acts from (-1: its own).
 var 0x0002b678 shooter_cols
 var 0x0002b876 shooter_rows
+var 0x0002bb06 saved_col
+var 0x0002bb08 saved_row
+var 0x0002bb0a saved_col2
+var 0x0002bb0c saved_row2
 var 0x0002baf2 ai_tanks
 var 0x0002baf4 ai_crabs
 var 0x0002baf6 ai_layers

@@ -1353,7 +1353,7 @@ uint32_t ai_plan_ore_haul(uint8_t *image, uint32_t list)
     if (!astronef_no)
         return 0;
     int16_t loaded = 0;
-    if (!ai_find_carriers(image, player, entries_ref))
+    if (!ai_find_carriers(player, LEGACY_WORD(image, entries_ref)))
         return 0;
     int16_t entries = word_at(image, entries_ref), best_cost = HAUL_NO_COST, best = -1;
     int16_t home_col = 0, home_row = 0, ore_col = 0, ore_row = 0;
@@ -1366,7 +1366,7 @@ uint32_t ai_plan_ore_haul(uint8_t *image, uint32_t list)
         home_row = (int8_t)image[astronef + UNIT_ROW];
         for (int16_t i = 0; i < entries; i++) {               /* full carriers on the board: straight home */
             uint32_t carrier = be32(image + SHOOTER_UNITS + 4u * (uint32_t)i);
-            if (word_at(image, CANDIDATE_COLS + 2u * (uint32_t)i) >= 0 || !transporter_full(image, carrier))
+            if (word_at(image, CANDIDATE_COLS + 2u * (uint32_t)i) >= 0 || !transporter_full(image + carrier))
                 continue;
             int16_t distance = hex_distance(home_col, home_row, (int8_t)image[carrier + UNIT_COL], (int8_t)image[carrier + UNIT_ROW]);
             if (distance < best_cost) {
@@ -1381,7 +1381,7 @@ uint32_t ai_plan_ore_haul(uint8_t *image, uint32_t list)
             uint32_t carrier = be32(image + SHOOTER_UNITS + 4u * (uint32_t)i);
             int put_down = word_at(image, CANDIDATE_COLS + 2u * (uint32_t)i) >= 0;
             if (put_down)
-                move_unit_temp(image, carrier, i);
+                move_unit_temp(image + carrier, i);
             search_from_carrier(image, carrier, type_block_mask(image, image[carrier + UNIT_TYPE]), be32(image + AI_GRAPH_LIST_ENDS),
                                 be32(image + AI_GRAPH_NEIGHBOURS));
             uint32_t ore = ore_hexes;
@@ -1409,7 +1409,7 @@ uint32_t ai_plan_ore_haul(uint8_t *image, uint32_t list)
                            steps);
             }
             if (put_down)
-                restore_unit_pos(image, carrier);
+                restore_unit_pos(image + carrier);
         }
     }
     if (best < 0)
@@ -1487,7 +1487,7 @@ void ai_ore_haul_step(uint8_t *image)
             uint32_t graph = be32(image + SCREEN_BACK_PTR);
             search_from_carrier(image, carrier, mask, graph, graph + ROUTE_NEIGHBOURS);
             if (loaded) {
-                if (!transporter_full(image, carrier)) {
+                if (!transporter_full(image + carrier)) {
                     replan = 1;
                     break;
                 }

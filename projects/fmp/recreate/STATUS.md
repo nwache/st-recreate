@@ -3810,3 +3810,21 @@ backwards"); `extract_data.py` rerun (new gotcha). Two of test_standalone's chec
 after an odd-sized pinned piece (sound.c's 7-byte mfp_saved) starts the ILLEGAL pattern over, which the byte check now
 follows per gap; and "thousands of references" is a floor of 1000 (1717 now: the count falls as the C turns native).
 Then `make standalone`: 10 + 500 passed (1 skipped).
+
+## Toward the native rewrite, step 17: ai_plan.c native (batch 141, 2026-12-09)
+
+transporter_full, move_unit_temp, restore_unit_pos and ai_find_carriers take no `image`; a unit is its record.
+
+- **Pinned** (`src/ai_plan.c`): `shooter_cols` / `shooter_rows` ($2B678 / $2B876, 255 words each -- ai_tactics.c's
+  CANDIDATE_COLS lists, as long as shooter_units' 255 longs, ending at capture_plan $2BA74) and the saved position's
+  four words ($2BB06..$2BB0D). names.txt gains the four saved words.
+- ai_find_carriers still calls ai_tactics.c's unit_empty, unit_carries_ore and the two candidate helpers on the image
+  model (LEGACY_IMAGE and the record's address); ai_tactics.c passes `image + carrier` and LEGACY_WORD for the count.
+- A pin from the mutation run: gen_batch5 makes unit 84, the walk's last record, an empty crab of the asked player one
+  case in 4, so a walk one record short shows (the planted mutant fails).
+
+Review (one Sonnet reviewer, the four against listing.asm and the old C, the lists' extent against every reader and
+writer, the neighbours, the call sites): no defect. Noted: CANDIDATE_COLS / CANDIDATE_ROWS stay for ai_tactics.c.
+
+Results: `make batch` -- `make test` 526 passed (25:49, the cache cold), target mutation 18/19, the survivor (the walk
+starting at unit 2) pinned as above.

@@ -191,7 +191,7 @@ void add_candidate(uint8_t *image, int16_t index, uint32_t unit, int16_t col, in
 int candidate_unless_aboard(uint8_t *image, uint32_t unit, int16_t *entries);
 int turret_candidates(uint8_t *image, uint32_t unit, int16_t *entries);
 int16_t ai_find_shooters(uint8_t *image, int16_t player, uint32_t out_count, int16_t with_turrets);   /* $2229C */
-int16_t ai_find_carriers(uint8_t *image, int16_t player, uint32_t out_count);          /* $24674 */
+int16_t ai_find_carriers(int16_t player, int16_t *out_count);                          /* $24674 */
 #define SCORE_IN_RANGE      2                    /* the ai_hex_scores value mark_fire_zone looks for */
 void mark_fire_zone(const uint8_t *unit);                                              /* $19188 */
 #define NEAR_ENTRIES        19
