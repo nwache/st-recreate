@@ -3828,3 +3828,28 @@ writer, the neighbours, the call sites): no defect. Noted: CANDIDATE_COLS / CAND
 
 Results: `make batch` -- `make test` 526 passed (25:49, the cache cold), target mutation 18/19, the survivor (the walk
 starting at unit 2) pinned as above.
+
+## Toward the native rewrite, step 18: scores.c native (batch 142, 2026-12-09)
+
+The score table and the end take no `image`: score_count_ore, score_less, sort_scores, score_count_units,
+compute_scores, draw_scores, halt_reset_computer and end_of_game. A score row is four words.
+
+- **Pinned**: `score_rows` ($2BB20, five rows, ending at sound.c's music_block) in scores.c; `player_names` ($29104,
+  five 32-byte slots as the original holds them: a NUL, thirty spaces, a NUL), `game_over`, `player_astronefs_owned`,
+  `player_units_aboard`, `player_ore_aboard` in world_state.c; `pak_screen_buffer` in screen.c. PLAYER_NAME_SHIFT /
+  PLAYER_NAME_BYTES move to world_state.h. names.txt names score_rows; the old row-1 label becomes score_row_1, and
+  player_names' comment is corrected.
+- "RESET YOUR COMPUTER", "astrofin.spr" and " WINS !" are C literals (the same bytes as the original's in TEXT); the
+  winner's text a local array; the waits poll the native sample and input words; count_turrets_left, draw_score_row,
+  show_message(_at), draw_terrain and prompt_game_disk are still image-model callees (LEGACY_IMAGE).
+
+Review (one Sonnet reviewer, the eight against listing.asm and the old C, the strings and player_names scripted against
+FULL.PRG, the neighbours, the call sites): no functional defect; its one defect, the duplicate names.txt label, fixed;
+comment nits applied (binary identical).
+
+Results: `make batch` -- `make test` 524 passed (26:08, the cache cold), target mutation 34/40 (2 timed out). The six
+survivors: score_less's two `<=` (each is reached only when the values differ), three flags set to 2 for 1 (tested
+for truth; g_game_halted is host-only), and end_of_game's winner taken from row 2 -- not observable in the final
+state: the trophy screen with the winner's text is overwritten by halt_reset_computer's picture before every complete
+case ends (the "final-state-only drawings" limit, 2026-12-04; distinct player names in the cases were tried and do not
+change that).

@@ -5,30 +5,25 @@
 #include <stdint.h>
 
 #include "fmp.h"
+#include "world_state.h"
 
-#define GAME_OVER           FMP_ADDR(0x2ac14u)
-#define ORE_ABOARD          FMP_ADDR(0x2aefau)   /* word per astronef slot: the ore its hold carries */
-#define SCORE_UNITS         2                    /* a score row: +0 player, +2 units, +4 ore, +6 tie-break */
-#define SCORE_ORE           4
-#define SCORE_TIE           6
+#define GAME_OVER           FMP_ADDR(0x2ac14u)   /* game_over (world_state.h), for the image-model code */
+#define ORE_ABOARD          FMP_ADDR(0x2aefau)   /* ore_aboard (world_state.h), likewise */
+/* a score row's words: the player, its units, its ore, the tie-break (astronefs owned) */
+enum { SCORE_PLAYER_WORD, SCORE_UNITS_WORD, SCORE_ORE_WORD, SCORE_TIE_WORD, SCORE_ROW_WORDS };
+extern int16_t score_rows[MAX_PLAYERS + 1][SCORE_ROW_WORDS];   /* $2BB20: row p for player p (row 0 unused) */
+#define ASTRONEFS_OWNED     FMP_ADDR(0x2abfeu)   /* player_astronefs_owned (world_state.h), for the image-model code */
 
-int16_t score_count_ore(uint8_t *image, int16_t owner);                                /* $25A4E */
-uint32_t score_less(uint8_t *image, uint32_t a, uint32_t b);                           /* $25AAC */
-#define SCORE_ROW_BYTES     8
-void sort_scores(uint8_t *image, uint32_t rows);                                       /* $25B18 */
-int16_t score_count_units(uint8_t *image, int16_t owner);                              /* $259CE */
-#define SCORE_ROWS          FMP_ADDR(0x2bb20u)   /* 8-byte rows, row p for player p (row 0 unused) */
-#define ASTRONEFS_OWNED     FMP_ADDR(0x2abfeu)   /* word per player */
-void compute_scores(uint8_t *image);                                                   /* $25B7C */
-#define SCORE_ROW_PLAYER    0                    /* a SCORE_ROWS row's words: the player, ... */
-#define SCORE_ROW_UNITS     2
-#define SCORE_ROW_ORE       4
+int16_t score_count_ore(int16_t owner);                                                /* $25A4E */
+uint32_t score_less(const int16_t *a, const int16_t *b);                               /* $25AAC */
+void sort_scores(int16_t *rows);                                                       /* $25B18 */
+int16_t score_count_units(int16_t owner);                                              /* $259CE */
+void compute_scores(void);                                                             /* $25B7C */
 #define SCORE_ROW_STEP      48                   /* draw_scores: the rows' spacing, centred on the middle row */
 #define SCORES_MIDDLE_Y     100
-void draw_scores(uint8_t *image);                                                      /* $25C04 */
-#define RESET_MESSAGE       FMP_ADDR(0x25fcau)   /* "RESET YOUR COMPUTER", in TEXT */
+void draw_scores(void);                                                                /* $25C04 */
 #define HALT_PC             0x25fc4u             /* halt_reset_computer's `bra.s *`: the harness's stop for the end */
-void halt_reset_computer(uint8_t *image);                                              /* $25F9E */
+void halt_reset_computer(void);                                                        /* $25F9E */
 /* On the host halt_reset_computer returns where the original hangs (and the harness stops it); a caller that would
  * carry on after it asks game_halted() and returns instead. A case's own stop (the kit's sched_stop_at, answered 1)
  * ends the run the same way: everything above it returns. run_ai_command clears the halt mark on entry. On target
@@ -42,11 +37,9 @@ extern int g_game_halted;
 #define game_halted()       (g_game_halted || g_case_stop_hits())
 #define clear_game_halted() ((void)(g_game_halted = 0))
 #endif
-#define END_PICTURE         FMP_ADDR(0x25f88u)   /* "astrofin.spr", in TEXT */
-#define WINS_SUFFIX         FMP_ADDR(0x25f95u)   /* " WINS !", in TEXT */
 #define END_PICTURE_X       160                  /* the trophy sprite's x on the back screen */
-#define WINNER_TEXT_BYTES   30                   /* end_of_game's frame buffer for "<name> WINS !" */
+#define WINNER_TEXT_BYTES   30                   /* end_of_game's local buffer for "<name> WINS !" */
 #define WINNER_TEXT_Y       120
-void end_of_game(uint8_t *image);                                                      /* $25E88 */
+void end_of_game(void);                                                                /* $25E88 */
 
 #endif

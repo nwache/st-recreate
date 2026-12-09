@@ -80,8 +80,8 @@ FUNCTIONS = (
     Function("hexes_adjacent", 0x16756, ("w", "w", "w", "w"), "hex.c", result="l", native=True),
     Function("nearby_site_taken", 0x1f136, ("w",), "ai_turn.c", result="l"),
     Function("take_unit_from_reserve", 0x1a566, ("w", "l"), "actions.c", result="w"),
-    Function("score_count_ore", 0x25a4e, ("w",), "scores.c", result="w"),
-    Function("score_less", 0x25aac, ("l", "l"), "scores.c", result="l"),
+    Function("score_count_ore", 0x25a4e, ("w",), "scores.c", result="w", native=True),
+    Function("score_less", 0x25aac, ("l", "l"), "scores.c", result="l", native=True),
     Function("move_unit_temp", 0x247ee, ("l", "w"), "ai_plan.c", native=True),
     Function("restore_unit_pos", 0x24876, ("l",), "ai_plan.c", native=True),
     Function("ai_count_units_by_type", 0x20e06, ("w",), "ai_tactics.c"),
@@ -107,8 +107,8 @@ FUNCTIONS = (
     Function("disable_keyclick_sv", 0x192ec, (), "platform.c", native=True),
     Function("find_own_turret_hex", 0x204b0, ("w", "l", "l"), "ai_script.c", result="l"),
     Function("ai_best_target", 0x2052e, ("l", "l", "l", "l"), "ai_script.c", result="w"),
-    Function("sort_scores", 0x25b18, ("l",), "scores.c"),
-    Function("score_count_units", 0x259ce, ("w",), "scores.c", result="w"),
+    Function("sort_scores", 0x25b18, ("l",), "scores.c", native=True),
+    Function("score_count_units", 0x259ce, ("w",), "scores.c", result="w", native=True),
     Function("ai_unit_value", 0x22762, ("l",), "ai_tactics.c", result="w"),
     Function("in_fire_range", 0x13fd2, ("l", "w", "w", "w", "w", "w"), "combat.c", result="l"),
     Function("can_fire_at", 0x13e74, ("w", "w", "w", "w", "w"), "combat.c", result="l"),
@@ -126,7 +126,7 @@ FUNCTIONS = (
     Function("hexes_in_range", 0x18ce2, ("w", "w", "w", "w", "w", "w", "w"), "board_setup.c", result="w", native=True),
     Function("build_fire_coverage_map", 0x18b0a, ("w", "l"), "board_setup.c", native=True),
     Function("apply_tide_to_board", 0x189b2, (), "board_setup.c", native=True),
-    Function("compute_scores", 0x25b7c, (), "scores.c"),
+    Function("compute_scores", 0x25b7c, (), "scores.c", native=True),
     Function("pack_bytes", 0x1d644, ("l", "l", "w"), "disk.c", result="l"),
     Function("unpack_bytes", 0x1d66c, ("l", "l", "w"), "disk.c", result="l"),
     Function("ai_find_shooters", 0x2229c, ("w", "l", "w"), "ai_tactics.c", result="w"),
@@ -347,7 +347,7 @@ FUNCTIONS = (
     Function("computer_view_update", 0x1eca4, (), "overview.c"),
     # batch 39: more of swap_screens' callers
     Function("begin_player_turn", 0x10888, ("w",), "game.c"),
-    Function("draw_scores", 0x25c04, (), "scores.c"),
+    Function("draw_scores", 0x25c04, (), "scores.c", native=True),
     Function("ai_rebuild_turrets", 0x20d60, (), "ai_turn.c"),
     Function("show_message_wait", 0x1ec4e, ("l",), "text.c"),   # its waits' sites move, spliced
     Function("draw_main_menu", 0x11828, (), "menu.c"),
@@ -513,8 +513,8 @@ FUNCTIONS = (
     Function("init_screens", 0x264c6, (), "screen.c", native=True),
     Function("free_screens", 0x2652c, (), "screen.c", native=True),
     # batch 86: the end of the game (host only: they hang on target; the run is diffed at the hang)
-    Function("halt_reset_computer", 0x25f9e, (), "scores.c", stop=0x25fc4),
-    Function("end_of_game", 0x25e88, (), "scores.c", stop=0x25fc4),
+    Function("halt_reset_computer", 0x25f9e, (), "scores.c", stop=0x25fc4, native=True),
+    Function("end_of_game", 0x25e88, (), "scores.c", stop=0x25fc4, native=True),
     # batch 87: an astronef captured (host only, as end_of_game, which ends it when one player is left)
     Function("capture_astronef", 0x13810, ("l", "w", "w"), "combat.c", stop=0x25fc4),
     # batch 88: the directory search and the keyboard table (the kit's new Fgetdta / Fsfirst / Fsnext / Keytbl)

@@ -421,6 +421,7 @@ cmt 0x0002bb1a play_sample's mode word (nonzero: repeats); start_sample_sv: 0 = 
 var 0x00024b00 timer_a_idle_irq
 var 0x0002bb1c sample_repeats
 var 0x0002bb1e sample_pitch_step
+var 0x0002bb20 score_rows
 var 0x0002bace sample_current_id
 var 0x0002bae8 emblem_file_buffer
 var 0x000255a8 sample_read_ptr
@@ -481,7 +482,7 @@ fn 0x00025aac score_less
 cmt 0x00025aac Ranks score rows {player, units, ore, ...}: by units + 2*ore, then ore, then the third field.
 fn 0x00025b18 sort_scores
 fn 0x00025b7c compute_scores
-var 0x0002bb28 score_rows
+var 0x0002bb28 score_row_1   # row 1 of score_rows, the first the sort compares
 fn 0x00025c04 draw_scores
 fn 0x00025c6a draw_score_row
 fn 0x00025dfc draw_two_digits
@@ -531,7 +532,7 @@ cmt 0x0002abda Byte per turn: the tide of that turn, drawn at random (randomize_
 var 0x0002ab6e view_col
 var 0x0002ab6c view_row
 var 0x00029104 player_names
-cmt 0x00029104 4 x 32-byte player name strings, player p at 0x29104 + p*32 (p from 1, base 0x290e4 is unused).
+cmt 0x00029104 32-byte player name strings, player p at 0x29104 + p*32: slot 0 unused, players 1-4 from 0x29124.
 var 0x00029776 round_banner
 var 0x0002ab56 hex_overlay_bank
 cmt 0x0002ab56 Pointer to a one-tile bank start_game builds (16x32, colour 10); draw_terrain draws it over every hex while the word at $2ACB4 is set.

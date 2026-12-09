@@ -35,6 +35,7 @@ static inline uint32_t load_pak_resource_at(uint8_t *image, uint32_t name, uint3
 #define VIDEO_BASE_MID      0x000000ffu          /* ...its mid byte, once shifted down to byte 3 */
 extern uint8_t *screen_front;                    /* $2AB48: the screen on display (SCREEN_FRONT_PTR) */
 extern uint8_t *screen_back;                     /* $2AB70: the screen drawn on (SCREEN_BACK_PTR) */
+extern uint8_t *pak_screen_buffer;               /* $2AB4C: where a full-screen picture is unpacked (PAK_SCREEN_BUFFER) */
 extern uint16_t swap_wait_flag;                  /* $2A25C: the handler clears it (read nowhere in the ported code) */
 extern uint16_t swap_wait_polls;                 /* $2A25E: the handler's VBL-wait iterations */
 #define SWAP_VBL_WAIT_PC    0x26ad2u             /* the handler's `cmp.l $466.w,d0`: its wait re-reads the clock here */

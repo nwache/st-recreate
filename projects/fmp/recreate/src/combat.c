@@ -315,7 +315,7 @@ void capture_astronef(uint8_t *image, uint32_t astronef, int16_t new_owner, int1
     if (left == 1) {
         for (int16_t slot = 1; slot <= players; slot++)
             wr16(image + (ASTRONEF_OWNER_AT_TURN_START + (uint32_t)((int32_t)slot * 2)), (uint16_t)new_owner);
-        end_of_game(image);
+        end_of_game();
         return;                                       /* the original never comes back (halt_reset_computer) */
     }
     sfx_13();

@@ -38,6 +38,13 @@ extern int16_t player_active[MAX_PLAYERS + 1];        /* $2AB80: the slot still 
 extern int16_t num_players;                      /* $2ABD4 */
 extern uint16_t player_bit[MAX_PLAYERS + 1];          /* $2AE0E: each slot's own hex_flags bit, 0x10 << (p - 1) */
 extern uint8_t *ai_hex_scores[MAX_PLAYERS + 1];       /* $2AC76: each slot's byte-per-hex map (fire coverage counts) */
+#define PLAYER_NAME_SHIFT   5
+#define PLAYER_NAME_BYTES   (1 << PLAYER_NAME_SHIFT)
+extern char player_names[MAX_PLAYERS + 1][PLAYER_NAME_BYTES];   /* $29104: each player's name (PLAYER_NAMES) */
+extern int16_t game_over;                        /* $2AC14: nonzero once the game is over */
+extern int16_t player_astronefs_owned[MAX_PLAYERS + 1];   /* $2ABFE: the astronefs each player holds */
+extern int16_t player_units_aboard[MAX_PLAYERS + 1];      /* $2AC9E: units already lifted off */
+extern int16_t player_ore_aboard[MAX_PLAYERS + 1];        /* $2ACA8: ore already lifted off */
 
 /* one step to a neighbour, by direction 0..5 (hex_step's three word tables, one after the other from $29082): the row
  * delta from an even column, the column delta, the row delta from an odd column */

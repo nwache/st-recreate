@@ -26,6 +26,15 @@ FMP_AT(0x2ab80) int16_t player_active[MAX_PLAYERS + 1];
 FMP_AT(0x2abd4) int16_t num_players;
 FMP_AT(0x2ae0e) uint16_t player_bit[MAX_PLAYERS + 1];
 FMP_AT(0x2ac76) uint8_t *ai_hex_scores[MAX_PLAYERS + 1];
+/* each slot as the original holds it before set-up: a NUL, thirty spaces, a NUL */
+#define PLAYER_NAME_BLANK   "\0                              "
+FMP_AT(0x29104) char player_names[MAX_PLAYERS + 1][PLAYER_NAME_BYTES] = {
+    PLAYER_NAME_BLANK, PLAYER_NAME_BLANK, PLAYER_NAME_BLANK, PLAYER_NAME_BLANK, PLAYER_NAME_BLANK,
+};
+FMP_AT(0x2ac14) int16_t game_over;
+FMP_AT(0x2abfe) int16_t player_astronefs_owned[MAX_PLAYERS + 1];
+FMP_AT(0x2ac9e) int16_t player_units_aboard[MAX_PLAYERS + 1];
+FMP_AT(0x2aca8) int16_t player_ore_aboard[MAX_PLAYERS + 1];
 
 /* the original's words: directions 0..5 go, from an even column, to rows +1 +1 +1 0 -1 0 and columns -1 0 +1 +1 0 -1;
  * an odd column's rows are one less where the column changes */

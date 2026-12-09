@@ -15,6 +15,7 @@
 FMP_AT(0x2a15a) uint16_t random_seed[RANDOM_WORDS] = {0x349a, 0xacdc};
 FMP_AT(0x2ab48) uint8_t *screen_front;
 FMP_AT(0x2ab70) uint8_t *screen_back;
+FMP_AT(0x2ab4c) uint8_t *pak_screen_buffer;
 FMP_AT(0x2bb4c) uint8_t *screen_back_alloc;
 FMP_AT(0x2a260) uint32_t saved_trap5_vector;
 FMP_AT(0x2a25c) uint16_t swap_wait_flag;

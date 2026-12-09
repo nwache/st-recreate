@@ -100,7 +100,6 @@ uint32_t unpack_bytes(uint8_t *image, uint32_t var, uint32_t cursor, int16_t siz
 #define SAVE_BUFFER_BYTES   0x1400               /* pack_game_state's output */
 #define DIR_SPRITES         FMP_ADDR(0x2ad4au)   /* long: dir.spr's bank (game_main loads it); sprite 0 is the window */
 #define TURN_NUMBER         FMP_ADDR(0x2abd8u)   /* word */
-#define PLAYER_NAME_BYTES   (1 << PLAYER_NAME_SHIFT)
 int32_t transfer_game_file(uint8_t *image, uint32_t name, uint32_t open_fn, uint32_t io_fn);  /* $1D510 */
 int16_t save_or_load_dialog(uint8_t *image, int16_t saving);                           /* $1D39A */
 int16_t save_game_file(uint8_t *image, uint32_t name);                                 /* $1D4BA */
@@ -141,7 +140,6 @@ void copy_sprite(uint8_t *image, uint32_t src, uint32_t dst);                   
 void draw_setup_screen(uint8_t *image, int16_t slot, int16_t computer, int16_t all_framed);   /* $1DDB8 */
 #define COMPUTER_NAMES      FMP_ADDR(0x2963cu)   /* pointer per computer opponent: its name */
 #define PLAYER_NAMES        FMP_ADDR(0x29104u)   /* 32 bytes per player, from player 1 at +32 */
-#define PLAYER_NAME_SHIFT   5
 void draw_setup_icons(uint8_t *image, int16_t first);                                  /* $1DF78 */
 void draw_chosen_emblems(uint8_t *image);                                              /* $1DFCE */
 void pick_computer_opponent(uint8_t *image, int16_t kind, int16_t slot);               /* $1E024 */

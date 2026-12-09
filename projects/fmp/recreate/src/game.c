@@ -433,7 +433,7 @@ int32_t handle_hotkeys(uint8_t *image)
 {
     switch (image[LAST_KEY]) {
     case KEY_SCORES:
-        draw_scores(image);
+        draw_scores();
         key_released(image, SCORES_KEY_UP_WAIT_PC);
         return 1;
     case KEY_PAUSE:
@@ -766,7 +766,7 @@ static void play_turns_from(uint8_t *image, int16_t from)
     wr16(image + GAME_OVER, 1);
     if (sched_stop_at(END_OF_GAME_PC))
         return;
-    end_of_game(image);
+    end_of_game();
 }
 
 /* $10A6E: the panel's button rects placed, the view at (0, 0), the dissolve order and the tides drawn, the game
