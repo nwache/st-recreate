@@ -1048,6 +1048,15 @@ var 0x0002955a panel_buttons_template
 cmt 0x0002955a find_rect_at table of the status-panel buttons at panel (0, 0); translate_rect_table copies it to panel_buttons at the panel's position.
 var 0x0002b12e path_cost_map  # ctx
 var 0x0002b132 path_from_map  # ctx
+var 0x00028fa6 neighbour_deltas_odd
+var 0x00028fb2 neighbour_deltas_even
+var 0x0002b12a path_queue
+var 0x0002b136 path_map_3
+var 0x0002b13a path_map_4
+var 0x0002b13e ai_graph_list_ends
+var 0x0002b156 path_search_busy
+var 0x0002b158 build_graph_busy
+var 0x0002b15e update_graph_busy
 var 0x0002bae0 setup_slot
 var 0x0002bae2 setup_icons_first
 var 0x00029c82 setup_buttons

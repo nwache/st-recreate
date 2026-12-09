@@ -290,7 +290,6 @@ void apply_tide(uint8_t *image, int16_t rising);                                
 #define CARRY_TABLE         FMP_ADDR(0x292dau)   /* byte [carrier type * 11 + item type]: may carry it */
 #define CARRY_TABLE_ROW     11
 #define SHOT_ACTION_POINTS  2                    /* a shot's cost; a step before it costs one more */
-#define AI_MOVE_CLASSES     3                    /* tank-like, super-tank-like, boat-like */
 #define AI_GRAPH_LIST_ENDS  FMP_ADDR(0x2b13eu)   /* 3 pointers: each class's move-graph list ends */
 #define AI_GRAPH_NEIGHBOURS FMP_ADDR(0x2b264u)   /* 3 pointers: ...and neighbour slots */
 void ai_build_move_graphs(uint8_t *image);                                             /* $2162E */

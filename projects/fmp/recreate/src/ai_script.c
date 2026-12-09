@@ -234,14 +234,13 @@ uint32_t ai_plan_ore_run(uint8_t *image, uint32_t list)
         uint16_t others = be16(image + (OTHER_PLAYERS_BITS + (uint32_t)((int32_t)player * 2)));
         int16_t mask = (int16_t)(be16(image + TYPE_BARRED_HEX_FLAGS + 2u * image[layer + UNIT_TYPE]) | others | HEX_OCCUPIED
                                  | HEX_OFF_BOARD);
-        build_move_graph(image, mask, be32(image + AI_GRAPH_LIST_ENDS), be32(image + AI_GRAPH_NEIGHBOURS));
+        build_move_graph(mask, ai_graph_list_ends[0], LEGACY_WORD(image, be32(image + AI_GRAPH_NEIGHBOURS)));
         int16_t start = (int16_t)((int8_t)image[layer + UNIT_COL] * BOARD_ROWS + (int8_t)image[layer + UNIT_ROW]);
-        path_search(image, cost_map, be32(image + PATH_FROM_MAP_PTR), start, be32(image + AI_GRAPH_LIST_ENDS),
-                    be32(image + AI_GRAPH_NEIGHBOURS));
+        path_search(LEGACY_WORD(image, cost_map), path_from_map, start, ai_graph_list_ends[0], LEGACY_WORD(image, be32(image + AI_GRAPH_NEIGHBOURS)));
         uint32_t ore = ore_hexes;
         for (int16_t n = 0; n < ore_count; n++, ore += HEX_PAIR_BYTES) {
             neighbour_list(image, (int16_t)be16(image + ore), (int16_t)be16(image + ore + 2), neighbours);
-            int16_t cost = min_cost_hex(image, cost_map, neighbours, best_neighbour);
+            int16_t cost = min_cost_hex(LEGACY_WORD(image, cost_map), LEGACY_WORD(image, neighbours), LEGACY_WORD(image, best_neighbour));
             if (cost < COST_UNREACHED && cost < best_cost) {
                 best_cost = cost;
                 operands[1] = be16(image + ore);

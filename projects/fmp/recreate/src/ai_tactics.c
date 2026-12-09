@@ -310,8 +310,8 @@ void ai_build_move_graphs(uint8_t *image)
     uint16_t others = be16(image + (OTHER_PLAYERS_BITS + (uint32_t)((int32_t)(int16_t)be16(image + CURRENT_PLAYER) * 2)));
     for (uint32_t class = 0; class < AI_MOVE_CLASSES; class++) {
         int16_t mask = (int16_t)(be16(image + TYPE_BARRED_HEX_FLAGS + 2u * (class + 1)) | others | HEX_OFF_BOARD | HEX_OCCUPIED);
-        build_move_graph(image, mask, be32(image + AI_GRAPH_LIST_ENDS + 4u * class),
-                         be32(image + AI_GRAPH_NEIGHBOURS + 4u * class));
+        build_move_graph(mask, LEGACY_WORD(image, be32(image + AI_GRAPH_LIST_ENDS + 4u * class)),
+                         LEGACY_WORD(image, be32(image + AI_GRAPH_NEIGHBOURS + 4u * class)));
     }
 }
 
@@ -370,8 +370,8 @@ static void search_from_unit(uint8_t *image, uint32_t unit, uint32_t cost_map_pt
 {
     uint32_t class_slot = (uint32_t)((int32_t)(int16_t)(image[unit + UNIT_TYPE] - 1) * 4);
     int16_t start = (int16_t)((int8_t)image[unit + UNIT_COL] * BOARD_ROWS + (int8_t)image[unit + UNIT_ROW]);
-    path_search(image, be32(image + cost_map_ptr), be32(image + from_map_ptr), start, be32(image + ends + class_slot),
-                be32(image + neighbours + class_slot));
+    path_search(LEGACY_WORD(image, be32(image + cost_map_ptr)), LEGACY_WORD(image, be32(image + from_map_ptr)), start,
+                LEGACY_WORD(image, be32(image + ends + class_slot)), LEGACY_WORD(image, be32(image + neighbours + class_slot)));
 }
 
 /* the word of a hex list entry's hex in a word-per-hex map */
@@ -456,8 +456,8 @@ static void graphs_around_pair(uint8_t *image, uint32_t ends, uint32_t neighbour
     for (uint32_t class = 0; class < 3; class++) {
         int16_t mask = class_block_mask(image, class);
         uint32_t list_end = be32(image + ends + 4 * class), slots = be32(image + neighbours + 4 * class);
-        update_move_graph_around(image, col_a, row_a, mask, list_end, slots);
-        update_move_graph_around(image, col_b, row_b, mask, list_end, slots);
+        update_move_graph_around(col_a, row_a, mask, LEGACY_WORD(image, list_end), LEGACY_WORD(image, slots));
+        update_move_graph_around(col_b, row_b, mask, LEGACY_WORD(image, list_end), LEGACY_WORD(image, slots));
     }
 }
 
@@ -609,8 +609,8 @@ int16_t ai_plan_shot_at(uint8_t *image, uint32_t target, uint32_t plan)
         wr32(image + HEX_FLAGS_PTR, be32(image + FIRE_ZONE_FLAGS_PTR));
         mark_fire_zone(image + target);
         for (uint32_t class = 0; class < 3; class++)
-            build_move_graph(image, class_block_mask(image, class), be32(image + AI_GRAPH_LIST_ENDS_2 + 4 * class),
-                             be32(image + AI_GRAPH_NEIGHBOURS_2 + 4 * class));
+            build_move_graph(class_block_mask(image, class), LEGACY_WORD(image, be32(image + AI_GRAPH_LIST_ENDS_2 + 4 * class)),
+                             LEGACY_WORD(image, be32(image + AI_GRAPH_NEIGHBOURS_2 + 4 * class)));
         ends = AI_GRAPH_LIST_ENDS_2, neighbours = AI_GRAPH_NEIGHBOURS_2;
         wr32(image + HEX_FLAGS_PTR, own_flags);
     }
@@ -780,9 +780,9 @@ int16_t ai_try_capture(uint8_t *image)
 static void trace_route(uint8_t *image, int16_t mask, int16_t start, int16_t target)
 {
     uint32_t graph = be32(image + SCREEN_BACK_PTR);
-    build_move_graph(image, mask, graph, graph + ROUTE_NEIGHBOURS);
+    build_move_graph(mask, LEGACY_WORD(image, graph), LEGACY_WORD(image, graph + ROUTE_NEIGHBOURS));
     uint32_t cost_map = be32(image + PATH_MAP_3_PTR), from_map = be32(image + PATH_MAP_4_PTR);
-    path_search(image, cost_map, from_map, start, graph, graph + ROUTE_NEIGHBOURS);
+    path_search(LEGACY_WORD(image, cost_map), LEGACY_WORD(image, from_map), start, LEGACY_WORD(image, graph), LEGACY_WORD(image, graph + ROUTE_NEIGHBOURS));
     trace_path(image, cost_map, from_map, target, PATH_COLS, PATH_ROWS, (int16_t)be16(image + ACTION_POINTS));
 }
 
@@ -1064,7 +1064,8 @@ static int16_t map_word(const uint8_t *image, uint32_t map, int16_t col, int16_t
 static void search_class(uint8_t *image, uint32_t cost_map, uint32_t from_map, int16_t start, int16_t class)
 {
     uint32_t slot = (uint32_t)((int32_t)class * 4);
-    path_search(image, cost_map, from_map, start, be32(image + AI_GRAPH_LIST_ENDS + slot), be32(image + AI_GRAPH_NEIGHBOURS + slot));
+    path_search(LEGACY_WORD(image, cost_map), LEGACY_WORD(image, from_map), start, LEGACY_WORD(image, be32(image + AI_GRAPH_LIST_ENDS + slot)),
+                LEGACY_WORD(image, be32(image + AI_GRAPH_NEIGHBOURS + slot)));
 }
 
 /* $210A4: for each of the player's free units (not a turret or an astronef, neither carried nor stuck), the
@@ -1241,14 +1242,14 @@ void ai_layer_fetch_and_build(uint8_t *image, int16_t build_type)
             continue;
         }
         uint32_t graph = be32(image + SCREEN_BACK_PTR);
-        build_move_graph(image, mask, graph, graph + ROUTE_NEIGHBOURS);
+        build_move_graph(mask, LEGACY_WORD(image, graph), LEGACY_WORD(image, graph + ROUTE_NEIGHBOURS));
         uint32_t cost_map = be32(image + PATH_COST_MAP_PTR), from_map = be32(image + PATH_FROM_MAP_PTR);
-        path_search(image, cost_map, from_map, hex_number((int8_t)image[layer + UNIT_COL], (int8_t)image[layer + UNIT_ROW]), graph,
-                    graph + ROUTE_NEIGHBOURS);
+        path_search(LEGACY_WORD(image, cost_map), LEGACY_WORD(image, from_map), hex_number((int8_t)image[layer + UNIT_COL], (int8_t)image[layer + UNIT_ROW]),
+                    LEGACY_WORD(image, graph), LEGACY_WORD(image, graph + ROUTE_NEIGHBOURS));
         FRAME_ARRAY(beside, NEIGHBOUR_LIST_BYTES);
         FRAME_ARRAY(best_hex, HEX_PAIR_BYTES);
         neighbour_list(image, ore_col, ore_row, beside);
-        int16_t cost = min_cost_hex(image, cost_map, beside, best_hex);
+        int16_t cost = min_cost_hex(LEGACY_WORD(image, cost_map), LEGACY_WORD(image, beside), LEGACY_WORD(image, best_hex));
         if (!cost) {                             /* beside the ore: load it */
             const uint16_t load[] = {(uint16_t)layer_no, (uint16_t)ore_col, (uint16_t)ore_row};
             if (ai_run_action(image, AI_ACT_LOAD, load)) {
@@ -1296,12 +1297,12 @@ void ai_layer_fetch_and_build(uint8_t *image, int16_t build_type)
  * too, into PATH_MAP_3 / PATH_MAP_4) */
 static void search_from_carrier(uint8_t *image, uint32_t carrier, int16_t mask, uint32_t list_end, uint32_t slots)
 {
-    build_move_graph(image, mask, list_end, slots);
-    path_search(image, be32(image + PATH_COST_MAP_PTR), be32(image + PATH_FROM_MAP_PTR),
-                hex_number((int8_t)image[carrier + UNIT_COL], (int8_t)image[carrier + UNIT_ROW]), list_end, slots);
+    build_move_graph(mask, LEGACY_WORD(image, list_end), LEGACY_WORD(image, slots));
+    path_search(path_cost_map, path_from_map, hex_number((int8_t)image[carrier + UNIT_COL], (int8_t)image[carrier + UNIT_ROW]), LEGACY_WORD(image, list_end),
+                LEGACY_WORD(image, slots));
     if (image[carrier + UNIT_TYPE] == BARGE)
-        path_search(image, be32(image + PATH_MAP_3_PTR), be32(image + PATH_MAP_4_PTR),
-                    hex_number((int8_t)image[carrier + UNIT_COL2], (int8_t)image[carrier + UNIT_ROW2]), list_end, slots);
+        path_search(path_map_3, path_map_4, hex_number((int8_t)image[carrier + UNIT_COL2], (int8_t)image[carrier + UNIT_ROW2]), LEGACY_WORD(image, list_end),
+                    LEGACY_WORD(image, slots));
 }
 
 /* the cheapest reached hex of `hexes` (into best_hex) on the carrier's cost map, or on its second map for a barge
@@ -1309,11 +1310,11 @@ static void search_from_carrier(uint8_t *image, uint32_t carrier, int16_t mask, 
 static int16_t carrier_min_cost(uint8_t *image, uint32_t carrier, uint32_t hexes, uint32_t best_hex, uint32_t best_hex2,
                                 uint32_t *cost_map, uint32_t *from_map)
 {
-    int16_t cost = min_cost_hex(image, be32(image + PATH_COST_MAP_PTR), hexes, best_hex);
+    int16_t cost = min_cost_hex(path_cost_map, LEGACY_WORD(image, hexes), LEGACY_WORD(image, best_hex));
     *cost_map = be32(image + PATH_COST_MAP_PTR);
     *from_map = be32(image + PATH_FROM_MAP_PTR);
     if (image[carrier + UNIT_TYPE] == BARGE) {
-        int16_t cost2 = min_cost_hex(image, be32(image + PATH_MAP_3_PTR), hexes, best_hex2);
+        int16_t cost2 = min_cost_hex(path_map_3, LEGACY_WORD(image, hexes), LEGACY_WORD(image, best_hex2));
         if (cost2 < cost) {
             *cost_map = be32(image + PATH_MAP_3_PTR);
             *from_map = be32(image + PATH_MAP_4_PTR);

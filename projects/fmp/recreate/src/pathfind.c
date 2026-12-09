@@ -1,123 +1,147 @@
-/* pathfind module helpers, verified against the original by test/test_catalog.py (gen_players.py). */
+/* pathfind module: the move graph and the breadth-first search over it, verified against the original on the target
+ * (make test; gen_players.py and the AI batches). Native (batch 139): the neighbour deltas, the busy words and the
+ * maps' pointers are defined here, pinned (include/fmp_at.h); a map is a word per hex, a list a word per entry. */
 #include "machine.h"
+#include "fmp_at.h"
 #include "pathfind.h"
 #include "hex.h"
 #include "players.h"
 #include "tos.h"
 
-/* a word array's byte offset for a signed word index, sign-extended like the original's `add.w; 0(an,dn.w)` */
-static uint32_t word_index(int16_t index)
+/* the neighbour's hex index less the hex's, by direction, from an odd column and from an even one */
+FMP_AT(0x28fa6) const int16_t neighbour_deltas_odd[HEX_DIRECTIONS] = {-24, 1, 24, 23, -1, -25};
+FMP_AT(0x28fb2) const int16_t neighbour_deltas_even[HEX_DIRECTIONS] = {-23, 1, 25, 24, -1, -24};
+FMP_AT(0x2b12a) int16_t *path_queue;
+FMP_AT(0x2b12e) int16_t *path_cost_map;
+FMP_AT(0x2b132) int16_t *path_from_map;
+FMP_AT(0x2b136) int16_t *path_map_3;
+FMP_AT(0x2b13a) int16_t *path_map_4;
+FMP_AT(0x2b13e) int16_t *ai_graph_list_ends[AI_MOVE_CLASSES];
+FMP_AT(0x2b14a) int16_t *ai_graph_list_ends_2[AI_MOVE_CLASSES];
+FMP_AT(0x2b156) int16_t path_search_busy;
+FMP_AT(0x2b158) int16_t build_graph_busy;
+FMP_AT(0x2b15e) int16_t update_graph_busy;
+
+/* entry `index` of a word array, the index a signed word as the original's `add.w; 0(an,dn.w)` */
+static int16_t *word_at(int16_t *array, int16_t index)
 {
-    return (uint32_t)(int32_t)(int16_t)(index * 2);
+    return (int16_t *)((uint8_t *)array + (int16_t)(index * 2));
 }
 
-/* $1655A: the cheapest hex of a {col,row} list ended by a negative column; its pair is copied to
- * best_out (only when strictly cheaper than 32000 and than the best so far) */
-int16_t min_cost_hex(uint8_t *image, uint32_t cost_map, uint32_t hexes, uint32_t best_out)
+/* $1655A: the cheapest hex of a {col,row} list ended by a negative column; its pair is copied to best_out (only when
+ * strictly cheaper than 32000 and than the best so far) */
+int16_t min_cost_hex(const int16_t *cost_map, const int16_t *hexes, int16_t *best_out)
 {
     int16_t best = COST_UNREACHED;
-    for (; (int16_t)be16(image + hexes) >= 0; hexes += 4) {
-        int32_t offset = (int32_t)(int16_t)be16(image + hexes) * COST_COLUMN_BYTES + (int32_t)(int16_t)be16(image + hexes + 2) * 2;
-        int16_t cost = (int16_t)be16(image + cost_map + (uint32_t)offset);
+    for (; hexes[0] >= 0; hexes += 2) {
+        int32_t offset = (int32_t)hexes[0] * COST_COLUMN_BYTES + (int32_t)hexes[1] * 2;
+        int16_t cost = *(const int16_t *)((const uint8_t *)cost_map + offset);
         if (cost < best) {
             best = cost;
-            wr32(image + best_out, be32(image + hexes));
+            best_out[0] = hexes[0];
+            best_out[1] = hexes[1];
         }
     }
     return best;
 }
 
-/* $16474 (asm): breadth-first from `start` over the move graph: every hex's cost (steps from start;
- * COST_UNREACHED if none) and from_map entry (the hex it was reached from; FROM_UNREACHED if none, the start
- * 0). The queue (PATH_QUEUE_PTR) is cleared too; the start itself is never queued, its neighbours go from
- * entry 1. Indices are word offsets (`add.w`), as the original's. */
-void path_search(uint8_t *image, uint32_t cost_map, uint32_t from_map, int16_t start, uint32_t list_end,
-                 uint32_t neighbours)
+/* $16474 (asm): breadth-first from `start` over the move graph: every hex's cost (steps from start; COST_UNREACHED if
+ * none) and from_map entry (the hex it was reached from; FROM_UNREACHED if none, the start 0). The queue (path_queue)
+ * is cleared too; the start itself is never queued, its neighbours go from entry 1. Indices are word offsets
+ * (`add.w`), as the original's. */
+void path_search(int16_t *cost_map, int16_t *from_map, int16_t start, int16_t *list_end, int16_t *neighbours)
 {
-    wr16(image + PATH_SEARCH_BUSY, 1);
-    uint32_t queue = be32(image + PATH_QUEUE_PTR);
+    path_search_busy = 1;
+    int16_t *queue = path_queue;
     for (uint32_t cell = 0; cell < BOARD_HEXES; cell++) {
-        wr16(image + cost_map + 2 * cell, COST_UNREACHED);
-        wr16(image + from_map + 2 * cell, FROM_UNREACHED);
-        wr16(image + queue + 2 * cell, 0);
+        cost_map[cell] = COST_UNREACHED;
+        from_map[cell] = (int16_t)FROM_UNREACHED;
+        queue[cell] = 0;
     }
     int16_t hex = start, tail = 0, head = 0;
-    wr16(image + (cost_map + word_index(hex)), 0);
-    wr16(image + (from_map + word_index(hex)), 0);
+    *word_at(cost_map, hex) = 0;
+    *word_at(from_map, hex) = 0;
     for (;;) {
-        int16_t end = (int16_t)be16(image + (list_end + word_index(hex)));
+        int16_t end = *word_at(list_end, hex);
         for (int16_t slot = (int16_t)(hex * GRAPH_SLOTS); slot < end; slot++) {
-            int16_t next = (int16_t)be16(image + (neighbours + word_index(slot)));
-            if ((int16_t)be16(image + (from_map + word_index(next))) >= 0)
+            int16_t next = *word_at(neighbours, slot);
+            if (*word_at(from_map, next) >= 0)
                 continue;
-            wr16(image + (cost_map + word_index(next)), (uint16_t)(be16(image + (cost_map + word_index(hex))) + 1));
-            wr16(image + (from_map + word_index(next)), (uint16_t)hex);
+            *word_at(cost_map, next) = (int16_t)(*word_at(cost_map, hex) + 1);
+            *word_at(from_map, next) = hex;
             tail++;
-            wr16(image + (queue + word_index(tail)), (uint16_t)next);
+            *word_at(queue, tail) = next;
         }
         head++;
         if (head > tail)
             break;
-        hex = (int16_t)be16(image + (queue + word_index(head)));
+        hex = *word_at(queue, head);
     }
-    wr16(image + PATH_SEARCH_BUSY, 0);
+    path_search_busy = 0;
 }
 
-/* one hex's list of the move graph: its on-board neighbours whose hex_flags share no bit with block_mask,
- * from slot hex * GRAPH_SLOTS; list_end[hex] = the slot after the last */
-static void build_hex_list(uint8_t *image, int16_t col, int16_t row, int16_t hex, int16_t block_mask, uint32_t list_end,
-                           uint32_t neighbours)
+/* one hex's list of the move graph: its on-board neighbours whose hex_flags share no bit with block_mask, from slot
+ * hex * GRAPH_SLOTS; list_end[hex] = the slot after the last */
+static void build_hex_list(int16_t col, int16_t row, int16_t hex, int16_t block_mask, int16_t *list_end,
+                           int16_t *neighbours)
 {
-    uint32_t deltas = (col & 1) ? NEIGHBOUR_DELTAS_ODD : NEIGHBOUR_DELTAS_EVEN;
-    uint32_t flags = be32(image + HEX_FLAGS_PTR);
+    const int16_t *deltas = (col & 1) ? neighbour_deltas_odd : neighbour_deltas_even;
     int16_t slot = (int16_t)(hex * GRAPH_SLOTS);
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
         if (!(uint16_t)hex_step_on_board(col, row, dir))
             continue;
-        int16_t next = (int16_t)(hex + be16(image + deltas + 2u * (uint32_t)dir));
-        if (be16(image + (flags + word_index(next))) & (uint16_t)block_mask)
+        int16_t next = (int16_t)(hex + deltas[dir]);
+        if (*word_at((int16_t *)hex_flags, next) & (uint16_t)block_mask)
             continue;
-        wr16(image + (neighbours + word_index(slot)), (uint16_t)next);
+        *word_at(neighbours, slot) = next;
         slot++;
     }
-    wr16(image + (list_end + word_index(hex)), (uint16_t)slot);
+    *word_at(list_end, hex) = slot;
 }
 
 /* $165A4 (asm): the move graph of the whole board; returns the hex count */
-int16_t build_move_graph(uint8_t *image, int16_t block_mask, uint32_t list_end, uint32_t neighbours)
+int16_t build_move_graph(int16_t block_mask, int16_t *list_end, int16_t *neighbours)
 {
-    wr16(image + BUILD_GRAPH_BUSY, 1);
+    build_graph_busy = 1;
     int16_t hex = 0;
     for (int16_t col = 0; col < BOARD_COLS; col++)
         for (int16_t row = 0; row < BOARD_ROWS; row++, hex++)
-            build_hex_list(image, col, row, hex, block_mask, list_end, neighbours);
-    wr16(image + BUILD_GRAPH_BUSY, 0);
+            build_hex_list(col, row, hex, block_mask, list_end, neighbours);
+    build_graph_busy = 0;
     return hex;
 }
 
 /* $16634: the move-graph lists of the on-board hexes around (col, row), after a unit there moved */
-void update_move_graph_around(uint8_t *image, int16_t col, int16_t row, int16_t block_mask, uint32_t list_end,
-                              uint32_t neighbours)
+void update_move_graph_around(int16_t col, int16_t row, int16_t block_mask, int16_t *list_end, int16_t *neighbours)
 {
-    wr16(image + UPDATE_GRAPH_BUSY, 1);
+    update_graph_busy = 1;
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
         if (!(uint16_t)hex_step_on_board(col, row, dir))
             continue;
         int16_t next_col = col, next_row = row;
         hex_neighbour(&next_col, &next_row, dir);
-        build_hex_list(image, next_col, next_row, (int16_t)(next_col * BOARD_ROWS + next_row), block_mask, list_end,
-                       neighbours);
+        build_hex_list(next_col, next_row, (int16_t)board_index(next_col, next_row), block_mask, list_end, neighbours);
     }
-    wr16(image + UPDATE_GRAPH_BUSY, 0);
+    update_graph_busy = 0;
 }
 
-/* $163BC: Malloc the search maps -- the cost, from and queue maps and two more, a word per hex -- then six
- * list_end maps a word longer */
-void alloc_path_maps(uint8_t *image)
+/* a word-per-hex map's Malloc'd block */
+static int16_t *malloc_map(uint32_t bytes)
 {
-    const uint32_t maps[] = {PATH_COST_MAP_PTR, PATH_FROM_MAP_PTR, PATH_QUEUE_PTR, PATH_MAP_3_PTR, PATH_MAP_4_PTR};
-    for (uint32_t i = 0; i < sizeof maps / sizeof maps[0]; i++)
-        wr32(image + maps[i], (uint32_t)gemdos_malloc(image, PATH_MAP_BYTES));
-    for (uint32_t i = 0; i < LIST_END_MAPS; i++)
-        wr32(image + AI_GRAPH_LIST_ENDS + 4 * i, (uint32_t)gemdos_malloc(image, LIST_END_MAP_BYTES));
+    return (int16_t *)(uintptr_t)gemdos_malloc(LEGACY_IMAGE, bytes);
+}
+
+/* $163BC: Malloc the search maps -- the cost, from and queue maps and two more, a word per hex -- then the six list_end
+ * maps (both sets of three) a word longer */
+void alloc_path_maps(void)
+{
+    path_cost_map = malloc_map(PATH_MAP_BYTES);
+    path_from_map = malloc_map(PATH_MAP_BYTES);
+    path_queue = malloc_map(PATH_MAP_BYTES);
+    path_map_3 = malloc_map(PATH_MAP_BYTES);
+    path_map_4 = malloc_map(PATH_MAP_BYTES);
+    for (int i = 0; i < AI_MOVE_CLASSES; i++)
+        ai_graph_list_ends[i] = malloc_map(LIST_END_MAP_BYTES);
+    for (int i = 0; i < AI_MOVE_CLASSES; i++)
+        ai_graph_list_ends_2[i] = malloc_map(LIST_END_MAP_BYTES);
 }

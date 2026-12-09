@@ -3759,3 +3759,26 @@ Results: `make batch` -- `make test` 532 passed (26:41, the cache cold), target 
 Survivors: six in timer_c_etv_shim's host-only branch (`#ifndef FMP_TARGET`: the etv stand-in's table walk, compiled
 out of the program, so no mutant there can change it), and load_file's Fopen mode and `handle < 1`, as batch 14's
 (the model ignores the mode; its handles start at 6).
+
+## Toward the native rewrite, step 15: pathfind.c native (batch 139, 2026-12-09)
+
+The move graph and its search take no `image`: min_cost_hex, path_search, build_move_graph, update_move_graph_around
+and alloc_path_maps. A map is an `int16_t *` (a word per hex), a list a word per entry; word_at keeps the original's
+signed word index (`add.w`).
+
+- **Pinned** (`src/pathfind.c`): `neighbour_deltas_odd` / `_even` ($28FA6 / $28FB2, ending where pixel_bits begins),
+  `path_queue`, `path_cost_map`, `path_from_map`, `path_map_3`, `path_map_4` ($2B12A..$2B13D), `ai_graph_list_ends` and
+  `ai_graph_list_ends_2` (three pointers each, $2B13E / $2B14A), and the three busy words. AI_MOVE_CLASSES moves to
+  world_state.h. names.txt gains nine names.
+- Image-model callers (ai_script.c, ai_tactics.c; rewritten by a script) pass `LEGACY_WORD(image, address)` for the
+  maps and lists, and the native pointers where they read a pinned one.
+
+Review (one Sonnet reviewer, every function against listing.asm and the old C -- min_cost_hex's offsets and its best
+pair now two word stores, never overlapping the list --, the deltas against FULL.PRG, the Malloc order, every call
+site): no defect. Applied (binary identical): comment columns. Deferred: callers that still read the maps through
+PATH_COST_MAP_PTR / PATH_FROM_MAP_PTR into addresses for trace_path, until ai_tactics.c turns native.
+
+Results: `make batch` -- `make test` 525 passed (1:06:09: the desktop's file indexer was competing for the machine --
+112 CPU-minutes, 2.2 GB -- the cases are those of the batches before), target mutation 36/40 (2 did not compile). The
+four survivors are equivalent: the three busy words set to 2 for 1 (each is cleared before the function returns and
+read nowhere meanwhile), update_move_graph_around's `dir <= HEX_DIRECTIONS` (hex_step_on_board refuses direction 6).

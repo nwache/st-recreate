@@ -794,7 +794,7 @@ void game_main(uint8_t *image)
     allocate(image, PONTOON_MAP_PTR, HEX_MAP_BYTES);
     wr32(image + UNIT_FIRST_PTR, allocate(image, UNIT_TABLE_PTR, UNIT_TABLE_SAVE_BYTES) + UNIT_RECORD_BYTES);
     wr32(image + ZONE_OVERLAY_MAP_PTR, be32(image + FIRE_ZONE_FLAGS_PTR));
-    alloc_path_maps(image);
+    alloc_path_maps();
     for (uint32_t player = 1; player <= MAX_PLAYERS; player++) {
         allocate(image, AI_HEX_SCORES + 4 * player, HEX_MAP_BYTES);
         crt_memset(image + allocate(image, PLAYER_UNIT_LISTS + 4 * player, UNIT_LIST_LEN), UNIT_LIST_LEN, 0);

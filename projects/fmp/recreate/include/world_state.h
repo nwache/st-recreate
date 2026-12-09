@@ -14,6 +14,7 @@
 #define TERRAIN_CLASS_COUNT 5                    /* the classes terrain_class returns */
 #define HEX_DIRECTIONS      6                    /* a hex's neighbours, direction 0..5 */
 #define TURRETS_PER_ASTRONEF 3
+#define AI_MOVE_CLASSES     3                    /* tank-like, super-tank-like, boat-like */
 
 extern uint8_t *unit_table;                      /* $2A940: record 0 of the unit records (UNIT_TABLE_PTR) */
 extern uint8_t *unit_map;                        /* $2AC16: a byte per hex, the unit (or ore item) on it */
