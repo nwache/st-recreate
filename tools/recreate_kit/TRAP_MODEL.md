@@ -303,7 +303,7 @@ the case proves nothing.
 ### The Malloc arena is one of the two parts of the map a project places
 
 GEMDOS `Malloc` (0x48) bump-allocates from an in-image arena, and `Mshrink`/`Mfree` return 0 (`Mshrink` logs
-its block and size in the OS event ledger, Phase 13). Where
+its block and size in the OS event ledger, Phase 13; `Mfree` its block). Where
 that arena starts and how far it may grow are configured by `heap_base` and `heap_limit` in a
 project's `project.toml`, and the whole mechanism, both entry points and all the refusals, is written
 once in [`README.md`](README.md), "The Malloc arena is the one region a project places". The map's
@@ -2393,7 +2393,9 @@ call that deletes rather than reads or writes.
 > (`v_show_c` / `v_hide_c`), and `OS_EVENT_PTERM` (the process ended, value = its exit code); later
 > `OS_EVENT_MSHRINK` then `OS_EVENT_MSHRINK_SIZE` (GEMDOS `Mshrink`'s block, then the size it keeps: the call is
 > always granted and changes no byte, so without them a start-up's size arithmetic -- FMP's crt0, the program's
-> size from its basepage -- could be anything and agree; `test/test_mshrink_event.py`).
+> size from its basepage -- could be anything and agree; `test/test_mshrink_event.py`); and `OS_EVENT_MFREE`
+> (GEMDOS `Mfree`'s block: granted and changing no byte too, so a free skipped or of the wrong block would agree --
+> FMP's unload_music under a mutant; `test/test_mfree_event.py`).
 
 The kinds have ONE Python home, `os_map.py`, pinned against `os.h` by `test_os_memory_map.py` the way
 the PSG ledger's are — `harness.py` re-exports them, and the kit's own `test_os_model.py` (which runs

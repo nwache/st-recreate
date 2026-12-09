@@ -178,11 +178,11 @@ byte to a device instead of storing one:
 | --- | --- | --- |
 | `g_os_event_reset` | `void(void)` | clear the ledger before each candidate run |
 | `g_os_event_count` / `g_os_event_kinds` / `g_os_event_values` | | the ordered `(kind, value)` stream |
-| `g_os_event` | `void(uint16_t, uint32_t)` | the recording side, which `os_cconout()` / `os_cauxout()` / `os_cprnout()` / `os_ikbd_out()` / `os_pterm()` / `os_mshrink()` and the four XBIOS video doors (`os_setscreen()` / `os_setpalette()` / `os_setcolor()` / `os_vsync()`) call |
+| `g_os_event` | `void(uint16_t, uint32_t)` | the recording side, which `os_cconout()` / `os_cauxout()` / `os_cprnout()` / `os_ikbd_out()` / `os_pterm()` / `os_mshrink()` / `os_mfree()` and the four XBIOS video doors (`os_setscreen()` / `os_setpalette()` / `os_setcolor()` / `os_vsync()`) call |
 
 GEMDOS `Cconout`/`Cconws`/`Crawio`'s write direction, `Cauxout`, `Cprnout`, BIOS `Bconout` to the
 IKBD, AES `graf_mouse` and VDI `v_show_c`/`v_hide_c` touch no memory, and neither do GEMDOS `Mshrink`
-(always granted: its block and size are what is compared) and `Pterm` — so a reconstruction that prints nothing or leaves the GEM pointer showing is byte-identical
+(always granted: its block and size are what is compared), `Mfree` (its block is) and `Pterm` — so a reconstruction that prints nothing or leaves the GEM pointer showing is byte-identical
 to one that gets them right, and this is the only thing that can tell them apart. Required
 rather than probed, because every candidate links `src/os_log.c` and an absent ledger would be
 compared against an oracle stream that does exist. An on-target build supplies its own `g_os_event`

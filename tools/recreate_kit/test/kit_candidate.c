@@ -442,3 +442,9 @@ void g_mshrink(uint8_t *image, uint32_t block, uint32_t size) {
     (void)image;
     os_mshrink(block, size);
 }
+
+/* GEMDOS Mfree(block), as kit_smoke_project's MFREE_ENTRY makes it (the case passes the block in) */
+void g_mfree(uint8_t *image, uint32_t block) {
+    (void)image;
+    os_mfree(block);
+}

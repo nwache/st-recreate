@@ -1210,7 +1210,9 @@ static void handle_trap(int vec) {
                 for (uint32_t i = OS_DTA_ATTRIB; i < OS_DTA_BYTES; i++) logw(OS_DTA + i);
             break;
         }
-        case 0x49: break;                             /* Mfree -> success */
+        case 0x49:                                    /* Mfree(block) -> success, the call logged (os.h) */
+            event_log(OS_EVENT_MFREE, m68k_read_memory_32(caller + 2));
+            break;
         case 0x4a:                                    /* Mshrink(0, block, size) -> success, the call logged (os.h) */
             event_log(OS_EVENT_MSHRINK, m68k_read_memory_32(caller + 4));
             event_log(OS_EVENT_MSHRINK_SIZE, m68k_read_memory_32(caller + 8));
@@ -1531,6 +1533,8 @@ uint32_t osh_final_pc(void) { return g_final_pc; }
 
 /* present when GEMDOS Mshrink logs its block and size (OS_EVENT_MSHRINK): emu.py's stale-oracle probe */
 uint32_t osh_logs_mshrink(void) { return 1; }
+/* ...and when GEMDOS Mfree logs its block (OS_EVENT_MFREE) */
+uint32_t osh_logs_mfree(void) { return 1; }
 
 /* --- THE CALLBACK DOOR: how a bench-run asm twin calls a HOST C function --------------------
  *

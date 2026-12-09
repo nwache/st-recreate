@@ -69,7 +69,7 @@ PINNED = ("OS_IMAGE_SIZE",
           "OS_EVENT_GEM_MOUSE", "OS_EVENT_VDI_CURSOR", "OS_EVENT_AUXOUT", "OS_EVENT_PRNOUT",
           "OS_EVENT_PTERM", "OS_EVENT_SETSCREEN", "OS_EVENT_SETPALETTE", "OS_EVENT_SETCOLOR",
           "OS_EVENT_VSYNC", "OS_EVENT_DECLARED_CALL", "OS_EVENT_DECLARED_ARG", "OS_EVENT_MSHRINK",
-          "OS_EVENT_MSHRINK_SIZE",
+          "OS_EVENT_MSHRINK_SIZE", "OS_EVENT_MFREE",
           # ...and that ledger's WIDTH tags. The C records them and the Python compares them, so a
           # tag changed on one side alone (a byte count swapped for an opcode size code, say) would
           # make every word store compare as a byte, silently.

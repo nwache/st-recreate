@@ -295,11 +295,21 @@ _MSHRINK_CODE = (struct.pack(">HI", _MOVE_L_IMM_PUSH, MSHRINK_SIZE)
                  + struct.pack(">HH", _LEA_SP_CONST, _MSHRINK_FRAME_BYTES)
                  + struct.pack(">H", 0x4E75))                          # rts
 
+# ---- GEMDOS Mfree(block): granted, nothing in the image changes, the call logged (OS_EVENT_MFREE) ----
+GEMDOS_MFREE = 0x49
+MFREE_BLOCK = 0x48000
+_MFREE_FRAME_BYTES = 6                # the block longword and the selector word
+_MFREE_CODE = (struct.pack(">HI", _MOVE_L_IMM_PUSH, MFREE_BLOCK)
+               + struct.pack(">HH", _MOVE_W_IMM_PUSH, GEMDOS_MFREE)
+               + struct.pack(">H", stubs.GEMDOS_TRAP)
+               + struct.pack(">HH", _LEA_SP_CONST, _MFREE_FRAME_BYTES)
+               + struct.pack(">H", 0x4E75))                            # rts
+
 _ROUTINES = (_RMW_CODE, _GIACCESS_CODE, _HW_READ_CODE, _SYNC_ONLY_CODE, _WRITE_THEN_READ_CODE,
              _WIDE_READ_CODE, _VOLATILE_TWICE_CODE, _STATIC_TWICE_CODE,
              _HW_WRITE_CODE, _ACIA_SEND_CODE, _ACIA_RECEIVE_CODE, _ACIA_RECEIVE_TWICE_CODE,
              _ACIA_SEND_THEN_RECEIVE_CODE, _HW_RMW_CODE, _MALLOC_CODE, _MALLOC_SIZED_CODE,
-             _EVENT_MALLOC_CODE, _PTERM_CODE, _STAGED_FILE_CODE, _STAGES_CODE, _MSHRINK_CODE)
+             _EVENT_MALLOC_CODE, _PTERM_CODE, _STAGED_FILE_CODE, _STAGES_CODE, _MSHRINK_CODE, _MFREE_CODE)
 
 
 def _entries():
@@ -315,7 +325,7 @@ def _entries():
  WIDE_READ_ENTRY, VOLATILE_TWICE_ENTRY, STATIC_TWICE_ENTRY,
  HW_WRITE_ENTRY, ACIA_SEND_ENTRY, ACIA_RECEIVE_ENTRY, ACIA_RECEIVE_TWICE_ENTRY,
  ACIA_SEND_THEN_RECEIVE_ENTRY, HW_RMW_ENTRY, MALLOC_ENTRY, MALLOC_SIZED_ENTRY,
- EVENT_MALLOC_ENTRY, PTERM_ENTRY, STAGED_FILE_ENTRY, STAGES_ENTRY, MSHRINK_ENTRY) = _entries()
+ EVENT_MALLOC_ENTRY, PTERM_ENTRY, STAGED_FILE_ENTRY, STAGES_ENTRY, MSHRINK_ENTRY, MFREE_ENTRY) = _entries()
 
 # The only PC after the Pterm trap — a checkpoint the run can never reach, because it ends first.
 PTERM_AFTER_TRAP = PTERM_ENTRY + PTERM_AFTER_TRAP_OFFSET

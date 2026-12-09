@@ -331,6 +331,7 @@ OS_EVENT_DECLARED_CALL = os_map.OS_EVENT_DECLARED_CALL
 OS_EVENT_DECLARED_ARG = os_map.OS_EVENT_DECLARED_ARG
 OS_EVENT_MSHRINK = os_map.OS_EVENT_MSHRINK
 OS_EVENT_MSHRINK_SIZE = os_map.OS_EVENT_MSHRINK_SIZE
+OS_EVENT_MFREE = os_map.OS_EVENT_MFREE
 # ...and the VDI's share of the same block: its two input devices and its workstation state.
 OS_MOUSE = os_map.OS_MOUSE
 OS_MOUSE_OFF_X = os_map.OS_MOUSE_OFF_X
@@ -1166,7 +1167,7 @@ _OS_EVENT_NAMES = {OS_EVENT_CONOUT: "Cconout", OS_EVENT_IKBD: "Bconout(IKBD)",
                    OS_EVENT_SETPALETTE: "Setpalette", OS_EVENT_SETCOLOR: "Setcolor",
                    OS_EVENT_VSYNC: "Vsync", OS_EVENT_DECLARED_CALL: "declared call (trap << 16 | function)",
                    OS_EVENT_DECLARED_ARG: "declared arg", OS_EVENT_MSHRINK: "Mshrink(block)",
-                   OS_EVENT_MSHRINK_SIZE: "Mshrink(size)"}
+                   OS_EVENT_MSHRINK_SIZE: "Mshrink(size)", OS_EVENT_MFREE: "Mfree(block)"}
 # The kinds whose value is a CHARACTER, so a diverging string reads as one. Pterm's is an exit code
 # and the IKBD's is a command byte — showing either as a letter would be actively misleading.
 _OS_EVENT_CHARACTER_KINDS = (OS_EVENT_CONOUT, OS_EVENT_AUXOUT, OS_EVENT_PRNOUT)

@@ -7,7 +7,8 @@
  * Dosound, Cconout/Cconws, Ikbdws) have NO image effect and return 0. Physbase/Logbase return
  * OS_SCREEN_BASE; Getrez returns 0 (low-res); Malloc bump-allocates from OS_HEAP_BASE (which
  * project.toml's `heap_base` may move; see the fixed-memory-map section);
- * Mshrink/Mfree return 0 (Mshrink logs its block and size: OS_EVENT_MSHRINK). GEMDOS file I/O is modeled by os_fopen/os_fcreate/os_fread/os_fwrite/
+ * Mshrink/Mfree return 0 (Mshrink logs its block and size: OS_EVENT_MSHRINK; Mfree its block:
+ * OS_EVENT_MFREE). GEMDOS file I/O is modeled by os_fopen/os_fcreate/os_fread/os_fwrite/
  * os_fclose/os_fdelete over a staged-file table (below). The calls that DO read or write model state —
  * Bconstat/Bconin/Crawio, Super, Giaccess, Random — are the os_* helpers further down. XBIOS Supexec
  * runs the passed routine in place (its rts returns to the caller, its D0 becomes the result).
@@ -288,6 +289,7 @@ uint32_t g_os_heap_pointer(void);
 #define OS_EVENT_DECLARED_ARG  13 /* ...value = one of its argument words, in frame order, one entry each after it */
 #define OS_EVENT_MSHRINK   14    /* value = the block GEMDOS Mshrink was given ... */
 #define OS_EVENT_MSHRINK_SIZE 15 /* ...value = the size it was asked to keep, the entry after it */
+#define OS_EVENT_MFREE     16    /* value = the block GEMDOS Mfree was given */
 
 /* One off-image event a modeled call produced. `../src/gem.c` reports through this rather than
  * logging, because it is compiled into both sides and each side owns a different ledger.
@@ -340,6 +342,9 @@ static inline void os_mshrink(uint32_t block, uint32_t size)
     g_os_event(OS_EVENT_MSHRINK, block);
     g_os_event(OS_EVENT_MSHRINK_SIZE, size);
 }
+/* GEMDOS Mfree(block): always granted, nothing in the image changes -- so the block is logged, or a free skipped (or
+ * of the wrong block) would agree with the original (FMP batch 133: unload_music's free, gone under a mutant) */
+static inline void os_mfree(uint32_t block) { g_os_event(OS_EVENT_MFREE, block); }
 
 /* GEMDOS Cprnout (0x05): one byte to the printer, and the one of these three with a RESULT. Real
  * GEMDOS answers 0 when the character could not be sent (the printer timed out) and non-zero when

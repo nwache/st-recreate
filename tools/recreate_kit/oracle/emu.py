@@ -168,6 +168,9 @@ _LIB.osh_set_doorbell.argtypes = [ctypes.c_uint32]
 if not hasattr(_LIB, "osh_logs_mshrink"):
     raise _stale_oracle("osh_logs_mshrink", "so GEMDOS Mshrink is not logged, and every candidate that logs it "
                         "(os_mshrink) would read as an OS event mismatch.")
+if not hasattr(_LIB, "osh_logs_mfree"):
+    raise _stale_oracle("osh_logs_mfree", "so GEMDOS Mfree is not logged, and every candidate that logs it (os_mfree) "
+                        "would read as an OS event mismatch.")
 _LIB.osh_min_a7.restype = ctypes.c_uint32
 _LIB.osh_heap.restype = ctypes.c_uint32
 _LIB.osh_malloc_count.restype = ctypes.c_uint32

@@ -73,6 +73,7 @@ OS_EVENT_DECLARED_CALL = 12  # value = trap << 16 | function: a declared call (o
 OS_EVENT_DECLARED_ARG = 13   # value = one of its argument words, in frame order
 OS_EVENT_MSHRINK = 14        # value = the block GEMDOS Mshrink was given
 OS_EVENT_MSHRINK_SIZE = 15   # value = the size it was asked to keep (the entry after it)
+OS_EVENT_MFREE = 16          # value = the block GEMDOS Mfree was given
 
 # ---- the staged-file window's DEFAULT place (mirror of include/os.h) ----
 # Here rather than with the rest of the file-staging map in ``harness.py`` for this module's first
