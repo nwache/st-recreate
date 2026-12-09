@@ -457,7 +457,7 @@ static uint32_t command_fire(uint8_t *image, uint32_t cursor)
     center_view_on(col, row);
     for (int shooter = 0; shooter < AI_FIRE_SHOOTERS; shooter++) {
         uint32_t unit = unit_record(image, next_operand(image, &cursor));
-        image[unit + UNIT_FACING] = (uint8_t)ring_direction(image, (int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW],
+        image[unit + UNIT_FACING] = (uint8_t)ring_direction((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW],
                                                             col, row);
         image[unit + UNIT_SHOTS]--;
     }
@@ -533,7 +533,7 @@ static uint32_t command_capture_astronef(uint8_t *image, uint32_t cursor)
         return 0;
     wr16(image + ACTION_POINTS, (uint16_t)(be16(image + ACTION_POINTS) - 1));
     int16_t astronef = next_operand(image, &cursor), new_owner = next_operand(image, &cursor);
-    capture_astronef(image, unit_record(image, astronef), new_owner, image[cursor]);
+    capture_astronef(image + unit_record(image, astronef), new_owner, image[cursor]);
     if (game_halted())                     /* the original hangs in end_of_game (host only) */
         return 1;
     apply_tide_to_board();

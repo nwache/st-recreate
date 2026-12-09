@@ -80,6 +80,18 @@ extern int16_t panel_buttons_enabled;            /* $2ABF8: the button rows that
 extern volatile int16_t timer_event;             /* $2AE34: the countdown ran out (2: game.c's Timer C handler), or a look ended (1) */
 extern volatile int32_t turn_countdown;          /* $2AE30: Timer C ticks left in the turn (game.c's handler counts it down) */
 extern int16_t astronef_chosen[MAX_PLAYERS + 1];  /* $2AE18: the player's astronef slot is chosen to take off (ASTRONEF_CHOSEN) */
+extern int16_t action_points;                    /* $2AC12: the current player's points left (ACTION_POINTS) */
+extern int16_t other_players_bits[MAX_PLAYERS + 1];   /* $2AE04: per player, the other players' hex_flags bits */
+#define UNIT_TYPE_COUNT     11                   /* unit_terrain_masks: types 0..10, up to player_names */
+extern uint16_t unit_terrain_masks[UNIT_TYPE_COUNT];   /* $290EE: per type, the hex_flags bits it may not stand on (not const:
+                                                        * gen_batch6 varies it) */
+/* the shot fire_at_target sets up, which the turn animates */
+extern int16_t fire_active;                      /* $2AE54: a shot is under way */
+extern int16_t fire_step;                        /* $2AE56: its animation step, from FIRE_STEP_START */
+extern int16_t fire_col, fire_row;               /* $2AE58, $2AE5A: the target hex */
+extern int16_t fire_victim;                      /* $2AE5C: the ore item shot, 0 for a unit */
+extern int16_t fire_victim_row, fire_victim_col; /* $2AE5E, $2AE60: the victim's hex */
+extern int16_t fire_timer;                       /* $2AEF2: frames, from FIRE_TIMER_START */
 extern int16_t computer_view_shown;              /* $2ABF4: the overview stands in for the board (COMPUTER_VIEW_SHOWN) */
 extern uint8_t *ai_graph_neighbours[AI_MOVE_CLASSES];   /* $2B264: each class's move-graph neighbour slots */
 

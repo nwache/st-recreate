@@ -841,7 +841,7 @@ void astronef_take_off(uint8_t *image, uint32_t astronef)
     int16_t listed = count_unit_list(image + be32(image + (PLAYER_UNIT_LISTS + 4u * slot)));
     /* the original pushes the record's long address where count_turrets_left takes a word player: it reads the
      * address's high word */
-    int16_t turrets = count_turrets_left(image, (int16_t)(astronef >> 16));
+    int16_t turrets = count_turrets_left((int16_t)(astronef >> 16));
     wr16(image + units, (uint16_t)(be16(image + units) + listed + turrets + 1));
     clear_unit_hex(image, astronef);
     image[astronef + UNIT_OWNER] = 0;

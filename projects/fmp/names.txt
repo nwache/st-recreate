@@ -118,6 +118,13 @@ var 0x00029d40 time_hand_dy
 var 0x00029c0a take_off_rects
 var 0x00029c28 player_slot_rects
 var 0x0002ae18 astronef_chosen
+var 0x00028efc ring_facings
+var 0x0002ae58 fire_col
+var 0x0002ae5a fire_row
+var 0x0002ae5c fire_victim
+var 0x0002ae5e fire_victim_row
+var 0x0002ae60 fire_victim_col
+var 0x0002aef2 fire_timer
 var 0x00028ef5 pexec_empty_cmdline
 fn 0x00011c1c set_trap6_vector
 cmt 0x00011c1c Setexc(0x26 = TRAP #6 vector, keyboard_remap): parks the flag in an unused vector slot so the child EMBLEMES.TOS can read it back with Setexc(0x26, -1).

@@ -144,7 +144,7 @@ static int sample_done(uint8_t *image, uint32_t site)
 /* the unit under the pointer (its hex in the frame's col / row), 0 for none */
 static int16_t clicked_unit(struct turn_loop *t)
 {
-    return (int16_t)unit_at_screen(t->image, t->x, t->y, t->frame + TL_COL, t->frame + TL_ROW, word_at(t->image, VIEW_COL));
+    return (int16_t)unit_at_screen(t->x, t->y, LEGACY_WORD(t->image, t->frame + TL_COL), LEGACY_WORD(t->image, t->frame + TL_ROW), word_at(t->image, VIEW_COL));
 }
 
 static void pointer_hex(struct turn_loop *t, uint32_t col_at, uint32_t row_at)
@@ -273,7 +273,7 @@ static enum next turn_key(struct turn_loop *t, uint8_t key)
         propose_alliance();
         break;
     case SCANCODE_J:
-        if ((uint16_t)ask_robot_takeover(image)) {
+        if ((uint16_t)ask_robot_takeover()) {
             set_frame_word(t, TL_REDRAW, 1);
             return NEXT_DRAW;
         }
@@ -483,7 +483,7 @@ static void click_fire(struct turn_loop *t)
     pointer_hex(t, TL_COL, TL_ROW);
     if (!selected(image)) {
         refuse(image);
-        set_word(image, SELECTED_UNIT, ready_shooter(image, clicked_unit(t), 1));
+        set_word(image, SELECTED_UNIT, ready_shooter(clicked_unit(t), 1));
         if (selected(image)) {
             set_mouse_cursor_shape_at(image, CURSOR_SHAPE_CUSTOM, be32(image + SHOOTER_CURSOR));
             t->shooter_no = selected(image);
@@ -492,11 +492,11 @@ static void click_fire(struct turn_loop *t)
     } else if (!t->target_no) {
         refuse(image);
         int16_t clicked = fire_target(t), col = frame_word(t, TL_COL), row = frame_word(t, TL_ROW);
-        if ((uint16_t)can_fire_at(image, clicked, selected(image), col, row, 1)) {
+        if ((uint16_t)can_fire_at(clicked, selected(image), col, row, 1)) {
             t->target_no = clicked, t->target_col = col, t->target_row = row;
             set_mouse_cursor_shape_at(image, CURSOR_SHAPE_CUSTOM, be32(image + TARGET_CURSOR));
             uint32_t unit = unit_record(image, selected(image));
-            image[unit + UNIT_FACING] = (uint8_t)ring_direction(image, unit_col(image, unit), unit_row(image, unit),
+            image[unit + UNIT_FACING] = (uint8_t)ring_direction(unit_col(image, unit), unit_row(image, unit),
                                                                 t->target_col, t->target_row);
             accept(image);
             sfx_07();
@@ -504,22 +504,22 @@ static void click_fire(struct turn_loop *t)
     } else {
         if (!t->target2_no && !t->shooter2_no) {
             int16_t clicked = fire_target(t), col = frame_word(t, TL_COL), row = frame_word(t, TL_ROW);
-            if ((col != t->target_col || row != t->target_row) && (uint16_t)can_fire_at(image, clicked, selected(image), col, row, 2))
+            if ((col != t->target_col || row != t->target_row) && (uint16_t)can_fire_at(clicked, selected(image), col, row, 2))
                 t->target2_no = clicked, t->target2_col = col, t->target2_row = row;
         }
         if (!t->shooter2_no) {
             int16_t clicked = clicked_unit(t);
             if (clicked != t->shooter_no)
-                t->shooter2_no = ready_shooter(image, clicked, t->target2_no ? 2 : 1);
+                t->shooter2_no = ready_shooter(clicked, t->target2_no ? 2 : 1);
         } else {
             uint32_t redraw = t->frame + TL_REDRAW;
             int16_t ok = t->target2_no
-                ? check_fire_pair(image, t->target_no, t->target2_no, t->shooter_no, t->shooter2_no, t->x, t->y, t->target_col,
-                                  t->target_row, t->target2_col, t->target2_row, redraw)
-                : check_fire_single(image, t->target_no, t->shooter_no, t->shooter2_no, t->x, t->y, t->target_col,
-                                    t->target_row, redraw);
+                ? check_fire_pair(t->target_no, t->target2_no, t->shooter_no, t->shooter2_no, t->x, t->y, t->target_col,
+                                  t->target_row, t->target2_col, t->target2_row, LEGACY_WORD(image, redraw))
+                : check_fire_single(t->target_no, t->shooter_no, t->shooter2_no, t->x, t->y, t->target_col,
+                                    t->target_row, LEGACY_WORD(image, redraw));
             if (ok) {
-                fire_at_target(image, t->target_no, t->shooter_no, t->shooter2_no, t->target_col, t->target_row);
+                fire_at_target(t->target_no, t->shooter_no, t->shooter2_no, t->target_col, t->target_row);
                 set_action_mode(image, MODE_PATH);
                 set_word(image, SELECTED_UNIT, 0);
             }
@@ -547,13 +547,13 @@ static void click_capture(struct turn_loop *t)
     if (image[unit + UNIT_OWNER] == me) {
         if (image[unit + UNIT_FLAGS] & FLAG_STUCK || type > TURRET)
             return;
-        int16_t astronef_no = find_capturable_astronef(image, col, row);
+        int16_t astronef_no = find_capturable_astronef(col, row);
         if (!astronef_no)
             return;
         uint32_t astronef = unit_record(image, astronef_no);
         if (image[astronef + UNIT_OWNER] != me) {
             accept(image);
-            capture_astronef(image, unit, me, image[astronef + UNIT_SLOT]);
+            capture_astronef(image + unit, me, image[astronef + UNIT_SLOT]);
         }
         return;
     }
@@ -723,7 +723,7 @@ static int click_take_off(struct turn_loop *t)
     uint32_t unit = unit_record(image, clicked);
     if (image[unit + UNIT_OWNER] != player(image))
         return 1;
-    int16_t cost = (int16_t)(TAKE_OFF_BASE_COST - count_turrets_left(image, image[unit + UNIT_SLOT]));
+    int16_t cost = (int16_t)(TAKE_OFF_BASE_COST - count_turrets_left(image[unit + UNIT_SLOT]));
     if (word_at(image, ACTION_POINTS) >= cost) {
         astronef_take_off(image, unit);
         set_word(image, ACTION_POINTS, (int16_t)(word_at(image, ACTION_POINTS) - cost));
@@ -987,7 +987,7 @@ static void draw_shot(struct turn_loop *t)
         return;
     set_word(image, FIRE_ACTIVE, 0);
     if (t->target2_no) {
-        fire_at_target(image, t->target2_no, t->shooter_no, t->shooter2_no, t->target2_col, t->target2_row);
+        fire_at_target(t->target2_no, t->shooter_no, t->shooter2_no, t->target2_col, t->target2_row);
         t->target2_no = 0;
     }
 }
@@ -1182,7 +1182,7 @@ static void play_round(uint8_t *image, int16_t base_points)
     FOR_EACH_PLAYER(image) {
         int16_t player = (int16_t)be16(image + CURRENT_PLAYER);
         check_mountain_tanks(image, player, 1);
-        int16_t left = count_turrets_left(image, player);
+        int16_t left = count_turrets_left(player);
         set_word(image, TURRETS_LEFT + (uint32_t)((int32_t)(int16_t)be16(image + CURRENT_PLAYER) * 2), (uint16_t)left);
     }
     init_player_bits(image);

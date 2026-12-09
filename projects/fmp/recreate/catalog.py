@@ -58,8 +58,8 @@ FUNCTIONS = (
     Function("trim_reserve", 0x18920, ("w",), "board_setup.c", native=True),
     Function("give_units", 0x1881a, ("w", "w", "w"), "board_setup.c", native=True),
     # players, turns, reserve
-    Function("count_turrets_left", 0x13b06, ("w",), "combat.c", result="w"),
-    Function("ring_direction", 0x13ba2, ("w", "w", "w", "w"), "combat.c", result="w"),
+    Function("count_turrets_left", 0x13b06, ("w",), "combat.c", result="w", native=True),
+    Function("ring_direction", 0x13ba2, ("w", "w", "w", "w"), "combat.c", result="w", native=True),
     Function("count_players", 0x1e0c2, (), "setup.c", native=True),
     Function("count_weather_layers", 0x1c700, ("w",), "dialogs.c", result="w", native=True),
     Function("count_reserve_units", 0x1599c, (), "panels.c"),
@@ -95,8 +95,8 @@ FUNCTIONS = (
     Function("return_zero", 0x11192, (), "game.c", result="l"),
     Function("fill_player_unit_list", 0x1885e, ("w",), "board_setup.c", native=True),
     Function("hex_in_fire_range", 0x18e8e, ("w", "w", "w"), "board_setup.c", result="l", native=True),
-    Function("ready_shooter", 0x13f78, ("w", "w"), "combat.c", result="w"),
-    Function("unit_at_screen", 0x13b52, ("w", "w", "l", "l", "w"), "combat.c", result="l"),
+    Function("ready_shooter", 0x13f78, ("w", "w"), "combat.c", result="w", native=True),
+    Function("unit_at_screen", 0x13b52, ("w", "w", "l", "l", "w"), "combat.c", result="l", native=True),
     Function("copy_sprite", 0x1e07a, ("l", "l"), "setup.c", native=True),
     # batch 4
     Function("nop_stub", 0x289c2, (), "gfx.c", native=True),
@@ -110,8 +110,8 @@ FUNCTIONS = (
     Function("sort_scores", 0x25b18, ("l",), "scores.c", native=True),
     Function("score_count_units", 0x259ce, ("w",), "scores.c", result="w", native=True),
     Function("ai_unit_value", 0x22762, ("l",), "ai_tactics.c", result="w"),
-    Function("in_fire_range", 0x13fd2, ("l", "w", "w", "w", "w", "w"), "combat.c", result="l"),
-    Function("can_fire_at", 0x13e74, ("w", "w", "w", "w", "w"), "combat.c", result="l"),
+    Function("in_fire_range", 0x13fd2, ("l", "w", "w", "w", "w", "w"), "combat.c", result="l", native=True),
+    Function("can_fire_at", 0x13e74, ("w", "w", "w", "w", "w"), "combat.c", result="l", native=True),
     Function("hex_step_on_board", 0x1685a, ("w", "w", "w"), "hex.c", result="l", native=True),
     Function("place_initial_ore", 0x17138, (), "landing.c"),
     Function("fixup_font_glyphs", 0x115e0, (), "menu.c", native=True),
@@ -153,7 +153,7 @@ FUNCTIONS = (
     Function("check_mountain_tanks", 0x22afa, ("w", "w"), "ai_tactics.c", result="w"),
     Function("sum_take_off_cost", 0x20f1a, (), "ai_tactics.c", result="w"),
     Function("orient_astronef", 0x1f17a, ("l",), "ai_turn.c"),
-    Function("find_capturable_astronef", 0x13a70, ("w", "w"), "combat.c", result="w"),
+    Function("find_capturable_astronef", 0x13a70, ("w", "w"), "combat.c", result="w", native=True),
     Function("change_unit_owner", 0x1a7a2, ("l", "w", "w"), "actions.c"),
     # batch 7: the move graph and its search, pontoon chains, taking an item off a hex
     Function("path_search", 0x16474, ("l", "l", "w", "l", "l"), "pathfind.c", native=True),
@@ -173,8 +173,8 @@ FUNCTIONS = (
     Function("crt_memswap", 0x28e56, ("l", "l", "w"), "crt0.c", native=True),
     Function("ai_build_move_graphs", 0x2162e, (), "ai_tactics.c"),
     Function("count_combat_units_next_to_pair", 0x18fec, ("w", "w", "w", "w", "w", "l"), "board_setup.c", result="w", native=True),
-    Function("check_fire_single", 0x14080, ("w", "w", "w", "w", "w", "w", "w", "l"), "combat.c", result="w"),
-    Function("check_fire_pair", 0x14254, ("w", "w", "w", "w", "w", "w", "w", "w", "w", "w", "l"), "combat.c", result="w"),
+    Function("check_fire_single", 0x14080, ("w", "w", "w", "w", "w", "w", "w", "l"), "combat.c", result="w", native=True),
+    Function("check_fire_pair", 0x14254, ("w", "w", "w", "w", "w", "w", "w", "w", "w", "w", "l"), "combat.c", result="w", native=True),
     Function("move_mouse_one_hex", 0x1465c, ("w",), "board_view.c", native=True),
     Function("minimap_click_to_view", 0x1c0d4, ("w", "w"), "board_view.c", native=True),
     # batch 9: screen copies, the cursor's background, the sample player's control words
@@ -314,7 +314,7 @@ FUNCTIONS = (
     Function("draw_overview", 0x1b590, ("w",), "overview.c", native=True),
     Function("clamp_mouse_position", 0x267de, (), "cursor.c", native=True),
     Function("draw_file_list_page", 0x1e4e8, ("w", "w", "w", "w", "l"), "files.c", native=True),
-    Function("fire_at_target", 0x1448e, ("w", "w", "w", "w", "w"), "combat.c"),
+    Function("fire_at_target", 0x1448e, ("w", "w", "w", "w", "w"), "combat.c", native=True),
     # batch 32: draw_line and its callers
     Function("draw_line", 0x27b04, ("w", "w", "w", "w", "w"), "gfx.c", native=True),
     Function("draw_rect", 0x27a88, ("w", "w", "w", "w", "w"), "gfx.c", native=True),
@@ -516,7 +516,7 @@ FUNCTIONS = (
     Function("halt_reset_computer", 0x25f9e, (), "scores.c", stop=0x25fc4, native=True),
     Function("end_of_game", 0x25e88, (), "scores.c", stop=0x25fc4, native=True),
     # batch 87: an astronef captured (host only, as end_of_game, which ends it when one player is left)
-    Function("capture_astronef", 0x13810, ("l", "w", "w"), "combat.c", stop=0x25fc4),
+    Function("capture_astronef", 0x13810, ("l", "w", "w"), "combat.c", stop=0x25fc4, native=True),
     # batch 88: the directory search and the keyboard table (the kit's new Fgetdta / Fsfirst / Fsnext / Keytbl)
     Function("gemdos_fgetdta", 0x28c74, (), "tos.c", result="l"),
     Function("gemdos_fsfirst", 0x28c88, ("l", "w"), "tos.c", result="l"),
@@ -557,7 +557,7 @@ FUNCTIONS = (
     # batch 97: a computer player's whole turn (host only, as its callees)
     Function("computer_turn", 0x1ecf4, ("w", "w"), "ai_turn.c"),
     # batch 98: the hidden "ROBOT ?" question (host only: its key waits poll sites the splice moves)
-    Function("ask_robot_takeover", 0x145f4, (), "combat.c", result="l"),
+    Function("ask_robot_takeover", 0x145f4, (), "combat.c", result="l", native=True),
     # batch 99: the intro (host only: its waits poll sites the splice moves)
     Function("play_intro_sequence", 0x11960, (), "menu.c", native=True),
     # batch 100: the music's Timer A handler, run as an interrupt (as batch 89's)

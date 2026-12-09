@@ -548,7 +548,7 @@ static void choose_landing_sites(uint8_t *image)
     for (first_player(image); current_player_listed(image); next_player(image)) {
         int16_t player = (int16_t)be16(image + CURRENT_PLAYER);
         uint32_t word = (uint32_t)((int32_t)player * 2);
-        wr16(image + TURRETS_LEFT + word, (uint16_t)count_turrets_left(image, player));
+        wr16(image + TURRETS_LEFT + word, (uint16_t)count_turrets_left(player));
         if (!be16(image + PLAYER_ACTIVE + word))
             continue;
         if (!select_released_polled())

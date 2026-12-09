@@ -67,6 +67,17 @@ FMP_AT(0x2abf8) int16_t panel_buttons_enabled;
 FMP_AT(0x2ae34) volatile int16_t timer_event;
 FMP_AT(0x2ae30) volatile int32_t turn_countdown;
 FMP_AT(0x2ae18) int16_t astronef_chosen[MAX_PLAYERS + 1];
+FMP_AT(0x2ac12) int16_t action_points;
+FMP_AT(0x2ae04) int16_t other_players_bits[MAX_PLAYERS + 1];
+FMP_AT(0x290ee) uint16_t unit_terrain_masks[UNIT_TYPE_COUNT] = {0, 2, 6, 5, 7, 2, 5, 2, 0, 7, 0};
+FMP_AT(0x2ae54) int16_t fire_active;
+FMP_AT(0x2ae56) int16_t fire_step;
+FMP_AT(0x2ae58) int16_t fire_col;
+FMP_AT(0x2ae5a) int16_t fire_row;
+FMP_AT(0x2ae5c) int16_t fire_victim;
+FMP_AT(0x2ae5e) int16_t fire_victim_row;
+FMP_AT(0x2ae60) int16_t fire_victim_col;
+FMP_AT(0x2aef2) int16_t fire_timer;
 FMP_AT(0x2abf4) int16_t computer_view_shown;
 FMP_AT(0x2b264) uint8_t *ai_graph_neighbours[AI_MOVE_CLASSES];
 

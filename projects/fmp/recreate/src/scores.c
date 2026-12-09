@@ -88,7 +88,7 @@ int16_t score_count_units(int16_t owner)
             continue;
         uint8_t slot = record[UNIT_SLOT];
         int16_t aboard = count_unit_list(player_unit_lists[slot]);
-        units = (int16_t)(units + aboard + count_turrets_left(LEGACY_IMAGE, slot) + 1);
+        units = (int16_t)(units + aboard + count_turrets_left(slot) + 1);
     }
     return units;
 }

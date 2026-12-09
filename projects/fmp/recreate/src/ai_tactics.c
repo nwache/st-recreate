@@ -76,7 +76,7 @@ int16_t astronef_take_off_cost(uint8_t *image, int16_t player)
     uint32_t record = unit_record(image, (int16_t)be16(image + (PLAYER_ASTRONEF + (uint32_t)((int32_t)player * 2))));
     if (image[record + UNIT_OWNER] != be16(image + CURRENT_PLAYER))
         return 0;
-    return (int16_t)(TURRETS_PER_ASTRONEF + 1 - count_turrets_left(image, image[record + UNIT_SLOT]));
+    return (int16_t)(TURRETS_PER_ASTRONEF + 1 - count_turrets_left(image[record + UNIT_SLOT]));
 }
 
 /* $20F1A: astronef_take_off_cost summed over players 1 .. num_players - 1 (one short of ai_take_off_cost's
@@ -153,7 +153,7 @@ int16_t ai_unit_value(uint8_t *image, uint32_t unit)
                 value = (int16_t)(value + be16(image + values + 2u * image[table + ((uint32_t)item << UNIT_RECORD_SHIFT)
                                                                               + UNIT_TYPE]));
         }
-    } else if (type == TURRET && count_turrets_left(image, image[unit + UNIT_SLOT]) == 1) {
+    } else if (type == TURRET && count_turrets_left(image[unit + UNIT_SLOT]) == 1) {
         value = LAST_TURRET_VALUE;
     }
     return value;
@@ -391,7 +391,7 @@ int16_t ai_plan_astronef_capture(uint8_t *image, uint32_t plan)
     for (int16_t p = 1; p <= (int16_t)be16(image + NUM_PLAYERS); p++) {
         uint32_t astronef = unit_record(image, (int16_t)be16(image + PLAYER_ASTRONEF + 2u * (uint32_t)p));
         uint8_t owner = image[astronef + UNIT_OWNER], slot = image[astronef + UNIT_SLOT];
-        if (!owner || owner == (uint16_t)player || count_turrets_left(image, slot))
+        if (!owner || owner == (uint16_t)player || count_turrets_left(slot))
             continue;
         int16_t shooters = ai_find_shooters(image, player, SHOOTER_COUNT, 0);
         wr16(image + SHOOTER_TOTAL, (uint16_t)shooters);

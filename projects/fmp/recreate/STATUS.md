@@ -4036,3 +4036,33 @@ explained before: `picked = 2` and set_mouse_hidden(2) (tested for truth), the c
 closed-shutter frame drawn 1 open (overdrawn on both screens, batch 72), `handle <= 0` (the model's handles start at
 6, batch 41's), Fopen's mode (unmodelled), the frame buffer one word long (the formats read no argument), the F1-F4
 range's two ends (batch 74: the original never polls on the key path, so a held key cannot end a case).
+
+## Toward the native rewrite, step 26: combat.c native (batch 150, 2026-12-09)
+
+The fire and capture rules take no `image`: count_turrets_left, ring_direction, ready_shooter, unit_at_screen,
+in_fire_range, can_fire_at, find_capturable_astronef, check_fire_single / _pair, fire_at_target, capture_astronef,
+ask_robot_takeover. Records are pointers; unit_at_screen's and check_fire_*'s out-parameters are word pointers
+(turn.c hands its frame words through LEGACY_WORD); capture_astronef takes the astronef's record.
+
+- **Pinned** (`src/combat.c`): `ring_facings` ($28EFC, 37 signed bytes, const). In world_state.c: `action_points`
+  ($2AC12), `other_players_bits` ($2AE04), `unit_terrain_masks` ($290EE, 11 words up to player_names; not const:
+  gen_batch6 varies it), the shot's state (`fire_active`, `fire_step`, `fire_col` / `_row`, `fire_victim` and its hex,
+  $2AE54..$2AE61; `fire_timer` $2AEF2). The image-model code keeps the macros for the same words.
+- in_shot_range, destroy_item_at, load_unit_into, the stuck-flag passes, record_astronef_owners and wait_click_or_4s
+  are still image-model callees (LEGACY_IMAGE). "CAPTURE !" and "ROBOT ?" are C literals. names.txt: 7 names.
+
+Review (one Sonnet reviewer, the twelve against listing.asm and the old C, the pinned bytes against FULL.PRG, every
+call site): no defect. Applied (binary identical): ring_facings' comment. Noted for later: OTHER_PLAYERS_BITS,
+TYPE_BARRED_HEX_FLAGS and ai_script.h's OTHER_PLAYERS_BITS_LIST name the pinned words for the image-model code; they
+go as their callers turn native.
+
+Results: `make batch --smoke` -- `make test` 526 passed (25:58), target mutation 37/40 (2 did not compile), Hatari
+smoke ok. Survivors, all in find_capturable_astronef:
+- `dir <= HEX_DIRECTIONS`, equivalent: direction 6 reads past hex_step_table, and the words there step (0, -1) from
+  either parity -- direction 4's hex, already tested.
+- the ore test's `||` -> `&&` and `>= ORE_FIRST` -> `>`: an empty hex then looks up record 0 and a match returns 0,
+  the same answer (equivalent); an ore number 0xF0..0xFF is looked up as a record some 3.8 KB past the 85-record
+  table, which no case seeds with a turret- or astronef-shaped record. Unpinned (deferred): a generator would have to
+  plant such a record at unit_table + 0xF0 * 16 beside a hex holding ore.
+
+`make standalone` after extract_data.py: 10 + 501 passed (1 skipped).
