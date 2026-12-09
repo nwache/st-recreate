@@ -3618,3 +3618,24 @@ Results: `make batch` -- first run `make test` 526 passed (26:05, the cache cold
 `sizeof x[1]` equivalents and the unload_music wait negated, the kit gap above. After the kit change and the review's
 changes: `make test` 523 passed (25:59; Mfree now compared in every case of every function), mutation 40/40 (1 did not
 compile), and the unload_music mutant planted by hand fails its case.
+
+## Toward the native rewrite, step 10: crt0.c native, the C library on real pointers (batch 134, 2026-12-09)
+
+The C library routines (crt_memmove, crt_memset, crt_strncat, crt_strcat, crt_strcpy, crt_strlen, crt_memswap), the
+a4 glue and the start-up (crt0, _start) take no `image`: the routines take real pointers (`char *` for the strings),
+crt0 the basepage.
+
+- 37 call sites rewritten by a script from `crt_x(image, A, B, n)` to `crt_x(image + A, image + B, n)` (casts for the
+  string routines; sums parenthesised as `image + (a + b)`); screen.c and board_setup.c pass their own pointers, their
+  LEGACY_ADDRESS calls gone. setup.c's pick_computer_opponent names its slot's name address, for the line length.
+- memmove's direction test compares the two addresses as the 68000's unsigned longs (LEGACY_ADDRESS), as `cmpa.l; bls`.
+- The splice's start stub pushes no image under the basepage for a native crt0.
+
+Review (one Sonnet reviewer, the routines against listing.asm and the old C, all 37 call sites, the start stub): no
+defect. Not done: a host-only 64-bit edge in memmove's address compare (LEGACY_ADDRESS truncates; the target is 32-bit)
+and crt0.h's "backwards when dst > src" phrasing (the same test as the code's).
+
+Results: `make batch` -- `make test` 526 passed (26:02, the cache cold), target mutation 15/17 (1 did not compile).
+Survivors: memmove's `dst < src` for `<=`, equivalent (they differ at dst == src, which has returned already); crt0's
+stop test negated, unreachable under the harness -- on target `sched_stop_at` rings the doorbell, which ends every
+crt0 case at main's entry before the test is read (it returns 0 there), and the Hatari smoke run is what reaches main.

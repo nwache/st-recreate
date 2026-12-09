@@ -1,4 +1,5 @@
-/* crt0 module: the C library routines, verified against the original by test/test_catalog.py (gen_batch5.py). */
+/* crt0 module: the C library routines and the start-up, verified against the original on the target (make test;
+ * gen_batch5.py and the start-up's batches). Native (batch 134): real pointers, no image. */
 #include "machine.h"
 #include "crt0.h"
 #include "addrs.h"
@@ -6,91 +7,93 @@
 #include "sched.h"
 #include "tos.h"
 #include "regs.h"
+#include "world_state.h"
 
 /* the inherited registers' shadows (include/regs.h): here, with the start-up that loads them on the ST */
 fmp_regs_t fmp_regs;
 
-/* $28DCC */
-void crt_memmove(uint8_t *image, uint32_t src, uint32_t dst, uint16_t count)
+/* $28DCC: `count` bytes from src to dst (bcopy's argument order); backwards when dst lies above src, from count bytes up
+ * with the offset sign-extended (adda.w), as the library does. The addresses compare as the 68000's unsigned longs. */
+void crt_memmove(const uint8_t *src, uint8_t *dst, uint16_t count)
 {
     if (src == dst)
         return;
-    if (dst <= src) {
+    if (LEGACY_ADDRESS(dst) <= LEGACY_ADDRESS(src)) {
         for (uint32_t i = 0; i < count; i++)
-            image[dst + i] = image[src + i];
+            dst[i] = src[i];
     } else {
-        uint32_t src_end = src + sign_ext16(count), dst_end = dst + sign_ext16(count);
+        const uint8_t *src_end = src + (int32_t)sign_ext16(count);
+        uint8_t *dst_end = dst + (int32_t)sign_ext16(count);
         for (uint32_t i = count; i-- > 0;)
-            image[--dst_end] = image[--src_end];
+            *--dst_end = *--src_end;
     }
 }
 
 /* $28DF6 */
-void crt_memset(uint8_t *image, uint32_t dst, uint16_t count, int16_t value)
+void crt_memset(uint8_t *dst, uint16_t count, int16_t value)
 {
     for (; count; count--)
-        image[dst++] = (uint8_t)value;
+        *dst++ = (uint8_t)value;
 }
 
 /* $28E10: src appended at dst's NUL, `limit` characters at most (a dbeq-counted word: limit - 1 down to -1, so
  * a limit of 0 copies up to 65536); a NUL is added only when the limit stopped the copy. Returns dst. */
-uint32_t crt_strncat(uint8_t *image, uint32_t dst, uint32_t src, int16_t limit)
+char *crt_strncat(char *dst, const char *src, int16_t limit)
 {
-    uint32_t at = dst;
-    while (image[at++])
+    char *at = dst;
+    while (*at++)
         ;
     at--;
     uint16_t left = (uint16_t)(limit - 1);
     for (;;) {
-        uint8_t ch = image[src++];
-        image[at++] = ch;
+        char ch = *src++;
+        *at++ = ch;
         if (!ch)
             return dst;
         if (left-- == 0)
             break;
     }
-    image[at] = 0;
+    *at = 0;
     return dst;
 }
 
 /* $28E0A: strncat with CRT_STRCAT_LIMIT */
-uint32_t crt_strcat(uint8_t *image, uint32_t dst, uint32_t src)
+char *crt_strcat(char *dst, const char *src)
 {
-    return crt_strncat(image, dst, src, CRT_STRCAT_LIMIT);
+    return crt_strncat(dst, src, CRT_STRCAT_LIMIT);
 }
 
 /* $28E34: up to and with the NUL; returns dst */
-uint32_t crt_strcpy(uint8_t *image, uint32_t dst, uint32_t src)
+char *crt_strcpy(char *dst, const char *src)
 {
-    uint32_t at = dst;
-    while ((image[at++] = image[src++]) != 0)
+    char *at = dst;
+    while ((*at++ = *src++) != 0)
         ;
     return dst;
 }
 
 /* $28E44: the length before the NUL */
-uint32_t crt_strlen(uint8_t *image, uint32_t text)
+uint32_t crt_strlen(const char *text)
 {
-    uint32_t at = text;
-    while (image[at++])
+    const char *at = text;
+    while (*at++)
         ;
-    return at - text - 1;
+    return (uint32_t)(at - text - 1);
 }
 
 /* $28E56: swaps two byte ranges, `count` bytes (a dbf-counted word) */
-void crt_memswap(uint8_t *image, uint32_t a, uint32_t b, uint16_t count)
+void crt_memswap(uint8_t *a, uint8_t *b, uint16_t count)
 {
     for (; count; count--, a++, b++) {
-        uint8_t kept = image[a];
-        image[a] = image[b];
-        image[b] = kept;
+        uint8_t kept = *a;
+        *a = *b;
+        *b = kept;
     }
 }
 
 /* $28CF8 (glue: a4 out): the small-data base, DATA + 0x7ffe (FMP_A4), into a4; `a4` is what it held before */
-void crt0_set_a4(uint8_t *image, uint32_t a4, uint32_t *a4_out)
+void crt0_set_a4(uint32_t a4, uint32_t *a4_out)
 {
-    (void)image;
     (void)a4;
     *a4_out = FMP_ADDR(FMP_A4);
 }
@@ -105,19 +108,19 @@ void crt0_set_a4(uint8_t *image, uint32_t a4, uint32_t *a4_out)
 /* $28CB8: the program's own size -- its text, data and BSS from the basepage TOS hands it, and CRT0_STACK_BYTES --
  * the stack moved to the basepage plus that (even), the TPA shrunk to it (Mshrink), a4 set (crt0_set_a4: the C's
  * globals need none), main, then Pterm0. The C has no machine stack to move */
-void crt0(uint8_t *image, uint32_t basepage)
+void crt0(const uint8_t *basepage)
 {
-    uint32_t size = be32(image + basepage + BASEPAGE_TEXT_LEN) + be32(image + basepage + BASEPAGE_DATA_LEN)
-                    + be32(image + basepage + BASEPAGE_BSS_LEN) + CRT0_STACK_BYTES;
-    gemdos_mshrink(image, basepage, size);
+    uint32_t size = be32(basepage + BASEPAGE_TEXT_LEN) + be32(basepage + BASEPAGE_DATA_LEN) + be32(basepage + BASEPAGE_BSS_LEN)
+                    + CRT0_STACK_BYTES;
+    gemdos_mshrink(LEGACY_IMAGE, LEGACY_ADDRESS(basepage), size);
     if (sched_stop_at(MAIN_PC))
         return;
-    fmp_main(image);
-    tos_pterm0(image);
+    fmp_main(LEGACY_IMAGE);
+    tos_pterm0(LEGACY_IMAGE);
 }
 
 /* $10000 _start (program_start: a name the host's start-up files take): the header's branch, a jmp to crt0 */
-void program_start(uint8_t *image, uint32_t basepage)
+void program_start(const uint8_t *basepage)
 {
-    crt0(image, basepage);
+    crt0(basepage);
 }

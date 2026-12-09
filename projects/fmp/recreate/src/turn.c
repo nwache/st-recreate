@@ -977,7 +977,7 @@ static void draw_shot(struct turn_loop *t)
     }
     if (word_at(image, FIRE_STEP) >= 0) {
         if (word_at(image, FIRE_STEP) == FIRE_VICTIM_FRAMES)
-            crt_memset(image, be32(image + UNIT_TABLE_PTR), UNIT_RECORD_BYTES, 0);
+            crt_memset(image + be32(image + UNIT_TABLE_PTR), UNIT_RECORD_BYTES, 0);
         int16_t y = hex_screen_y(word_at(image, FIRE_COL));
         int16_t x = hex_screen_x(word_at(image, FIRE_COL), word_at(image, FIRE_ROW));
         draw_sprite(image, word_at(image, FIRE_STEP), x, y, back, be32(image + FLASH_SPRITES));

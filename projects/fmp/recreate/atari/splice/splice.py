@@ -123,7 +123,7 @@ SHADOW_LONGS = 4
 
 # THE START-UP: _start's and crt0's entries take one stub that does what C cannot, the original crt0's stack move
 # (basepage + text + data + BSS + CRT0_STACK_BYTES, even), a4 set to the small-data base as crt0_set_a4 does (no
-# original code should run, but any that did would need it), then the C crt0(image, basepage): the Mshrink, main and
+# original code should run, but any that did would need it), then the C crt0(basepage): the Mshrink, main and
 # Pterm0. Neither returns.
 START_STUBS = {"_start", "crt0"}
 START_C = "crt0"
@@ -146,7 +146,8 @@ def _start_stub(splice):
     lines += [f"\tadd.l #{CRT0_STACK_BYTES:#x},%d0", "\tmove.l %d0,%d1", "\tadd.l %a0,%d1", "\tand.l #-2,%d1",
               "\tmove.l %d1,%sp\t\t| the stack moved as the original crt0 moves it",
               f"\tlea {ADDRESS_BASE_SYMBOL}+{FMP_A4:#x},%a4", "\tmove.l %a0,-(%sp)\t\t| basepage",
-              "\tclr.l -(%sp)\t\t| image = 0", f"\tjsr {START_C}", "\tbra.s .\t\t| crt0 ends in Pterm0"]
+              *([] if splice.native else ["\tclr.l -(%sp)\t\t| image = 0"]),   # a native crt0 takes no image
+              f"\tjsr {START_C}", "\tbra.s .\t\t| crt0 ends in Pterm0"]
     return lines
 
 

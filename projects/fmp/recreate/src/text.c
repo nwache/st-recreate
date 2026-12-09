@@ -337,7 +337,7 @@ void draw_score_row(uint8_t *image, int16_t player, int16_t y, int16_t units, in
 void show_message_at(uint8_t *image, uint32_t text, int16_t y)
 {
     FRAME_ARRAY(args, GPRINTF_LONG_ARG);
-    int16_t width = (int16_t)((int16_t)(crt_strlen(image, text) + MESSAGE_PADDING) << CELL_SHIFT);
+    int16_t width = (int16_t)((int16_t)(crt_strlen((const char *)(image + text)) + MESSAGE_PADDING) << CELL_SHIFT);
     int16_t x = (int16_t)((int16_t)(SCREEN_PIXELS - width) / 2);
     draw_message_bar(image, x, y, (int16_t)(width >> CELL_SHIFT));
     wr32(image + args, text);

@@ -116,8 +116,8 @@ FUNCTIONS = (
     Function("place_initial_ore", 0x17138, (), "landing.c"),
     Function("fixup_font_glyphs", 0x115e0, (), "menu.c"),
     # batch 5
-    Function("crt_memmove", 0x28dcc, ("l", "l", "w"), "crt0.c"),
-    Function("crt_memset", 0x28df6, ("l", "w", "w"), "crt0.c"),       # likewise
+    Function("crt_memmove", 0x28dcc, ("l", "l", "w"), "crt0.c", native=True),
+    Function("crt_memset", 0x28df6, ("l", "w", "w"), "crt0.c", native=True),   # likewise
     Function("destroy_unit", 0x1a70e, ("w",), "actions.c"),
     Function("sink_unit", 0x23b9a, ("w",), "ai_tactics.c"),
     Function("init_unit_table", 0x18686, (), "board_setup.c", native=True),
@@ -166,11 +166,11 @@ FUNCTIONS = (
     Function("begin_unit_list_view", 0x10006, ("w", "w", "l", "l", "l"), "game.c", result="l"),
     Function("init_dissolve_order", 0x14b3a, (), "board_view.c"),
     # batch 8: the string library, the AI's move graphs, firing after a step, pointer moves
-    Function("crt_strncat", 0x28e10, ("l", "l", "w"), "crt0.c", result="l"),
-    Function("crt_strcat", 0x28e0a, ("l", "l"), "crt0.c", result="l"),
-    Function("crt_strcpy", 0x28e34, ("l", "l"), "crt0.c", result="l"),
-    Function("crt_strlen", 0x28e44, ("l",), "crt0.c", result="l"),
-    Function("crt_memswap", 0x28e56, ("l", "l", "w"), "crt0.c"),
+    Function("crt_strncat", 0x28e10, ("l", "l", "w"), "crt0.c", result="l", native=True),
+    Function("crt_strcat", 0x28e0a, ("l", "l"), "crt0.c", result="l", native=True),
+    Function("crt_strcpy", 0x28e34, ("l", "l"), "crt0.c", result="l", native=True),
+    Function("crt_strlen", 0x28e44, ("l",), "crt0.c", result="l", native=True),
+    Function("crt_memswap", 0x28e56, ("l", "l", "w"), "crt0.c", native=True),
     Function("ai_build_move_graphs", 0x2162e, (), "ai_tactics.c"),
     Function("count_combat_units_next_to_pair", 0x18fec, ("w", "w", "w", "w", "w", "l"), "board_setup.c", result="w", native=True),
     Function("check_fire_single", 0x14080, ("w", "w", "w", "w", "w", "w", "w", "l"), "combat.c", result="w"),
@@ -581,7 +581,7 @@ FUNCTIONS = (
     # batch 105: the keyboard layout parked in the TRAP #6 vector for EMBLEMES.TOS
     Function("set_trap6_vector", 0x11c1c, (), "menu.c", result="l"),
     # batch 106: register glue -- a4 set to the small-data base, a byte sent to the IKBD (host only: register glue)
-    Function("crt0_set_a4", 0x28cf8, ("l",), "crt0.c", splice=False, regs=("a4",), outs=("a4",)),
+    Function("crt0_set_a4", 0x28cf8, ("l",), "crt0.c", splice=False, regs=("a4",), outs=("a4",), native=True),
     Function("ikbd_send_byte", 0x26868, ("l",), "ikbd.c", splice=False, regs=("d1",)),
     # batch 107: the IKBD driver's supervisor install / remove routines (spliced from batch 108: mask_interrupts)
     Function("ikbd_reset_install_sv", 0x2671a, (), "ikbd.c"),
@@ -626,8 +626,8 @@ FUNCTIONS = (
     # batch 124: the program's main; its cases stop at main_menu's entry. C cannot name a function `main`: fmp_main
     Function("main", 0x1013a, (), "game.c", stop=0x25fc4, symbol="fmp_main"),
     # batch 125: the start-up, both stopped at main's entry (a case's own stop); `_start` is a host start-up name
-    Function("crt0", 0x28cb8, ("l",), "crt0.c", stop=0x25fc4),
-    Function("_start", 0x10000, ("l",), "crt0.c", stop=0x25fc4, symbol="program_start"),
+    Function("crt0", 0x28cb8, ("l",), "crt0.c", stop=0x25fc4, native=True),
+    Function("_start", 0x10000, ("l",), "crt0.c", stop=0x25fc4, symbol="program_start", native=True),
 )
 
 BY_NAME = {f.name: f for f in FUNCTIONS}

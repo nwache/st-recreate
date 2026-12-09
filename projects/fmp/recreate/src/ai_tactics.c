@@ -605,7 +605,7 @@ int16_t ai_plan_shot_at(uint8_t *image, uint32_t target, uint32_t plan)
         return 0;
     int fire_zone = type <= TURRET;
     if (fire_zone) {
-        crt_memmove(image, be32(image + HEX_FLAGS_PTR), be32(image + FIRE_ZONE_FLAGS_PTR), BOARD_HEXES * HEX_FLAG_BYTES);
+        crt_memmove(image + be32(image + HEX_FLAGS_PTR), image + be32(image + FIRE_ZONE_FLAGS_PTR), BOARD_HEXES * HEX_FLAG_BYTES);
         wr32(image + HEX_FLAGS_PTR, be32(image + FIRE_ZONE_FLAGS_PTR));
         mark_fire_zone(image + target);
         for (uint32_t class = 0; class < 3; class++)
@@ -798,7 +798,7 @@ static void overlay_fire_zone(uint8_t *image, uint32_t enemy)
 {
     if (!enemy || image[enemy + UNIT_TYPE] > TURRET)
         return;
-    crt_memmove(image, be32(image + HEX_FLAGS_PTR), be32(image + FIRE_ZONE_FLAGS_PTR), HEX_FLAGS_BYTES);
+    crt_memmove(image + be32(image + HEX_FLAGS_PTR), image + be32(image + FIRE_ZONE_FLAGS_PTR), HEX_FLAGS_BYTES);
     wr32(image + HEX_FLAGS_PTR, be32(image + FIRE_ZONE_FLAGS_PTR));
     mark_fire_zone(image + enemy);
 }

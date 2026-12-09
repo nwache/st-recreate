@@ -189,14 +189,14 @@ void load_player_view(uint8_t *image, int16_t player)
 void reset_game_state(uint8_t *image)
 {
     wr16(image + GAME_OVER, 0);
-    crt_memset(image, be32(image + UNIT_MAP_PTR), BOARD_HEXES, 0);
-    crt_memset(image, be32(image + HEX_FLAGS_PTR), BOARD_HEXES * HEX_FLAG_BYTES, 0);
-    crt_memset(image, be32(image + PONTOON_MAP_PTR), BOARD_HEXES, 0);
-    crt_memset(image, be32(image + ZONE_OVERLAY_MAP_PTR), BOARD_HEXES, 0);
-    crt_memset(image, ALLIANCE_MATRIX, ALLIANCE_MATRIX_BYTES, 0);
-    crt_memset(image, LANDING_STATE, LANDING_STATE_BYTES, 0);
+    crt_memset(image + be32(image + UNIT_MAP_PTR), BOARD_HEXES, 0);
+    crt_memset(image + be32(image + HEX_FLAGS_PTR), BOARD_HEXES * HEX_FLAG_BYTES, 0);
+    crt_memset(image + be32(image + PONTOON_MAP_PTR), BOARD_HEXES, 0);
+    crt_memset(image + be32(image + ZONE_OVERLAY_MAP_PTR), BOARD_HEXES, 0);
+    crt_memset(image + ALLIANCE_MATRIX, ALLIANCE_MATRIX_BYTES, 0);
+    crt_memset(image + LANDING_STATE, LANDING_STATE_BYTES, 0);
     for (int16_t player = 1; player <= MAX_PLAYERS; player++) {
-        crt_memset(image, be32(image + AI_HEX_SCORES + 4u * (uint32_t)player), BOARD_HEXES, 0);
+        crt_memset(image + be32(image + AI_HEX_SCORES + 4u * (uint32_t)player), BOARD_HEXES, 0);
         image[be32(image + AI_COMMANDS + 4u * (uint32_t)player)] = 0;
         wr16(image + PLAYER_UNITS_ABOARD + 2u * (uint32_t)player, 0);
         wr16(image + PLAYER_ORE_ABOARD + 2u * (uint32_t)player, 0);
@@ -797,7 +797,7 @@ void game_main(uint8_t *image)
     alloc_path_maps(image);
     for (uint32_t player = 1; player <= MAX_PLAYERS; player++) {
         allocate(image, AI_HEX_SCORES + 4 * player, HEX_MAP_BYTES);
-        crt_memset(image, allocate(image, PLAYER_UNIT_LISTS + 4 * player, UNIT_LIST_LEN), UNIT_LIST_LEN, 0);
+        crt_memset(image + allocate(image, PLAYER_UNIT_LISTS + 4 * player, UNIT_LIST_LEN), UNIT_LIST_LEN, 0);
         allocate(image, AI_COMMANDS + 4 * player, AI_COMMANDS_BYTES);
     }
     /* the original Supexec's its floppy copy check here ($10BB4..$10BF6) and clears the AI buffers' pointers on a

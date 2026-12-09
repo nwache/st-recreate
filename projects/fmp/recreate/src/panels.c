@@ -463,7 +463,7 @@ void animate_shot(uint8_t *image, int16_t x, int16_t y)
         if (frame < SHOT_TARGET_FRAMES)
             draw_unit_icon(image, 0, x, y, be32(image + SCREEN_BACK_PTR));
         else if (frame == SHOT_TARGET_FRAMES)
-            crt_memset(image, be32(image + UNIT_TABLE_PTR), 1u << UNIT_RECORD_SHIFT, 0);
+            crt_memset(image + be32(image + UNIT_TABLE_PTR), 1u << UNIT_RECORD_SHIFT, 0);
         draw_sprite(image, frame, x, y, be32(image + SCREEN_BACK_PTR), be32(image + FLASH_SPRITES));
         if (be16(image + STATUS_PANEL_SHOWN))
             draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);

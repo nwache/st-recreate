@@ -54,7 +54,7 @@ int16_t choose_emblem_file(uint8_t *image)
 void draw_file_title(uint8_t *image, uint32_t name)
 {
     FRAME_ARRAY(args, GPRINTF_LONG_ARG);
-    int16_t length = (int16_t)crt_strlen(image, name);
+    int16_t length = (int16_t)crt_strlen((const char *)(image + name));
     if (!length)
         return;
     int16_t x = (int16_t)((int16_t)(TITLE_WIDTH - (int16_t)(length << CELL_SHIFT)) / 2 + TITLE_X0);
@@ -81,11 +81,11 @@ uint32_t strip_extension(uint8_t *image, uint32_t name, uint32_t extension)
     for (; image[name] != EXTENSION_DOT && image[name]; name++)
         image[out++] = image[name];
     if (!image[STRIPPED_NAME]) {
-        crt_strcpy(image, STRIPPED_NAME, UNNAMED_FILE);
+        crt_strcpy((char *)(image + STRIPPED_NAME), (const char *)(image + UNNAMED_FILE));
         out = STRIPPED_NAME + UNNAMED_FILE_LENGTH;
     }
     image[out++] = EXTENSION_DOT;
-    crt_strcpy(image, out, extension);
+    crt_strcpy((char *)(image + out), (const char *)(image + extension));
     return STRIPPED_NAME;
 }
 
@@ -123,7 +123,7 @@ static void draw_field_cursor(uint8_t *image, int16_t col, int16_t y, int16_t la
  * polls LAST_KEY through the kit's scheduled-write model; a case whose schedule runs out is void (0). */
 int16_t input_text_field(uint8_t *image, uint32_t buffer, int16_t col, int16_t y, int16_t max_len)
 {
-    crt_memset(image, buffer, (uint16_t)max_len, FIELD_DOT);
+    crt_memset(image + buffer, (uint16_t)max_len, FIELD_DOT);
     image[buffer + max_len] = 0;
     draw_blank_field(image, col, y, FILE_LIST_INK, FILE_LIST_PAPER, buffer);
     draw_field_cursor(image, col, y, 0, FIELD_DOT);

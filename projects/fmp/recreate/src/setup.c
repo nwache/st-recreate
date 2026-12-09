@@ -59,8 +59,8 @@ void pick_computer_opponent(uint8_t *image, int16_t kind, int16_t slot)
 {
     uint32_t dst = pak_entry(image, be32(image + EMBLEM_SPRITES), slot);
     copy_sprite(image, pak_entry(image, be32(image + EMBLEM_CHOICE_SPRITES), kind), dst);
-    crt_strcpy(image, PLAYER_NAMES + (uint32_t)((int32_t)(int16_t)(slot + 1) << PLAYER_NAME_SHIFT),
-               be32(image + (COMPUTER_NAMES + (uint32_t)((int32_t)kind << 2))));
+    uint32_t name = PLAYER_NAMES + (uint32_t)((int32_t)(int16_t)(slot + 1) << PLAYER_NAME_SHIFT);
+    crt_strcpy((char *)(image + name), (const char *)(image + be32(image + (COMPUTER_NAMES + (uint32_t)((int32_t)kind << 2)))));
 }
 
 /* a player's 32-byte name, slot 0..3 (player slot + 1) */
@@ -77,10 +77,10 @@ void compact_player_slots(uint8_t *image)
     for (int16_t from = 0; from < SETUP_SLOTS; from++) {
         if (!be16(image + PLAYER_SLOT_USED + 2u * (uint32_t)from))
             continue;
-        crt_memmove(image, slot_name(from), slot_name(to), PLAYER_NAME_BYTES);
+        crt_memmove(image + slot_name(from), image + slot_name(to), PLAYER_NAME_BYTES);
         uint32_t bank = be32(image + EMBLEM_SPRITES);
         uint32_t to_emblem = pak_entry(image, bank, to);
-        crt_memmove(image, pak_entry(image, bank, from), to_emblem, SLOT_EMBLEM_BYTES);
+        crt_memmove(image + pak_entry(image, bank, from), image + to_emblem, SLOT_EMBLEM_BYTES);
         wr16(image + PLAYER_KIND + 2u * (uint32_t)(to + 1), be16(image + PLAYER_KIND + 2u * (uint32_t)(from + 1)));
         wr16(image + PLAYER_SLOT_USED + 2u * (uint32_t)to, be16(image + PLAYER_SLOT_USED + 2u * (uint32_t)from));
         to++;
@@ -94,11 +94,11 @@ void compact_player_slots(uint8_t *image)
         int16_t b = (int16_t)(xbios_random(image) % players);
         if (a == b)
             continue;
-        crt_memswap(image, PLAYER_KIND + 2u * (uint32_t)(a + 1), PLAYER_KIND + 2u * (uint32_t)(b + 1), 2);
-        crt_memswap(image, slot_name(a), slot_name(b), PLAYER_NAME_BYTES);
+        crt_memswap(image + (PLAYER_KIND + 2u * (uint32_t)(a + 1)), image + (PLAYER_KIND + 2u * (uint32_t)(b + 1)), 2);
+        crt_memswap(image + slot_name(a), image + slot_name(b), PLAYER_NAME_BYTES);
         uint32_t bank = be32(image + EMBLEM_SPRITES);
         uint32_t second = pak_entry(image, bank, b);
-        crt_memswap(image, pak_entry(image, bank, a), second, SLOT_EMBLEM_SWAP_BYTES);
+        crt_memswap(image + pak_entry(image, bank, a), image + second, SLOT_EMBLEM_SWAP_BYTES);
     }
 }
 
@@ -189,7 +189,7 @@ static void take_emblem_file(uint8_t *image, int16_t slot, int16_t computers)
     use_slot(image, slot);
     if (computers && !be16(image + slot_kind(slot)))
         wr16(image + slot_kind(slot), (uint16_t)(xbios_random(image) % (PLAYER_KINDS - 1) + 1));
-    crt_memmove(image, be32(image + EMBLEM_FILE_BUFFER) + EMBLEM_FILE_NAME, slot_name(slot), PLAYER_NAME_BYTES);
+    crt_memmove(image + (be32(image + EMBLEM_FILE_BUFFER) + EMBLEM_FILE_NAME), image + slot_name(slot), PLAYER_NAME_BYTES);
 }
 
 /* SETUP_NAME: the used slot's name typed again on the front screen (input_text_field, from the old one) */
@@ -199,13 +199,13 @@ static int edit_slot_name(uint8_t *image, int16_t slot)
         return 0;
     FRAME_ARRAY(name, NAME_EDIT_BYTES);
     FRAME_ARRAY(no_args, GPRINTF_LONG_ARG);       /* the blank reads none: an address to hand gprintf */
-    crt_strcpy(image, name, slot_name(slot));
+    crt_strcpy((char *)(image + name), (const char *)(image + slot_name(slot)));
     set_mouse_hidden(image, 1);
     gprintf(image, NAME_PROMPT_X, NAME_Y, be32(image + SCREEN_FRONT_PTR), NAME_BLANK, no_args);
     uint32_t back = be32(image + SCREEN_BACK_PTR);
     wr32(image + SCREEN_BACK_PTR, be32(image + SCREEN_FRONT_PTR));
     input_text_field(image, name, NAME_FIELD_COL, NAME_Y, NAME_FIELD_LEN);   /* given up or not, the text is kept */
-    crt_strcpy(image, slot_name(slot), name);
+    crt_strcpy((char *)(image + slot_name(slot)), (const char *)(image + name));
     wr32(image + SCREEN_BACK_PTR, back);
     set_mouse_hidden(image, 0);
     xbios_vsync(image);
@@ -240,7 +240,7 @@ void player_setup_screen(uint8_t *image)
     unpack_pak_screen(image, SETUP_PAK);
     wr32(image + EMBLEM_FILE_BUFFER, (uint32_t)gemdos_malloc(image, EMBLEM_FILE_BYTES));
     wr32(image + EMBLEM_CHOICE_SPRITES, (uint32_t)load_file(image, EMBLEM_CHOICES_FILE, 0));
-    crt_memset(image, be32(image + EMBLEM_SPRITES), EMBLEM_BANK_BYTES, 0);
+    crt_memset(image + be32(image + EMBLEM_SPRITES), EMBLEM_BANK_BYTES, 0);
     for (uint32_t slot = 0; slot < SETUP_SLOTS; slot++)
         wr32(image + be32(image + EMBLEM_SPRITES) + 4 * slot, EMBLEM_BANK_HEADER + slot * SLOT_EMBLEM_BYTES);
     wr32(image + be32(image + EMBLEM_FILE_BUFFER), EMBLEM_FILE_FIRST);

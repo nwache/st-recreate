@@ -180,8 +180,8 @@ void end_of_game(uint8_t *image)
     copy_32000_bytes(image, be32(image + SCREEN_BACK_PTR), be32(image + PAK_SCREEN_BUFFER));
     FRAME_ARRAY(winner_text, WINNER_TEXT_BYTES);
     int16_t winner = (int16_t)be16(image + (SCORE_ROWS + SCORE_ROW_BYTES + SCORE_ROW_PLAYER));
-    crt_strcpy(image, winner_text, PLAYER_NAMES + (uint32_t)((int32_t)winner * PLAYER_NAME_BYTES));
-    crt_strcat(image, winner_text, WINS_SUFFIX);
+    crt_strcpy((char *)(image + winner_text), (const char *)(image + (PLAYER_NAMES + (uint32_t)((int32_t)winner * PLAYER_NAME_BYTES))));
+    crt_strcat((char *)(image + winner_text), (const char *)(image + WINS_SUFFIX));
     show_message_at(image, winner_text, WINNER_TEXT_Y);
     swap_screens();
     uint16_t playing;

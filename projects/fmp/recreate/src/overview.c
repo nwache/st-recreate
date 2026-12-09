@@ -109,7 +109,7 @@ void draw_overview_frame(uint8_t *image)
     wr16(image + TEXT_OPAQUE, TEXT_OPAQUE_ON);
     set_text_colours(image, FRAME_INK, FRAME_PAPER);
     uint32_t name = PLAYER_NAMES + (uint32_t)((int32_t)(int16_t)be16(image + CURRENT_PLAYER) << PLAYER_NAME_SHIFT);
-    int16_t x = (int16_t)(((int16_t)(FRAME_NAME_WIDTH - (int16_t)((int16_t)crt_strlen(image, name) << CELL_SHIFT)) >> 1) + FRAME_NAME_X);
+    int16_t x = (int16_t)(((int16_t)(FRAME_NAME_WIDTH - (int16_t)((int16_t)crt_strlen((const char *)(image + name)) << CELL_SHIFT)) >> 1) + FRAME_NAME_X);
     wr32(image + args, name);
     gprintf(image, x, FRAME_NAME_Y, be32(image + SCREEN_BACK_PTR), FRAME_NAME_FORMAT, args);
     draw_action_points(image, FRAME_POINTS_X, FRAME_DIGITS_Y);

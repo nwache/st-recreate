@@ -42,8 +42,8 @@ uint8_t *load_pak_resource(const char *name, uint8_t **entries)
 {
     char path[PAK_NAME_BYTES];
     uint32_t packed_size, unpacked_size;
-    crt_strcpy(LEGACY_IMAGE, LEGACY_ADDRESS(path), LEGACY_ADDRESS(name));
-    crt_strcat(LEGACY_IMAGE, LEGACY_ADDRESS(path), LEGACY_ADDRESS(".PAK"));
+    crt_strcpy(path, name);
+    crt_strcat(path, ".PAK");
     int16_t handle = (int16_t)gemdos_fopen_alt(LEGACY_IMAGE, LEGACY_ADDRESS(path), 0);
     if (handle < 0)
         return 0;

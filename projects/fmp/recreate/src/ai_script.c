@@ -71,7 +71,7 @@ void drop_first_ai_command(uint8_t *image, uint32_t list)
     int16_t used;
     command_list_end(image, list, &used);
     int16_t size = command_size(image, list);
-    crt_memmove(image, list + (uint32_t)(int32_t)size, list, (uint16_t)(used - size + 1));
+    crt_memmove(image + (list + (uint32_t)(int32_t)size), image + list, (uint16_t)(used - size + 1));
 }
 
 /* $1F670. An empty slot (0) reads unit 0's record like any other entry; a match there returns 0. */

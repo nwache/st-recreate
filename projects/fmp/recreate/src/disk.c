@@ -21,14 +21,14 @@ uint32_t pak_entry(uint8_t *image, uint32_t container, int16_t index)
  * word count), and the cursor past them */
 uint32_t pack_bytes(uint8_t *image, uint32_t var, uint32_t cursor, int16_t size)
 {
-    crt_memmove(image, var, cursor, (uint16_t)size);
+    crt_memmove(image + var, image + cursor, (uint16_t)size);
     return cursor + (uint32_t)(int32_t)size;
 }
 
 /* $1D66C: ...and the loading one */
 uint32_t unpack_bytes(uint8_t *image, uint32_t var, uint32_t cursor, int16_t size)
 {
-    crt_memmove(image, cursor, var, (uint16_t)size);
+    crt_memmove(image + cursor, image + var, (uint16_t)size);
     return cursor + (uint32_t)(int32_t)size;
 }
 

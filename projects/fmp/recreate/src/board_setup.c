@@ -172,7 +172,7 @@ void init_unit_table(void)
     static const struct { int16_t count, type; } before[] = {{4, TANK}, {2, BOAT}, {1, SUPER_TANK}, {1, LAYER},
                                                              {1, ASTRONEF}};
     static const struct { int16_t count, type; } after[] = {{1, BARGE}, {1, CRAB}};
-    crt_memset(LEGACY_IMAGE, LEGACY_ADDRESS(unit_first), UNIT_TABLE_CLEARED << UNIT_RECORD_SHIFT, 0);
+    crt_memset(unit_first, UNIT_TABLE_CLEARED << UNIT_RECORD_SHIFT, 0);
     uint8_t *unit = unit_first;
     unsigned range = 0;
     for (int16_t n = 1; n < UNIT_COUNT; n++, NEXT_UNIT(unit)) {
@@ -283,7 +283,7 @@ int16_t hexes_in_range(int16_t col, int16_t row, int16_t skip_col, int16_t skip_
  * for a super tank or a tank on a mountain (the 37-entry one), the unit's own hex left out */
 void build_fire_coverage_map(int16_t player, uint8_t *map)
 {
-    crt_memset(LEGACY_IMAGE, LEGACY_ADDRESS(map), BOARD_HEXES, 0);
+    crt_memset(map, BOARD_HEXES, 0);
     coverage_unit_limit = UNIT_COUNT;
     uint8_t *unit = unit_first;
     for (int16_t n = 1; n < coverage_unit_limit; n++, NEXT_UNIT(unit)) {
