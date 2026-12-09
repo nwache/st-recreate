@@ -173,7 +173,7 @@ void end_of_game(uint8_t *image)
 {
     prompt_game_disk(image);
     compute_scores(image);
-    sfx_13(image);
+    sfx_13();
     draw_terrain(image, be32(image + MAP_CURRENT_PTR), (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW), 1);
     load_file(image, END_PICTURE, be32(image + PAK_SCREEN_BUFFER));
     draw_sprite(image, 0, END_PICTURE_X, 0, be32(image + SCREEN_BACK_PTR), be32(image + PAK_SCREEN_BUFFER));
@@ -189,7 +189,7 @@ void end_of_game(uint8_t *image)
         if (!sched_poll16(image, SAMPLE_PLAYING, END_FANFARE_WAIT_PC, &playing))
             return;
     while (playing);
-    sfx_13(image);
+    sfx_13();
     if (!input_released_polled(image) || !press_waited(image, END_PRESS_BUTTON_PC, END_PRESS_KEY_PC))
         return;
     copy_32000_bytes(image, be32(image + PAK_SCREEN_BUFFER), be32(image + SCREEN_BACK_PTR));

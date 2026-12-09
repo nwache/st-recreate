@@ -409,6 +409,11 @@ var 0x0002bae8 emblem_file_buffer
 var 0x000255a8 sample_read_ptr
 var 0x000255a4 sample_end_ptr
 var 0x000255ac music_seq_ptr
+var 0x000255b0 mfp_saved
+var 0x00024c62 sample_ym_table
+var 0x0002b210 sounds_block
+var 0x0002bb48 music_block
+var 0x0002bb16 sample_started
 var 0x0002bab6 music_sequence
 var 0x0002baba music_mode
 fn 0x00025462 set_timer_a_vector

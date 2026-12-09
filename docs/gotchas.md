@@ -68,6 +68,10 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   test_splice compared memory and the TOS ledgers but not the chips until batch 131, when a surviving mutant in the
   Shifter write showed it. It now compares the PSG, hardware-read and hardware-write ledgers as well. When a mutant
   survives that an older batch pinned, ask what the current harness still compares.
+- **A const table the generators poke.** A table the program never writes is `const` in native C, and GCC folds a
+  constant index into it from the initializer: FMP's sfx_09 kept its sonful.pak length although gen_batch60 poked
+  random lengths there (batch 133). Generators keep such tables as the original has them, and vary only what the
+  game varies.
 
 ## Generators
 

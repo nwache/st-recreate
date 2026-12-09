@@ -1,91 +1,222 @@
-/* sound module helpers, verified against the original by test/test_catalog.py (gen_batch4.py). */
+/* The sound module, verified against the original on the target (make test; gen_batch4.py, gen_batch14.py,
+ * gen_batch31.py, gen_batch60.py and the sample player's batches). Native (batch 133): the sample player's state, the
+ * music's tables, sonful.pak's pointers and lengths and the YM table are defined here, pinned (include/fmp_at.h) --
+ * the read and end pointers, the next step and the saved MFP bytes in the original's TEXT, where its asm kept them. */
 #include "machine.h"
+#include "fmp_at.h"
 #include "sound.h"
 #include "tos.h"
-#include "frame.h"
 #include "screen.h"
 #include "hw.h"
 #include "psg.h"
 #include "sched.h"
 
+#ifdef FMP_TARGET
+_Static_assert(sizeof(struct music_step) == 10, "a music step is the original's 10 bytes");
+#endif
+
+FMP_AT(0x255a4) const uint8_t *volatile sample_end_ptr;
+FMP_AT(0x255a8) const uint8_t *volatile sample_read_ptr;
+FMP_AT(0x255ac) const struct music_step *volatile music_seq_ptr;
+FMP_AT(0x255b0) uint8_t mfp_saved[MFP_SAVED_REGS];
+FMP_AT(0x2bb12) const uint8_t *volatile sample_start;
+FMP_AT(0x2bb0e) const uint8_t *sample_end;
+FMP_AT(0x2bb1c) volatile uint16_t sample_repeats;
+FMP_AT(0x2ab8a) volatile uint16_t sample_playing;
+FMP_AT(0x2baba) volatile uint8_t music_mode;
+FMP_AT(0x2bb18) volatile uint16_t sample_rate;
+FMP_AT(0x2bb1a) uint16_t sample_mode;
+FMP_AT(0x2bab6) const struct music_step *volatile music_sequence;
+FMP_AT(0x2bb1e) volatile uint16_t sample_pitch_step;
+FMP_AT(0x2bace) int16_t sample_current_id;
+FMP_AT(0x2bb16) uint16_t sample_started;
+FMP_AT(0x2bb48) uint8_t *music_block;
+FMP_AT(0x2b210) uint8_t *sounds_block;
+FMP_AT(0x2b214) uint8_t *sound_samples[SOUND_ENTRIES];
+
+/* the original's tables, their initializers FULL.PRG's bytes: the YM pairs per sample byte, sonful.pak's sample
+ * lengths, the music's steps (each sample filled in by load_music) and the musique.pak entry of each step */
+FMP_AT(0x24c62) const uint8_t sample_ym_table[SAMPLE_VALUES][SAMPLE_YM_ENTRY] = {
+    {8, 12, 9, 11, 10, 9, 0, 0}, {8, 12, 9, 11, 10, 9, 0, 0}, {8, 13, 9, 8, 10, 8, 0, 0},
+    {8, 11, 9, 11, 10, 11, 0, 0}, {8, 13, 9, 9, 10, 5, 0, 0}, {8, 12, 9, 11, 10, 8, 0, 0},
+    {8, 13, 9, 9, 10, 2, 0, 0}, {8, 13, 9, 8, 10, 6, 0, 0}, {8, 12, 9, 11, 10, 7, 0, 0},
+    {8, 13, 9, 7, 10, 7, 0, 0}, {8, 12, 9, 11, 10, 6, 0, 0}, {8, 12, 9, 10, 10, 9, 0, 0},
+    {8, 11, 9, 11, 10, 10, 0, 0}, {8, 12, 9, 11, 10, 2, 0, 0}, {8, 12, 9, 11, 10, 0, 0, 0},
+    {8, 12, 9, 10, 10, 8, 0, 0}, {8, 13, 9, 6, 10, 4, 0, 0}, {8, 13, 9, 5, 10, 5, 0, 0},
+    {8, 13, 9, 5, 10, 4, 0, 0}, {8, 12, 9, 9, 10, 9, 0, 0}, {8, 13, 9, 4, 10, 3, 0, 0},
+    {8, 11, 9, 11, 10, 9, 0, 0}, {8, 12, 9, 10, 10, 5, 0, 0}, {8, 11, 9, 10, 10, 10, 0, 0},
+    {8, 12, 9, 9, 10, 8, 0, 0}, {8, 11, 9, 11, 10, 8, 0, 0}, {8, 12, 9, 10, 10, 0, 0, 0},
+    {8, 12, 9, 10, 10, 0, 0, 0}, {8, 12, 9, 9, 10, 7, 0, 0}, {8, 11, 9, 11, 10, 7, 0, 0},
+    {8, 12, 9, 9, 10, 6, 0, 0}, {8, 11, 9, 11, 10, 6, 0, 0}, {8, 11, 9, 10, 10, 9, 0, 0},
+    {8, 11, 9, 11, 10, 5, 0, 0}, {8, 10, 9, 10, 10, 10, 0, 0}, {8, 11, 9, 11, 10, 2, 0, 0},
+    {8, 11, 9, 10, 10, 8, 0, 0}, {8, 12, 9, 7, 10, 7, 0, 0}, {8, 12, 9, 8, 10, 4, 0, 0},
+    {8, 12, 9, 7, 10, 6, 0, 0}, {8, 11, 9, 9, 10, 9, 0, 0}, {8, 12, 9, 6, 10, 6, 0, 0},
+    {8, 10, 9, 10, 10, 9, 0, 0}, {8, 12, 9, 7, 10, 3, 0, 0}, {8, 11, 9, 10, 10, 5, 0, 0},
+    {8, 11, 9, 9, 10, 8, 0, 0}, {8, 11, 9, 10, 10, 3, 0, 0}, {8, 10, 9, 10, 10, 8, 0, 0},
+    {8, 11, 9, 10, 10, 0, 0, 0}, {8, 11, 9, 9, 10, 7, 0, 0}, {8, 11, 9, 8, 10, 8, 0, 0},
+    {8, 10, 9, 10, 10, 7, 0, 0}, {8, 10, 9, 9, 10, 9, 0, 0}, {8, 12, 9, 1, 10, 1, 0, 0},
+    {8, 10, 9, 10, 10, 6, 0, 0}, {8, 11, 9, 8, 10, 7, 0, 0}, {8, 10, 9, 10, 10, 5, 0, 0},
+    {8, 10, 9, 9, 10, 8, 0, 0}, {8, 10, 9, 10, 10, 2, 0, 0}, {8, 10, 9, 10, 10, 1, 0, 0},
+    {8, 10, 9, 10, 10, 0, 0, 0}, {8, 9, 9, 9, 10, 9, 0, 0}, {8, 10, 9, 8, 10, 8, 0, 0},
+    {8, 11, 9, 8, 10, 1, 0, 0}, {8, 10, 9, 9, 10, 6, 0, 0}, {8, 11, 9, 7, 10, 4, 0, 0},
+    {8, 10, 9, 9, 10, 5, 0, 0}, {8, 9, 9, 9, 10, 8, 0, 0}, {8, 10, 9, 9, 10, 3, 0, 0},
+    {8, 10, 9, 8, 10, 6, 0, 0}, {8, 10, 9, 9, 10, 0, 0, 0}, {8, 9, 9, 9, 10, 7, 0, 0},
+    {8, 9, 9, 8, 10, 8, 0, 0}, {8, 10, 9, 8, 10, 4, 0, 0}, {8, 9, 9, 9, 10, 6, 0, 0},
+    {8, 10, 9, 8, 10, 1, 0, 0}, {8, 9, 9, 9, 10, 5, 0, 0}, {8, 9, 9, 8, 10, 7, 0, 0},
+    {8, 8, 9, 8, 10, 8, 0, 0}, {8, 9, 9, 9, 10, 2, 0, 0}, {8, 9, 9, 8, 10, 6, 0, 0},
+    {8, 9, 9, 9, 10, 0, 0, 0}, {8, 9, 9, 7, 10, 7, 0, 0}, {8, 8, 9, 8, 10, 7, 0, 0},
+    {8, 9, 9, 7, 10, 6, 0, 0}, {8, 9, 9, 8, 10, 2, 0, 0}, {8, 8, 9, 8, 10, 6, 0, 0},
+    {8, 9, 9, 6, 10, 6, 0, 0}, {8, 8, 9, 7, 10, 7, 0, 0}, {8, 8, 9, 8, 10, 4, 0, 0},
+    {8, 8, 9, 7, 10, 6, 0, 0}, {8, 8, 9, 8, 10, 2, 0, 0}, {8, 7, 9, 7, 10, 7, 0, 0},
+    {8, 8, 9, 6, 10, 6, 0, 0}, {8, 8, 9, 7, 10, 4, 0, 0}, {8, 7, 9, 7, 10, 6, 0, 0},
+    {8, 8, 9, 6, 10, 5, 0, 0}, {8, 8, 9, 6, 10, 4, 0, 0}, {8, 7, 9, 6, 10, 6, 0, 0},
+    {8, 7, 9, 7, 10, 4, 0, 0}, {8, 8, 9, 5, 10, 4, 0, 0}, {8, 6, 9, 6, 10, 6, 0, 0},
+    {8, 7, 9, 6, 10, 4, 0, 0}, {8, 7, 9, 5, 10, 5, 0, 0}, {8, 6, 9, 6, 10, 5, 0, 0},
+    {8, 6, 9, 6, 10, 4, 0, 0}, {8, 6, 9, 5, 10, 5, 0, 0}, {8, 6, 9, 6, 10, 2, 0, 0},
+    {8, 6, 9, 5, 10, 4, 0, 0}, {8, 5, 9, 5, 10, 5, 0, 0}, {8, 6, 9, 5, 10, 2, 0, 0},
+    {8, 5, 9, 5, 10, 4, 0, 0}, {8, 5, 9, 4, 10, 4, 0, 0}, {8, 5, 9, 5, 10, 2, 0, 0},
+    {8, 4, 9, 4, 10, 4, 0, 0}, {8, 4, 9, 4, 10, 3, 0, 0}, {8, 4, 9, 4, 10, 2, 0, 0},
+    {8, 4, 9, 3, 10, 3, 0, 0}, {8, 3, 9, 3, 10, 3, 0, 0}, {8, 3, 9, 3, 10, 2, 0, 0},
+    {8, 3, 9, 2, 10, 2, 0, 0}, {8, 2, 9, 2, 10, 2, 0, 0}, {8, 2, 9, 2, 10, 1, 0, 0},
+    {8, 1, 9, 1, 10, 1, 0, 0}, {8, 2, 9, 1, 10, 0, 0, 0}, {8, 1, 9, 1, 10, 0, 0, 0},
+    {8, 1, 9, 0, 10, 0, 0, 0}, {8, 0, 9, 0, 10, 0, 0, 0}, {8, 14, 9, 13, 10, 12, 0, 0},
+    {8, 15, 9, 3, 10, 0, 0, 0}, {8, 15, 9, 3, 10, 0, 0, 0}, {8, 15, 9, 3, 10, 0, 0, 0},
+    {8, 15, 9, 3, 10, 0, 0, 0}, {8, 15, 9, 3, 10, 0, 0, 0}, {8, 15, 9, 3, 10, 0, 0, 0},
+    {8, 14, 9, 13, 10, 11, 0, 0}, {8, 14, 9, 13, 10, 11, 0, 0}, {8, 14, 9, 13, 10, 11, 0, 0},
+    {8, 14, 9, 13, 10, 11, 0, 0}, {8, 14, 9, 13, 10, 11, 0, 0}, {8, 14, 9, 13, 10, 11, 0, 0},
+    {8, 14, 9, 13, 10, 11, 0, 0}, {8, 14, 9, 13, 10, 10, 0, 0}, {8, 14, 9, 13, 10, 10, 0, 0},
+    {8, 14, 9, 13, 10, 10, 0, 0}, {8, 14, 9, 13, 10, 10, 0, 0}, {8, 14, 9, 12, 10, 12, 0, 0},
+    {8, 14, 9, 13, 10, 0, 0, 0}, {8, 13, 9, 13, 10, 13, 0, 0}, {8, 13, 9, 13, 10, 13, 0, 0},
+    {8, 13, 9, 13, 10, 13, 0, 0}, {8, 13, 9, 13, 10, 13, 0, 0}, {8, 13, 9, 13, 10, 13, 0, 0},
+    {8, 13, 9, 13, 10, 13, 0, 0}, {8, 14, 9, 12, 10, 11, 0, 0}, {8, 14, 9, 12, 10, 11, 0, 0},
+    {8, 14, 9, 12, 10, 11, 0, 0}, {8, 14, 9, 12, 10, 11, 0, 0}, {8, 14, 9, 12, 10, 11, 0, 0},
+    {8, 14, 9, 12, 10, 11, 0, 0}, {8, 14, 9, 12, 10, 11, 0, 0}, {8, 14, 9, 12, 10, 11, 0, 0},
+    {8, 14, 9, 12, 10, 10, 0, 0}, {8, 14, 9, 12, 10, 10, 0, 0}, {8, 14, 9, 12, 10, 10, 0, 0},
+    {8, 14, 9, 12, 10, 10, 0, 0}, {8, 13, 9, 13, 10, 12, 0, 0}, {8, 13, 9, 13, 10, 12, 0, 0},
+    {8, 14, 9, 12, 10, 9, 0, 0}, {8, 14, 9, 12, 10, 9, 0, 0}, {8, 14, 9, 12, 10, 5, 0, 0},
+    {8, 14, 9, 12, 10, 0, 0, 0}, {8, 14, 9, 12, 10, 0, 0, 0}, {8, 14, 9, 11, 10, 11, 0, 0},
+    {8, 14, 9, 11, 10, 11, 0, 0}, {8, 14, 9, 11, 10, 11, 0, 0}, {8, 14, 9, 11, 10, 11, 0, 0},
+    {8, 14, 9, 11, 10, 10, 0, 0}, {8, 14, 9, 11, 10, 10, 0, 0}, {8, 14, 9, 11, 10, 10, 0, 0},
+    {8, 13, 9, 13, 10, 11, 0, 0}, {8, 13, 9, 13, 10, 11, 0, 0}, {8, 13, 9, 13, 10, 11, 0, 0},
+    {8, 14, 9, 11, 10, 9, 0, 0}, {8, 14, 9, 11, 10, 9, 0, 0}, {8, 14, 9, 11, 10, 9, 0, 0},
+    {8, 13, 9, 12, 10, 12, 0, 0}, {8, 13, 9, 13, 10, 10, 0, 0}, {8, 14, 9, 11, 10, 7, 0, 0},
+    {8, 14, 9, 11, 10, 0, 0, 0}, {8, 14, 9, 11, 10, 0, 0, 0}, {8, 13, 9, 13, 10, 9, 0, 0},
+    {8, 13, 9, 13, 10, 9, 0, 0}, {8, 14, 9, 10, 10, 9, 0, 0}, {8, 13, 9, 13, 10, 8, 0, 0},
+    {8, 13, 9, 13, 10, 7, 0, 0}, {8, 13, 9, 13, 10, 4, 0, 0}, {8, 13, 9, 13, 10, 0, 0, 0},
+    {8, 14, 9, 10, 10, 4, 0, 0}, {8, 14, 9, 9, 10, 9, 0, 0}, {8, 14, 9, 9, 10, 9, 0, 0},
+    {8, 13, 9, 12, 10, 11, 0, 0}, {8, 14, 9, 9, 10, 8, 0, 0}, {8, 14, 9, 9, 10, 8, 0, 0},
+    {8, 14, 9, 9, 10, 7, 0, 0}, {8, 14, 9, 8, 10, 8, 0, 0}, {8, 14, 9, 9, 10, 1, 0, 0},
+    {8, 12, 9, 12, 10, 12, 0, 0}, {8, 13, 9, 12, 10, 10, 0, 0}, {8, 14, 9, 8, 10, 6, 0, 0},
+    {8, 14, 9, 7, 10, 7, 0, 0}, {8, 14, 9, 8, 10, 0, 0, 0}, {8, 14, 9, 7, 10, 5, 0, 0},
+    {8, 14, 9, 6, 10, 6, 0, 0}, {8, 13, 9, 12, 10, 9, 0, 0}, {8, 14, 9, 5, 10, 5, 0, 0},
+    {8, 14, 9, 4, 10, 4, 0, 0}, {8, 13, 9, 12, 10, 8, 0, 0}, {8, 13, 9, 11, 10, 11, 0, 0},
+    {8, 14, 9, 0, 10, 0, 0, 0}, {8, 13, 9, 12, 10, 6, 0, 0}, {8, 13, 9, 12, 10, 5, 0, 0},
+    {8, 13, 9, 12, 10, 2, 0, 0}, {8, 12, 9, 12, 10, 11, 0, 0}, {8, 12, 9, 12, 10, 11, 0, 0},
+    {8, 13, 9, 11, 10, 10, 0, 0}, {8, 13, 9, 11, 10, 10, 0, 0}, {8, 13, 9, 11, 10, 10, 0, 0},
+    {8, 13, 9, 11, 10, 10, 0, 0}, {8, 12, 9, 12, 10, 10, 0, 0}, {8, 12, 9, 12, 10, 10, 0, 0},
+    {8, 12, 9, 12, 10, 10, 0, 0}, {8, 13, 9, 11, 10, 9, 0, 0}, {8, 13, 9, 11, 10, 9, 0, 0},
+    {8, 13, 9, 10, 10, 10, 0, 0}, {8, 13, 9, 10, 10, 10, 0, 0}, {8, 13, 9, 10, 10, 10, 0, 0},
+    {8, 12, 9, 12, 10, 9, 0, 0}, {8, 12, 9, 12, 10, 9, 0, 0}, {8, 12, 9, 12, 10, 9, 0, 0},
+    {8, 13, 9, 11, 10, 6, 0, 0}, {8, 12, 9, 11, 10, 11, 0, 0}, {8, 12, 9, 12, 10, 8, 0, 0},
+    {8, 13, 9, 11, 10, 0, 0, 0}, {8, 13, 9, 11, 10, 0, 0, 0}, {8, 12, 9, 12, 10, 7, 0, 0},
+    {8, 12, 9, 12, 10, 6, 0, 0}, {8, 12, 9, 12, 10, 5, 0, 0}, {8, 12, 9, 12, 10, 3, 0, 0},
+    {8, 12, 9, 12, 10, 1, 0, 0}, {8, 12, 9, 11, 10, 10, 0, 0}, {8, 13, 9, 10, 10, 5, 0, 0},
+    {8, 13, 9, 10, 10, 4, 0, 0}, {8, 13, 9, 10, 10, 2, 0, 0}, {8, 13, 9, 9, 10, 8, 0, 0},
+    {8, 13, 9, 9, 10, 8, 0, 0},
+};
+FMP_AT(0x2966c) const uint32_t sound_lengths[SOUND_ENTRIES] = {
+    0xe06, 0x1098, 0x5ec, 0x40e, 0x1694, 0x17a4, 0x174e, 0x4ea, 0x2400, 0x16bc, 0x13ae, 0x15ec, 0xc89, 0x1935,
+};
+FMP_AT(0x29f46) struct music_step music_steps[MUSIC_STEP_SLOTS] = {
+    {0, 0x7aed, 0x28}, {0, 0x597f, 0x28}, {0, 0x7695, 0x28}, {0, 0x781f, 0x28}, {0, 0x7695, 0x28}, {0, 0x1e5f, 0x28},
+    {0, 0x592d, 0x28}, {0, 0x7695, 0x28}, {0, 0x781f, 0x28}, {0, 0x7695, 0x28}, {0, 0x1e5f, 0x28}, {0, 0x592d, 0x28},
+    {0, 0x7aed, 0x28}, {0, 0x582d, 0x28}, {0, 0x1d87, 0x28}, {0, 0x582d, 0x28}, {0, 0x1d87, 0x28}, {0, 0x582d, 0x28},
+    {0, 0x3b57, 0x28}, {0, 0x592d, 0x28}, {0, 0x582d, 0x28}, {0, 0x1d87, 0x28}, {0, 0x582d, 0x28}, {0, 0x1d87, 0x28},
+    {0, 0x582d, 0x28}, {0, 0x3b57, 0x28}, {0, 0x592d, 0x28}, {0, 0x7695, 0x28}, {0, 0x781f, 0x28}, {0, 0x7695, 0x28},
+    {0, 0x597f, 0x28}, {0, 0x1d87, 0x28}, {0, 0x582d, 0x28}, {0, 0x3b57, 0x28}, {0, 0x592d, 0x28}, {0, 0x597f, 0x28},
+    {0, 0x768f, 0x28}, {0, 0x768f, 0x28}, {0, 0x768f, 0x28}, {0, 0x7aed, 0x28}, {0, 0x781f, 0x50}, {0, 0x781f, 0x50},
+    {0, 0x768f, 0x50}, {0, 0x768f, 0x50}, {0, 0x582d, 0x28}, {0, 0x3b57, 0x28}, {0, 0x592d, 0x28}, {0, 0x0, 0x0},
+};
+FMP_AT(0x2a126) const uint8_t music_order[MUSIC_ORDER_BYTES] = {
+    9, 7, 4, 5, 4, 6, 3, 4, 5, 4, 6, 3, 9, 0, 1, 0, 1, 0, 2, 3, 0, 1, 0, 1,
+    0, 2, 3, 4, 5, 4, 7, 1, 0, 2, 3, 7, 8, 8, 8, 9, 5, 5, 8, 8, 0, 2, 3, 255,
+};
+
 /* $257EA: a silenced effect */
-void sfx_none(uint8_t *image)
+void sfx_none(void)
 {
-    (void)image;
 }
 
 /* $24A24 (asm): the sample ends at the IRQ's next pass: one repeat left, read pointer at the end. On the ST the
  * IRQ reads these between any two stores; the original stores them in this order. */
-void stop_sample(uint8_t *image)
+void stop_sample(void)
 {
-    wr16(image + SAMPLE_REPEATS, 1);
-    wr32(image + SAMPLE_READ_PTR, be32(image + SAMPLE_END_PTR));
+    sample_repeats = 1;
+    sample_read_ptr = sample_end_ptr;
 }
 
 /* $24A0E (asm): the IRQ restarts the current sample: read pointer at its start, end pointer at its end */
-void rewind_sample(uint8_t *image)
+void rewind_sample(void)
 {
-    wr32(image + SAMPLE_READ_PTR, be32(image + SAMPLE_START));
-    wr32(image + SAMPLE_END_PTR, be32(image + SAMPLE_END));
+    sample_read_ptr = sample_start;
+    sample_end_ptr = sample_end;
 }
 
 /* $249F2: a looping sample (SAMPLE_LOOPING repeats) that is playing ends at its next pass */
-void stop_looping_sample(uint8_t *image)
+void stop_looping_sample(void)
 {
-    if (be16(image + SAMPLE_PLAYING) && be16(image + SAMPLE_REPEATS) == SAMPLE_LOOPING)
-        stop_sample(image);
+    if (sample_playing && sample_repeats == SAMPLE_LOOPING)
+        stop_sample();
 }
 
 /* $26000: the music flag cleared and the sample (the music's) stopped */
-void stop_music(uint8_t *image)
+void stop_music(void)
 {
-    image[MUSIC_ON] = 0;
-    stop_sample(image);
+    music_mode = 0;
+    stop_sample();
 }
 
-/* $26088: the music stopped, the current sample left to end (SAMPLE_PLAYING, which the Timer A interrupt clears,
+/* $26088: the music stopped, the current sample left to end (sample_playing, which the Timer A interrupt clears,
  * waited for at the original's re-read of it), then its block freed; nothing freed when the kit's cap ends the wait
  * (the case is void) */
-void unload_music(uint8_t *image)
+void unload_music(void)
 {
-    stop_music(image);
-    if (!sample_waited_out(image, UNLOAD_MUSIC_WAIT_PC))
+    stop_music();
+    if (!sample_waited_out(UNLOAD_MUSIC_WAIT_PC))
         return;
-    gemdos_mfree(image, be32(image + MUSIC_BLOCK));
+    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(music_block));
 }
 
-/* $26012: musique.pak into MUSIC_BLOCK, then MUSIC_STEPS built from MUSIC_ORDER: each step's sample pointer
- * is its entry's, and a 0 pointer closes the sequence */
-void load_music(uint8_t *image)
+/* $26012: musique.pak into music_block, then music_steps built from music_order: each step's sample pointer is its
+ * entry's, and a 0 pointer closes the sequence */
+void load_music(void)
 {
-    FRAME_ARRAY(entries, MUSIC_ENTRIES_BYTES);
-    wr32(image + MUSIC_BLOCK, load_pak_resource_at(image, MUSIC_NAME, entries));
-    uint32_t step = MUSIC_STEPS;
-    for (int16_t order = 0; image[MUSIC_ORDER + (uint32_t)(int32_t)order] != MUSIC_ORDER_END; order++, step += MUSIC_STEP_BYTES)
-        wr32(image + step, be32(image + (entries + (uint32_t)((int32_t)image[MUSIC_ORDER + (uint32_t)(int32_t)order] * 4))));
-    wr32(image + step, 0);
+    uint8_t *entries[MUSIC_ENTRIES];
+    music_block = load_pak_resource("musique", entries);
+    int16_t step = 0;
+    for (; music_order[step] != MUSIC_ORDER_END; step++)
+        music_steps[step].sample = entries[music_order[step]];
+    music_steps[step].sample = 0;
 }
 
-/* $255B8: sonful.pak, its entry pointers straight into SOUND_SAMPLES */
-void load_sounds(uint8_t *image)
+/* $255B8: sonful.pak, its entry pointers straight into sound_samples */
+void load_sounds(void)
 {
-    wr32(image + SOUNDS_BLOCK, load_pak_resource_at(image, SOUNDS_NAME, SOUND_SAMPLES));
+    sounds_block = load_pak_resource("sonful", sound_samples);
 }
 
 /* $254A4 (supervisor): Timer A's interrupt unmasked and enabled (bit 5 of IMRA and IERA), the MFP's end of
  * interrupt automatic (VR bit 3 cleared) */
-void enable_timer_a(uint8_t *image)
+void enable_timer_a(void)
 {
-    (void)image;
     hw_bset8(MFP_IMRA, MFP_TIMER_A_BIT);         /* the original's ori.b #$20: the same read-modify-write */
     hw_bset8(MFP_IERA, MFP_TIMER_A_BIT);
     hw_bclr8(MFP_VR, MFP_VR_SOFTWARE_EOI_BIT);
 }
 
 /* $254BE (supervisor): every tone period (registers 0-5) and volume (8-10) 0 and the mixer (7) all off */
-void ym_silence_all(uint8_t *image)
+void ym_silence_all(void)
 {
-    (void)image;
     for (unsigned reg = YM_TONE_FIRST; reg <= YM_TONE_LAST; reg++)
         psg_port_write(reg, 0);
     psg_port_write(YM_MIXER, YM_MIXER_ALL_OFF);
@@ -93,39 +224,33 @@ void ym_silence_all(uint8_t *image)
         psg_port_write(reg, 0);
 }
 
-/* the MFP registers save_mfp_state keeps, in the order restore_mfp_state puts them back, and each one's byte
- * (FMP_ADDR addresses: image offsets on the host, absolute on target, where image is 0) */
-static const struct { uint32_t reg, saved; } mfp_saved[] = {
-    {MFP_VR, MFP_SAVED_VR}, {MFP_TACR, MFP_SAVED_TACR}, {MFP_TADR, MFP_SAVED_TADR}, {MFP_IMRB, MFP_SAVED_IMRB},
-    {MFP_IMRA, MFP_SAVED_IMRA}, {MFP_IERB, MFP_SAVED_IERB}, {MFP_IERA, MFP_SAVED_IERA},
-};
-
-/* the MFP registers save_mfp_state reads, in its order, and the TEXT byte each goes to */
-static const struct { uint32_t reg, saved; } mfp_reads[] = {
+/* the MFP registers save_mfp_state reads, in its order, each with its byte in mfp_saved; restore_mfp_state puts them
+ * back in the reverse order */
+static const struct { uint32_t reg; uint8_t saved; } mfp_regs[] = {
     {MFP_IERA, MFP_SAVED_IERA}, {MFP_IERB, MFP_SAVED_IERB}, {MFP_IMRA, MFP_SAVED_IMRA}, {MFP_IMRB, MFP_SAVED_IMRB},
     {MFP_TADR, MFP_SAVED_TADR}, {MFP_TACR, MFP_SAVED_TACR}, {MFP_VR, MFP_SAVED_VR},
 };
+#define MFP_REGS            (sizeof mfp_regs / sizeof mfp_regs[0])
 
-/* $25560 (supervisor): the seven MFP registers the sample player takes over, read into TEXT for
+/* $25560 (supervisor): the seven MFP registers the sample player takes over, read into mfp_saved for
  * restore_mfp_state -- TADR read is Timer A's live count, which restore_mfp_state then writes back as the reload */
-void save_mfp_state(uint8_t *image)
+void save_mfp_state(void)
 {
-    for (unsigned n = 0; n < sizeof mfp_reads / sizeof mfp_reads[0]; n++)
-        image[mfp_reads[n].saved] = hw_read8(mfp_reads[n].reg);
+    for (unsigned n = 0; n < MFP_REGS; n++)
+        mfp_saved[mfp_regs[n].saved] = hw_read8(mfp_regs[n].reg);
 }
 
-/* $2552A (supervisor): the seven MFP registers save_mfp_state kept (in TEXT, from MFP_SAVED_IERA) put back */
-void restore_mfp_state(uint8_t *image)
+/* $2552A (supervisor): the seven MFP registers save_mfp_state kept put back */
+void restore_mfp_state(void)
 {
-    for (unsigned n = 0; n < sizeof mfp_saved / sizeof mfp_saved[0]; n++)
-        hw_write8(mfp_saved[n].reg, image[mfp_saved[n].saved]);
+    for (unsigned n = MFP_REGS; n-- > 0;)
+        hw_write8(mfp_regs[n].reg, mfp_saved[mfp_regs[n].saved]);
 }
 
 /* $25470 (supervisor; glue: d0 the rate): Timer A stopped, then its data the rate and its control /4 -- or, from
  * TIMER_A_SLOW_RATE on (a signed word compare), the rate shifted left twice (its low byte) and /16 */
-void set_timer_a_rate(uint8_t *image, uint32_t rate)
+void set_timer_a_rate(uint32_t rate)
 {
-    (void)image;
     int16_t word = (int16_t)rate;
     hw_write8(MFP_TACR, MFP_TIMER_STOP);
     if (word < TIMER_A_SLOW_RATE) {
@@ -139,9 +264,9 @@ void set_timer_a_rate(uint8_t *image, uint32_t rate)
 
 /* $25462 (supervisor; glue: a0 the handler): the Timer A vector set, interrupts masked meanwhile (the caller's SR
  * is d0 back, which no C caller reads) */
-void set_timer_a_vector(uint8_t *image, uint32_t handler)
+void set_timer_a_vector(uint32_t handler)
 {
-    wr32(image + TIMER_A_VECTOR, handler);
+    wr32(LOW_MEMORY + TIMER_A_VECTOR, handler);
 }
 
 /* the caller's SR kept and interrupts masked (IPL 7) while the sample player rewires Timer A; host: nothing */
@@ -163,362 +288,356 @@ static void restore_interrupts(uint16_t sr)
 #endif
 }
 
-/* the two starts' common tail: Timer A enabled, the YM silenced, `handler` on the vector, SAMPLE_PLAYING set */
-static void start_timer_a(uint8_t *image, uint32_t handler)
+/* the two starts' common tail: Timer A enabled, the YM silenced, `handler` on the vector, sample_playing set */
+static void start_timer_a(uint32_t handler)
 {
-    enable_timer_a(image);
-    ym_silence_all(image);
-    set_timer_a_vector(image, handler);
-    wr16(image + SAMPLE_PLAYING, 1);
+    enable_timer_a();
+    ym_silence_all();
+    set_timer_a_vector(handler);
+    sample_playing = 1;
 }
 
 /* $24A38 (supervisor, by play_sample's Supexec): the current sample from its start, the MFP state saved, Timer A
- * at SAMPLE_RATE on the one-pass or the repeating handler (SAMPLE_MODE) */
-void start_sample_sv(uint8_t *image)
+ * at sample_rate on the one-pass or the repeating handler (sample_mode) */
+void start_sample_sv(void)
 {
     uint16_t sr = mask_interrupts_saving_sr();
-    wr32(image + SAMPLE_READ_PTR, be32(image + SAMPLE_START));
-    wr32(image + SAMPLE_END_PTR, be32(image + SAMPLE_END));
-    save_mfp_state(image);
-    set_timer_a_vector(image, TIMER_A_IDLE_IRQ);
-    set_timer_a_rate(image, be16(image + SAMPLE_RATE));
-    start_timer_a(image, be16(image + SAMPLE_MODE) ? SAMPLE_IRQ_REPEAT : SAMPLE_IRQ_ONCE);
+    sample_read_ptr = sample_start;
+    sample_end_ptr = sample_end;
+    save_mfp_state();
+    set_timer_a_vector(TIMER_A_IDLE_IRQ);
+    set_timer_a_rate(sample_rate);
+    start_timer_a(sample_mode ? SAMPLE_IRQ_REPEAT : SAMPLE_IRQ_ONCE);
     restore_interrupts(sr);
 }
 
-/* $24A9E (supervisor): the music from MUSIC_SEQUENCE's first step -- its sample pointer, length and rate word --
- * with MUSIC_SEQ_PTR left on the next step, on music_irq */
-void start_music_sv(uint8_t *image)
+/* $24A9E (supervisor): the music from music_sequence's first step -- its sample, length and rate -- with
+ * music_seq_ptr left on the next step, on music_irq */
+void start_music_sv(void)
 {
     uint16_t sr = mask_interrupts_saving_sr();
-    set_timer_a_vector(image, TIMER_A_IDLE_IRQ);
-    save_mfp_state(image);
-    uint32_t step = be32(image + MUSIC_SEQUENCE);
-    wr32(image + MUSIC_SEQ_PTR, step);
-    uint32_t start = be32(image + step);
-    wr32(image + SAMPLE_READ_PTR, start);
-    wr32(image + SAMPLE_END_PTR, start + be32(image + step + MUSIC_STEP_LENGTH));
-    set_timer_a_rate(image, be16(image + step + MUSIC_STEP_RATE));
-    wr32(image + MUSIC_SEQ_PTR, step + MUSIC_STEP_BYTES);
-    start_timer_a(image, MUSIC_IRQ);
+    set_timer_a_vector(TIMER_A_IDLE_IRQ);
+    save_mfp_state();
+    const struct music_step *step = music_sequence;
+    music_seq_ptr = step;
+    const uint8_t *start = step->sample;
+    sample_read_ptr = start;
+    sample_end_ptr = start + step->length;
+    set_timer_a_rate(step->rate);
+    music_seq_ptr = step + 1;
+    start_timer_a(MUSIC_IRQ);
     restore_interrupts(sr);
 }
 
-/* play_sample's busy-waits on SAMPLE_PLAYING (a word the sample IRQ clears): the original's re-read of it */
+/* play_sample's busy-waits on sample_playing (a word the sample IRQ clears): the original's re-read of it */
 #define WAIT_FOR_END_PC     0x24948u
 #define CUT_WAIT_PC         0x2495eu
 #define RESTART_CUT_WAIT_PC 0x249aau
 
-/* until SAMPLE_PLAYING reads 0 at the wait at `site`; 0 when the model's cap ran out (the case is void) */
-int sample_waited_out(uint8_t *image, uint32_t site)
+/* until sample_playing reads 0 at the wait at `site`; 0 when the model's cap ran out (the case is void) */
+int sample_waited_out(uint32_t site)
 {
     uint16_t playing;
     do {
-        if (!sched_poll16(image, SAMPLE_PLAYING, site, &playing))
+        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&sample_playing), site, &playing))
             return 0;
     } while (playing);
     return 1;
 }
 
 /* the playing sample stopped at the IRQ's next pass, then waited out; a sample not playing passes straight on */
-static int cut_sample(uint8_t *image, uint32_t site)
+static int cut_sample(uint32_t site)
 {
-    if (!be16(image + SAMPLE_PLAYING))
+    if (!sample_playing)
         return 1;
-    stop_sample(image);
-    return sample_waited_out(image, site);
+    stop_sample();
+    return sample_waited_out(site);
 }
 
 /* the sample's id and passes, as both of play_sample's starts (the rewind in place and the Supexec) store them */
-static void note_sample(uint8_t *image, int16_t sfx_id, int16_t repeats)
+static void note_sample(int16_t sfx_id, int16_t repeats)
 {
-    wr16(image + SAMPLE_CURRENT_ID, (uint16_t)sfx_id);
-    wr16(image + SAMPLE_STARTED, 1);
-    wr16(image + SAMPLE_REPEATS, (uint16_t)repeats);
+    sample_current_id = sfx_id;
+    sample_started = 1;
+    sample_repeats = (uint16_t)repeats;
 }
 
 /* $24918: `length` bytes from `data` at `rate` through Timer A (start_sample_sv, by Supexec); `mode` nonzero repeats
  * it `repeats` times (SAMPLE_LOOPING: until stopped), the rate bent by `pitch_step` at each. The sample's fields
  * are stored first, whatever `wait_mode` (enum sample_wait; any other value starts at once) then does with one
  * already playing. */
-void play_sample(uint8_t *image, uint32_t data, uint32_t length, int16_t rate, int16_t mode, int16_t repeats,
-                 int16_t wait_mode, int16_t pitch_step, int16_t sfx_id)
+void play_sample(const uint8_t *data, uint32_t length, int16_t rate, int16_t mode, int16_t repeats, int16_t wait_mode,
+                 int16_t pitch_step, int16_t sfx_id)
 {
-    wr16(image + SAMPLE_RATE, (uint16_t)rate);
-    wr16(image + SAMPLE_MODE, (uint16_t)mode);
-    wr32(image + SAMPLE_START, data);
-    wr32(image + SAMPLE_END, data + length);
-    wr16(image + SAMPLE_PITCH_STEP, (uint16_t)pitch_step);
+    sample_rate = (uint16_t)rate;
+    sample_mode = (uint16_t)mode;
+    sample_start = data;
+    sample_end = data + length;
+    sample_pitch_step = (uint16_t)pitch_step;
     switch (wait_mode) {
     case SAMPLE_WAIT_FOR_END:
-        if (!sample_waited_out(image, WAIT_FOR_END_PC))
+        if (!sample_waited_out(WAIT_FOR_END_PC))
             return;
         break;
     case SAMPLE_CUT:
-        if (!cut_sample(image, CUT_WAIT_PC))
+        if (!cut_sample(CUT_WAIT_PC))
             return;
         break;
     case SAMPLE_SKIP:
-        if (be16(image + SAMPLE_PLAYING))
+        if (sample_playing)
             return;
         break;
     case SAMPLE_RESTART_SAME:
-        if (be16(image + SAMPLE_PLAYING) && (int16_t)be16(image + SAMPLE_CURRENT_ID) == sfx_id) {
-            note_sample(image, sfx_id, repeats);
-            rewind_sample(image);
+        if (sample_playing && sample_current_id == sfx_id) {
+            note_sample(sfx_id, repeats);
+            rewind_sample();
             return;
         }
-        if (!cut_sample(image, RESTART_CUT_WAIT_PC))
+        if (!cut_sample(RESTART_CUT_WAIT_PC))
             return;
         break;
     }
-    note_sample(image, sfx_id, repeats);
-    SUPEXEC(image, START_SAMPLE_SV, start_sample_sv);
+    note_sample(sfx_id, repeats);
+    SUPEXEC_NATIVE(START_SAMPLE_SV, start_sample_sv);
 }
 
-/* $25FDE: the music from `sequence` (MUSIC_STEPS' layout), MUSIC_ON set, started by Supexec (start_music_sv) */
-void start_music(uint8_t *image, uint32_t sequence)
+/* $25FDE: the music from `sequence` (music_steps' layout), music_mode set, started by Supexec (start_music_sv) */
+void start_music(const struct music_step *sequence)
 {
-    wr32(image + MUSIC_SEQUENCE, sequence);
-    image[MUSIC_ON] = 1;
-    SUPEXEC(image, START_MUSIC_SV, start_music_sv);
+    music_sequence = sequence;
+    music_mode = MUSIC_LOOPING;
+    SUPEXEC_NATIVE(START_MUSIC_SV, start_music_sv);
 }
 
-/* ---- the sound effects: sonful.pak entry `id` (SOUND_SAMPLES, SOUND_LENGTHS) by play_sample, cutting whatever
+/* ---- the sound effects: sonful.pak entry `id` (sound_samples, sound_lengths) by play_sample, cutting whatever
  * plays, the entry number its sfx id ---- */
 
-static uint32_t sound_entry(uint8_t *image, uint32_t table, int16_t id)
-{
-    return be32(image + (table + (uint32_t)((int32_t)id * SOUND_ENTRY_BYTES)));
-}
-
 /* `length` bytes of entry `id`; `mode` nonzero repeats it `repeats` times, the rate bent by `pitch_step` at each */
-static void play_effect_head(uint8_t *image, int16_t id, uint32_t length, int16_t rate, int16_t mode, int16_t repeats,
-                             int16_t pitch_step)
+static void play_effect_head(int16_t id, uint32_t length, int16_t rate, int16_t mode, int16_t repeats, int16_t pitch_step)
 {
-    play_sample(image, sound_entry(image, SOUND_SAMPLES, id), length, rate, mode, repeats, SAMPLE_CUT, pitch_step, id);
+    play_sample(sound_samples[id], length, rate, mode, repeats, SAMPLE_CUT, pitch_step, id);
 }
 
 /* ...the whole entry */
-static void play_effect(uint8_t *image, int16_t id, int16_t rate, int16_t mode, int16_t repeats, int16_t pitch_step)
+static void play_effect(int16_t id, int16_t rate, int16_t mode, int16_t repeats, int16_t pitch_step)
 {
-    play_effect_head(image, id, sound_entry(image, SOUND_LENGTHS, id), rate, mode, repeats, pitch_step);
+    play_effect_head(id, sound_lengths[id], rate, mode, repeats, pitch_step);
 }
 
 /* ...once, without a bend */
-static void play_effect_once(uint8_t *image, int16_t id, int16_t rate)
+static void play_effect_once(int16_t id, int16_t rate)
 {
-    play_effect(image, id, rate, SAMPLE_MODE_ONCE, 0, 0);
+    play_effect(id, rate, SAMPLE_MODE_ONCE, 0, 0);
 }
 
 /* ...looping until stop_looping_sample */
-static void play_effect_looping(uint8_t *image, int16_t id, int16_t rate)
+static void play_effect_looping(int16_t id, int16_t rate)
 {
-    play_effect(image, id, rate, SAMPLE_MODE_REPEAT, SAMPLE_LOOPING, 0);
+    play_effect(id, rate, SAMPLE_MODE_REPEAT, SAMPLE_LOOPING, 0);
 }
 
 /* $255DC */
-void sfx_00(uint8_t *image)
+void sfx_00(void)
 {
-    play_effect_once(image, 0, SFX_RATE);
+    play_effect_once(0, SFX_RATE);
 }
 
 /* $257F2 */
-void sfx_01(uint8_t *image)
+void sfx_01(void)
 {
-    play_effect_once(image, 1, SFX_RATE);
+    play_effect_once(1, SFX_RATE);
 }
 
 /* $2568E */
-void sfx_02(uint8_t *image)
+void sfx_02(void)
 {
-    play_effect_once(image, 2, SFX_RATE);
+    play_effect_once(2, SFX_RATE);
 }
 
 /* $256BA */
-void sfx_04(uint8_t *image)
+void sfx_04(void)
 {
-    play_effect_once(image, 4, SFX_RATE);
+    play_effect_once(4, SFX_RATE);
 }
 
 /* $256E6: sfx_04's twin */
-void sfx_04_b(uint8_t *image)
+void sfx_04_b(void)
 {
-    play_effect_once(image, 4, SFX_RATE);
+    play_effect_once(4, SFX_RATE);
 }
 
 /* $25632 */
-void sfx_07(uint8_t *image)
+void sfx_07(void)
 {
-    play_effect_looping(image, 7, SFX_RATE);
+    play_effect_looping(7, SFX_RATE);
 }
 
 /* $25662 */
-void sfx_10(uint8_t *image)
+void sfx_10(void)
 {
-    play_effect_once(image, 10, SFX_RATE);
+    play_effect_once(10, SFX_RATE);
 }
 
 /* $257BE */
-void sfx_11(uint8_t *image)
+void sfx_11(void)
 {
-    play_effect_once(image, 11, SFX_RATE_LOW);
+    play_effect_once(11, SFX_RATE_LOW);
 }
 
 /* $25866 */
-void sfx_12(uint8_t *image)
+void sfx_12(void)
 {
-    play_effect_looping(image, 12, SFX_RATE);
+    play_effect_looping(12, SFX_RATE);
 }
 
 /* $25896 */
-void sfx_12_b(uint8_t *image)
+void sfx_12_b(void)
 {
-    play_effect_looping(image, 12, SFX_RATE_LOW);
+    play_effect_looping(12, SFX_RATE_LOW);
 }
 
 /* $2592A */
-void sfx_13(uint8_t *image)
+void sfx_13(void)
 {
-    play_effect_once(image, 13, SFX_RATE);
+    play_effect_once(13, SFX_RATE);
 }
 
 
 /* $25606: the shot (shot_effect, $20C74), entry 8's head */
-void sfx_08(uint8_t *image)
+void sfx_08(void)
 {
-    play_effect_head(image, 8, SFX_08_LENGTH, SFX_RATE, SAMPLE_MODE_ONCE, 0, 0);
+    play_effect_head(8, SFX_08_LENGTH, SFX_RATE, SAMPLE_MODE_ONCE, 0, 0);
 }
 
 /* $25712 / $25744: entry 9 five times, its pitch rising / falling (a smaller Timer A count is a shorter period) */
-void sfx_09(uint8_t *image)
+void sfx_09(void)
 {
-    play_effect(image, 9, SFX_RATE_LOW, SAMPLE_MODE_REPEAT, SFX_09_REPEATS, -SFX_09_PITCH_STEP);
+    play_effect(9, SFX_RATE_LOW, SAMPLE_MODE_REPEAT, SFX_09_REPEATS, -SFX_09_PITCH_STEP);
 }
 
-void sfx_09_b(uint8_t *image)
+void sfx_09_b(void)
 {
-    play_effect(image, 9, SFX_RATE_09_B, SAMPLE_MODE_REPEAT, SFX_09_REPEATS, SFX_09_PITCH_STEP);
+    play_effect(9, SFX_RATE_09_B, SAMPLE_MODE_REPEAT, SFX_09_REPEATS, SFX_09_PITCH_STEP);
 }
 
 /* $258C6 / $258F8: entry 12's head thirty times, its pitch falling / rising */
-void sfx_12_short(uint8_t *image)
+void sfx_12_short(void)
 {
-    play_effect_head(image, 12, SFX_12_SHORT_LENGTH, SFX_RATE, SAMPLE_MODE_REPEAT, SFX_12_SHORT_REPEATS, SFX_12_SHORT_PITCH_STEP);
+    play_effect_head(12, SFX_12_SHORT_LENGTH, SFX_RATE, SAMPLE_MODE_REPEAT, SFX_12_SHORT_REPEATS, SFX_12_SHORT_PITCH_STEP);
 }
 
-void sfx_12_short_b(uint8_t *image)
+void sfx_12_short_b(void)
 {
-    play_effect_head(image, 12, SFX_12_SHORT_LENGTH, SFX_RATE_12_SHORT_B, SAMPLE_MODE_REPEAT, SFX_12_SHORT_REPEATS, -SFX_12_SHORT_PITCH_STEP);
+    play_effect_head(12, SFX_12_SHORT_LENGTH, SFX_RATE_12_SHORT_B, SAMPLE_MODE_REPEAT, SFX_12_SHORT_REPEATS, -SFX_12_SHORT_PITCH_STEP);
 }
 
 /* $25776: entry `n` looping until stop_looping_sample */
-void sfx_loop(uint8_t *image, int16_t n)
+void sfx_loop(int16_t n)
 {
-    play_effect_looping(image, n, SFX_RATE);
+    play_effect_looping(n, SFX_RATE);
 }
 
 /* $2581E: entry `n` + 3 once (a word sum) */
-void sfx_3_plus(uint8_t *image, int16_t n)
+void sfx_3_plus(int16_t n)
 {
-    play_effect_once(image, (int16_t)(n + SFX_3_PLUS_FIRST), SFX_RATE);
+    play_effect_once((int16_t)(n + SFX_3_PLUS_FIRST), SFX_RATE);
 }
 
 /* ---- the sample player's Timer A handlers (each an interrupt: entered by the IRQ, left by `rte`) ---- */
 
-/* the three YM2149 (register, value) pairs SAMPLE_YM_TABLE holds for a sample byte -- the original's movep.l and
+/* the three YM2149 (register, value) pairs sample_ym_table holds for a sample byte -- the original's movep.l and
  * movep.w to $ff8800, which land on the select / data ports and their mirrors */
-static void sample_out(uint8_t *image, uint8_t sample)
+static void sample_out(uint8_t sample)
 {
-    uint32_t entry = SAMPLE_YM_TABLE + (uint32_t)sample * SAMPLE_YM_ENTRY;
-    for (uint32_t pair = 0; pair < SAMPLE_YM_PAIRS; pair++)
-        psg_port_write(image[entry + 2 * pair], image[entry + 2 * pair + 1]);
+    const uint8_t *entry = sample_ym_table[sample];
+    for (unsigned pair = 0; pair < SAMPLE_YM_PAIRS; pair++)
+        psg_port_write(entry[2 * pair], entry[2 * pair + 1]);
 }
 
-/* the next sample byte, the read pointer past it; 1 when that ran beyond SAMPLE_END_PTR (a signed compare, as cmpa.l) */
-static int sample_step(uint8_t *image, uint8_t *sample)
+/* the next sample byte, the read pointer past it; 1 when that ran beyond sample_end_ptr (a signed compare, as cmpa.l) */
+static int sample_step(uint8_t *sample)
 {
-    uint32_t at = be32(image + SAMPLE_READ_PTR);
-    *sample = image[at];
-    wr32(image + SAMPLE_READ_PTR, at + 1);
-    return (int32_t)(at + 1) > (int32_t)be32(image + SAMPLE_END_PTR);
+    const uint8_t *at = sample_read_ptr;
+    *sample = *at;
+    sample_read_ptr = at + 1;
+    return (int32_t)LEGACY_ADDRESS(at + 1) > (int32_t)LEGACY_ADDRESS(sample_end_ptr);
 }
 
-/* the sample over: the idle handler on Timer A, the MFP as it was, SAMPLE_PLAYING cleared */
-static void sample_finished(uint8_t *image)
+/* the sample over: the idle handler on Timer A, the MFP as it was, sample_playing cleared */
+static void sample_finished(void)
 {
-    set_timer_a_vector(image, TIMER_A_IDLE_IRQ);
-    restore_mfp_state(image);
-    wr16(image + SAMPLE_PLAYING, 0);
+    set_timer_a_vector(TIMER_A_IDLE_IRQ);
+    restore_mfp_state();
+    sample_playing = 0;
 }
 
 /* $24B02 (IRQ): one pass -- a sample byte out each tick until the end, then finished */
-void sample_irq_once(uint8_t *image)
+void sample_irq_once(void)
 {
     uint8_t sample;
-    if (sample_step(image, &sample))
-        sample_finished(image);
+    if (sample_step(&sample))
+        sample_finished();
     else
-        sample_out(image, sample);
+        sample_out(sample);
 }
 
-/* $24B5A (IRQ): SAMPLE_REPEATS passes (SAMPLE_LOOPING: until stopped). At each end: one pass fewer (finished at none),
- * the rate bent by SAMPLE_PITCH_STEP when nonzero, and the read pointer back at SAMPLE_START. */
-void sample_irq_repeat(uint8_t *image)
+/* $24B5A (IRQ): sample_repeats passes (SAMPLE_LOOPING: until stopped). At each end: one pass fewer (finished at none),
+ * the rate bent by sample_pitch_step when nonzero, and the read pointer back at sample_start. */
+void sample_irq_repeat(void)
 {
     uint8_t sample;
-    if (!sample_step(image, &sample)) {
-        sample_out(image, sample);
+    if (!sample_step(&sample)) {
+        sample_out(sample);
         return;
     }
-    uint16_t repeats = be16(image + SAMPLE_REPEATS);
+    uint16_t repeats = sample_repeats;
     if (repeats != SAMPLE_LOOPING) {
-        wr16(image + SAMPLE_REPEATS, --repeats);
+        sample_repeats = --repeats;
         if (!repeats) {
-            sample_finished(image);
+            sample_finished();
             return;
         }
     }
-    uint16_t step = be16(image + SAMPLE_PITCH_STEP);
+    uint16_t step = sample_pitch_step;
     if (step) {
-        uint16_t rate = (uint16_t)(step + be16(image + SAMPLE_RATE));
-        wr16(image + SAMPLE_RATE, rate);
-        set_timer_a_rate(image, rate);
+        uint16_t rate = (uint16_t)(step + sample_rate);
+        sample_rate = rate;
+        set_timer_a_rate(rate);
     }
-    wr32(image + SAMPLE_READ_PTR, be32(image + SAMPLE_START));
+    sample_read_ptr = sample_start;
 }
 
 /* $24BD6 (IRQ): the music's Timer A handler -- a sample byte out each tick, as sample_irq_once; at the step's end, with
- * MUSIC_ON clear the music is over (finished, as a sample). Else the next step {sample, length, rate} at MUSIC_SEQ_PTR
- * is taken: a 0 sample pointer ends the sequence, back to its first step when MUSIC_ON is MUSIC_LOOPING (start_music's)
- * and finished otherwise. The step's sample becomes the one read, Timer A takes its rate (the low word of the
- * original's d0, all set_timer_a_rate reads), MUSIC_SEQ_PTR moves past it. */
-void music_irq(uint8_t *image)
+ * music_mode clear the music is over (finished, as a sample). Else the next step at music_seq_ptr is taken: a 0 sample
+ * ends the sequence, back to its first step when music_mode is MUSIC_LOOPING (start_music's) and finished otherwise.
+ * The step's sample becomes the one read, Timer A takes its rate (the low word of the original's d0, all
+ * set_timer_a_rate reads), music_seq_ptr moves past it. */
+void music_irq(void)
 {
     uint8_t sample;
-    if (!sample_step(image, &sample)) {
-        sample_out(image, sample);
+    if (!sample_step(&sample)) {
+        sample_out(sample);
         return;
     }
-    uint8_t mode = image[MUSIC_ON];
+    uint8_t mode = music_mode;
     if (!mode) {
-        sample_finished(image);
+        sample_finished();
         return;
     }
-    uint32_t step = be32(image + MUSIC_SEQ_PTR);
-    uint32_t data = be32(image + step);
+    const struct music_step *step = music_seq_ptr;
+    const uint8_t *data = step->sample;
     if (!data) {
         if (mode != MUSIC_LOOPING) {
-            sample_finished(image);
+            sample_finished();
             return;
         }
-        step = be32(image + MUSIC_SEQUENCE);
-        wr32(image + MUSIC_SEQ_PTR, step);
-        data = be32(image + step);
+        step = music_sequence;
+        music_seq_ptr = step;
+        data = step->sample;
     }
-    wr32(image + SAMPLE_READ_PTR, data);
-    wr32(image + SAMPLE_END_PTR, data + be32(image + step + MUSIC_STEP_LENGTH));
-    uint16_t rate = be16(image + step + MUSIC_STEP_RATE);
-    wr32(image + MUSIC_SEQ_PTR, step + MUSIC_STEP_BYTES);
-    set_timer_a_rate(image, rate);
+    sample_read_ptr = data;
+    sample_end_ptr = data + step->length;
+    uint16_t rate = step->rate;
+    music_seq_ptr = step + 1;
+    set_timer_a_rate(rate);
 }

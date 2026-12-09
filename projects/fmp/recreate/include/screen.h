@@ -28,7 +28,7 @@ static inline uint32_t load_pak_resource_at(uint8_t *image, uint32_t name, uint3
 }
 
 /* swap_screens: `trap #5`, whose handler (install_swap_trap) flips the screens and waits for the next VBL */
-#define V_BAS_AD            0x44eu               /* TOS system variable: the logical screen (TOS_SYSVARS) */
+#define V_BAS_AD            0x44eu               /* TOS system variable: the logical screen (LOW_MEMORY) */
 #define FRCLOCK             0x466u               /* TOS system variable: the VBL count (long) */
 #define VIDEO_BASE_REG      0xff8200u            /* long at the Shifter: bytes 1 and 3 are the video base's high and mid */
 #define VIDEO_BASE_HIGH     0x00ff0000u          /* the screen address's high byte, in place for byte 1 */

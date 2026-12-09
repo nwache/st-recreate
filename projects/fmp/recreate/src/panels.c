@@ -454,7 +454,7 @@ void animate_shot(uint8_t *image, int16_t x, int16_t y)
     int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
     wr16(image + SHOT_ANIMATING, 1);
     draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 1);
-    sfx_08(image);
+    sfx_08();
     wr16(image + FIRE_TIMER, FIRE_TIMER_START);
     for (int16_t frame = 0; frame < (int16_t)be16(image + FIRE_TIMER); frame++) {
         col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
@@ -723,7 +723,7 @@ void animate_unit_move(uint8_t *image, int16_t unit_no, int16_t steps, uint32_t 
     uint32_t unit = unit_record(image, unit_no);
     if (image[unit + UNIT_TYPE] == BARGE)
         steps--;
-    sfx_loop(image, image[unit + UNIT_TYPE] == BARGE || image[unit + UNIT_TYPE] == BOAT ? MOVE_SFX_SHIP : MOVE_SFX_LAND);
+    sfx_loop(image[unit + UNIT_TYPE] == BARGE || image[unit + UNIT_TYPE] == BOAT ? MOVE_SFX_SHIP : MOVE_SFX_LAND);
     for (int16_t step = 0; step < steps; step++) {
         int16_t x, y;
         uint32_t at = (uint32_t)(int32_t)step, next = (uint32_t)(int32_t)(int16_t)(step + 1);
@@ -765,5 +765,5 @@ void animate_unit_move(uint8_t *image, int16_t unit_no, int16_t steps, uint32_t 
     if (be16(image + STATUS_PANEL_SHOWN))
         draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
     swap_screens();
-    stop_looping_sample(image);
+    stop_looping_sample();
 }

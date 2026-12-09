@@ -70,7 +70,7 @@ void swap_screens_trap5(void)
     uint8_t *back = screen_front, *front = screen_back;
     screen_front = front;
     screen_back = back;
-    wr32(TOS_SYSVARS + V_BAS_AD, LEGACY_ADDRESS(back));
+    wr32(LOW_MEMORY + V_BAS_AD, LEGACY_ADDRESS(back));
     /* the original reads the long back first and keeps bytes 0 and 2, which no Shifter register holds: the model
      * serves those reads as 0, and the hardware ignores the bytes written there */
     uint32_t base = LEGACY_ADDRESS(front);
@@ -78,10 +78,10 @@ void swap_screens_trap5(void)
     sr_write(SR_IPL3);
     swap_wait_flag = 0;
     swap_wait_polls = 0;
-    uint32_t start = be32(TOS_SYSVARS + FRCLOCK), now;
+    uint32_t start = be32(LOW_MEMORY + FRCLOCK), now;
     do {
         swap_wait_polls++;
-        if (!sched_poll32(TOS_SYSVARS, FRCLOCK, SWAP_VBL_WAIT_PC, &now))
+        if (!sched_poll32(LOW_MEMORY, FRCLOCK, SWAP_VBL_WAIT_PC, &now))
             return;
     } while (now == start);
 }

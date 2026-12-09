@@ -499,7 +499,7 @@ static void click_fire(struct turn_loop *t)
             image[unit + UNIT_FACING] = (uint8_t)ring_direction(image, unit_col(image, unit), unit_row(image, unit),
                                                                 t->target_col, t->target_row);
             accept(image);
-            sfx_07(image);
+            sfx_07();
         }
     } else {
         if (!t->target2_no && !t->shooter2_no) {
@@ -572,7 +572,7 @@ static void click_capture(struct turn_loop *t)
     }
     if (!selected(image))
         return;
-    sfx_02(image);
+    sfx_02();
     change_unit_owner(image, unit, me, frame_word(t, TL_CAPTURER));
     set_word(image, ACTION_POINTS, (int16_t)(word_at(image, ACTION_POINTS) - CAPTURE_COST));
     set_action_mode(image, MODE_PATH);
@@ -730,10 +730,10 @@ static int click_take_off(struct turn_loop *t)
         accept(image);
         return 1;
     }
-    sfx_12_short_b(image);
+    sfx_12_short_b();
     if (!sample_done(image, TAKE_OFF_BEEP_WAIT_PC))
         return 0;
-    sfx_12_short(image);
+    sfx_12_short();
     if (!sample_done(image, TAKE_OFF_BEEP2_WAIT_PC) || !input_released_polled(image))
         return 0;
     uint16_t buttons, key;                       /* each byte the high one of the word read (tst.b) */
@@ -867,7 +867,7 @@ static int left_click(struct turn_loop *t)
         set_word(image, SCROLL_ROWS, 0);
         if (word_at(image, CLICK_REFUSED) && !word_at(image, SAMPLE_PLAYING)) {
             accept(image);
-            sfx_3_plus(image, 0);
+            sfx_3_plus(0);
             select_released(image);
         }
         uint16_t polled;
@@ -969,7 +969,7 @@ static void draw_shot(struct turn_loop *t)
     uint8_t *image = t->image;
     uint32_t back = be32(image + SCREEN_BACK_PTR);
     if (!word_at(image, FIRE_STEP))
-        sfx_08(image);
+        sfx_08();
     if (word_at(image, FIRE_STEP) < FIRE_VICTIM_FRAMES) {
         int16_t y = hex_screen_y(word_at(image, FIRE_VICTIM_COL));
         int16_t x = hex_screen_x(word_at(image, FIRE_VICTIM_COL), word_at(image, FIRE_VICTIM_ROW));
@@ -1042,7 +1042,7 @@ static enum pass draw_pass(struct turn_loop *t)
     }
     end_unit_action(image);
     if (word_at(image, TIMER_EVENT) == TIMER_EVENT_EXPIRED) {
-        sfx_11(image);
+        sfx_11();
         show_message(image, TIME_OUT_TEXT);
         swap_screens();
         if (!sample_done(image, TIME_OUT_WAIT_PC))

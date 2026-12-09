@@ -166,7 +166,7 @@ int32_t computer_deploy(uint8_t *image, int16_t player, int16_t site, int16_t an
     map_placed(image, placed, 0);
     uint32_t last = unit_record(image, placed[DEPLOY_ANIMATED_UNITS - 1]);
     center_view_on((int8_t)image[last + UNIT_COL], (int8_t)image[last + UNIT_ROW]);
-    sfx_12(image);
+    sfx_12();
     if (scroll_view_to(image, 0, 0, (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW)))
         return -1;
     if (animate_path(image, 0, DEPLOY_PATH_Y, (int16_t)be16(image + (PLAYER_ASTRONEF + (uint32_t)((int32_t)player * 2))),
@@ -174,12 +174,12 @@ int32_t computer_deploy(uint8_t *image, int16_t player, int16_t site, int16_t an
         return -1;
     map_placed(image, placed, 1);
     redraw_board(image);
-    stop_looping_sample(image);
-    sfx_12_short(image);
-    if (!sample_waited_out(image, DEPLOY_SAMPLE_WAIT_PC))
+    stop_looping_sample();
+    sfx_12_short();
+    if (!sample_waited_out(DEPLOY_SAMPLE_WAIT_PC))
         return 0;
-    sfx_04(image);
-    sample_waited_out(image, DEPLOY_SOUND_WAIT_PC);
+    sfx_04();
+    sample_waited_out(DEPLOY_SOUND_WAIT_PC);
     return 0;
 }
 
@@ -195,7 +195,7 @@ int16_t computer_choose_landing(uint8_t *image)
     while (!site || site >= LANDING_SITES || (uint16_t)landing_site_taken(image, site) || (uint16_t)nearby_site_taken(image, site));
     if ((int16_t)computer_deploy(image, (int16_t)be16(image + CURRENT_PLAYER), site, 1) >= 0)
         return site;
-    stop_looping_sample(image);
+    stop_looping_sample();
     wait_input_released(image);
     return -1;
 }

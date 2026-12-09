@@ -1,46 +1,54 @@
-/* The sound module's C side (src/sound.c). The sample player and the music interrupt are asm and stay
- * the original's. */
+/* The sound module (src/sound.c): the sample player, its Timer A interrupts, the music and the effects. Native
+ * (batch 133): its state is defined in sound.c, pinned (include/fmp_at.h), some of it in the original's TEXT. The
+ * words the Timer A interrupt shares with the main program are volatile: the original stores them in a set order. */
 #ifndef FMP_SOUND_H
 #define FMP_SOUND_H
 
 #include <stdint.h>
 
 #include "fmp.h"
+#include "world_state.h"
 
-#define SAMPLE_READ_PTR     FMP_ADDR(0x255a8u)   /* long, in the TEXT: the sample IRQ's read pointer */
-#define SAMPLE_END_PTR      FMP_ADDR(0x255a4u)   /* long, in the TEXT: where the IRQ stops */
-#define SAMPLE_START        FMP_ADDR(0x2bb12u)   /* long: the current sample's start */
-#define SAMPLE_END          FMP_ADDR(0x2bb0eu)   /* long: ...and end */
-#define SAMPLE_REPEATS      FMP_ADDR(0x2bb1cu)   /* word: passes left; SAMPLE_LOOPING plays until stopped */
-#define SAMPLE_PLAYING      FMP_ADDR(0x2ab8au)   /* word */
+extern const uint8_t *volatile sample_read_ptr;  /* $255A8, in TEXT: the sample IRQ's read pointer */
+extern const uint8_t *volatile sample_end_ptr;   /* $255A4, in TEXT: where the IRQ stops */
+extern const uint8_t *volatile sample_start;     /* $2BB12: the current sample's start */
+extern const uint8_t *sample_end;                /* $2BB0E: ...and end */
+extern volatile uint16_t sample_repeats;         /* $2BB1C: passes left; SAMPLE_LOOPING plays until stopped */
+extern volatile uint16_t sample_playing;         /* $2AB8A: the IRQ clears it at the end */
+#define SAMPLE_PLAYING      FMP_ADDR(0x2ab8au)   /* ...the same word, for the image-model code */
 #define SAMPLE_LOOPING      0xff
-#define MUSIC_ON            FMP_ADDR(0x2babau)   /* byte: the music's mode (0 off, MUSIC_LOOPING, else one pass); stop_music clears it */
-#define MUSIC_LOOPING       1                    /* MUSIC_ON's mode that goes back to the first step (start_music's) */
+extern volatile uint8_t music_mode;              /* $2BABA: 0 off, MUSIC_LOOPING, else one pass; stop_music clears it */
+#define MUSIC_LOOPING       1                    /* music_mode's mode that goes back to the first step (start_music's) */
 
 /* a busy-wait on SAMPLE_PLAYING (the sample IRQ clears it) at the original's wait `site`: until it reads 0; 0 when
  * the kit's wait cap ran out (the case is void). On target the IRQ really clears it. */
-int sample_waited_out(uint8_t *image, uint32_t site);
-void stop_sample(uint8_t *image);                                                      /* $24A24 */
-void rewind_sample(uint8_t *image);                                                    /* $24A0E */
-void stop_looping_sample(uint8_t *image);                                              /* $249F2 */
-#define MUSIC_BLOCK         FMP_ADDR(0x2bb48u)   /* pointer: the loaded music, Malloc'd */
-#define MUSIC_NAME          FMP_ADDR(0x26080u)   /* "musique", in TEXT */
-#define MUSIC_ORDER         FMP_ADDR(0x2a126u)   /* byte per step: the musique.pak entry it plays, 0xff ends */
+int sample_waited_out(uint32_t site);
+void stop_sample(void);                                                                /* $24A24 */
+void rewind_sample(void);                                                              /* $24A0E */
+void stop_looping_sample(void);                                                        /* $249F2 */
+extern uint8_t *music_block;                     /* $2BB48: the loaded music (musique.pak), Malloc'd */
+#define MUSIC_ORDER_BYTES   48                   /* music_order: 47 steps, then MUSIC_ORDER_END */
 #define MUSIC_ORDER_END     0xff
-#define MUSIC_STEPS         FMP_ADDR(0x29f46u)   /* 10-byte steps: sample pointer, length, rate; a 0 pointer ends */
-#define MUSIC_STEP_BYTES    10
-#define MUSIC_STEP_LENGTH   4                    /* a step's long: its sample's length in bytes */
-#define MUSIC_STEP_RATE     8                    /* ...and its word: Timer A's rate */
-#define MUSIC_ENTRIES_BYTES 48                   /* load_music's frame array for musique.pak's entry pointers */
-#define SOUNDS_NAME         FMP_ADDR(0x255d4u)   /* "sonful", in TEXT */
-#define SOUND_SAMPLES       FMP_ADDR(0x2b214u)   /* sonful.pak's entry pointers, written in place */
-#define SOUNDS_BLOCK        FMP_ADDR(0x2b210u)   /* pointer: sonful.pak's block */
-void load_sounds(uint8_t *image);                                                      /* $255B8 */
-void load_music(uint8_t *image);                                                       /* $26012 */
-void unload_music(uint8_t *image);                                                     /* $26088 */
-#define UNLOAD_MUSIC_WAIT_PC 0x26090u            /* its wait for the current sample's end (SAMPLE_PLAYING) */
-void stop_music(uint8_t *image);                                                       /* $26000 */
-void sfx_none(uint8_t *image);                                                         /* $257EA */
+extern const uint8_t music_order[MUSIC_ORDER_BYTES];   /* $2A126: the musique.pak entry each step plays */
+/* a step of the music: its sample, the sample's length in bytes, Timer A's rate; a 0 sample ends the sequence. Ten
+ * bytes on the 68000 (longs are word-aligned), as the original lays them out */
+struct music_step {
+    const uint8_t *sample;
+    uint32_t length;
+    uint16_t rate;
+};
+#define MUSIC_STEP_SLOTS    48                   /* music_steps: the 47 steps and the closing 0 */
+extern struct music_step music_steps[MUSIC_STEP_SLOTS];   /* $29F46: lengths and rates given, samples load_music's */
+#define MUSIC_ENTRIES       12                   /* load_music's room for musique.pak's entry pointers */
+#define SOUND_ENTRIES       14                   /* sonful.pak's entries: the effects 0..13 */
+extern uint8_t *sound_samples[SOUND_ENTRIES];    /* $2B214: sonful.pak's entry pointers, written in place */
+extern uint8_t *sounds_block;                    /* $2B210: sonful.pak's block */
+void load_sounds(void);                                                                /* $255B8 */
+void load_music(void);                                                                 /* $26012 */
+void unload_music(void);                                                               /* $26088 */
+#define UNLOAD_MUSIC_WAIT_PC 0x26090u            /* its wait for the current sample's end (sample_playing) */
+void stop_music(void);                                                                 /* $26000 */
+void sfx_none(void);                                                                   /* $257EA */
 
 /* ---- the MFP 68901 and the YM2149, as the sample player drives them (the kit's 24-bit bus addresses) ---- */
 #define MFP_IERA            0xfffa07u            /* interrupt enable A */
@@ -52,57 +60,54 @@ void sfx_none(uint8_t *image);                                                  
 #define MFP_TADR            0xfffa1fu            /* Timer A data */
 #define MFP_TIMER_A_BIT     5                    /* Timer A's bit in IERA / IMRA */
 #define MFP_VR_SOFTWARE_EOI_BIT 3                /* VR's S bit: clear = automatic end of interrupt */
-#define MFP_SAVED_IERA      FMP_ADDR(0x255b0u)   /* save_mfp_state's bytes, in TEXT: IERA, IERB, IMRA, IMRB, TADR, TACR, VR */
-#define MFP_SAVED_IERB      FMP_ADDR(0x255b1u)
-#define MFP_SAVED_IMRA      FMP_ADDR(0x255b2u)
-#define MFP_SAVED_IMRB      FMP_ADDR(0x255b3u)
-#define MFP_SAVED_TADR      FMP_ADDR(0x255b4u)
-#define MFP_SAVED_TACR      FMP_ADDR(0x255b5u)
-#define MFP_SAVED_VR        FMP_ADDR(0x255b6u)
+/* save_mfp_state's bytes (mfp_saved, $255B0 in TEXT), one per register, in this order */
+enum { MFP_SAVED_IERA, MFP_SAVED_IERB, MFP_SAVED_IMRA, MFP_SAVED_IMRB, MFP_SAVED_TADR, MFP_SAVED_TACR, MFP_SAVED_VR,
+       MFP_SAVED_REGS };
+extern uint8_t mfp_saved[MFP_SAVED_REGS];        /* $255B0 */
 #define YM_TONE_FIRST       0                    /* the YM2149's tone periods, registers 0-5 */
 #define YM_TONE_LAST        5
 #define YM_MIXER            7
 #define YM_MIXER_ALL_OFF    0xff
 #define YM_VOLUME_A         8
 #define YM_VOLUME_C         10
-void enable_timer_a(uint8_t *image);                                                   /* $254A4 */
-void ym_silence_all(uint8_t *image);                                                   /* $254BE */
-void restore_mfp_state(uint8_t *image);                                                /* $2552A */
-void save_mfp_state(uint8_t *image);                                                   /* $25560 */
+void enable_timer_a(void);                                                             /* $254A4 */
+void ym_silence_all(void);                                                             /* $254BE */
+void restore_mfp_state(void);                                                          /* $2552A */
+void save_mfp_state(void);                                                             /* $25560 */
 #define MFP_TIMER_STOP      0                    /* TACR values: stopped, then delay mode with /4 or /16 */
 #define MFP_TIMER_DIV_4     1
 #define MFP_TIMER_DIV_16    3
 #define TIMER_A_SLOW_RATE   0xff                 /* set_timer_a_rate: from here on the /16 branch */
-#define TIMER_A_VECTOR      0x134u               /* the MFP Timer A interrupt's vector (absolute) */
-void set_timer_a_rate(uint8_t *image, uint32_t rate);                                  /* $25470 (glue) */
-void set_timer_a_vector(uint8_t *image, uint32_t handler);                             /* $25462 (glue) */
-#define SAMPLE_RATE         FMP_ADDR(0x2bb18u)   /* word: Timer A's rate (set_timer_a_rate) */
-#define SAMPLE_MODE         FMP_ADDR(0x2bb1au)   /* word: play_sample's mode; nonzero = sample_irq_repeat */
-#define MUSIC_SEQUENCE      FMP_ADDR(0x2bab6u)   /* pointer: the music's first step (MUSIC_STEP_BYTES each) */
-#define MUSIC_SEQ_PTR       FMP_ADDR(0x255acu)   /* pointer, in TEXT: the step music_irq plays next */
-#define TIMER_A_IDLE_IRQ    FMP_ADDR(0x24b00u)   /* the sample player's Timer A handlers (asm): a bare rte, */
+#define TIMER_A_VECTOR      0x134u               /* the MFP Timer A interrupt's vector (LOW_MEMORY) */
+void set_timer_a_rate(uint32_t rate);                                                  /* $25470 (glue) */
+void set_timer_a_vector(uint32_t handler);                                             /* $25462 (glue) */
+extern volatile uint16_t sample_rate;            /* $2BB18: Timer A's rate (set_timer_a_rate) */
+extern uint16_t sample_mode;                     /* $2BB1A: play_sample's mode; nonzero = sample_irq_repeat */
+extern const struct music_step *volatile music_sequence;   /* $2BAB6: the music's first step */
+extern const struct music_step *volatile music_seq_ptr;   /* $255AC, in TEXT: the step music_irq plays next */
+#define TIMER_A_IDLE_IRQ    FMP_ADDR(0x24b00u)   /* the sample player's Timer A handlers' entries: a bare rte, */
 #define SAMPLE_IRQ_ONCE     FMP_ADDR(0x24b02u)   /* ...one pass, */
-#define SAMPLE_IRQ_REPEAT   FMP_ADDR(0x24b5au)   /* ...SAMPLE_REPEATS passes, */
+#define SAMPLE_IRQ_REPEAT   FMP_ADDR(0x24b5au)   /* ...sample_repeats passes, */
 #define MUSIC_IRQ           FMP_ADDR(0x24bd6u)   /* ...the music's steps */
-void start_sample_sv(uint8_t *image);                                                  /* $24A38 */
-void start_music_sv(uint8_t *image);                                                   /* $24A9E */
+void start_sample_sv(void);                                                            /* $24A38 */
+void start_music_sv(void);                                                             /* $24A9E */
 #define START_SAMPLE_SV     FMP_ADDR(0x24a38u)   /* the two starts' entries, for Supexec */
 #define START_MUSIC_SV      FMP_ADDR(0x24a9eu)
-#define SAMPLE_PITCH_STEP   FMP_ADDR(0x2bb1eu)   /* word: added to SAMPLE_RATE at each repeat (when nonzero) */
-#define SAMPLE_CURRENT_ID   FMP_ADDR(0x2baceu)   /* word: the sfx id play_sample started last */
+extern volatile uint16_t sample_pitch_step;      /* $2BB1E: added to sample_rate at each repeat (when nonzero) */
+extern int16_t sample_current_id;                /* $2BACE: the sfx id play_sample started last */
+#define SAMPLE_CURRENT_ID   FMP_ADDR(0x2baceu)   /* ...the same word, for the image-model code */
 #define SFX_ID_STEP         1                    /* play_move_sound: the sfx id it lets finish */
-#define SAMPLE_STARTED      FMP_ADDR(0x2bb16u)   /* word: play_sample sets it 1; nothing in the program reads it */
+extern uint16_t sample_started;                  /* $2BB16: play_sample sets it 1; nothing in the program reads it */
 enum sample_wait {                               /* play_sample's wait_mode, when a sample is already playing: */
     SAMPLE_WAIT_FOR_END,                         /* ...wait for it to end */
     SAMPLE_CUT,                                  /* ...stop it, wait, start */
     SAMPLE_SKIP,                                 /* ...play nothing */
     SAMPLE_RESTART_SAME,                         /* ...the same id: rewind it in place; another: as SAMPLE_CUT */
 };
-void play_sample(uint8_t *image, uint32_t data, uint32_t length, int16_t rate, int16_t mode, int16_t repeats,
-                 int16_t wait_mode, int16_t pitch_step, int16_t sfx_id);                /* $24918 */
-void start_music(uint8_t *image, uint32_t sequence);                                    /* $25FDE */
-#define SOUND_LENGTHS       FMP_ADDR(0x2966cu)   /* long per sonful.pak entry: its sample's length */
-#define SOUND_ENTRY_BYTES   4                    /* SOUND_SAMPLES' and SOUND_LENGTHS' stride */
+void play_sample(const uint8_t *data, uint32_t length, int16_t rate, int16_t mode, int16_t repeats, int16_t wait_mode,
+                 int16_t pitch_step, int16_t sfx_id);                                  /* $24918 */
+void start_music(const struct music_step *sequence);                                   /* $25FDE */
+extern const uint32_t sound_lengths[SOUND_ENTRIES];   /* $2966C: each sonful.pak entry's sample length */
 #define SAMPLE_MODE_ONCE    0                    /* play_sample's mode: one pass (sample_irq_once) */
 #define SAMPLE_MODE_REPEAT  1                    /* ...or `repeats` passes (sample_irq_repeat) */
 #define SFX_RATE            0x9c                 /* the effects' Timer A rates (set_timer_a_rate: below 0xff, /4) */
@@ -116,30 +121,31 @@ void start_music(uint8_t *image, uint32_t sequence);                            
 #define SFX_12_SHORT_REPEATS 30
 #define SFX_12_SHORT_PITCH_STEP 3                /* sfx_12_short adds it (pitch down), sfx_12_short_b takes it off */
 #define SFX_3_PLUS_FIRST    3                    /* sfx_3_plus(n) plays entry n + 3 */
-void sfx_00(uint8_t *image);                                                           /* $255DC */
-void sfx_08(uint8_t *image);                                                           /* $25606 */
-void sfx_07(uint8_t *image);                                                           /* $25632 */
-void sfx_10(uint8_t *image);                                                           /* $25662 */
-void sfx_02(uint8_t *image);                                                           /* $2568E */
-void sfx_04(uint8_t *image);                                                           /* $256BA */
-void sfx_04_b(uint8_t *image);                                                         /* $256E6 */
-void sfx_09(uint8_t *image);                                                           /* $25712 */
-void sfx_09_b(uint8_t *image);                                                         /* $25744 */
-void sfx_loop(uint8_t *image, int16_t n);                                              /* $25776 */
-void sfx_11(uint8_t *image);                                                           /* $257BE */
-void sfx_01(uint8_t *image);                                                           /* $257F2 */
-void sfx_3_plus(uint8_t *image, int16_t n);                                            /* $2581E */
-void sfx_12(uint8_t *image);                                                           /* $25866 */
-void sfx_12_b(uint8_t *image);                                                         /* $25896 */
-void sfx_12_short(uint8_t *image);                                                     /* $258C6 */
-void sfx_12_short_b(uint8_t *image);                                                   /* $258F8 */
-void sfx_13(uint8_t *image);                                                           /* $2592A */
+void sfx_00(void);                                                                     /* $255DC */
+void sfx_08(void);                                                                     /* $25606 */
+void sfx_07(void);                                                                     /* $25632 */
+void sfx_10(void);                                                                     /* $25662 */
+void sfx_02(void);                                                                     /* $2568E */
+void sfx_04(void);                                                                     /* $256BA */
+void sfx_04_b(void);                                                                   /* $256E6 */
+void sfx_09(void);                                                                     /* $25712 */
+void sfx_09_b(void);                                                                   /* $25744 */
+void sfx_loop(int16_t n);                                                              /* $25776 */
+void sfx_11(void);                                                                     /* $257BE */
+void sfx_01(void);                                                                     /* $257F2 */
+void sfx_3_plus(int16_t n);                                                            /* $2581E */
+void sfx_12(void);                                                                     /* $25866 */
+void sfx_12_b(void);                                                                   /* $25896 */
+void sfx_12_short(void);                                                               /* $258C6 */
+void sfx_12_short_b(void);                                                             /* $258F8 */
+void sfx_13(void);                                                                     /* $2592A */
 
-#define SAMPLE_YM_TABLE     FMP_ADDR(0x24c62u)   /* per sample byte: three YM2149 (register, value) pairs, then a pad word */
-#define SAMPLE_YM_ENTRY     8
+#define SAMPLE_VALUES       256                  /* a sample byte's values */
+#define SAMPLE_YM_ENTRY     8                    /* sample_ym_table: three YM2149 (register, value) pairs, a pad word */
 #define SAMPLE_YM_PAIRS     3
-void sample_irq_once(uint8_t *image);                                                  /* $24B02 (IRQ) */
-void sample_irq_repeat(uint8_t *image);                                                /* $24B5A (IRQ) */
-void music_irq(uint8_t *image);                                                        /* $24BD6 (IRQ) */
+extern const uint8_t sample_ym_table[SAMPLE_VALUES][SAMPLE_YM_ENTRY];   /* $24C62, in TEXT */
+void sample_irq_once(void);                                                            /* $24B02 (IRQ) */
+void sample_irq_repeat(void);                                                          /* $24B5A (IRQ) */
+void music_irq(void);                                                                  /* $24BD6 (IRQ) */
 
 #endif

@@ -103,7 +103,7 @@ static int16_t place_deploy_barge(uint8_t *image, int16_t carried, uint32_t unit
     image[be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)col2 * BOARD_ROWS + row2)] = (uint8_t)carried;
     image[unit + UNIT_COL2] = (uint8_t)col2;
     image[unit + UNIT_ROW2] = (uint8_t)row2;
-    sfx_00(image);
+    sfx_00();
     return 0;
 }
 
@@ -263,7 +263,7 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
     wr16(image + VIEW_STATE_E, 1);
     overview_screen(image);
     set_mouse_hidden(image, 1);
-    sfx_12(image);
+    sfx_12();
     scroll_view_to(image, 0, 0, (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW));
     animate_path(image, 0, DEPLOY_PATH_Y, astronef_no, orientation, DEPLOY_PATH_XS, DEPLOY_PATH_YS, 1);
     draw_terrain(image, be32(image + MAP_CURRENT_PTR), (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW), 1);
@@ -283,13 +283,13 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
             return zone;
         if (pressed == SELECT_LEFT) {
             orientation ^= 1;
-            stop_looping_sample(image);
-            sfx_12_b(image);
+            stop_looping_sample();
+            sfx_12_b();
             for (int16_t n = 0; n < LANDING_TURN_VSYNCS; n++)
                 xbios_vsync(image);
             fmp_regs.d4 = LANDING_TURN_VSYNCS;   /* the count, in d4 from a moveq #0 */
-            stop_looping_sample(image);
-            sfx_12(image);
+            stop_looping_sample();
+            sfx_12();
         }
         if (!select_poll(image, &pressed))
             return zone;
@@ -301,8 +301,8 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
             if (land_or_mountain(image, col, row)) {
                 zone = deploy_map(image, LANDING_ZONE_MAP_PTR, col, row);
                 if (!(uint16_t)landing_site_taken(image, zone) && turrets_fit(image, col, row, orientation, (uint8_t)zone)) {
-                    stop_looping_sample(image);
-                    sfx_12_short(image);
+                    stop_looping_sample();
+                    sfx_12_short();
                     place_astronef(image, astronef_no, turrets, col, row, orientation);
                     placed = hide_zones = 1;
                 }
@@ -317,7 +317,7 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
             swap_screens();
             copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
             if (landing_sound_ends(image, LANDING_TOUCHDOWN_WAIT_PC) == 1) {
-                sfx_04(image);
+                sfx_04();
                 landing_sound_ends(image, LANDING_STEP_WAIT_PC);
             }
             return zone;

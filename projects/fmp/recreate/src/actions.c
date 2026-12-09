@@ -148,9 +148,9 @@ void play_move_sound(uint8_t *image, int16_t col, int16_t row, int16_t item)
     if (be16(image + SAMPLE_PLAYING) && (int16_t)be16(image + SAMPLE_CURRENT_ID) == SFX_ID_STEP)
         return;
     if ((uint16_t)hex_holds(image, col, row, item))
-        sfx_00(image);
+        sfx_00();
     else
-        sfx_04(image);
+        sfx_04();
 }
 
 /* `item` aboard `occupant` (an item number off the unit map) if that is a unit of `player`'s, through `load`; else
@@ -270,7 +270,7 @@ int16_t load_ore_into(uint8_t *image, int16_t ore, uint32_t transporter)
         uint32_t aboard = ORE_ABOARD + 2u * image[transporter + UNIT_SLOT];
         wr16(image + aboard, (uint16_t)(be16(image + aboard) + 1));
         if (!be16(image + (PLAYER_KIND + (uint32_t)((int32_t)(int16_t)be16(image + CURRENT_PLAYER) * 2))))
-            sfx_01(image);
+            sfx_01();
         return 0;
     }
     case CRAB:
@@ -424,7 +424,7 @@ static int16_t cargo_slot_click(uint8_t *image, int16_t unit_no, int16_t slot, i
     }
     if (from_elsewhere)
         spend_one_action_point(image);
-    sfx_04_b(image);
+    sfx_04_b();
     return 0;
 }
 
@@ -471,7 +471,7 @@ static int16_t board_click(uint8_t *image, int16_t unit_no, int16_t carried, int
     } else if (col == (int16_t)be16(image + CARRIED_COL) && row == (int16_t)be16(image + CARRIED_ROW)) {
         carried = place_item_at(image, col, row, carried, unit_no, player);
         if (!carried)
-            sfx_04(image);
+            sfx_04();
     }
     return carried;
 }
@@ -537,7 +537,7 @@ static int16_t layer_slot_click(uint8_t *image, int16_t unit_no, int16_t button,
         else if ((int16_t)be16(image + CARRIED_FROM) != unit_no)
             spend_one_action_point(image);
         image[unit + UNIT_CARGO] = ORE_FIRST;
-        sfx_04_b(image);
+        sfx_04_b();
         return 0;
     }
     if (!image[unit + UNIT_CARGO])
@@ -579,9 +579,9 @@ static void layer_put_down(uint8_t *image, int16_t col, int16_t row, int16_t ite
 {
     (void)col, (void)row;
     if (item < ORE_FIRST)
-        sfx_10(image);
+        sfx_10();
     else
-        sfx_04(image);
+        sfx_04();
     spend_one_action_point(image);
 }
 
@@ -616,10 +616,10 @@ static int16_t barge_slot_click_at(uint8_t *image, int16_t unit_no, int16_t slot
         carried = item < ORE_FIRST ? load_unit_into(image, item, unit) : load_ore_into(image, item, unit);
         if ((int16_t)be16(image + CARRIED_FROM) != unit_no && !carried) {
             if (item >= ORE_FIRST)
-                sfx_none(image);
+                sfx_none();
             else if (image[unit_record(image, item) + UNIT_TYPE] == PONTOON)
                 remove_item_at(image, unit_record(image, item));
-            sfx_04_b(image);
+            sfx_04_b();
             spend_one_action_point(image);
         }
         return carried;
@@ -706,9 +706,9 @@ static int16_t hold_click(uint8_t *image, int16_t unit_no, int16_t entry, int16_
         carried = item < ORE_FIRST ? load_unit_into(image, item, astronef) : load_ore_into(image, item, astronef);
         if ((int16_t)be16(image + CARRIED_FROM) != unit_no && !carried) {
             if (item >= ORE_FIRST) {
-                sfx_01(image);
+                sfx_01();
             } else {
-                sfx_04_b(image);
+                sfx_04_b();
                 if (image[unit_record(image, item) + UNIT_TYPE] == PONTOON)
                     remove_item_at(image, unit_record(image, item));
             }
@@ -804,7 +804,7 @@ void handle_astronef_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_r
             if (!turned)
                 carried = place_item_at(image, col, row, carried, unit_no, player);
             if (!carried)
-                sfx_04(image);
+                sfx_04();
         }
     }
     wr16(image + unit_ref, (uint16_t)unit_no);
@@ -851,18 +851,18 @@ void astronef_take_off(uint8_t *image, uint32_t astronef)
         lift_off(image, turret);
     }
     apply_tide_to_board();
-    sfx_12_short_b(image);
+    sfx_12_short_b();
     uint16_t playing;
     do
         if (!sched_poll16(image, SAMPLE_PLAYING, TAKE_OFF_SAMPLE_WAIT_PC, &playing))
             return;
     while (playing);
-    sfx_12(image);
+    sfx_12();
     int16_t turret_no = (int16_t)ldiv_signed(turret - be32(image + UNIT_TABLE_PTR), 1u << UNIT_RECORD_SHIFT);
     int16_t col = (int8_t)image[turret + UNIT_COL], row = (int8_t)image[turret + UNIT_ROW];
     animate_path(image, hex_screen_x(col, row), hex_screen_y(col), turret_no, reg_low(fmp_regs.d6), TAKE_OFF_PATH_XS,
                  TAKE_OFF_PATH_YS, 0);
-    stop_looping_sample(image);
+    stop_looping_sample();
 }
 
 /* $21498: every astronef the current (computer) player owns takes off, in unit order: the view centred on it and

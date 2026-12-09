@@ -3576,3 +3576,45 @@ compile). Survivors: apply_tide_to_board's coverage scan running one word past t
 the word after the map's Malloc block); count_combat_units_next_to_pair's `i <= count`, equivalent (the extra pass
 repeats the same `listed[dir]` test, or tests a zero entry against a nonzero occupant); init_unit_table's
 `sizeof before / sizeof before[1]`, equivalent.
+
+## Toward the native rewrite, step 9: sound.c native, state in TEXT pinned (batch 133, 2026-12-09)
+
+The whole sound module takes no `image`: the sample player (play_sample, stop / rewind, the waits), the music
+(load_music, start_music, unload_music, stop_music), load_sounds, the MFP and YM helpers, the two supervisor starts,
+the twenty effects and the three Timer A handlers (sample_irq_once, sample_irq_repeat, music_irq).
+
+- **State pinned where the original kept it**, some of it in TEXT, beside the asm that used it: `sample_end_ptr`,
+  `sample_read_ptr`, `music_seq_ptr` ($255A4..$255AF) and the seven saved MFP bytes `mfp_saved` ($255B0), and the YM
+  table `sample_ym_table` ($24C62, 256 x 8 bytes, ending where set_timer_a_vector begins). In DATA: `sound_lengths`
+  ($2966C, 14 longs), `music_steps` ($29F46, 48 ten-byte steps -- `struct music_step`, ten bytes on the 68000, a
+  static assertion on target) and `music_order` ($2A126, 47 entries and 0xFF, right after the steps). The rest in the
+  BSS. Initializers generated from FULL.PRG; pinned_problems accepts any program address, TEXT included. names.txt
+  gains mfp_saved, sample_ym_table, sounds_block, music_block, sample_started.
+- **What the Timer A interrupt shares is volatile** (the read and end pointers, the next step, the start, the
+  repeats, playing, the music's mode, the rate, the pitch step, the sequence): as plain globals GCC could reorder
+  stores the original orders, and an interrupt between them sees the difference.
+- **Native routines for Supexec**: `SUPEXEC_NATIVE(entry, routine)` (tos.h). The handlers' and starts' entries stay
+  `FMP_ADDR` (the original's, or their splice stubs) until the release link. `TOS_SYSVARS` became `LOW_MEMORY`: it
+  serves the exception vectors (Timer A's at $134) as well. The splice's IRQ stub pushes no image for a native handler.
+- Call sites: the effects, stop_looping_sample and the loaders lose their `image`; menu.c passes `image + sample` to
+  play_sample and `music_steps` to start_music; sample_waited_out takes the site alone.
+- **A const table and a generator** (new gotcha): gen_batch60 poked random sonful.pak lengths into `sound_lengths`,
+  which the native C declares const (the game never writes it); GCC folded sfx_09's length from the initializer and
+  the case failed. The generator now keeps the original's fourteen lengths and varies only what lies past them.
+
+**A kit gap closed** (kit commit bebc4d9): GEMDOS Mfree was granted and silent, so the first run's surviving mutant
+-- unload_music's wait test negated, which skips the music block's free -- was invisible. Mfree now logs its block
+(`OS_EVENT_MFREE`) on both sides, with a stale-oracle probe and a kit test (a skipped free and a wrong block fail).
+The batch 13 / 59 notes that call Mfree's block "ignored by the model" (gen_batch13's random blocks, unload_music's
+earlier survivor) are superseded: the block is compared from here on.
+
+Review (one Sonnet reviewer: every function against listing.asm and the old C, the store orders the interrupt
+shares, the MFP save / restore orders, the struct's layout compiled for m68k, the initializers scripted against FULL.PRG,
+every call site, the IRQ stub): no defect. Applied from it: `sample_pitch_step` and `music_sequence` volatile (the
+handlers read them too), the entry macros defined once (sound.h), `MUSIC_LOOPING` in start_music, menu.c passing
+`music_steps` (MUSIC_STEPS gone), one MFP table walked both ways, the catalog's stale batch 59 note.
+
+Results: `make batch` -- first run `make test` 526 passed (26:05, the cache cold), target mutation 37/40: two
+`sizeof x[1]` equivalents and the unload_music wait negated, the kit gap above. After the kit change and the review's
+changes: `make test` 523 passed (25:59; Mfree now compared in every case of every function), mutation 40/40 (1 did not
+compile), and the unload_music mutant planted by hand fails its case.

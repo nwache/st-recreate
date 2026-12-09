@@ -137,11 +137,11 @@ void play_intro_sequence(uint8_t *image)
     xbios_vsync(image);
     intro_picture(image);
     swap_screens();
-    load_music(image);
+    load_music();
     uint32_t sample = (uint32_t)load_file(image, INTRO_SAMPLE_NAME, 0);
     uint32_t title_block = load_pak_resource_at(image, INTRO_TITLE_PAK, entries);
     uint32_t title = be32(image + entries);
-    play_sample(image, sample, INTRO_SAMPLE_LENGTH, INTRO_SAMPLE_RATE, 1, INTRO_SAMPLE_REPEATS, 1, INTRO_SAMPLE_PITCH_STEP, 0);
+    play_sample(image + sample, INTRO_SAMPLE_LENGTH, INTRO_SAMPLE_RATE, 1, INTRO_SAMPLE_REPEATS, 1, INTRO_SAMPLE_PITCH_STEP, 0);
     wait_2s(image);
     wr16(image + CLIP_Y_MAX, INTRO_TITLE_CLIP_Y);
     for (int16_t y = INTRO_TITLE_FROM_Y; y >= INTRO_TITLE_TO_Y; y--) {
@@ -150,12 +150,12 @@ void play_intro_sequence(uint8_t *image)
         draw_sprite_bottom(image, 1, INTRO_TITLE_X, INTRO_TITLE_BASE_Y, be32(image + SCREEN_BACK_PTR), title);
         swap_screens();
     }
-    if (!sample_waited_out(image, INTRO_SAMPLE_WAIT_PC))
+    if (!sample_waited_out(INTRO_SAMPLE_WAIT_PC))
         return;
     wr16(image + CLIP_Y_MAX, INTRO_SCREEN_CLIP_Y);
     gemdos_mfree(image, title_block);
     gemdos_mfree(image, sample);
-    start_music(image, MUSIC_STEPS);
+    start_music(music_steps);
     uint32_t loop_block = load_pak_resource_at(image, INTRO_LOOP_PAK, entries);
     uint32_t sprite = be32(image + entries);
     copy_32000_bytes(image, be32(image + SCREEN_FRONT_PTR), be32(image + PAK_SCREEN_BUFFER));
@@ -174,7 +174,7 @@ void play_intro_sequence(uint8_t *image)
             wait_2s(image);
         }
     }
-    unload_music(image);
+    unload_music();
     wr16(image + CLIP_Y_MIN, 0);
     gemdos_mfree(image, loop_block);
 }

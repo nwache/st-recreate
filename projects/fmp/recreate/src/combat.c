@@ -318,7 +318,7 @@ void capture_astronef(uint8_t *image, uint32_t astronef, int16_t new_owner, int1
         end_of_game(image);
         return;                                       /* the original never comes back (halt_reset_computer) */
     }
-    sfx_13(image);
+    sfx_13();
     record_astronef_owners(image);
     show_message(image, CAPTURE_MESSAGE);
     swap_screens();

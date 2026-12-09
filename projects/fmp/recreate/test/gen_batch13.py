@@ -79,7 +79,7 @@ def gemdos_malloc(rng, shift):
         yield [rng.choice((0, 1, 2, 31, rng.randrange(0x8000), 0xffffffff))], {}
 
 
-LONG_ARGS = {"gemdos_mfree": 1, "gemdos_mshrink": 2}       # random longs: the model ignores them (STATUS.md)
+LONG_ARGS = {"gemdos_mfree": 1, "gemdos_mshrink": 2}       # random longs: logged as OS events (kit, b133 / b125)
 
 
 def _random_longs(name):

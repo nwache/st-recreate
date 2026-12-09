@@ -293,9 +293,9 @@ int16_t can_drop_at(int16_t col, int16_t row, int16_t unit_no)
         unit[UNIT_COL] = (uint8_t)col;
         unit[UNIT_ROW] = (uint8_t)row;
         if ((uint16_t)hex_holds(LEGACY_IMAGE, col, row, unit_no))
-            sfx_00(LEGACY_IMAGE);
+            sfx_00();
         else
-            sfx_04(LEGACY_IMAGE);
+            sfx_04();
         dropped = 1;
     }
     if (unit[UNIT_TYPE] == PONTOON)
@@ -327,7 +327,7 @@ void build_unit(uint8_t *list, int16_t unit_no, int16_t index, int16_t slot)
             continue;
         unit[UNIT_CARGO + cargo_slot] = 0;
         if (item >= ORE_FIRST) {
-            sfx_01(LEGACY_IMAGE);
+            sfx_01();
             ore_aboard[slot]++;
             continue;
         }

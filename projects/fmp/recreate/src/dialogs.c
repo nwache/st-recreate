@@ -191,10 +191,10 @@ void tide_forecast_screen(uint8_t *image)
         if (pressed < 0)
             return;
         if (pressed == SELECT_RIGHT) {
-            sfx_loop(image, SHUTTER_SFX);
+            sfx_loop(SHUTTER_SFX);
             for (int16_t offset = 0; offset <= SHUTTER_OPEN; offset++)
                 forecast_frame(image, layers, offset);
-            stop_looping_sample(image);
+            stop_looping_sample();
         }
         forecast_frame(image, layers, SHUTTER_OPEN);
         uint16_t down;
@@ -264,10 +264,10 @@ static int open_shutter_dialog(uint8_t *image, uint32_t *cursor, void (*frame)(u
     if (!pressed)
         return 0;
     if (pressed == SELECT_RIGHT) {
-        sfx_loop(image, SHUTTER_SFX);
+        sfx_loop(SHUTTER_SFX);
         for (int16_t offset = 0; offset <= SHUTTER_OPEN; offset++)
             frame(image, offset);
-        stop_looping_sample(image);
+        stop_looping_sample();
     }
     frame(image, SHUTTER_OPEN);
     return wait_released(image);

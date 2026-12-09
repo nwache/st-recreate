@@ -365,7 +365,7 @@ void wait_click_or_4s(uint8_t *image)
 /* $113D8: any looping sample ended, ACTION_MODE set, and the mode's cursor shape put up */
 void set_action_mode(uint8_t *image, int16_t mode)
 {
-    stop_looping_sample(image);
+    stop_looping_sample();
     wr16(image + ACTION_MODE, (uint16_t)mode);
     set_mouse_cursor_shape(image, CURSOR_SHAPE_CUSTOM, be32(image + (MODE_CURSOR_SHAPES + (uint32_t)((int32_t)mode * 4))));
 }
@@ -497,9 +497,9 @@ void draw_tide_banner(uint8_t *image, int16_t rising, uint32_t map)
     draw_board_units(image, col, row);
     show_message(image, ROUND_BANNER);
     if (rising)
-        sfx_09(image);
+        sfx_09();
     else
-        sfx_09_b(image);
+        sfx_09_b();
     dissolve_screen(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
 }
 
@@ -610,7 +610,7 @@ void turn_deployment(uint8_t *image)
         } else {
             computer_deploy(image, player, site, 0);
             redraw_board(image);
-            sfx_04(image);
+            sfx_04();
             wait_click_or_4s(image);
         }
         reset_shots(image);
@@ -785,7 +785,7 @@ void game_main(uint8_t *image)
     randomize_tides(image);
     prompt_game_disk(image);
     load_sprites();
-    load_sounds(image);
+    load_sounds();
     wr32(image + DIR_SPRITES, (uint32_t)load_file(image, GAME_DIR_SPR_NAME, 0));
     allocate(image, SAVE_BUFFER, SAVE_BUFFER_BYTES);
     allocate(image, UNIT_MAP_PTR, HEX_MAP_BYTES);

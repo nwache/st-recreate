@@ -151,8 +151,9 @@ def _start_stub(splice):
 
 
 def _irq_stub(splice):
-    lines = [f"\tmovem.l {IRQ_SAVED},-(%sp)", "\tclr.l -(%sp)\t\t| image = 0", f"\tjsr {c_symbol(splice)}",
-             "\taddq.l #4,%sp", f"\tmovem.l (%sp)+,{IRQ_SAVED}"]
+    image = [] if splice.native else ["\tclr.l -(%sp)\t\t| image = 0"]   # a native handler takes no image
+    lines = [f"\tmovem.l {IRQ_SAVED},-(%sp)", *image, f"\tjsr {c_symbol(splice)}",
+             *(["\taddq.l #4,%sp"] if image else []), f"\tmovem.l (%sp)+,{IRQ_SAVED}"]
     chain = IRQ_CHAINS.get(splice.name)
     if chain:
         return lines + [f"\tmove.l {ADDRESS_BASE_SYMBOL}+{chain:#x},-(%sp)\t| the vector it replaced, its rte the end",

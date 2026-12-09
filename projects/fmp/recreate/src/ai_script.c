@@ -484,13 +484,13 @@ static uint32_t command_take_over(uint8_t *image, uint32_t cursor)
 {
     if (!action_points_cover(image, 1))
         return 0;
-    if (!sample_waited_out(image, CAPTURE_SOUND_WAIT_PC))
+    if (!sample_waited_out(CAPTURE_SOUND_WAIT_PC))
         return 0;
-    sfx_02(image);
+    sfx_02();
     int16_t unit_no = next_operand(image, &cursor), player = next_operand(image, &cursor);
     change_unit_owner(image, unit_record(image, unit_no), player, image[cursor]);
     spend_and_retide(image, 1);
-    sample_waited_out(image, CAPTURE_DONE_WAIT_PC);
+    sample_waited_out(CAPTURE_DONE_WAIT_PC);
     return 0;
 }
 

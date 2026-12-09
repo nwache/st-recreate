@@ -102,7 +102,7 @@ FUNCTIONS = (
     Function("nop_stub", 0x289c2, (), "gfx.c"),
     Function("set_clip_y", 0x28982, ("w", "w"), "gfx.c"),
     Function("set_clip_rows", 0x2899a, ("w", "w"), "gfx.c"),
-    Function("sfx_none", 0x257ea, (), "sound.c"),
+    Function("sfx_none", 0x257ea, (), "sound.c", native=True),
     Function("wait_input_released", 0x19546, (), "platform.c"),
     Function("disable_keyclick_sv", 0x192ec, (), "platform.c"),
     Function("find_own_turret_hex", 0x204b0, ("w", "l", "l"), "ai_script.c", result="l"),
@@ -184,10 +184,10 @@ FUNCTIONS = (
     Function("save_cursor_background", 0x26b16, (), "cursor.c"),
     Function("restore_cursor_background", 0x26b5e, (), "cursor.c"),
     Function("set_mouse_hidden", 0x26c3c, ("w",), "cursor.c"),
-    Function("stop_sample", 0x24a24, (), "sound.c"),
-    Function("rewind_sample", 0x24a0e, (), "sound.c"),
-    Function("stop_looping_sample", 0x249f2, (), "sound.c"),
-    Function("stop_music", 0x26000, (), "sound.c"),
+    Function("stop_sample", 0x24a24, (), "sound.c", native=True),
+    Function("rewind_sample", 0x24a0e, (), "sound.c", native=True),
+    Function("stop_looping_sample", 0x249f2, (), "sound.c", native=True),
+    Function("stop_music", 0x26000, (), "sound.c", native=True),
     # batch 10: the sprite engine (with blit_sprite_clipped, its register-glue tail)
     Function("draw_sprite", 0x2810c, ("w", "w", "w", "l", "l"), "gfx.c"),
     Function("draw_sprite_bottom", 0x28156, ("w", "w", "w", "l", "l"), "gfx.c"),
@@ -242,7 +242,7 @@ FUNCTIONS = (
     Function("wait_click_or_4s", 0x10450, (), "game.c"),
     Function("game_disk_present", 0x1d238, (), "dialogs.c", result="l"),
     Function("load_file", 0x19414, ("l", "l"), "platform.c", result="l"),
-    Function("unload_music", 0x26088, (), "sound.c"),
+    Function("unload_music", 0x26088, (), "sound.c", native=True),
     Function("alloc_path_maps", 0x163bc, (), "pathfind.c"),
     Function("load_pak_resource", 0x2657e, ("l", "l"), "screen.c", result="l", native=True),
     Function("transfer_game_file", 0x1d510, ("l", "l", "l"), "disk.c", result="l"),
@@ -260,7 +260,7 @@ FUNCTIONS = (
     # batch 17: the resource loaders
     Function("load_sprites", 0x23bea, (), "sprites.c", native=True),
     Function("show_pak_screen", 0x118a8, ("l",), "menu.c"),
-    Function("load_music", 0x26012, (), "sound.c"),
+    Function("load_music", 0x26012, (), "sound.c", native=True),
     # batch 18: the 8x8 font renderer (draw_char, register glue, through draw_char_at) and the text colours
     Function("draw_char_at", 0x26fcc, ("w", "w", "l", "w"), "text.c", result="l"),
     Function("set_text_colours", 0x26f7c, ("w", "w"), "text.c"),
@@ -309,7 +309,7 @@ FUNCTIONS = (
     Function("strip_extension", 0x1e3d6, ("l", "l"), "files.c", result="l"),
     Function("draw_minimap", 0x1b5d0, (), "overview.c"),
     # batch 31: two loaders, the overview, the mouse clamp, the file list page, firing at a target
-    Function("load_sounds", 0x255b8, (), "sound.c"),
+    Function("load_sounds", 0x255b8, (), "sound.c", native=True),
     Function("load_cadre", 0x23c88, (), "sprites.c", native=True),
     Function("draw_overview", 0x1b590, ("w",), "overview.c"),
     Function("clamp_mouse_position", 0x267de, (), "cursor.c"),
@@ -370,9 +370,9 @@ FUNCTIONS = (
     # batch 43: the overview screen (host only: its polls and waits go through the scheduled-write model)
     Function("overview_screen", 0x1b952, (), "overview.c"),
     # batch 44: the sample player's MFP and YM2149 glue (supervisor code; the kit's hardware-write and PSG ledgers)
-    Function("enable_timer_a", 0x254a4, (), "sound.c"),
-    Function("ym_silence_all", 0x254be, (), "sound.c"),
-    Function("restore_mfp_state", 0x2552a, (), "sound.c"),
+    Function("enable_timer_a", 0x254a4, (), "sound.c", native=True),
+    Function("ym_silence_all", 0x254be, (), "sound.c", native=True),
+    Function("restore_mfp_state", 0x2552a, (), "sound.c", native=True),
     # batch 45: the supervisor installers' vector and VBL-queue stores
     Function("install_mouse_vbl_sv", 0x26c18, (), "cursor.c"),
     Function("remove_mouse_vbl_sv", 0x26c32, (), "cursor.c"),
@@ -395,8 +395,8 @@ FUNCTIONS = (
     # batch 49: more register glue -- gprintf's digit helpers, Timer A's rate and vector
     Function("emit_decimal_digit", 0x26f6c, ("l", "l", "l"), "text.c", result="l", splice=False, regs=("d0", "d1", "a5")),
     Function("parse_hex_digit", 0x26e9c, ("l",), "text.c", result="w", splice=False, regs=("a4",)),
-    Function("set_timer_a_rate", 0x25470, ("l",), "sound.c", splice=False, regs=("d0",)),
-    Function("set_timer_a_vector", 0x25462, ("l",), "sound.c", splice=False, regs=("a0",)),
+    Function("set_timer_a_rate", 0x25470, ("l",), "sound.c", splice=False, regs=("d0",), native=True),
+    Function("set_timer_a_vector", 0x25462, ("l",), "sound.c", splice=False, regs=("a0",), native=True),
     # batch 50: the mouse cursor's VBL routine and its drawer (d5 the plane mask, register glue: host only)
     Function("draw_cursor_sprite", 0x26b86, ("l",), "cursor.c", splice=False, regs=("d5",)),
     Function("mouse_cursor_vbl", 0x26c88, (), "cursor.c"),
@@ -421,32 +421,32 @@ FUNCTIONS = (
     Function("init_mouse_cursor", 0x26d2e, (), "cursor.c"),
     Function("remove_mouse_cursor", 0x26d52, (), "cursor.c"),
     # batch 57: the MFP state the sample player saves (the kit's opt-in MFP read slots)
-    Function("save_mfp_state", 0x25560, (), "sound.c"),
+    Function("save_mfp_state", 0x25560, (), "sound.c", native=True),
     # batch 58: the sample player's two starts (supervisor; on the MFP read slots and the hardware / PSG ledgers)
-    Function("start_sample_sv", 0x24a38, (), "sound.c"),
-    Function("start_music_sv", 0x24a9e, (), "sound.c"),
-    # batch 59: play_sample (host only: its waits on SAMPLE_PLAYING go through the scheduled-write model), start_music
-    Function("play_sample", 0x24918, ("l", "l", "w", "w", "w", "w", "w", "w"), "sound.c"),
-    Function("start_music", 0x25fde, ("l",), "sound.c"),
+    Function("start_sample_sv", 0x24a38, (), "sound.c", native=True),
+    Function("start_music_sv", 0x24a9e, (), "sound.c", native=True),
+    # batch 59: play_sample (its waits on sample_playing at the original's sites), start_music
+    Function("play_sample", 0x24918, ("l", "l", "w", "w", "w", "w", "w", "w"), "sound.c", native=True),
+    Function("start_music", 0x25fde, ("l",), "sound.c", native=True),
     # batch 60: the sound effects (play_sample with wait_mode 1; cases with no sample playing, so no wait)
-    Function("sfx_00", 0x255dc, (), "sound.c"),
-    Function("sfx_08", 0x25606, (), "sound.c"),
-    Function("sfx_07", 0x25632, (), "sound.c"),
-    Function("sfx_10", 0x25662, (), "sound.c"),
-    Function("sfx_02", 0x2568e, (), "sound.c"),
-    Function("sfx_04", 0x256ba, (), "sound.c"),
-    Function("sfx_04_b", 0x256e6, (), "sound.c"),
-    Function("sfx_09", 0x25712, (), "sound.c"),
-    Function("sfx_09_b", 0x25744, (), "sound.c"),
-    Function("sfx_loop", 0x25776, ("w",), "sound.c"),
-    Function("sfx_11", 0x257be, (), "sound.c"),
-    Function("sfx_01", 0x257f2, (), "sound.c"),
-    Function("sfx_3_plus", 0x2581e, ("w",), "sound.c"),
-    Function("sfx_12", 0x25866, (), "sound.c"),
-    Function("sfx_12_b", 0x25896, (), "sound.c"),
-    Function("sfx_12_short", 0x258c6, (), "sound.c"),
-    Function("sfx_12_short_b", 0x258f8, (), "sound.c"),
-    Function("sfx_13", 0x2592a, (), "sound.c"),
+    Function("sfx_00", 0x255dc, (), "sound.c", native=True),
+    Function("sfx_08", 0x25606, (), "sound.c", native=True),
+    Function("sfx_07", 0x25632, (), "sound.c", native=True),
+    Function("sfx_10", 0x25662, (), "sound.c", native=True),
+    Function("sfx_02", 0x2568e, (), "sound.c", native=True),
+    Function("sfx_04", 0x256ba, (), "sound.c", native=True),
+    Function("sfx_04_b", 0x256e6, (), "sound.c", native=True),
+    Function("sfx_09", 0x25712, (), "sound.c", native=True),
+    Function("sfx_09_b", 0x25744, (), "sound.c", native=True),
+    Function("sfx_loop", 0x25776, ("w",), "sound.c", native=True),
+    Function("sfx_11", 0x257be, (), "sound.c", native=True),
+    Function("sfx_01", 0x257f2, (), "sound.c", native=True),
+    Function("sfx_3_plus", 0x2581e, ("w",), "sound.c", native=True),
+    Function("sfx_12", 0x25866, (), "sound.c", native=True),
+    Function("sfx_12_b", 0x25896, (), "sound.c", native=True),
+    Function("sfx_12_short", 0x258c6, (), "sound.c", native=True),
+    Function("sfx_12_short_b", 0x258f8, (), "sound.c", native=True),
+    Function("sfx_13", 0x2592a, (), "sound.c", native=True),
     # batch 61: the first sfx_* callers
     Function("play_move_sound", 0x1b354, ("w", "w", "w"), "actions.c"),
     Function("draw_tide_banner", 0x1028e, ("w", "l"), "game.c"),
@@ -525,8 +525,8 @@ FUNCTIONS = (
     Function("detect_keyboard_layout", 0x11c34, (), "menu.c"),
     # batch 89: the sample player's Timer A handlers, diffed as interrupts (entered through an exception frame; spliced
     # through an interrupt stub, atari/splice/splice.py)
-    Function("sample_irq_once", 0x24b02, (), "sound.c", irq=True),
-    Function("sample_irq_repeat", 0x24b5a, (), "sound.c", irq=True),
+    Function("sample_irq_once", 0x24b02, (), "sound.c", irq=True, native=True),
+    Function("sample_irq_repeat", 0x24b5a, (), "sound.c", irq=True, native=True),
     # batch 90: the Timer C handler (an interrupt; it chains to the vector it replaced) and its per-second blink
     Function("blink_turn_marker", 0x25956, (), "game.c"),
     Function("timer_c_handler", 0x1955c, (), "game.c", irq=True),
@@ -561,7 +561,7 @@ FUNCTIONS = (
     # batch 99: the intro (host only: its waits poll sites the splice moves)
     Function("play_intro_sequence", 0x11960, (), "menu.c"),
     # batch 100: the music's Timer A handler, run as an interrupt (as batch 89's)
-    Function("music_irq", 0x24bd6, (), "sound.c", irq=True),
+    Function("music_irq", 0x24bd6, (), "sound.c", irq=True, native=True),
     # batch 101: the TOS trap stubs (host only: every caller is spliced C, which traps through tos_trap.S)
     Function("gemdos_trap", 0x27a10, ("w", "rest"), "tos.c", result="l", splice=False),
     Function("bios_trap", 0x27a38, ("w", "rest"), "tos.c", result="l", splice=False),

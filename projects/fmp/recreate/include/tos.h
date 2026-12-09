@@ -14,11 +14,11 @@
 #include <stdint.h>
 
 #include "addrs.h"
-#include "world_state.h"         /* zero_base, for TOS_SYSVARS */
+#include "world_state.h"         /* zero_base, for LOW_MEMORY */
 
-/* the TOS system variables ($400 up) and the kit's polls of them: low memory, at the same address wherever the program
- * loads, so native code reads them from 0 (sched_poll32 takes the base as the image model's `image`) */
-#define TOS_SYSVARS         zero_base()
+/* low memory: the exception vectors (Timer A's at $134) and the TOS system variables ($400 up), at the same address
+ * wherever the program loads, so native code reads them from 0 (the kit's sched_poll calls take it as their `image`) */
+#define LOW_MEMORY          zero_base()
 #define TOS_TRAP_SAVE       FMP_ADDR(0x2a60cu)   /* the stubs' a1, a2, return address */
 #define TOS_TRAP_SAVE_BYTES 12
 
@@ -82,6 +82,8 @@ static inline int32_t tos_supexec(uint8_t *image, uint32_t routine)
 { (void)image; return TOS_CALL(fmp_xbios, XBIOS_SUPEXEC, TOS_LONG(routine)); }
 /* Supexec(routine) on target: the trap, with the routine's entry -- the original's, or its splice stub to the C */
 #define SUPEXEC(image, entry, c_routine) ((void)(c_routine), tos_supexec(image, entry))
+/* ...and of a native routine (no image), the same trap */
+#define SUPEXEC_NATIVE(entry, c_routine) ((void)(c_routine), tos_supexec(LEGACY_IMAGE, entry))
 static inline int32_t tos_random(uint8_t *image)   { (void)image; return TOS_CALL(fmp_xbios, XBIOS_RANDOM); }
 static inline int32_t tos_physbase(uint8_t *image) { (void)image; return TOS_CALL(fmp_xbios, XBIOS_PHYSBASE); }
 static inline int32_t tos_setexc(uint8_t *image, int16_t number, uint32_t vector)
@@ -139,6 +141,7 @@ static inline int32_t tos_vsync(uint8_t *image)    { (void)image; os_vsync(); re
 /* Supexec(routine) off target: the oracle runs the routine in place (its rts back to the caller, no event), so
  * the C runs the routine's C; d0 is the routine's, which no ported caller reads */
 #define SUPEXEC(image, entry, c_routine) __extension__({ (void)(entry); c_routine(image); (int32_t)0; })
+#define SUPEXEC_NATIVE(entry, c_routine) __extension__({ (void)(entry); c_routine(); (int32_t)0; })
 static inline int32_t tos_random(uint8_t *image)   { return (int32_t)os_random(image); }
 static inline int32_t tos_physbase(uint8_t *image) { (void)image; return OS_SCREEN_BASE; }
 /* Setexc: the old vector back, the new one stored unless -1 (os.h's os_setexc; 0 when it refuses) */
@@ -156,8 +159,8 @@ static inline int32_t tos_setpalette(uint8_t *image, uint32_t table) { (void)ima
 static inline int32_t tos_setcolor(uint8_t *image, int16_t index, int16_t colour)
 { (void)image; os_setcolor(index, colour); return 0; }
 static inline int32_t tos_malloc(uint8_t *image, uint32_t size) { (void)image; return (int32_t)os_malloc(size); }
-/* Mfree and Mshrink succeed and change nothing the model keeps */
-static inline int32_t tos_mfree(uint8_t *image, uint32_t block) { (void)image; (void)block; return 0; }
+/* Mfree and Mshrink succeed and change no byte; each is logged (OS_EVENT_MFREE, OS_EVENT_MSHRINK) */
+static inline int32_t tos_mfree(uint8_t *image, uint32_t block) { (void)image; os_mfree(block); return 0; }
 /* the directory search and the keyboard tables: os.h's models (a search's refusal answers -1) */
 static inline int32_t tos_fgetdta(uint8_t *image) { (void)image; return (int32_t)os_fgetdta(); }
 static inline int32_t tos_fsfirst(uint8_t *image, uint32_t pattern, int16_t attr) { return os_fsfirst(image, pattern, (uint16_t)attr); }
