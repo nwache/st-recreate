@@ -69,14 +69,17 @@ def test_the_splice_with_the_original_code_taken_out():
         return any(lo <= address < hi for lo, hi in kept)
 
     wrong = []
-    for offset in range(len(body)):
+    fill = (standalone.ILLEGAL >> 8, standalone.ILLEGAL & 0xff)
+    gap_start = None                  # the linker's FILL starts its pattern over at each gap: a gap after an odd-sized
+    for offset in range(len(body)):   # piece (sound.c's 7-byte mfp_saved) begins with the pattern's first byte
         address = offset + standalone.WINDOW
         if address in sinks:
-            expected = 0
+            expected, gap_start = 0, None
         elif is_kept(address):
-            expected = spliced[offset]
+            expected, gap_start = spliced[offset], None
         elif address < standalone.CODE_END:
-            expected = standalone.ILLEGAL >> 8 if address % 2 == 0 else standalone.ILLEGAL & 0xff
+            gap_start = address if gap_start is None else gap_start
+            expected = fill[(address - gap_start) % 2]
         else:
             expected = 0
         if body[offset] != expected:
@@ -120,11 +123,13 @@ def test_check_references_accepts_what_the_window_has():
 
 
 def test_the_build_checks_thousands_of_references():
-    """the check is not vacuous: the real link hands it every address the C and the data hold"""
+    """the check is not vacuous: the real link hands it every address the C and the data hold. The count falls as the
+    C turns native and holds fewer of the original's addresses (2000+ at batch 126, 1717 at batch 140): a floor, not a
+    figure"""
     _need(STANDALONE_PRG)
     _, _, relocations, _ = splice.read_elf(standalone.BUILD / "standalone.elf", standalone.SECTION)
     held = [r for r in relocations if r[1] == splice.R_68K_32 and r[2] == splice.ADDRESS_BASE_SYMBOL]
-    assert len(held) > 2000
+    assert len(held) > 1000
 
 
 # Run in a fresh interpreter: an audit hook that refuses to open any of the paths given, then the script as its main

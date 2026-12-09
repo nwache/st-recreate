@@ -1035,6 +1035,12 @@ cmt 0x000290ee Word per unit type: the hex_flags bits that block it (land units 
 var 0x0002ad56 emblem_sprites
 var 0x0002b1b4 shutter_sprites
 var 0x0002af04 terrain_tiles
+var 0x0002af08 dissolve_x
+var 0x0002b008 dissolve_y
+var 0x0002bad0 minimap_frame_x
+var 0x0002bad2 minimap_frame_y
+var 0x0002bad4 minimap_frame_w
+var 0x0002bad6 minimap_frame_h
 var 0x0002b110 icon_sprites
 var 0x0002aeee flash_sprites
 var 0x0002b1b8 score_astronef_sprites

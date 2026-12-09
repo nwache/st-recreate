@@ -500,7 +500,7 @@ void draw_tide_banner(uint8_t *image, int16_t rising, uint32_t map)
         sfx_09();
     else
         sfx_09_b();
-    dissolve_screen(image, be32(image + SCREEN_FRONT_PTR), be32(image + SCREEN_BACK_PTR));
+    dissolve_screen(screen_front, screen_back);
 }
 
 /* $10250: the tide's map made current (TIDE 0 normal, 1 low, else high), pontoons left unconnected dropped, then
@@ -781,7 +781,7 @@ void game_main(uint8_t *image)
     translate_rect_table((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), image + PANEL_BUTTONS, image + PANEL_BUTTONS_TEMPLATE);
     wr16(image + VIEW_ROW, 0);
     wr16(image + VIEW_COL, 0);
-    init_dissolve_order(image);
+    init_dissolve_order();
     randomize_tides(image);
     prompt_game_disk(image);
     load_sprites();

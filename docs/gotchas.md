@@ -77,6 +77,10 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   that writes the same word is lost (FMP's ikbd_vbl against the ACIA's mouse packets, batch 136). Keep the single
   instruction where a higher-priority interrupt shares the word (FMP: `add_word_uninterrupted`, inline `add.w`), and
   order plain stores before the volatile flag that publishes them with a compiler barrier.
+- **A new pinned range and the standalone data.** FMP's standalone build links the generated `data.S` (blocks of the
+  original's data, pinned ranges left out) around the C's pinned definitions. Pinning data that `data.S` still holds
+  (batch 137's tile masks in TEXT) makes the link fail ("cannot move location counter backwards"): rerun
+  `atari/standalone/extract_data.py` after a batch pins new TEXT or DATA, and run `make standalone` with the smoke.
 
 ## Generators
 

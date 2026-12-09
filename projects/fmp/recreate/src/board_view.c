@@ -1,11 +1,22 @@
-/* board_view module helpers, verified against the original by test/test_catalog.py (gen_batch7.py). */
+/* board_view module: the dissolve between screens, the key-driven pointer step and the minimap's view frame, verified
+ * against the original on the target (make test; gen_batch7.py and the view batches). Native (batch 140): the dissolve
+ * order and the minimap frame are defined here, pinned (include/fmp_at.h). */
 #include "machine.h"
+#include "fmp_at.h"
 #include "board_view.h"
 #include "screen.h"
 #include "hex.h"
+#include "ikbd.h"
 #include "misc.h"
 #include "gfx.h"
 #include "text.h"
+
+FMP_AT(0x2af08) uint8_t dissolve_x[DISSOLVE_STEPS];
+FMP_AT(0x2b008) uint8_t dissolve_y[DISSOLVE_STEPS];
+FMP_AT(0x2bad0) int16_t minimap_frame_x;
+FMP_AT(0x2bad2) int16_t minimap_frame_y;
+FMP_AT(0x2bad4) int16_t minimap_frame_w;
+FMP_AT(0x2bad6) int16_t minimap_frame_h;
 
 /* value limited to 0..high */
 static int16_t clamp_to(int16_t value, int16_t high)
@@ -13,80 +24,79 @@ static int16_t clamp_to(int16_t value, int16_t high)
     return value > high ? high : value < 0 ? 0 : value;
 }
 
-static void swap_bytes(uint8_t *image, uint32_t a, uint32_t b)
+static void swap_bytes(uint8_t *a, uint8_t *b)
 {
-    uint8_t kept = image[a];
-    image[a] = image[b];
-    image[b] = kept;
+    uint8_t kept = *a;
+    *a = *b;
+    *b = kept;
 }
 
 /* $14B3A: the 256 pixels of a 16x16 cell in order (x = step / 16, y = step % 16), then DISSOLVE_SWAPS random
  * transpositions (two random16 draws, low bytes) of both tables */
-void init_dissolve_order(uint8_t *image)
+void init_dissolve_order(void)
 {
     for (uint32_t step = 0; step < DISSOLVE_STEPS; step++) {
-        image[DISSOLVE_X + step] = (uint8_t)(step / DISSOLVE_CELL);
-        image[DISSOLVE_Y + step] = (uint8_t)(step % DISSOLVE_CELL);
+        dissolve_x[step] = (uint8_t)(step / DISSOLVE_CELL);
+        dissolve_y[step] = (uint8_t)(step % DISSOLVE_CELL);
     }
     for (int swap = 0; swap < DISSOLVE_SWAPS; swap++) {
         uint32_t a = random16() & 0xff;
         uint32_t b = random16() & 0xff;
-        swap_bytes(image, DISSOLVE_X + a, DISSOLVE_X + b);
-        swap_bytes(image, DISSOLVE_Y + a, DISSOLVE_Y + b);
+        swap_bytes(&dissolve_x[a], &dissolve_x[b]);
+        swap_bytes(&dissolve_y[a], &dissolve_y[b]);
     }
 }
 
-/* $1465C: keys 1-6 -- the mouse pointer moves to the centre of the neighbouring hex in direction 5 - key, when
- * that hex is on the board */
-void move_mouse_one_hex(uint8_t *image, int16_t key)
+/* $1465C: keys 1-6 -- the mouse pointer moves to the centre of the neighbouring hex in direction 5 - key, when that hex
+ * is on the board */
+void move_mouse_one_hex(int16_t key)
 {
     int16_t dir = (int16_t)(HEX_DIRECTIONS - 1 - key), col, row;
-    hex_at_screen((int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), (int16_t)be16(image + VIEW_COL),
-                  &col, &row);
+    hex_at_screen(mouse_x, mouse_y, view_col, &col, &row);
     if (!(uint16_t)hex_step_on_board(col, row, dir))
         return;
     hex_neighbour(&col, &row, dir);
-    wr16(image + MOUSE_X, (uint16_t)(hex_screen_x(col, row) + HEX_POINTER_OFFSET - be16(image + BOARD_SCROLL_X)));
-    wr16(image + MOUSE_Y, (uint16_t)(hex_screen_y(col) + HEX_POINTER_OFFSET - be16(image + BOARD_SCROLL_Y)));
+    mouse_x = (int16_t)(hex_screen_x(col, row) + HEX_POINTER_OFFSET - board_scroll_x);
+    mouse_y = (int16_t)(hex_screen_y(col) + HEX_POINTER_OFFSET - board_scroll_y);
 }
 
-/* $1C0D4: a click at (x, y) on the minimap moves its view frame there: the click taken from the frame's centre,
- * then snapped to the minimap's grid -- rows of MINIMAP_ROW_PIXELS, columns of MINIMAP_COL_PIXELS from a margin
- * that depends on the row's parity -- and clamped to the board */
-void minimap_click_to_view(uint8_t *image, int16_t x, int16_t y)
+/* $1C0D4: a click at (x, y) on the minimap moves its view frame there: the click taken from the frame's centre, then
+ * snapped to the minimap's grid -- rows of MINIMAP_ROW_PIXELS, columns of MINIMAP_COL_PIXELS from a margin that depends
+ * on the row's parity -- and clamped to the board */
+void minimap_click_to_view(int16_t x, int16_t y)
 {
-    x = (int16_t)(x - ((int16_t)be16(image + MINIMAP_FRAME_W) >> 1));
-    y = (int16_t)(y - ((int16_t)be16(image + MINIMAP_FRAME_H) >> 1));
+    x = (int16_t)(x - (minimap_frame_w >> 1));
+    y = (int16_t)(y - (minimap_frame_h >> 1));
     int16_t row = clamp_to((int16_t)((int16_t)(y - MINIMAP_TOP) / MINIMAP_ROW_PIXELS), MINIMAP_MAX_ROW);
-    wr16(image + MINIMAP_FRAME_Y, (uint16_t)(row * MINIMAP_ROW_PIXELS + MINIMAP_TOP));
+    minimap_frame_y = (int16_t)(row * MINIMAP_ROW_PIXELS + MINIMAP_TOP);
     int16_t left = (row & 1) ? MINIMAP_LEFT_ODD : MINIMAP_LEFT_EVEN;
     int16_t col = clamp_to((int16_t)((int16_t)(x - left) / MINIMAP_COL_PIXELS), (row & 1) ? MINIMAP_MAX_COL_ODD : MINIMAP_MAX_COL_EVEN);
-    wr16(image + MINIMAP_FRAME_X, (uint16_t)(col * MINIMAP_COL_PIXELS + left));
+    minimap_frame_x = (int16_t)(col * MINIMAP_COL_PIXELS + left);
 }
 
 /* a pixel of `from` copied to `to`: get_pixel and plot_pixel work on the back screen, so it is pointed at each */
-static void dissolve_pixel(uint8_t *image, uint32_t to, uint32_t from, int16_t x, int16_t y)
+static void dissolve_pixel(uint8_t *to, uint8_t *from, int16_t x, int16_t y)
 {
-    wr32(image + SCREEN_BACK_PTR, from);
+    screen_back = from;
     int16_t colour = (int16_t)get_pixel(x, y);
-    wr32(image + SCREEN_BACK_PTR, to);
+    screen_back = to;
     plot_pixel(x, y, colour);
 }
 
-/* $14BD8: `from` copied onto `to` pixel by pixel: 256 steps, each the same offset in every 16 x 16 cell (the
- * shuffled order), the last row of cells cut at row 200; the back screen pointer put back after */
-void dissolve_screen(uint8_t *image, uint32_t to, uint32_t from)
+/* $14BD8: `from` copied onto `to` pixel by pixel: 256 steps, each the same offset in every 16 x 16 cell (the shuffled
+ * order), the last row of cells cut at row 200; the back screen pointer put back after */
+void dissolve_screen(uint8_t *to, uint8_t *from)
 {
-    uint32_t back = be32(image + SCREEN_BACK_PTR);
+    uint8_t *back = screen_back;
     for (int16_t step = 0; step < DISSOLVE_STEPS; step++) {
-        uint8_t dx = image[DISSOLVE_X + (uint32_t)step], dy = image[DISSOLVE_Y + (uint32_t)step];
+        uint8_t dx = dissolve_x[step], dy = dissolve_y[step];
         int16_t row = 0;
         for (; row < DISSOLVE_ROWS_FULL; row = (int16_t)(row + DISSOLVE_CELL))
             for (int16_t col = 0; col < SCREEN_PIXELS; col = (int16_t)(col + DISSOLVE_CELL))
-                dissolve_pixel(image, to, from, (int16_t)(dx + col), (int16_t)(dy + row));
+                dissolve_pixel(to, from, (int16_t)(dx + col), (int16_t)(dy + row));
         for (int16_t col = 0; col < SCREEN_PIXELS; col = (int16_t)(col + DISSOLVE_CELL))
             if ((int16_t)(dy + row) < SCREEN_ROWS)
-                dissolve_pixel(image, to, from, (int16_t)(dx + col), (int16_t)(dy + row));
+                dissolve_pixel(to, from, (int16_t)(dx + col), (int16_t)(dy + row));
     }
-    wr32(image + SCREEN_BACK_PTR, back);
+    screen_back = back;
 }

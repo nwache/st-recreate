@@ -192,7 +192,14 @@ def begin_unit_list_view(rng, shift):
         yield [rng.randrange(-50, 300), rng.randrange(-50, 200), UNIT_TABLE + unit * RECORD, RECT_DST, RECT_SRC], pokes
 
 
+DISSOLVE_X, DISSOLVE_Y, DISSOLVE_STEPS = 0x2af08, 0x2b008, 256
+
+
 @case("init_dissolve_order", count=10, max_insns=BIG)
 def init_dissolve_order(rng, shift):
+    """the tables seeded with noise first (a game's second order is built over its first), so a fill that skipped an
+    entry shows (batch 140)"""
     while True:
-        yield [], {RANDOM_HIGH + shift: word(rng.randrange(0x10000)) + word(rng.randrange(0x10000))}
+        yield [], {RANDOM_HIGH + shift: word(rng.randrange(0x10000)) + word(rng.randrange(0x10000)),
+                   DISSOLVE_X + shift: bytes(rng.randrange(256) for _ in range(DISSOLVE_STEPS)),
+                   DISSOLVE_Y + shift: bytes(rng.randrange(256) for _ in range(DISSOLVE_STEPS))}

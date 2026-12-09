@@ -247,7 +247,7 @@ static enum next turn_key(struct turn_loop *t, uint8_t key)
         set_action_mode(image, mode(image));
         break;
     case SCANCODE_1: case SCANCODE_1 + 1: case SCANCODE_1 + 2: case SCANCODE_1 + 3: case SCANCODE_1 + 4: case SCANCODE_1 + 5:
-        move_mouse_one_hex(image, (int16_t)(key - SCANCODE_1));
+        move_mouse_one_hex((int16_t)(key - SCANCODE_1));
         site = STEP_KEY_UP_PC;
         break;
     case SCANCODE_BACKSPACE:

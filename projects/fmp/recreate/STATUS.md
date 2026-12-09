@@ -3782,3 +3782,31 @@ Results: `make batch` -- `make test` 525 passed (1:06:09: the desktop's file ind
 112 CPU-minutes, 2.2 GB -- the cases are those of the batches before), target mutation 36/40 (2 did not compile). The
 four survivors are equivalent: the three busy words set to 2 for 1 (each is cleared before the function returns and
 read nowhere meanwhile), update_move_graph_around's `dir <= HEX_DIRECTIONS` (hex_step_on_board refuses direction 6).
+
+## Toward the native rewrite, step 16: board_view.c native (batch 140, 2026-12-09)
+
+The board view takes no `image`: init_dissolve_order, move_mouse_one_hex, minimap_click_to_view and dissolve_screen
+(its screens are pointers; it points screen.c's native `screen_back` at each in turn for get_pixel / plot_pixel).
+
+- **Pinned** (`src/board_view.c`): `dissolve_x` / `dissolve_y` ($2AF08 / $2B008, 256 bytes each, between sprites.c's
+  terrain_tiles and ore_sprites) and the minimap frame's four words ($2BAD0..$2BAD7). The mouse, view and scroll
+  words are ikbd.c's, world_state.c's and platform.c's. names.txt gains six names; overview.c keeps MINIMAP_FRAME_*.
+- A pin from the mutation run: gen_batch7 seeds the dissolve tables with noise before init_dissolve_order (a game's
+  second order is built over its first), so a fill that skipped an entry shows; the fill mutant planted by hand fails.
+
+Review (one Sonnet reviewer, the four against listing.asm and the old C, the volatile store order, the pinned
+neighbours, the call sites): no defect. Applied (binary identical): a header comment. Noted: move_mouse_one_hex hands
+hex_at_screen mouse_x, mouse_y and view_col in C's unspecified argument order where the original reads view_col, then
+mouse_y, then mouse_x -- different only should the pointer interrupt land between the reads.
+
+Results: `make batch --smoke` -- `make test` 522 passed (25:38, the cache cold), target mutation 18/20 (2 did not
+compile), Hatari smoke ok (next due b145). Survivors: init_dissolve_order's fill starting at step 1 -- pinned above --
+and dissolve_screen's full-row column loop `<=` (the 21st pixel of a full row lands at the next row's start, inside the
+screen, which the dissolve copies from `from` anyway: the same final screen).
+
+**The standalone program, checked again** (`make standalone`, first since batch 126's): its link failed -- the
+generated, uncommitted `data.S` still held the tile masks batch 137 pinned in TEXT ("cannot move location counter
+backwards"); `extract_data.py` rerun (new gotcha). Two of test_standalone's checks were stale and are fixed: the fill
+after an odd-sized pinned piece (sound.c's 7-byte mfp_saved) starts the ILLEGAL pattern over, which the byte check now
+follows per gap; and "thousands of references" is a floor of 1000 (1717 now: the count falls as the C turns native).
+Then `make standalone`: 10 + 500 passed (1 skipped).

@@ -164,7 +164,7 @@ FUNCTIONS = (
     Function("hex_holds", 0x1b2b6, ("w", "w", "w"), "actions.c", result="l"),
     Function("take_from_hex", 0x1995e, ("w", "w", "w", "w"), "actions.c", result="w"),
     Function("begin_unit_list_view", 0x10006, ("w", "w", "l", "l", "l"), "game.c", result="l"),
-    Function("init_dissolve_order", 0x14b3a, (), "board_view.c"),
+    Function("init_dissolve_order", 0x14b3a, (), "board_view.c", native=True),
     # batch 8: the string library, the AI's move graphs, firing after a step, pointer moves
     Function("crt_strncat", 0x28e10, ("l", "l", "w"), "crt0.c", result="l", native=True),
     Function("crt_strcat", 0x28e0a, ("l", "l"), "crt0.c", result="l", native=True),
@@ -175,8 +175,8 @@ FUNCTIONS = (
     Function("count_combat_units_next_to_pair", 0x18fec, ("w", "w", "w", "w", "w", "l"), "board_setup.c", result="w", native=True),
     Function("check_fire_single", 0x14080, ("w", "w", "w", "w", "w", "w", "w", "l"), "combat.c", result="w"),
     Function("check_fire_pair", 0x14254, ("w", "w", "w", "w", "w", "w", "w", "w", "w", "w", "l"), "combat.c", result="w"),
-    Function("move_mouse_one_hex", 0x1465c, ("w",), "board_view.c"),
-    Function("minimap_click_to_view", 0x1c0d4, ("w", "w"), "board_view.c"),
+    Function("move_mouse_one_hex", 0x1465c, ("w",), "board_view.c", native=True),
+    Function("minimap_click_to_view", 0x1c0d4, ("w", "w"), "board_view.c", native=True),
     # batch 9: screen copies, the cursor's background, the sample player's control words
     Function("copy_160_byte_blocks", 0x28636, ("l", "l", "w"), "gfx.c", native=True),
     Function("copy_32000_bytes", 0x28620, ("l", "l"), "gfx.c", native=True),
@@ -299,7 +299,7 @@ FUNCTIONS = (
     Function("draw_overview_legend", 0x1b38e, (), "overview.c"),
     Function("draw_overview_frame", 0x1be38, (), "overview.c"),
     # batch 28: the dissolve transition, the kind-5 computer's sinking of a human unit
-    Function("dissolve_screen", 0x14bd8, ("l", "l"), "board_view.c"),
+    Function("dissolve_screen", 0x14bd8, ("l", "l"), "board_view.c", native=True),
     Function("ai_kind5_sink_human_unit", 0x23a2c, (), "ai_tactics.c"),
     # batch 29: draw_hline on fill_rect's span code, the cursor shape, the action mode
     Function("draw_hline", 0x27e96, ("w", "w", "w", "w"), "gfx.c", native=True),

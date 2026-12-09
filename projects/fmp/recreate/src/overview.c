@@ -330,7 +330,7 @@ static int16_t overview_choose(uint8_t *image, int16_t choice, int16_t x, int16_
         overview_released();
         return redraw;
     case OV_MINIMAP_CLICK:
-        minimap_click_to_view(image, x, y);
+        minimap_click_to_view(x, y);
         return 1;
     }
     return redraw;
