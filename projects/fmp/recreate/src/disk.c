@@ -146,22 +146,21 @@ static void restore_dialog_screen(void)
  * cancelled or failed. The names' block is Malloc'd for the selector and freed. */
 int16_t save_or_load_dialog(int16_t saving)
 {
-    uint32_t names = begin_file_dialog(LEGACY_IMAGE);
-    uint32_t chosen = file_selector(LEGACY_IMAGE, SAVE_DIALOG_COL8, SAVE_DIALOG_Y, names, saving, LEGACY_ADDRESS(save_extension), 0, 0,
-                                    LEGACY_ADDRESS(save_pattern));
+    char *names = begin_file_dialog();
+    const char *chosen = file_selector(SAVE_DIALOG_COL8, SAVE_DIALOG_Y, names, saving, save_extension, 0, 0, save_pattern);
     int16_t result = 0;
     if (!chosen) {
         result = DIALOG_FAILED;
     } else if (saving) {
-        if (save_game_file((const char *)(uintptr_t)chosen) < 0) {
+        if (save_game_file(chosen) < 0) {
             show_message_wait(LEGACY_IMAGE, LEGACY_ADDRESS("WRITE ERROR"));
             result = DIALOG_FAILED;
         }
-    } else if (load_game_file((const char *)(uintptr_t)chosen) < 0) {
+    } else if (load_game_file(chosen) < 0) {
         show_message_wait(LEGACY_IMAGE, LEGACY_ADDRESS("READ ERROR"));
         result = DIALOG_FAILED;
     }
-    gemdos_mfree(LEGACY_IMAGE, names);
+    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(names));
     restore_dialog_screen();
     return result;
 }

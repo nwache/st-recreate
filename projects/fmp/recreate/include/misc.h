@@ -167,7 +167,7 @@ static inline int32_t load_file_at(uint8_t *image, uint32_t name, uint32_t buffe
 #define SAVE_NAMES_BYTES    3000                 /* list_save_files: the name slots' area, cleared first */
 #define SAVE_NAME_SLOT      13                   /* ...a name per 13 bytes (8.3 and its NUL) */
 #define DTA_NAME            0x1e                 /* the found file's name in a GEMDOS DTA */
-int16_t list_save_files(uint8_t *image, int16_t attr, uint32_t pattern, uint32_t names); /* $1E44A */
+int16_t list_save_files(int16_t attr, const char *pattern, char *names);                /* $1E44A */
 #define FSEEK_FROM_END      2
 /* ---- draw_overview_legend: the overview's right-hand side ---- */
 #define SMALL_FONT          FMP_ADDR(0x29420u)   /* the legend's font (swapped in for the call, then back) */

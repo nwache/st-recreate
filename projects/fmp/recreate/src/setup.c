@@ -182,7 +182,7 @@ static uint32_t slot_kind(int16_t slot)
  * on the computers' page a slot not yet a computer becomes one of a random kind */
 static void take_emblem_file(uint8_t *image, int16_t slot, int16_t computers)
 {
-    if (choose_emblem_file(image) < 0)
+    if (choose_emblem_file() < 0)
         return;
     uint32_t dst = pak_entry_at(image, be32(image + EMBLEM_SPRITES), slot);
     copy_sprite(image, pak_entry_at(image, be32(image + EMBLEM_FILE_BUFFER), 0), dst);
@@ -204,7 +204,7 @@ static int edit_slot_name(uint8_t *image, int16_t slot)
     gprintf(image, NAME_PROMPT_X, NAME_Y, be32(image + SCREEN_FRONT_PTR), NAME_BLANK, no_args);
     uint32_t back = be32(image + SCREEN_BACK_PTR);
     wr32(image + SCREEN_BACK_PTR, be32(image + SCREEN_FRONT_PTR));
-    input_text_field(image, name, NAME_FIELD_COL, NAME_Y, NAME_FIELD_LEN);   /* given up or not, the text is kept */
+    input_text_field((char *)(image + name), NAME_FIELD_COL, NAME_Y, NAME_FIELD_LEN);   /* given up or not, the text is kept */
     crt_strcpy((char *)(image + slot_name(slot)), (const char *)(image + name));
     wr32(image + SCREEN_BACK_PTR, back);
     set_mouse_hidden(0);
@@ -353,7 +353,7 @@ void draw_setup_screen(uint8_t *image, int16_t slot, int16_t computer, int16_t a
                        (int16_t)be16(image + (CHOSEN_EMBLEM_Y + (uint32_t)((int32_t)(player - 1) * 2))),
                        (int16_t)be16(image + (PLAYER_COLOURS + (uint32_t)((int32_t)player * 2))));
     } else if (be16(image + (PLAYER_SLOT_USED + (uint32_t)((int32_t)slot * 2)))) {
-        draw_file_title(image, PLAYER_NAMES + (uint32_t)((int32_t)(int16_t)(slot + 1) * PLAYER_NAME_BYTES));
+        draw_file_title(player_names[(int16_t)(slot + 1)]);
     }
     swap_screens();
     set_mouse_hidden(0);

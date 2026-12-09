@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "fmp.h"
+#include "world_state.h"
 
 #define TEXT_OPAQUE         FMP_ADDR(0x2a608u)   /* word: nonzero paints the paper colour behind the glyph too */
 #define TEXT_OPAQUE_ON      0xffff               /* ...as the original sets it */
@@ -63,44 +64,46 @@ void gprintf_long6(uint8_t *image, uint32_t screen, uint32_t font, uint32_t x, i
 #define PLANE_MASK_SET      0xffff               /* colour_to_plane_masks: a plane's word when the colour has its bit */
 void colour_to_plane_masks(uint8_t *image, uint32_t colour, uint32_t *masks);           /* $26FF8 (glue) */
 #define GPRINTF_LONG_ARG    4                    /* a caller's varargs: one long */
-#define TITLE_FORMAT        FMP_ADDR(0x1e3d2u)   /* "%s", in TEXT (strip_extension's misplaced entry) */
 #define TITLE_X0            0x20                 /* draw_file_title: the selector's title bar */
 #define TITLE_Y0            0x0c
 #define TITLE_X1            0xb0
 #define TITLE_Y1            0x16
 #define TITLE_COLOUR        4
 #define TITLE_WIDTH         0x90
-void draw_file_title(uint8_t *image, uint32_t name);                                   /* $1E362 */
-#define STRIPPED_NAME       FMP_ADDR(0x2a8d0u)   /* strip_extension's result: up to the '.', then the new extension */
-#define UNNAMED_FILE        FMP_ADDR(0x1e442u)   /* "sansnom", in TEXT: the name of a file with none */
-#define UNNAMED_FILE_LENGTH 7
+void draw_file_title(const char *name);                                                /* $1E362 */
+#define UNNAMED_FILE_LENGTH 7                    /* "sansnom", the name of a file with none */
 #define EXTENSION_DOT       '.'
-uint32_t strip_extension(uint8_t *image, uint32_t name, uint32_t extension);           /* $1E3D6 */
+char *strip_extension(const char *name, const char *extension);                        /* $1E3D6 */
 #define FILE_LIST_ROWS      4                    /* draw_file_list_page: four rows, 8 px apart */
 #define FILE_LIST_ROW_STEP  8
 #define FILE_NAME_BYTES     13                   /* the names' stride: 8.3 and its NUL */
-#define FILE_LIST_BLANK     FMP_ADDR(0x1e554u)   /* "........", in TEXT */
+extern char stripped_name[FILE_NAME_BYTES];      /* $2A8D0: strip_extension's result */
 #define FILE_LIST_INK       10
 #define FILE_LIST_PAPER     4
-void draw_file_list_page(uint8_t *image, int16_t col, int16_t y, int16_t first, int16_t last, uint32_t names);   /* $1E4E8 */
-#define BLANK_FIELD_FORMAT  FMP_ADDR(0x1eaa8u)   /* "%N%s", in TEXT */
+void draw_file_list_page(int16_t col, int16_t y, int16_t first, int16_t last, char *names);   /* $1E4E8 */
 #define MESSAGE_FORMAT      FMP_ADDR(0x17130u)   /* "%I%CA%s", in TEXT: transparent, ink 10 */
 #define MESSAGE_PADDING     4                    /* show_message_at: the bar is the text and 4 characters wide */
 #define SCREEN_PIXELS       320
 #define MESSAGE_TEXT_DX     16                   /* the text from the bar's left end, and down from its top */
 #define MESSAGE_TEXT_DY     0x15
 #define MESSAGE_Y           0x50                 /* show_message's row */
-void draw_blank_field(uint8_t *image, int16_t col, int16_t y, int16_t ink, int16_t paper, uint32_t text);   /* $1EA5C */
-#define KEY_ASCII           FMP_ADDR(0x29d54u)   /* byte per scancode: its character in the keyboard's layout */
+void draw_blank_field(int16_t col, int16_t y, int16_t ink, int16_t paper, const char *text);   /* $1EA5C */
+#define KEY_ASCII_CODES     120                  /* key_ascii: up to the selector's rectangle template */
+extern const uint8_t key_ascii[KEY_ASCII_CODES];   /* $29D54: per scancode, its character in the keyboard's layout */
 #define SCANCODE_ESC        0x01
 #define FIELD_DOT           '.'                  /* input_text_field: an empty cell, and the cursor on one */
 #define FIELD_CURSOR_INK    4                    /* ...the cursor cell, the field's colours swapped */
 #define FIELD_CURSOR_PAPER  10
-int16_t input_text_field(uint8_t *image, uint32_t buffer, int16_t col, int16_t y, int16_t max_len);   /* $1EAAE */
-uint32_t begin_file_dialog(uint8_t *image);
-int16_t choose_emblem_file(uint8_t *image);                                            /* $1E28A */
-uint32_t file_selector(uint8_t *image, int16_t col8, int16_t y, uint32_t names, int16_t mode, uint32_t extension,
-                       uint32_t default_name, int16_t attr, uint32_t pattern);                    /* $1E55E */
+int16_t input_text_field(char *buffer, int16_t col, int16_t y, int16_t max_len);       /* $1EAAE */
+char *begin_file_dialog(void);
+int16_t choose_emblem_file(void);                                                      /* $1E28A */
+#define SELECTOR_RECTS      8                    /* the selector's buttons, the table ended by a RECT_NONE id */
+#define SELECTOR_FIELD_LEN  8                    /* the name typed in save mode */
+extern char selector_typed_name[SELECTOR_FIELD_LEN + 1];   /* $2A924: input_text_field's buffer there */
+extern uint8_t *dir_sprites;                     /* $2AD4A: dir.spr's bank (game_main loads it; DIR_SPRITES) */
+extern uint8_t *emblem_file_buffer;              /* $2BAE8: player_setup_screen's block for an emblem file */
+char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const char *extension, const char *default_name,
+                    int16_t attr, const char *pattern);                                /* $1E55E */
 void show_message_at(uint8_t *image, uint32_t text, int16_t y);                         /* $170C4 */
 void show_message(uint8_t *image, uint32_t text);                                       /* $170B0 */
 #define BANNER_FRAMES       50                   /* show_player_banner: a second of VBLs at most */

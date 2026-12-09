@@ -278,7 +278,7 @@ FUNCTIONS = (
     # batch 21: gprintf (its varargs walked through the image: "rest_at")
     Function("gprintf", 0x26d66, ("w", "w", "l", "l", "rest_at"), "text.c", result="l"),
     # batch 22: the first gprintf callers
-    Function("draw_file_title", 0x1e362, ("l",), "files.c"),
+    Function("draw_file_title", 0x1e362, ("l",), "files.c", native=True),
     Function("draw_owned_astronef_slots", 0x1cf1c, (), "dialogs.c"),
     Function("draw_tide_forecast", 0x1c746, ("w", "w"), "dialogs.c"),
     # batch 23: a score row and the landing marker
@@ -287,7 +287,7 @@ FUNCTIONS = (
     # batch 24: the status panel
     Function("draw_status_panel", 0x159fc, ("w", "w", "w"), "panels.c"),
     # batch 25: the message bar text, the blank input field, the selected unit's panel
-    Function("draw_blank_field", 0x1ea5c, ("w", "w", "w", "w", "l"), "files.c"),
+    Function("draw_blank_field", 0x1ea5c, ("w", "w", "w", "w", "l"), "files.c", native=True),
     Function("show_message_at", 0x170c4, ("l", "w"), "text.c"),
     Function("show_message", 0x170b0, ("l",), "text.c"),
     Function("draw_selected_unit_panel", 0x1a19c, ("w", "w", "w", "w"), "panels.c"),
@@ -306,14 +306,14 @@ FUNCTIONS = (
     Function("set_mouse_cursor_shape", 0x26adc, ("w", "l"), "cursor.c", result="l", native=True),
     Function("set_action_mode", 0x113d8, ("w",), "game.c"),
     # batch 30: strip_extension, the minimap
-    Function("strip_extension", 0x1e3d6, ("l", "l"), "files.c", result="l"),
+    Function("strip_extension", 0x1e3d6, ("l", "l"), "files.c", result="l", native=True),
     Function("draw_minimap", 0x1b5d0, (), "overview.c"),
     # batch 31: two loaders, the overview, the mouse clamp, the file list page, firing at a target
     Function("load_sounds", 0x255b8, (), "sound.c", native=True),
     Function("load_cadre", 0x23c88, (), "sprites.c", native=True),
     Function("draw_overview", 0x1b590, ("w",), "overview.c"),
     Function("clamp_mouse_position", 0x267de, (), "cursor.c", native=True),
-    Function("draw_file_list_page", 0x1e4e8, ("w", "w", "w", "w", "l"), "files.c"),
+    Function("draw_file_list_page", 0x1e4e8, ("w", "w", "w", "w", "l"), "files.c", native=True),
     Function("fire_at_target", 0x1448e, ("w", "w", "w", "w", "w"), "combat.c"),
     # batch 32: draw_line and its callers
     Function("draw_line", 0x27b04, ("w", "w", "w", "w", "w"), "gfx.c", native=True),
@@ -337,7 +337,7 @@ FUNCTIONS = (
     Function("ai_try_capture", 0x22bac, (), "ai_tactics.c", result="w"),
     # batch 37: the input waits, on the kit's scheduled writes (host only: the splice moves their wait sites)
     Function("wait_for_press", 0x1952e, (), "platform.c", native=True),
-    Function("input_text_field", 0x1eaae, ("l", "w", "w", "w"), "files.c", result="w"),
+    Function("input_text_field", 0x1eaae, ("l", "w", "w", "w"), "files.c", result="w", native=True),
     # batch 38: swap_screens (its trap #5 handler on the host; on target the C traps) and its callers
     Function("swap_screens", 0x26a4a, (), "screen.c", splice=False, native=True),   # 4 bytes: no room for a jump
     Function("swap_screens_trap5", 0x26a7e, (), "screen.c", irq=True, native=True),   # its trap #5 handler, an exception
@@ -521,7 +521,7 @@ FUNCTIONS = (
     Function("gemdos_fgetdta", 0x28c74, (), "tos.c", result="l"),
     Function("gemdos_fsfirst", 0x28c88, ("l", "w"), "tos.c", result="l"),
     Function("gemdos_fsnext", 0x28ca4, (), "tos.c", result="l"),
-    Function("list_save_files", 0x1e44a, ("w", "l", "l"), "files.c", result="w"),
+    Function("list_save_files", 0x1e44a, ("w", "l", "l"), "files.c", result="w", native=True),
     Function("detect_keyboard_layout", 0x11c34, (), "menu.c"),
     # batch 89: the sample player's Timer A handlers, diffed as interrupts (entered through an exception frame; spliced
     # through an interrupt stub, atari/splice/splice.py)
@@ -598,10 +598,10 @@ FUNCTIONS = (
     Function("acia_interrupt", 0x26880, (), "ikbd.c", irq=True, native=True),
     Function("ikbd_read_byte", 0x268aa, (), "ikbd.c", native=True),
     # batch 112: the file selector (host only, as input_text_field: its waits poll through the scheduled-write model)
-    Function("file_selector", 0x1e55e, ("w", "w", "l", "w", "l", "l", "w", "l"), "files.c", result="l"),
+    Function("file_selector", 0x1e55e, ("w", "w", "l", "w", "l", "l", "w", "l"), "files.c", result="l", native=True),
     # batch 113: the two dialogs over the file selector (host only, as file_selector)
     Function("save_or_load_dialog", 0x1d39a, ("w",), "disk.c", result="w", native=True),
-    Function("choose_emblem_file", 0x1e28a, (), "files.c", result="w"),
+    Function("choose_emblem_file", 0x1e28a, (), "files.c", result="w", native=True),
     # batch 109 (fdc_wait_done), batch 114 (the copy protection and its FDC glue) and batch 51's fdc_delay: removed
     # 2026-12-06 with the copy protection (STATUS.md, "Copy protection removed")
     # batch 115: the disk swaps, on the kit's declared-absent files (host only: they wait in wait_for_press, whose site

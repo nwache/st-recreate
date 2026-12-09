@@ -15,6 +15,7 @@
 #define RECT_Y_MIN        6
 #define RECT_Y_MAX        8
 #define RECT_NONE         (-1)
+enum { RECT_ID_WORD, RECT_X_MIN_WORD, RECT_X_MAX_WORD, RECT_Y_MIN_WORD, RECT_Y_MAX_WORD, RECT_ENTRY_WORDS };   /* ...as words */
 
 /* find_rect_at $171FE: the id of the first entry of `table` containing (x, y), or RECT_NONE. */
 int16_t find_rect_at(const uint8_t *image, int16_t x, int16_t y, uint32_t table);

@@ -1,107 +1,144 @@
-/* The file selector's helpers, verified against the original by test/test_catalog.py (gen_batch22.py). */
+/* files module: the file selector and its helpers, verified against the original on the target (make test;
+ * gen_batch22.py and the dialog batches). Native (batch 144): the key table, the selector's rectangle template, the
+ * name buffers and the two dialog pointers are defined here, pinned (include/fmp_at.h); text.c (gprintf, the cells, a
+ * character, the colours), find_rect_at and the TOS bindings are still image-model callees (LEGACY_IMAGE). */
 #include "machine.h"
+#include "fmp_at.h"
 #include "crt0.h"
-#include "frame.h"
 #include "gfx.h"
 #include "text.h"
 #include "misc.h"
 #include "sched.h"
 #include "tos.h"
 #include "cursor.h"
+#include "ikbd.h"
 #include "menu.h"
 #include "board_view.h"
 #include "screen.h"
 
+/* per scancode, its character in the keyboard's layout (120 of them, up to the template below; a scancode past 119
+ * would read the template, as the original's) */
+FMP_AT(0x29d54) const uint8_t key_ascii[KEY_ASCII_CODES] = {
+    0, 1, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 0, 45, 8, 0, 65, 90, 69, 82,
+    84, 89, 85, 73, 79, 80, 0, 0, 13, 0, 81, 83, 68, 70, 71, 72, 74, 75, 76, 77,
+    0, 0, 0, 0, 87, 88, 67, 86, 66, 78, 0, 0, 0, 0, 0, 0, 0, 32, 0, 241,
+    242, 243, 244, 245, 246, 247, 248, 249, 250, 0, 0, 0, 0, 0, 45, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 55, 56, 57, 52, 53, 54, 49, 50, 51, 48, 46, 13, 0, 0, 0, 0, 0,
+};
+/* the selector's buttons, {id, x0, x1, y0, y1} relative to its window's corner */
+FMP_AT(0x29dcc) const int16_t selector_rect_template[SELECTOR_RECTS][RECT_ENTRY_WORDS] = {
+    {0, 16, 80, 6, 13}, {1, 16, 80, 14, 21}, {2, 16, 80, 22, 29}, {3, 16, 80, 29, 37},
+    {8, 80, 97, 9, 17}, {9, 80, 97, 29, 37}, {10, 80, 97, 38, 49}, {11, 16, 80, 43, 51},
+};
+FMP_AT(0x2a8d0) char stripped_name[FILE_NAME_BYTES];
+FMP_AT(0x2a924) char selector_typed_name[SELECTOR_FIELD_LEN + 1];
+FMP_AT(0x2ad4a) uint8_t *dir_sprites;
+FMP_AT(0x2bae8) uint8_t *emblem_file_buffer;
+/* the emblem files' extension and search pattern, pinned in TEXT: the DTA keeps the pattern's address (disk.c's too) */
+FMP_AT(0x1e34c) const char emblem_extension[] = "EMB";
+FMP_AT(0x1e350) const char emblem_pattern[] = "*.EMB";
 
 /* ---- choose_emblem_file ($1E28A) ---- */
-/* the disk dialogs' opening (save_or_load_dialog, choose_emblem_file): the pointer hidden, the front screen kept on
- * the back one, a block Malloc'd for the selector's names; the block back */
-uint32_t begin_file_dialog(uint8_t *image)
+/* the disk dialogs' opening (save_or_load_dialog, choose_emblem_file): the pointer hidden, the front screen kept on the
+ * back one, a block Malloc'd for the selector's names; the block back */
+char *begin_file_dialog(void)
 {
     set_mouse_hidden(1);
-    xbios_vsync(image);
+    xbios_vsync(LEGACY_IMAGE);
     copy_32000_bytes(screen_front, screen_back);
-    return (uint32_t)gemdos_malloc(image, SAVE_NAMES_BYTES);
+    return (char *)(uintptr_t)gemdos_malloc(LEGACY_IMAGE, SAVE_NAMES_BYTES);
 }
 
 #define EMBLEM_DIALOG_COL8  0x16                 /* file_selector's window: cell column, row */
 #define EMBLEM_DIALOG_Y     0x18
-#define EMBLEM_EXTENSION    FMP_ADDR(0x1e34cu)   /* "EMB" */
-#define EMBLEM_PATTERN      FMP_ADDR(0x1e350u)   /* "*.EMB" */
-#define EMBLEM_READ_ERROR_TEXT FMP_ADDR(0x1e356u) /* "READ ERROR" */
 #define EMBLEM_LOAD_FAILED  (-1)
 
 /* $1E28A: set-up's "load emblem": the file selector over *.EMB (not in save mode), the front screen kept on the back
- * one; the chosen file loaded into EMBLEM_FILE_BUFFER's block, READ ERROR shown when nothing was read. 0 (cancelled
+ * one; the chosen file loaded into emblem_file_buffer's block, READ ERROR shown when nothing was read. 0 (cancelled
  * too), or -1 on that failure. The names' block is Malloc'd for the selector and freed. */
-int16_t choose_emblem_file(uint8_t *image)
+int16_t choose_emblem_file(void)
 {
-    uint32_t names = begin_file_dialog(image);
-    uint32_t chosen = file_selector(image, EMBLEM_DIALOG_COL8, EMBLEM_DIALOG_Y, names, 0, EMBLEM_EXTENSION, 0, 0,
-                                    EMBLEM_PATTERN);
+    char *names = begin_file_dialog();
+    const char *chosen = file_selector(EMBLEM_DIALOG_COL8, EMBLEM_DIALOG_Y, names, 0, emblem_extension, 0, 0, emblem_pattern);
     int16_t result = 0;
-    if (chosen && !load_file_at(image, chosen, be32(image + EMBLEM_FILE_BUFFER))) {
-        show_message_wait(image, EMBLEM_READ_ERROR_TEXT);
+    if (chosen && !load_file(chosen, emblem_file_buffer)) {
+        show_message_wait(LEGACY_IMAGE, LEGACY_ADDRESS("READ ERROR"));
         result = EMBLEM_LOAD_FAILED;
     }
-    gemdos_mfree(image, names);
+    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(names));
     copy_32000_bytes(screen_back, screen_front);
     set_mouse_hidden(0);
-    xbios_vsync(image);
+    xbios_vsync(LEGACY_IMAGE);
     return result;
 }
 
-/* $1E362: the name centred in the selector's title bar (gprintf "%s"); nothing for an empty name */
-void draw_file_title(uint8_t *image, uint32_t name)
+/* gprintf on the back screen with one long argument: `format` (a C string) at (x, y) */
+static void print_one(int16_t x, int16_t y, const char *format, const void *argument)
 {
-    FRAME_ARRAY(args, GPRINTF_LONG_ARG);
-    int16_t length = (int16_t)crt_strlen((const char *)(image + name));
+    uint32_t args[1] = {LEGACY_ADDRESS(argument)};
+    gprintf(LEGACY_IMAGE, x, y, LEGACY_ADDRESS(screen_back), LEGACY_ADDRESS(format), LEGACY_ADDRESS(args));
+}
+
+/* $1E362: the name centred in the selector's title bar (gprintf "%s"); nothing for an empty name */
+void draw_file_title(const char *name)
+{
+    int16_t length = (int16_t)crt_strlen(name);
     if (!length)
         return;
     int16_t x = (int16_t)((int16_t)(TITLE_WIDTH - (int16_t)(length << CELL_SHIFT)) / 2 + TITLE_X0);
     fill_rect(TITLE_X0, TITLE_Y0, TITLE_X1, TITLE_Y1, TITLE_COLOUR);
-    wr32(image + args, name);
-    gprintf(image, x, TITLE_Y0, be32(image + SCREEN_BACK_PTR), TITLE_FORMAT, args);
+    print_one(x, TITLE_Y0, "%s", name);
 }
 
 /* $1EA5C: text opaque in ink on paper from column col (gprintf "%N%s") */
-void draw_blank_field(uint8_t *image, int16_t col, int16_t y, int16_t ink, int16_t paper, uint32_t text)
+void draw_blank_field(int16_t col, int16_t y, int16_t ink, int16_t paper, const char *text)
 {
-    FRAME_ARRAY(args, GPRINTF_LONG_ARG);
-    set_text_colours(image, ink, paper);
-    wr32(image + args, text);
-    gprintf(image, (int16_t)(col << CELL_SHIFT), y, be32(image + SCREEN_BACK_PTR), BLANK_FIELD_FORMAT, args);
+    set_text_colours(LEGACY_IMAGE, ink, paper);
+    print_one((int16_t)(col << CELL_SHIFT), y, "%N%s", text);
 }
 
-/* $1E3D6: name up to its '.' (or NUL) into STRIPPED_NAME -- "sansnom" when that leaves nothing -- then '.' and
- * the extension; STRIPPED_NAME back */
-uint32_t strip_extension(uint8_t *image, uint32_t name, uint32_t extension)
+/* $1E3D6: name up to its '.' (or NUL) into stripped_name -- "sansnom" when that leaves nothing -- then '.' and the
+ * extension; stripped_name back */
+char *strip_extension(const char *name, const char *extension)
 {
-    uint32_t out = STRIPPED_NAME;
-    image[STRIPPED_NAME] = 0;
-    for (; image[name] != EXTENSION_DOT && image[name]; name++)
-        image[out++] = image[name];
-    if (!image[STRIPPED_NAME]) {
-        crt_strcpy((char *)(image + STRIPPED_NAME), (const char *)(image + UNNAMED_FILE));
-        out = STRIPPED_NAME + UNNAMED_FILE_LENGTH;
+    char *out = stripped_name;
+    stripped_name[0] = 0;
+    for (; *name != EXTENSION_DOT && *name; name++)
+        *out++ = *name;
+    if (!stripped_name[0]) {
+        crt_strcpy(stripped_name, "sansnom");
+        out = stripped_name + UNNAMED_FILE_LENGTH;
     }
-    image[out++] = EXTENSION_DOT;
-    crt_strcpy((char *)(image + out), (const char *)(image + extension));
-    return STRIPPED_NAME;
+    *out++ = EXTENSION_DOT;
+    crt_strcpy(out, extension);
+    return stripped_name;
+}
+
+/* the text cells (draw_text_cells, on the image model) of `text` at (col, y) */
+static void text_cells(int16_t col, int16_t y, int16_t ink, int16_t paper, const char *text)
+{
+    draw_text_cells(LEGACY_IMAGE, col, y, ink, paper, LEGACY_ADDRESS(text));
+}
+
+/* the name slot `chosen` picks (the original's muls keeps the low word of the product, sign-extended) */
+static char *name_slot(char *names, int16_t chosen)
+{
+    return names + (int16_t)(chosen * SAVE_NAME_SLOT);
 }
 
 /* $1E4E8: four rows from name `first`, each blanked with dots, then its name drawn while it is <= last */
-void draw_file_list_page(uint8_t *image, int16_t col, int16_t y, int16_t first, int16_t last, uint32_t names)
+void draw_file_list_page(int16_t col, int16_t y, int16_t first, int16_t last, char *names)
 {
     for (int16_t n = first; n < (int16_t)(first + FILE_LIST_ROWS); n++, y = (int16_t)(y + FILE_LIST_ROW_STEP)) {
-        draw_blank_field(image, col, y, FILE_LIST_INK, FILE_LIST_PAPER, FILE_LIST_BLANK);
+        draw_blank_field(col, y, FILE_LIST_INK, FILE_LIST_PAPER, "........");
         if (n <= last)
-            draw_text_cells(image, col, y, FILE_LIST_INK, FILE_LIST_PAPER, names + (uint32_t)(int32_t)(int16_t)(n * FILE_NAME_BYTES));
+            text_cells(col, y, FILE_LIST_INK, FILE_LIST_PAPER, name_slot(names, n));
     }
 }
 
-/* input_text_field's three waits on LAST_KEY (the IKBD interrupt writes it), each at the instruction that re-reads
- * it: for a key, for Esc's release, for any other key's release */
+/* input_text_field's three waits on last_key (the IKBD interrupt writes it), each at the instruction that re-reads it:
+ * for a key, for Esc's release, for any other key's release */
 #define KEY_DOWN_WAIT_PC    0x1eb22u
 #define ESC_UP_WAIT_PC      0x1eb32u
 #define KEY_UP_WAIT_PC      0x1ec1au
@@ -112,98 +149,93 @@ static int field_char(uint16_t ch)
 }
 
 /* the cursor cell: the character at the end of a full field, else a dot after the text */
-static void draw_field_cursor(uint8_t *image, int16_t col, int16_t y, int16_t last, uint16_t ch)
+static void draw_field_cursor(int16_t col, int16_t y, int16_t last, uint16_t ch)
 {
-    set_text_colours(image, FIELD_CURSOR_INK, FIELD_CURSOR_PAPER);
-    draw_char_at(image, (int16_t)((int16_t)(col + last) << CELL_SHIFT), y, be32(image + SCREEN_BACK_PTR), (int16_t)ch);
+    set_text_colours(LEGACY_IMAGE, FIELD_CURSOR_INK, FIELD_CURSOR_PAPER);
+    draw_char_at(LEGACY_IMAGE, (int16_t)((int16_t)(col + last) << CELL_SHIFT), y, LEGACY_ADDRESS(screen_back), (int16_t)ch);
 }
 
-/* $1EAAE: up to max_len characters typed into a dot-filled field at (col, y): digits, letters and space go in
- * while there is room, Backspace takes the last back, Return ends it (the text cut at its first dot) and Esc
- * (once released) gives up with 0; after each other key, its release. 1 when the text is not empty. Each wait
- * polls LAST_KEY through the kit's scheduled-write model; a case whose schedule runs out is void (0). */
-int16_t input_text_field(uint8_t *image, uint32_t buffer, int16_t col, int16_t y, int16_t max_len)
+/* $1EAAE: up to max_len characters typed into a dot-filled field at (col, y): digits, letters and space go in while
+ * there is room, Backspace takes the last back, Return ends it (the text cut at its first dot) and Esc (once released)
+ * gives up with 0; after each other key, its release. 1 when the text is not empty. Each wait polls last_key through
+ * the kit's scheduled-write model; a case whose schedule runs out is void (0). */
+int16_t input_text_field(char *buffer, int16_t col, int16_t y, int16_t max_len)
 {
-    crt_memset(image + buffer, (uint16_t)max_len, FIELD_DOT);
-    image[buffer + max_len] = 0;
-    draw_blank_field(image, col, y, FILE_LIST_INK, FILE_LIST_PAPER, buffer);
-    draw_field_cursor(image, col, y, 0, FIELD_DOT);
+    crt_memset((uint8_t *)buffer, (uint16_t)max_len, FIELD_DOT);
+    buffer[max_len] = 0;
+    draw_blank_field(col, y, FILE_LIST_INK, FILE_LIST_PAPER, buffer);
+    draw_field_cursor(col, y, 0, FIELD_DOT);
     int16_t len = 0;
     for (;;) {
         uint16_t key;
         do
-            if (!sched_poll16(image, LAST_KEY, KEY_DOWN_WAIT_PC, &key))
+            if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&last_key), KEY_DOWN_WAIT_PC, &key))
                 return 0;
-        while (!(key >> 8));                     /* LAST_KEY is the word's high byte */
-        if (image[LAST_KEY] == SCANCODE_ESC) {
-            sched_wait8(image, LAST_KEY, 0, ESC_UP_WAIT_PC);
+        while (!(key >> 8));                     /* last_key is the word's high byte */
+        if (last_key == SCANCODE_ESC) {
+            sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&last_key), 0, ESC_UP_WAIT_PC);
             return 0;
         }
-        uint16_t ch = image[KEY_ASCII + image[LAST_KEY]];
+        uint16_t ch = key_ascii[last_key];
         int changed = 0;
         if (field_char(ch)) {
             if (len < max_len)
-                image[buffer + len++] = (uint8_t)ch, changed = 1;
+                buffer[len++] = (char)ch, changed = 1;
         } else if (ch == '\b' && len > 0) {
-            image[buffer + --len] = FIELD_DOT, changed = 1;
+            buffer[--len] = FIELD_DOT, changed = 1;
         }
         if (changed) {
-            draw_blank_field(image, col, y, FILE_LIST_INK, FILE_LIST_PAPER, buffer);
+            draw_blank_field(col, y, FILE_LIST_INK, FILE_LIST_PAPER, buffer);
             int full = len == max_len;
-            ch = full ? image[buffer + max_len - 1] : FIELD_DOT;   /* the Return test below reads this one */
-            draw_field_cursor(image, col, y, full ? (int16_t)(max_len - 1) : len, ch);
+            ch = full ? (uint8_t)buffer[max_len - 1] : FIELD_DOT;   /* the Return test below reads this one */
+            draw_field_cursor(col, y, full ? (int16_t)(max_len - 1) : len, ch);
         }
         if (ch == '\r')
             break;
-        if (!sched_wait8(image, LAST_KEY, 0, KEY_UP_WAIT_PC))
+        if (!sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&last_key), 0, KEY_UP_WAIT_PC))
             return 0;
     }
     for (int16_t n = 0; n < max_len; n++)
-        if (image[buffer + n] == FIELD_DOT) {
-            image[buffer + n] = 0;
+        if (buffer[n] == FIELD_DOT) {
+            buffer[n] = 0;
             break;
         }
-    return image[buffer] != 0;
+    return buffer[0] != 0;
 }
 
 /* $1E44A: the names `pattern` matches (Fsfirst / Fsnext, attribute `attr`) into SAVE_NAME_SLOT-byte slots at `names`,
- * the whole SAVE_NAMES_BYTES cleared first; each name copied from the DTA up to its NUL (not bounded by the slot).
- * The count. */
-int16_t list_save_files(uint8_t *image, int16_t attr, uint32_t pattern, uint32_t names)
+ * the whole SAVE_NAMES_BYTES cleared first; each name copied from the DTA up to its NUL (not bounded by the slot). The
+ * count. */
+int16_t list_save_files(int16_t attr, const char *pattern, char *names)
 {
-    uint32_t dta = (uint32_t)gemdos_fgetdta(image);
-    int16_t status = (int16_t)gemdos_fsfirst(image, pattern, attr);
+    const char *dta = (const char *)(uintptr_t)gemdos_fgetdta(LEGACY_IMAGE);
+    int16_t status = (int16_t)gemdos_fsfirst(LEGACY_IMAGE, LEGACY_ADDRESS(pattern), attr);
     for (int16_t n = 0; n < SAVE_NAMES_BYTES; n++)
-        image[names + (uint32_t)n] = 0;
+        names[n] = 0;
     int16_t count = 0;
     for (; !status; names += SAVE_NAME_SLOT) {
         count++;
-        uint32_t to = names, from = dta + DTA_NAME;
-        while (image[from])
-            image[to++] = image[from++];
-        image[to] = 0;
-        status = (int16_t)gemdos_fsnext(image);
+        char *to = names;
+        const char *from = dta + DTA_NAME;
+        while (*from)
+            *to++ = *from++;
+        *to = 0;
+        status = (int16_t)gemdos_fsnext(LEGACY_IMAGE);
     }
     return count;
 }
 
 /* ---- file_selector ($1E55E) ---- */
-#define SELECTOR_RECTS_TEMPLATE FMP_ADDR(0x29dccu) /* find_rect_at entries relative to the window's corner ... */
-#define SELECTOR_RECTS      8                    /* ... eight of them, the table ended by a RECT_NONE id */
 #define SELECTOR_RECTS_BYTES (SELECTOR_RECTS * RECT_ENTRY_BYTES + 2)
 #define SELECTOR_LIST_COLS  2                    /* the list's cell column inside the window ... */
 #define SELECTOR_LIST_DY    5                    /* ... and its row */
 #define SELECTOR_FIELD_DY   0x27                 /* the name field, below the list */
-#define SELECTOR_FIELD_LEN  8
-#define SELECTOR_CLICK      2                    /* MOUSE_BUTTONS: the left button alone */
-#define SELECTOR_TYPED_NAME FMP_ADDR(0x2a924u)   /* the name typed in save mode (input_text_field's buffer) */
-#define SELECTOR_BLANK_NAME FMP_ADDR(0x1e9a0u)   /* "        ": the field cleared */
-#define SELECTOR_DOTS_NAME  FMP_ADDR(0x1e9a9u)   /* "........": the field when no default name is given */
+#define SELECTOR_CLICK      2                    /* mouse_buttons: the left button alone */
 #define SELECTOR_SAVE_MODE  1                    /* file_selector's mode: 1 = saving, a name may be typed */
 #define TYPED_NAME_INK      5
 #define TYPED_NAME_PAPER    4
-/* the buttons: the list's rows (find_rect_at ids 0-3, F1-F4), a page up / down (8 and keypad +, 9 and keypad -),
- * cancel (10, Backspace), type a name (11, F5), OK (12: Return or Enter, no rectangle); ids 4-7 do nothing */
+/* the buttons: the list's rows (find_rect_at ids 0-3, F1-F4), a page up / down (8 and keypad +, 9 and keypad -), cancel
+ * (10, Backspace), type a name (11, F5), OK (12: Return or Enter, no rectangle); ids 4-7 do nothing */
 enum { BUTTON_PAGE_UP = 8, BUTTON_PAGE_DOWN, BUTTON_CANCEL, BUTTON_TYPE_NAME, BUTTON_OK };
 #define SCANCODE_BACKSPACE  0x0e
 #define SCANCODE_F1         0x3b                 /* F1-F4: the rows ... */
@@ -233,71 +265,65 @@ static int16_t selector_key_button(uint8_t key)
 }
 
 /* the list redrawn from `first` with the pointer hidden */
-static void selector_redraw(uint8_t *image, int16_t col, int16_t y, int16_t first, int16_t count, uint32_t names)
+static void selector_redraw(int16_t col, int16_t y, int16_t first, int16_t count, char *names)
 {
     set_mouse_hidden(1);
-    draw_file_list_page(image, col, y, first, count, names);
+    draw_file_list_page(col, y, first, count, names);
     set_mouse_hidden(0);
-}
-
-/* the name slot `chosen` picks (the original's muls keeps the low word of the product, sign-extended) */
-static uint32_t selector_name(uint32_t names, int16_t chosen)
-{
-    return names + (uint32_t)(int32_t)(int16_t)(chosen * SAVE_NAME_SLOT);
 }
 
 /* $1E55E: the file selector at cell column col8, row y: the names `pattern` matches (attribute `attr`) listed into
  * `names` and drawn four a page in dir.spr's window on the front screen (the back screen pointer borrowed until it
- * returns). Each round reads LAST_KEY and, with the left button down, the button under the mouse; F10 lists the files
- * again; a row picks its name into the field, OK returns the picked name's slot, cancel returns 0. In save mode
- * (mode 1) F5 types a name over `default_name` (dots when 0): the name with `extension` (strip_extension), or 0.
- * Every read of LAST_KEY / MOUSE_BUTTONS goes through the kit's scheduled-write model; a case whose schedule runs
- * out is void (0). */
-uint32_t file_selector(uint8_t *image, int16_t col8, int16_t y, uint32_t names, int16_t mode, uint32_t extension,
-                       uint32_t default_name, int16_t attr, uint32_t pattern)
+ * returns). Each round reads last_key and, with the left button down, the button under the mouse; F10 lists the files
+ * again; a row picks its name into the field, OK returns the picked name's slot, cancel returns 0. In save mode (mode
+ * 1) F5 types a name over `default_name` (dots when 0): the name with `extension` (strip_extension), or 0. Every read of
+ * last_key / mouse_buttons goes through the kit's scheduled-write model; a case whose schedule runs out is void (0). */
+char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const char *extension, const char *default_name,
+                    int16_t attr, const char *pattern)
 {
-    FRAME_ARRAY(rects, SELECTOR_RECTS_BYTES);
-    int16_t count = list_save_files(image, attr, pattern, names);
+    int16_t rects[SELECTOR_RECTS_BYTES / 2];
+    int16_t count = list_save_files(attr, pattern, names);
     set_mouse_hidden(1);
-    xbios_vsync(image);
-    uint32_t saved_back = be32(image + SCREEN_BACK_PTR);
-    wr32(image + SCREEN_BACK_PTR, be32(image + SCREEN_FRONT_PTR));
+    xbios_vsync(LEGACY_IMAGE);
+    uint8_t *saved_back = screen_back;
+    screen_back = screen_front;
     int16_t x = (int16_t)(col8 << CELL_SHIFT);
-    draw_sprite(0, x, y, screen_back, image + be32(image + DIR_SPRITES));
-    for (uint32_t n = 0; n < SELECTOR_RECTS; n++) {
-        uint32_t from = SELECTOR_RECTS_TEMPLATE + n * RECT_ENTRY_BYTES, to = rects + n * RECT_ENTRY_BYTES;
-        wr16(image + to + RECT_ID, be16(image + from + RECT_ID));
-        wr16(image + to + RECT_X_MIN, (uint16_t)(be16(image + from + RECT_X_MIN) + x));
-        wr16(image + to + RECT_X_MAX, (uint16_t)(be16(image + from + RECT_X_MAX) + x));
-        wr16(image + to + RECT_Y_MIN, (uint16_t)(be16(image + from + RECT_Y_MIN) + y));
-        wr16(image + to + RECT_Y_MAX, (uint16_t)(be16(image + from + RECT_Y_MAX) + y));
+    draw_sprite(0, x, y, screen_back, dir_sprites);
+    for (int n = 0; n < SELECTOR_RECTS; n++) {
+        const int16_t *from = selector_rect_template[n];
+        int16_t *to = rects + n * RECT_ENTRY_WORDS;
+        to[RECT_ID_WORD] = from[RECT_ID_WORD];
+        to[RECT_X_MIN_WORD] = (int16_t)(from[RECT_X_MIN_WORD] + x);
+        to[RECT_X_MAX_WORD] = (int16_t)(from[RECT_X_MAX_WORD] + x);
+        to[RECT_Y_MIN_WORD] = (int16_t)(from[RECT_Y_MIN_WORD] + y);
+        to[RECT_Y_MAX_WORD] = (int16_t)(from[RECT_Y_MAX_WORD] + y);
     }
-    wr16(image + rects + SELECTOR_RECTS * RECT_ENTRY_BYTES, (uint16_t)RECT_NONE);
+    rects[SELECTOR_RECTS * RECT_ENTRY_WORDS] = RECT_NONE;
     int16_t col = (int16_t)(col8 + SELECTOR_LIST_COLS);
     y = (int16_t)(y + SELECTOR_LIST_DY);
     int16_t field_y = (int16_t)(y + SELECTOR_FIELD_DY), first = 0, chosen = RECT_NONE;
-    draw_file_list_page(image, col, y, first, count, names);
+    draw_file_list_page(col, y, first, count, names);
     set_mouse_hidden(0);
     for (;;) {
         uint16_t key_word;
-        if (!sched_poll16(image, LAST_KEY, SELECTOR_KEY_PC, &key_word))
+        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&last_key), SELECTOR_KEY_PC, &key_word))
             return 0;
-        uint8_t key = (uint8_t)(key_word >> 8);  /* LAST_KEY is the word's high byte */
+        uint8_t key = (uint8_t)(key_word >> 8);  /* last_key is the word's high byte */
         int16_t button = selector_key_button(key);
         if (key == SCANCODE_F10) {
-            count = list_save_files(image, attr, pattern, names);
+            count = list_save_files(attr, pattern, names);
             first = 0;
-            selector_redraw(image, col, y, first, count, names);
+            selector_redraw(col, y, first, count, names);
         }
-        int16_t mouse_x = (int16_t)be16(image + MOUSE_X), mouse_y = (int16_t)be16(image + MOUSE_Y);
-        if (sched_poll8(image, MOUSE_BUTTONS, SELECTOR_CLICK_PC) == SELECTOR_CLICK)
-            button = find_rect_at(image, mouse_x, mouse_y, rects);
+        int16_t pointer_x = mouse_x, pointer_y = mouse_y;
+        if (sched_poll8(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), SELECTOR_CLICK_PC) == SELECTOR_CLICK)
+            button = find_rect_at(LEGACY_IMAGE, pointer_x, pointer_y, LEGACY_ADDRESS(rects));
         if (button >= 0 && button < FILE_LIST_ROWS) {
             if ((int16_t)(first + button) < count) {
                 chosen = (int16_t)(button + first);
                 set_mouse_hidden(1);
-                draw_blank_field(image, col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, SELECTOR_BLANK_NAME);
-                draw_text_cells(image, col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, selector_name(names, chosen));
+                draw_blank_field(col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, "        ");
+                text_cells(col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, name_slot(names, chosen));
                 set_mouse_hidden(0);
             } else {
                 chosen = RECT_NONE;
@@ -305,30 +331,30 @@ uint32_t file_selector(uint8_t *image, int16_t col8, int16_t y, uint32_t names, 
         } else if (button == BUTTON_PAGE_UP) {
             if (first > 0) {
                 first = (int16_t)(first - FILE_LIST_ROWS);
-                selector_redraw(image, col, y, first, count, names);
+                selector_redraw(col, y, first, count, names);
             }
         } else if (button == BUTTON_PAGE_DOWN) {
             if (first < count) {
                 first = (int16_t)(first + FILE_LIST_ROWS);
-                selector_redraw(image, col, y, first, count, names);
+                selector_redraw(col, y, first, count, names);
             }
         } else if (button == BUTTON_CANCEL) {
-            wr32(image + SCREEN_BACK_PTR, saved_back);
+            screen_back = saved_back;
             return 0;
         } else if (button == BUTTON_TYPE_NAME && mode == SELECTOR_SAVE_MODE) {
             set_mouse_hidden(1);
-            draw_blank_field(image, col, field_y, TYPED_NAME_INK, TYPED_NAME_PAPER, default_name ? default_name : SELECTOR_DOTS_NAME);
-            if (!sched_wait8(image, MOUSE_BUTTONS, 0, SELECTOR_TYPE_RELEASE_PC))
+            draw_blank_field(col, field_y, TYPED_NAME_INK, TYPED_NAME_PAPER, default_name ? default_name : "........");
+            if (!sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), 0, SELECTOR_TYPE_RELEASE_PC))
                 return 0;
-            set_text_colours(image, TYPED_NAME_INK, TYPED_NAME_PAPER);
-            int16_t typed = input_text_field(image, SELECTOR_TYPED_NAME, col, field_y, SELECTOR_FIELD_LEN);
-            wr32(image + SCREEN_BACK_PTR, saved_back);
-            return typed ? strip_extension(image, SELECTOR_TYPED_NAME, extension) : 0;
+            set_text_colours(LEGACY_IMAGE, TYPED_NAME_INK, TYPED_NAME_PAPER);
+            int16_t typed = input_text_field(selector_typed_name, col, field_y, SELECTOR_FIELD_LEN);
+            screen_back = saved_back;
+            return typed ? strip_extension(selector_typed_name, extension) : 0;
         } else if ((button == BUTTON_TYPE_NAME || button == BUTTON_OK) && chosen >= 0) {
-            wr32(image + SCREEN_BACK_PTR, saved_back);    /* type a name outside save mode: OK */
-            return selector_name(names, chosen);
+            screen_back = saved_back;              /* type a name outside save mode: OK */
+            return name_slot(names, chosen);
         }
-        if (!sched_wait8(image, MOUSE_BUTTONS, 0, SELECTOR_RELEASE_PC))
+        if (!sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), 0, SELECTOR_RELEASE_PC))
             return 0;
     }
 }

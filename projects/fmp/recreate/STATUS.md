@@ -3881,3 +3881,30 @@ cursor shown hidden (1 for 0: the dialog ends by showing it again, so the end st
 on entry (it counts only in the Timer C interrupt, which no case runs during the dialog), and file_selector's default
 name and attribute 0 -> 1 (the name is read only on F5 in save mode, which these cases do not press -- file_selector's
 own batch covers it; the kit's Fsfirst ignores the attribute).
+
+## Toward the native rewrite, step 20: files.c native (batch 144, 2026-12-09)
+
+The file selector and its helpers take no `image`: begin_file_dialog, choose_emblem_file, draw_file_title,
+draw_blank_field, strip_extension, draw_file_list_page, input_text_field, list_save_files and file_selector. Names,
+buffers and strings are char pointers.
+
+- **Pinned** (`src/files.c`): `key_ascii` ($29D54, 120 bytes, up to the template), `selector_rect_template` ($29DCC,
+  eight {id, x0, x1, y0, y1}), `stripped_name` ($2A8D0, 13 bytes: a typed name of 8, '.', a 3-letter extension, NUL),
+  `selector_typed_name` ($2A924, 9), `dir_sprites`, `emblem_file_buffer`, and in TEXT `emblem_extension` / `emblem_pattern`
+  ("EMB", "*.EMB": the DTA keeps the pattern's address, as disk.c's). The other strings are C literals. names.txt gains
+  seven names.
+- gprintf (text.c, still image-model) gets a local one-long args array (print_one), as the target's FRAME_ARRAY already
+  was; text.c's cells, character and colours, menu.c's find_rect_at and the TOS bindings are LEGACY_IMAGE callees.
+  disk.c's dialog now passes native pointers; setup.c's callers too (player_names for the title).
+
+Review (one Sonnet reviewer, the nine against listing.asm and the old C -- every read of last_key, the selector's
+returns and its screen_back borrow --, the strings, key_ascii and the template scripted against FULL.PRG, the buffers'
+bounds, the call sites): no defect. Noted: input_text_field indexes key_ascii with scancodes up to 127, past its 120
+bytes into the template (documented: as the original's); DIR_SPRITES / EMBLEM_FILE_BUFFER / PLAYER_NAMES stay for
+game.c and setup.c until those turn native.
+
+Results: `make batch` -- `make test` 526 passed (27:37, the cache cold), target mutation 35/40 (3 did not compile, 11
+timed out). Survivors: three flags set to 2 for 1 (tested for truth), strip_extension clearing stripped_name[1] for [0]
+(a typed name never starts with '.' or is empty -- the field is cut at its first dot and an empty one returns 0 -- so
+the copy always overwrites byte 0), and input_text_field's capped-wait return 1 for 0 (the kit's void case, whose result
+is not compared; on target the wait has no cap).

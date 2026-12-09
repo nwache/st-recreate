@@ -422,6 +422,13 @@ var 0x00024b00 timer_a_idle_irq
 var 0x0002bb1c sample_repeats
 var 0x0002bb1e sample_pitch_step
 var 0x0002bb20 score_rows
+var 0x00029d54 key_ascii
+var 0x00029dcc selector_rect_template
+var 0x0002a8d0 stripped_name
+var 0x0002a924 selector_typed_name
+var 0x0002ad4a dir_sprites
+var 0x0001e34c emblem_extension
+var 0x0001e350 emblem_pattern
 var 0x0002bace sample_current_id
 var 0x0002bae8 emblem_file_buffer
 var 0x000255a8 sample_read_ptr
