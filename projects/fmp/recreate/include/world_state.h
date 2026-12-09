@@ -41,6 +41,22 @@ extern uint8_t *ai_hex_scores[MAX_PLAYERS + 1];       /* $2AC76: each slot's byt
 #define PLAYER_NAME_SHIFT   5
 #define PLAYER_NAME_BYTES   (1 << PLAYER_NAME_SHIFT)
 extern char player_names[MAX_PLAYERS + 1][PLAYER_NAME_BYTES];   /* $29104: each player's name (PLAYER_NAMES) */
+#define TIDE_SCHEDULE_TURNS 26
+#define ALLIANCE_ROW_WORDS  8                    /* alliance_matrix: a row of 16 bytes per player */
+#define OWNED_ASTRONEF_WORDS 5                   /* owned_astronef_slots: five words a row (fifty bytes) */
+#define PLAYER_VIEW_RECORD  24                   /* player_view_state: a player's panel, view and selection */
+extern int16_t player_is_computer[MAX_PLAYERS + 1];   /* $2AB8C: 0 human, 1-6 a computer kind (PLAYER_KIND) */
+extern int16_t turn_number;                      /* $2ABD8 */
+extern uint8_t tide_schedule[TIDE_SCHEDULE_TURNS];    /* $2ABDA: each turn's tide */
+extern int16_t saved_action_points[MAX_PLAYERS + 1];  /* $2AC08: points carried to the player's next turn */
+extern int16_t alliance_matrix[MAX_PLAYERS + 1][ALLIANCE_ROW_WORDS];   /* $2AC26: [p][q] nonzero, p and q allied */
+extern uint8_t *ai_commands[MAX_PLAYERS + 1];    /* $2AC8A: each player's command list */
+extern uint8_t *save_buffer;                     /* $2AD4E: where a saved game's state is packed */
+extern uint8_t *emblem_sprites;                  /* $2AD56: the player slots' emblem bank */
+extern int16_t owned_astronef_slots[MAX_PLAYERS + 1][OWNED_ASTRONEF_WORDS];   /* $2AD5A */
+extern uint8_t player_view_state[MAX_PLAYERS + 1][PLAYER_VIEW_RECORD];    /* $2AD8C */
+extern int16_t timer_running;                    /* $2AE22: the turn timer counts */
+extern int16_t time_limit;                       /* $2AE28: minutes per turn */
 extern int16_t game_over;                        /* $2AC14: nonzero once the game is over */
 extern int16_t player_astronefs_owned[MAX_PLAYERS + 1];   /* $2ABFE: the astronefs each player holds */
 extern int16_t player_units_aboard[MAX_PLAYERS + 1];      /* $2AC9E: units already lifted off */

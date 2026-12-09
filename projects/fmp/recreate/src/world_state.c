@@ -32,6 +32,18 @@ FMP_AT(0x29104) char player_names[MAX_PLAYERS + 1][PLAYER_NAME_BYTES] = {
     PLAYER_NAME_BLANK, PLAYER_NAME_BLANK, PLAYER_NAME_BLANK, PLAYER_NAME_BLANK, PLAYER_NAME_BLANK,
 };
 FMP_AT(0x2ac14) int16_t game_over;
+FMP_AT(0x2ab8c) int16_t player_is_computer[MAX_PLAYERS + 1];
+FMP_AT(0x2abd8) int16_t turn_number;
+FMP_AT(0x2abda) uint8_t tide_schedule[TIDE_SCHEDULE_TURNS];
+FMP_AT(0x2ac08) int16_t saved_action_points[MAX_PLAYERS + 1];
+FMP_AT(0x2ac26) int16_t alliance_matrix[MAX_PLAYERS + 1][ALLIANCE_ROW_WORDS];
+FMP_AT(0x2ac8a) uint8_t *ai_commands[MAX_PLAYERS + 1];
+FMP_AT(0x2ad4e) uint8_t *save_buffer;
+FMP_AT(0x2ad56) uint8_t *emblem_sprites;
+FMP_AT(0x2ad5a) int16_t owned_astronef_slots[MAX_PLAYERS + 1][OWNED_ASTRONEF_WORDS];
+FMP_AT(0x2ad8c) uint8_t player_view_state[MAX_PLAYERS + 1][PLAYER_VIEW_RECORD];
+FMP_AT(0x2ae22) int16_t timer_running;
+FMP_AT(0x2ae28) int16_t time_limit;
 FMP_AT(0x2abfe) int16_t player_astronefs_owned[MAX_PLAYERS + 1];
 FMP_AT(0x2ac9e) int16_t player_units_aboard[MAX_PLAYERS + 1];
 FMP_AT(0x2aca8) int16_t player_ore_aboard[MAX_PLAYERS + 1];

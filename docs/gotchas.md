@@ -81,6 +81,9 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   original's data, pinned ranges left out) around the C's pinned definitions. Pinning data that `data.S` still holds
   (batch 137's tile masks in TEXT) makes the link fail ("cannot move location counter backwards"): rerun
   `atari/standalone/extract_data.py` after a batch pins new TEXT or DATA, and run `make standalone` with the smoke.
+- **An address the OS model keeps.** Most strings can become C literals, but one whose address the OS records is part
+  of the compared state: the kit's Fsfirst, like TOS's, keeps the search pattern's address in the DTA, so FMP's
+  `"*.FUL"` stays pinned at its original address (batch 143); a literal elsewhere differs there.
 
 ## Generators
 

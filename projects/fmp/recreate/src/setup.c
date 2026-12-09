@@ -57,8 +57,8 @@ void draw_chosen_emblems(uint8_t *image)
  * (copy_sprite between the two banks' entries), its name into the slot's 32-byte name */
 void pick_computer_opponent(uint8_t *image, int16_t kind, int16_t slot)
 {
-    uint32_t dst = pak_entry(image, be32(image + EMBLEM_SPRITES), slot);
-    copy_sprite(image, pak_entry(image, be32(image + EMBLEM_CHOICE_SPRITES), kind), dst);
+    uint32_t dst = pak_entry_at(image, be32(image + EMBLEM_SPRITES), slot);
+    copy_sprite(image, pak_entry_at(image, be32(image + EMBLEM_CHOICE_SPRITES), kind), dst);
     uint32_t name = PLAYER_NAMES + (uint32_t)((int32_t)(int16_t)(slot + 1) << PLAYER_NAME_SHIFT);
     crt_strcpy((char *)(image + name), (const char *)(image + be32(image + (COMPUTER_NAMES + (uint32_t)((int32_t)kind << 2)))));
 }
@@ -79,8 +79,8 @@ void compact_player_slots(uint8_t *image)
             continue;
         crt_memmove(image + slot_name(from), image + slot_name(to), PLAYER_NAME_BYTES);
         uint32_t bank = be32(image + EMBLEM_SPRITES);
-        uint32_t to_emblem = pak_entry(image, bank, to);
-        crt_memmove(image + pak_entry(image, bank, from), image + to_emblem, SLOT_EMBLEM_BYTES);
+        uint32_t to_emblem = pak_entry_at(image, bank, to);
+        crt_memmove(image + pak_entry_at(image, bank, from), image + to_emblem, SLOT_EMBLEM_BYTES);
         wr16(image + PLAYER_KIND + 2u * (uint32_t)(to + 1), be16(image + PLAYER_KIND + 2u * (uint32_t)(from + 1)));
         wr16(image + PLAYER_SLOT_USED + 2u * (uint32_t)to, be16(image + PLAYER_SLOT_USED + 2u * (uint32_t)from));
         to++;
@@ -97,8 +97,8 @@ void compact_player_slots(uint8_t *image)
         crt_memswap(image + (PLAYER_KIND + 2u * (uint32_t)(a + 1)), image + (PLAYER_KIND + 2u * (uint32_t)(b + 1)), 2);
         crt_memswap(image + slot_name(a), image + slot_name(b), PLAYER_NAME_BYTES);
         uint32_t bank = be32(image + EMBLEM_SPRITES);
-        uint32_t second = pak_entry(image, bank, b);
-        crt_memswap(image + pak_entry(image, bank, a), image + second, SLOT_EMBLEM_SWAP_BYTES);
+        uint32_t second = pak_entry_at(image, bank, b);
+        crt_memswap(image + pak_entry_at(image, bank, a), image + second, SLOT_EMBLEM_SWAP_BYTES);
     }
 }
 
@@ -184,8 +184,8 @@ static void take_emblem_file(uint8_t *image, int16_t slot, int16_t computers)
 {
     if (choose_emblem_file(image) < 0)
         return;
-    uint32_t dst = pak_entry(image, be32(image + EMBLEM_SPRITES), slot);
-    copy_sprite(image, pak_entry(image, be32(image + EMBLEM_FILE_BUFFER), 0), dst);
+    uint32_t dst = pak_entry_at(image, be32(image + EMBLEM_SPRITES), slot);
+    copy_sprite(image, pak_entry_at(image, be32(image + EMBLEM_FILE_BUFFER), 0), dst);
     use_slot(image, slot);
     if (computers && !be16(image + slot_kind(slot)))
         wr16(image + slot_kind(slot), (uint16_t)(xbios_random(image) % (PLAYER_KINDS - 1) + 1));

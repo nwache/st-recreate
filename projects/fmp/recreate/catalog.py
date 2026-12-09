@@ -70,7 +70,7 @@ FUNCTIONS = (
     Function("record_astronef_owners", 0x1159e, (), "game.c"),
     # batch 3
     Function("tide_colours", 0x1b90e, (), "overview.c"),
-    Function("pak_entry", 0x1d7f8, ("l", "w"), "disk.c", result="l"),
+    Function("pak_entry", 0x1d7f8, ("l", "w"), "disk.c", result="l", native=True),
     Function("init_settings_record", 0x19304, ("l", "w"), "platform.c", native=True),
     Function("poll_select_input", 0x194e6, (), "platform.c", result="l", native=True),
     Function("edge_scroll", 0x1937e, ("w", "w"), "platform.c", result="w", native=True),
@@ -127,8 +127,8 @@ FUNCTIONS = (
     Function("build_fire_coverage_map", 0x18b0a, ("w", "l"), "board_setup.c", native=True),
     Function("apply_tide_to_board", 0x189b2, (), "board_setup.c", native=True),
     Function("compute_scores", 0x25b7c, (), "scores.c", native=True),
-    Function("pack_bytes", 0x1d644, ("l", "l", "w"), "disk.c", result="l"),
-    Function("unpack_bytes", 0x1d66c, ("l", "l", "w"), "disk.c", result="l"),
+    Function("pack_bytes", 0x1d644, ("l", "l", "w"), "disk.c", result="l", native=True),
+    Function("unpack_bytes", 0x1d66c, ("l", "l", "w"), "disk.c", result="l", native=True),
     Function("ai_find_shooters", 0x2229c, ("w", "l", "w"), "ai_tactics.c", result="w"),
     Function("ai_find_carriers", 0x24674, ("w", "l"), "ai_plan.c", result="w", native=True),
     Function("pick_up_at", 0x17c2e, ("w", "w", "w"), "units.c", result="w", native=True),
@@ -202,9 +202,9 @@ FUNCTIONS = (
     Function("show_unit_info", 0x10058, ("w", "w", "l"), "game.c", result="l"),
     # batch 12: plot_pixel, the game-state walker, the .PAK decompressor, the ore run (frame arrays: frame.h)
     Function("plot_pixel", 0x18532, ("w", "w", "w"), "board_setup.c", native=True),
-    Function("walk_game_state", 0x1d6bc, ("l", "l"), "disk.c", result="l"),
-    Function("pack_game_state", 0x1d694, (), "disk.c", result="l"),
-    Function("unpack_game_state", 0x1d6a8, (), "disk.c", result="l"),
+    Function("walk_game_state", 0x1d6bc, ("l", "l"), "disk.c", result="l", native=True),
+    Function("pack_game_state", 0x1d694, (), "disk.c", result="l", native=True),
+    Function("unpack_game_state", 0x1d6a8, (), "disk.c", result="l", native=True),
     Function("decompress_pak_data", 0x27682, ("l", "l", "l"), "pak.c", native=True),
     Function("ai_plan_ore_run", 0x205e0, ("l",), "ai_script.c", result="l"),
     # batch 13: the TOS bindings, on the kit's trap model (include/tos.h)
@@ -245,9 +245,9 @@ FUNCTIONS = (
     Function("unload_music", 0x26088, (), "sound.c", native=True),
     Function("alloc_path_maps", 0x163bc, (), "pathfind.c", native=True),
     Function("load_pak_resource", 0x2657e, ("l", "l"), "screen.c", result="l", native=True),
-    Function("transfer_game_file", 0x1d510, ("l", "l", "l"), "disk.c", result="l"),
-    Function("save_game_file", 0x1d4ba, ("l",), "disk.c", result="w"),
-    Function("load_game_file", 0x1d4e0, ("l",), "disk.c", result="w"),
+    Function("transfer_game_file", 0x1d510, ("l", "l", "l"), "disk.c", result="l", native=True),
+    Function("save_game_file", 0x1d4ba, ("l",), "disk.c", result="w", native=True),
+    Function("load_game_file", 0x1d4e0, ("l",), "disk.c", result="w", native=True),
     # batch 15: the rectangle fill (asm, self-modifying) and the horizontal clip
     Function("fill_rect", 0x286dc, ("w", "w", "w", "w", "w"), "gfx.c", native=True),
     Function("set_clip_x", 0x2896a, ("w", "w"), "gfx.c", native=True),
@@ -600,14 +600,14 @@ FUNCTIONS = (
     # batch 112: the file selector (host only, as input_text_field: its waits poll through the scheduled-write model)
     Function("file_selector", 0x1e55e, ("w", "w", "l", "w", "l", "l", "w", "l"), "files.c", result="l"),
     # batch 113: the two dialogs over the file selector (host only, as file_selector)
-    Function("save_or_load_dialog", 0x1d39a, ("w",), "disk.c", result="w"),
+    Function("save_or_load_dialog", 0x1d39a, ("w",), "disk.c", result="w", native=True),
     Function("choose_emblem_file", 0x1e28a, (), "files.c", result="w"),
     # batch 109 (fdc_wait_done), batch 114 (the copy protection and its FDC glue) and batch 51's fdc_delay: removed
     # 2026-12-06 with the copy protection (STATUS.md, "Copy protection removed")
     # batch 115: the disk swaps, on the kit's declared-absent files (host only: they wait in wait_for_press, whose site
     # the splice moves)
     Function("prompt_save_disk", 0x1d274, (), "dialogs.c"),
-    Function("save_game_dialog", 0x1d328, (), "disk.c"),
+    Function("save_game_dialog", 0x1d328, (), "disk.c", native=True),
     # batch 116: the emblem editor as a child program, on the kit's declared Pexec (mode 0 only)
     Function("run_emblemes", 0x1192a, (), "menu.c", result="l"),
     # batch 117: the main menu; a case ends in the game it starts, at game_main's entry (its own stop, batch 123). Host

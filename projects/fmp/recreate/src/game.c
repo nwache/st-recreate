@@ -815,7 +815,7 @@ void game_main(uint8_t *image)
             swap_screens();
             set_mouse_hidden(0);
             wait_for_press();
-        } while (save_or_load_dialog(image, 0) < 0);
+        } while (save_or_load_dialog(0) < 0);
         wr16(image + CURRENT_PLAYER, 1);
         for (int16_t player = 1; player <= (int16_t)be16(image + NUM_PLAYERS); player++)
             wr16(image + PLAYER_HOLD_COUNTS + 2u * (uint32_t)player,

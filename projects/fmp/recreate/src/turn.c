@@ -267,7 +267,7 @@ static enum next turn_key(struct turn_loop *t, uint8_t key)
         deselect_unit(image, MODE_MOUNTAIN);
         break;
     case SCANCODE_S:
-        save_game_dialog(image);
+        save_game_dialog();
         break;
     case SCANCODE_D:
         propose_alliance(image);
@@ -1173,7 +1173,7 @@ void play_turn(uint8_t *image, int16_t base_points)
 
 static void play_round(uint8_t *image, int16_t base_points)
 {
-    pack_game_state(image);
+    pack_game_state();
     record_astronef_owners(image);
     show_round_banner(image);
     int16_t tide = image[TIDE_SCHEDULE + (uint32_t)(int32_t)(int16_t)be16(image + TURN_NUMBER)];
@@ -1221,7 +1221,7 @@ static void play_round(uint8_t *image, int16_t base_points)
         if (be16(image + SKIP_REQUESTED)) {
             set_word(image, SKIP_REQUESTED, 0);
             prompt_save_disk(image);
-            save_game_dialog(image);
+            save_game_dialog();
             prompt_game_disk(image);
         }
         reset_shots(image);

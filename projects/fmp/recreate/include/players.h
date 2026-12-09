@@ -54,7 +54,6 @@ static inline int16_t fire_range(const uint8_t *image, uint32_t unit, int16_t co
     return unit_fire_range(image + unit, col, row);
 }
 #define PLAYER_VIEW_STATE   FMP_ADDR(0x2ad8cu)   /* 24-byte record per player: panel, view, selection */
-#define PLAYER_VIEW_RECORD  24
 #define PANEL_X             FMP_ADDR(0x2ad48u)
 #define PANEL_Y             FMP_ADDR(0x2ad46u)
 #define VIEW_STATE_A        FMP_ADDR(0x2ae38u)   /* the selection state words a player's view keeps */
@@ -207,7 +206,6 @@ void apply_tide_to_board(void);                                                 
 
 #define TYPE_BARRED_HEX_FLAGS FMP_ADDR(0x290eeu) /* word per unit type: the hex_flags bits it may not stand on */
 #define TIDE_SCHEDULE       FMP_ADDR(0x2abdau)   /* byte per turn: its tide */
-#define TIDE_SCHEDULE_TURNS 26
 #define TIDES               3                    /* normal, low, high */
 #define ASTRONEF_FACING     1                    /* orient_astronef: unless a turret stands in direction 0 */
 void update_unit_stuck_flags(uint8_t *image, int16_t player);                          /* $10E78 */
@@ -462,7 +460,7 @@ void prompt_insert_disk(uint8_t *image, uint32_t text, int16_t prompt_while);   
 void prompt_game_disk(uint8_t *image);                                                 /* $1D29E */
 #define SAVE_DISK_PROMPT    FMP_ADDR(0x1d288u)   /* "INSERT SAVE GAME DISK", in TEXT */
 void prompt_save_disk(uint8_t *image);                                                 /* $1D274 */
-void save_game_dialog(uint8_t *image);                                                 /* $1D328 */
+void save_game_dialog(void);                                                           /* $1D328 */
 #define FORECAST_FORMAT     FMP_ADDR(0x1c898u)   /* "%I%C21+2+3+4", in TEXT */
 #define FORECAST_X          0x85                 /* draw_tide_forecast: the turns' labels, then a 16-px cell each */
 #define FORECAST_LABEL_Y    0x59

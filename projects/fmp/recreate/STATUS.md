@@ -3853,3 +3853,31 @@ for truth; g_game_halted is host-only), and end_of_game's winner taken from row 
 state: the trophy screen with the winner's text is overwritten by halt_reset_computer's picture before every complete
 case ends (the "final-state-only drawings" limit, 2026-12-04; distinct player names in the cases were tried and do not
 change that).
+
+## Toward the native rewrite, step 19: disk.c native, the saved game's state pinned (batch 143, 2026-12-09)
+
+The saved game takes no `image`: pak_entry, pack_bytes, unpack_bytes, walk_game_state, pack_game_state,
+unpack_game_state, transfer_game_file, save_or_load_dialog, save_game_dialog, save_game_file and load_game_file.
+
+- **The state it walks is native data**: twelve more globals pinned in world_state.c (player_is_computer, turn_number,
+  tide_schedule, saved_action_points, alliance_matrix, ai_commands, save_buffer, emblem_sprites, owned_astronef_slots,
+  player_view_state, timer_running, time_limit), each between neighbours already pinned. walk_game_state and
+  transfer_game_file list objects and their `sizeof` in the original's order, where they listed addresses and byte
+  counts (each size checked against what the asm moves). TIDE_SCHEDULE_TURNS and PLAYER_VIEW_RECORD move to
+  world_state.h.
+- **An address the OS model keeps** (new gotcha): the first run of the dialogs differed in the DTA, where the kit's
+  Fsfirst -- like TOS's -- records the search pattern's address; `save_extension` ("FUL") and `save_pattern` ("*.FUL")
+  are pinned at their TEXT addresses. The error texts are C literals.
+- setup.c's image-model callers use `pak_entry_at`. names.txt gains three names.
+
+Review (one Sonnet reviewer, every size and the order against the asm, the functions, the pins' addresses from the
+A4 displacements and their neighbours, the TEXT strings, the call sites): no defect. Applied (binary identical): two
+unused size macros removed, the header comment.
+
+Results: `make batch` -- `make test` 524 passed (26:24, the cache cold), target mutation 26/36 (2 did not compile, 7
+timed out). Survivors: the handle tests `<= 0` / `< 1` (the model's handles start at 6, batch 14), `sizeof x[1]`,
+the two `return -2` for -1 (callers test the sign), set_mouse_hidden(2) for 1 (tested for truth), save_game_dialog's
+cursor shown hidden (1 for 0: the dialog ends by showing it again, so the end state is the same), timer_running set 1
+on entry (it counts only in the Timer C interrupt, which no case runs during the dialog), and file_selector's default
+name and attribute 0 -> 1 (the name is read only on F5 in save mode, which these cases do not press -- file_selector's
+own batch covers it; the kit's Fsfirst ignores the attribute).

@@ -1034,6 +1034,9 @@ cmt 0x0002ab50 Pixel offsets of the board inside its view (0 / 8), subtracted wh
 var 0x000290ee unit_terrain_masks
 cmt 0x000290ee Word per unit type: the hex_flags bits that block it (land units vs boats), OR-ed with the player's own blocking bits.
 var 0x0002ad56 emblem_sprites
+var 0x0002ae22 timer_running
+var 0x0001d498 save_extension
+var 0x0001d49c save_pattern
 var 0x0002b1b4 shutter_sprites
 var 0x0002af04 terrain_tiles
 var 0x0002af08 dissolve_x

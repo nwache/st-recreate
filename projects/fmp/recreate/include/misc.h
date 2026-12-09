@@ -78,8 +78,8 @@ void tide_colours(uint8_t *image);                                              
 #define AI_GRAPH_SLOTS_BYTES 0x29a0              /* computer_view_update: each class's neighbour slots, from the back screen */
 void computer_view_update(uint8_t *image);                                             /* $1ECA4 */
 void carve_graph_slots(uint8_t *image, uint32_t pointers, uint32_t slots);         /* in $1ECA4 and $1ECF4 */
-uint32_t pack_bytes(uint8_t *image, uint32_t var, uint32_t cursor, int16_t size);      /* $1D644 */
-uint32_t unpack_bytes(uint8_t *image, uint32_t var, uint32_t cursor, int16_t size);    /* $1D66C */
+uint8_t *pack_bytes(const uint8_t *var, uint8_t *cursor, int16_t size);                 /* $1D644 */
+uint8_t *unpack_bytes(uint8_t *var, uint8_t *cursor, int16_t size);                    /* $1D66C */
 
 /* ---- the saved game: walk_game_state's variables, in its order ---- */
 #define SAVE_BUFFER         FMP_ADDR(0x2ad4eu)   /* pointer: where a saved game's state is packed */
@@ -87,9 +87,7 @@ uint32_t unpack_bytes(uint8_t *image, uint32_t var, uint32_t cursor, int16_t siz
 #define UNPACK_BYTES_ENTRY  FMP_ADDR(0x1d66cu)
 #define SAVED_ACTION_POINTS FMP_ADDR(0x2ac08u)   /* word per player: points carried to its next turn */
 #define OWNED_ASTRONEF_SLOTS FMP_ADDR(0x2ad5au)  /* 5 words per player: the player number of each astronef it holds, its own first */
-#define OWNED_ASTRONEF_SLOTS_BYTES 50
 #define OWNED_SLOTS_STRIDE  10
-#define PLAYER_WORDS_BYTES  ((MAX_PLAYERS + 1) * 2)   /* a word per player slot 0..4 */
 #define UNIT_TABLE_SAVE_BYTES 0x640              /* 100 records: the table as allocated, past its 85 */
 #define AI_COMMANDS_BYTES   0x100                /* each player's command list buffer */
 #define GEMDOS_FCREATE_ENTRY FMP_ADDR(0x289cau)  /* transfer_game_file's open and transfer functions, as */
@@ -100,14 +98,19 @@ uint32_t unpack_bytes(uint8_t *image, uint32_t var, uint32_t cursor, int16_t siz
 #define SAVE_BUFFER_BYTES   0x1400               /* pack_game_state's output */
 #define DIR_SPRITES         FMP_ADDR(0x2ad4au)   /* long: dir.spr's bank (game_main loads it); sprite 0 is the window */
 #define TURN_NUMBER         FMP_ADDR(0x2abd8u)   /* word */
-int32_t transfer_game_file(uint8_t *image, uint32_t name, uint32_t open_fn, uint32_t io_fn);  /* $1D510 */
-int16_t save_or_load_dialog(uint8_t *image, int16_t saving);                           /* $1D39A */
-int16_t save_game_file(uint8_t *image, uint32_t name);                                 /* $1D4BA */
-int16_t load_game_file(uint8_t *image, uint32_t name);                                 /* $1D4E0 */
-uint32_t walk_game_state(uint8_t *image, uint32_t cursor, uint32_t mover);              /* $1D6BC */
-uint32_t pack_game_state(uint8_t *image);                                               /* $1D694 */
-uint32_t unpack_game_state(uint8_t *image);                                             /* $1D6A8 */
-uint32_t pak_entry(uint8_t *image, uint32_t container, int16_t index);                 /* $1D7F8 */
+int32_t transfer_game_file(const char *name, uint32_t open_fn, uint32_t io_fn);         /* $1D510 */
+int16_t save_or_load_dialog(int16_t saving);                                           /* $1D39A */
+int16_t save_game_file(const char *name);                                              /* $1D4BA */
+int16_t load_game_file(const char *name);                                              /* $1D4E0 */
+uint8_t *walk_game_state(uint8_t *cursor, uint32_t mover);                             /* $1D6BC */
+uint8_t *pack_game_state(void);                                                        /* $1D694 */
+uint8_t *unpack_game_state(void);                                                      /* $1D6A8 */
+uint8_t *pak_entry(uint8_t *container, int16_t index);                                 /* $1D7F8 */
+/* ...for callers still on the image model: the container and the entry as addresses */
+static inline uint32_t pak_entry_at(uint8_t *image, uint32_t container, int16_t index)
+{
+    return LEGACY_ADDRESS(pak_entry(image + container, index));
+}
 void init_settings_record(int16_t *record, int16_t flags);                              /* $19304 */
 void copy_sprite(uint8_t *image, uint32_t src, uint32_t dst);                          /* $1E07A */
 
