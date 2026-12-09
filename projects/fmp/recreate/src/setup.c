@@ -1,4 +1,7 @@
-/* setup module helpers, verified against the original by test/test_catalog.py (gen_players.py). */
+/* The player set-up screen, native (batch 148): its tables, the computer opponents' names and its state pinned where the
+ * original keeps them. Verified on target by atari/splice/test_splice.py (gen_players.py and the set-up batches). */
+#include <stddef.h>
+
 #include "machine.h"
 #include "gfx.h"
 #include "crt0.h"
@@ -7,98 +10,127 @@
 #include "misc.h"
 #include "tos.h"
 #include "cursor.h"
+#include "ikbd.h"
 #include "screen.h"
 #include "menu.h"
 #include "text.h"
 #include "turn.h"
-#include "frame.h"
 #include "sched.h"
 #include "board_view.h"
+#include "fmp_at.h"
+
+/* the computer opponents' names, in TEXT between two functions, and the table of them in DATA */
+FMP_AT(0x19638) static const char name_iron_guts[] = "IRON GUTS MORLA";
+FMP_AT(0x19648) static const char name_wonder[] = "WONDER NATHALIE";
+FMP_AT(0x19658) static const char name_captain[] = "CAPTAIN'BROCARD";
+FMP_AT(0x19668) static const char name_rebel[] = "REBEL FRANK";
+FMP_AT(0x19674) static const char name_astro[] = "ASTRO KILLER";
+FMP_AT(0x19681) static const char name_computerminator[] = "COMPUTERMINATOR";
+FMP_AT(0x19691) static const char name_calvin[] = "CALVIN ROBOT INC";
+FMP_AT(0x196a2) static const char name_delirium[] = "DELIRIUM GALAXY";
+FMP_AT(0x196b2) static const char name_heywood[] = "HEYWOOD CLARKE";
+FMP_AT(0x196c1) static const char name_derec[] = "DEREC CONSORTIUM";
+FMP_AT(0x196d2) static const char name_cheater[] = "CHEATER HIJACKER";
+FMP_AT(0x196e3) static const char name_black_star[] = "BLACK STAR";
+FMP_AT(0x2963c) const char *const computer_names[COMPUTER_NAME_COUNT] = {
+    name_iron_guts, name_wonder, name_captain, name_rebel, name_astro, name_computerminator,
+    name_calvin, name_delirium, name_heywood, name_derec, name_cheater, name_black_star,
+};
+FMP_AT(0x29c5a) const int16_t chosen_emblem_x[SETUP_SLOTS] = {16, 64, 112, 160};
+FMP_AT(0x29c62) const int16_t chosen_emblem_y[SETUP_SLOTS] = {32, 32, 32, 32};
+FMP_AT(0x29c6a) const int16_t emblem_choice_x[EMBLEM_CHOICES] = {16, 64, 112, 160, 16, 64};
+FMP_AT(0x29c76) const int16_t emblem_choice_y[EMBLEM_CHOICES] = {80, 80, 80, 80, 120, 120};
+FMP_AT(0x29c82) const int16_t setup_buttons[SETUP_BUTTON_ENTRIES][RECT_ENTRY_WORDS] = {
+    {0, 16, 48, 80, 112},    {1, 64, 96, 80, 112},    {2, 112, 144, 80, 112},  {3, 160, 192, 80, 112},
+    {4, 16, 48, 120, 152},   {5, 64, 96, 120, 152},   {6, 16, 48, 32, 64},     {7, 64, 96, 32, 64},
+    {8, 112, 144, 32, 64},   {9, 160, 192, 32, 64},   {10, 16, 48, 160, 192},  {11, 64, 96, 160, 192},
+    {12, 112, 144, 120, 152}, {13, 160, 192, 120, 192}, {14, 32, 152, 12, 28}, {15, 112, 144, 160, 192},
+    {RECT_NONE, 0, 0, 0, 0},
+};
+FMP_AT(0x29d2c) const int16_t time_hand_dx[TIME_HAND_ENTRIES] = {0, 6, 8, 9, 8, 6, 0, -6, -8, -9};
+FMP_AT(0x29d40) const int16_t time_hand_dy[TIME_HAND_ENTRIES] = {0, -8, -6, 0, 6, 8, 9, 8, 6, 0};
+FMP_AT(0x2bad8) int16_t player_slot_used[SETUP_SLOTS];
+FMP_AT(0x2bae0) int16_t setup_slot;
+FMP_AT(0x2bae2) int16_t setup_icons_first;
+FMP_AT(0x2bae4) uint8_t *emblem_choice_sprites;
 
 /* $1E0C2: num_players = the setup slots in use */
-void count_players(uint8_t *image)
+void count_players(void)
 {
     int16_t players = 0;
     for (int slot = 0; slot < SETUP_SLOTS; slot++)
-        if (be16(image + PLAYER_SLOT_USED + 2u * (uint32_t)slot))
+        if (player_slot_used[slot])
             players++;
-    wr16(image + NUM_PLAYERS, (uint16_t)players);
+    num_players = players;
 }
 
 /* $1E07A: width x height x 4 words and 2 more (the header and one word past it; the count is a word: it wraps as the
  * original's does, and 0 copies nothing) */
-void copy_sprite(uint8_t *image, uint32_t src, uint32_t dst)
+void copy_sprite(const uint8_t *src, uint8_t *dst)
 {
-    uint16_t words = (uint16_t)((uint16_t)((uint32_t)image[src] * image[src + 1] << 2) + SPRITE_EXTRA_WORDS);
+    uint16_t words = (uint16_t)((uint16_t)((uint32_t)src[0] * src[1] << 2) + SPRITE_EXTRA_WORDS);
     for (; words; words--, src += 2, dst += 2)
-        wr16(image + dst, be16(image + src));
+        wr16(dst, be16(src));
 }
 
-/* $1DF78: the six emblem choices from `first`, each at its (EMBLEM_CHOICE_X, _Y) */
-void draw_setup_icons(uint8_t *image, int16_t first)
+/* $1DF78: the six emblem choices from `first`, each at its (emblem_choice_x, _y) */
+void draw_setup_icons(int16_t first)
 {
     for (int16_t emblem = first; emblem < (int16_t)(first + EMBLEM_CHOICES); emblem++) {
-        uint32_t slot = 2u * (uint32_t)(int32_t)(int16_t)(emblem - first);
-        draw_back_sprite(image, emblem, (int16_t)be16(image + EMBLEM_CHOICE_X + slot), (int16_t)be16(image + EMBLEM_CHOICE_Y + slot),
-                         EMBLEM_CHOICE_SPRITES);
+        int16_t choice = (int16_t)(emblem - first);
+        draw_sprite(emblem, emblem_choice_x[choice], emblem_choice_y[choice], screen_back, emblem_choice_sprites);
     }
 }
 
-/* $1DFCE: the emblem of each used player slot at its (CHOSEN_EMBLEM_X, _Y) */
-void draw_chosen_emblems(uint8_t *image)
+/* $1DFCE: the emblem of each used player slot at its (chosen_emblem_x, _y) */
+void draw_chosen_emblems(void)
 {
-    for (uint32_t slot = 0; slot < SETUP_SLOTS; slot++)
-        if (be16(image + PLAYER_SLOT_USED + 2 * slot))
-            draw_back_sprite(image, (int16_t)slot, (int16_t)be16(image + CHOSEN_EMBLEM_X + 2 * slot),
-                             (int16_t)be16(image + CHOSEN_EMBLEM_Y + 2 * slot), EMBLEM_SPRITES);
+    for (int16_t slot = 0; slot < SETUP_SLOTS; slot++)
+        if (player_slot_used[slot])
+            draw_sprite(slot, chosen_emblem_x[slot], chosen_emblem_y[slot], screen_back, emblem_sprites);
+}
+
+/* a player's 32-byte name, slot 0..3 (player slot + 1) */
+static char *slot_name(int16_t slot)
+{
+    return player_names[(int16_t)(slot + 1)];
 }
 
 /* $1E024: the computer opponent `kind` takes player slot `slot`: its emblem sprite copied into the slot's
  * (copy_sprite between the two banks' entries), its name into the slot's 32-byte name */
-void pick_computer_opponent(uint8_t *image, int16_t kind, int16_t slot)
+void pick_computer_opponent(int16_t kind, int16_t slot)
 {
-    uint32_t dst = pak_entry_at(image, be32(image + EMBLEM_SPRITES), slot);
-    copy_sprite(image, pak_entry_at(image, be32(image + EMBLEM_CHOICE_SPRITES), kind), dst);
-    uint32_t name = PLAYER_NAMES + (uint32_t)((int32_t)(int16_t)(slot + 1) << PLAYER_NAME_SHIFT);
-    crt_strcpy((char *)(image + name), (const char *)(image + be32(image + (COMPUTER_NAMES + (uint32_t)((int32_t)kind << 2)))));
-}
-
-/* a player's 32-byte name, slot 0..3 (player slot + 1) */
-static uint32_t slot_name(int16_t slot)
-{
-    return PLAYER_NAMES + (uint32_t)((int32_t)(int16_t)(slot + 1) << PLAYER_NAME_SHIFT);
+    uint8_t *dst = pak_entry(emblem_sprites, slot);
+    copy_sprite(pak_entry(emblem_choice_sprites, kind), dst);
+    crt_strcpy(slot_name(slot), computer_names[kind]);
 }
 
 /* $1E0F0: the used set-up slots moved to the front -- name, emblem and computer kind with each -- the rest
- * marked unused; then 100 swaps of two random slots below NUM_PLAYERS (Random modulo the count, signed) */
-void compact_player_slots(uint8_t *image)
+ * marked unused; then 100 swaps of two random slots below num_players (Random modulo the count, signed) */
+void compact_player_slots(void)
 {
     int16_t to = 0;
     for (int16_t from = 0; from < SETUP_SLOTS; from++) {
-        if (!be16(image + PLAYER_SLOT_USED + 2u * (uint32_t)from))
+        if (!player_slot_used[from])
             continue;
-        crt_memmove(image + slot_name(from), image + slot_name(to), PLAYER_NAME_BYTES);
-        uint32_t bank = be32(image + EMBLEM_SPRITES);
-        uint32_t to_emblem = pak_entry_at(image, bank, to);
-        crt_memmove(image + pak_entry_at(image, bank, from), image + to_emblem, SLOT_EMBLEM_BYTES);
-        wr16(image + PLAYER_KIND + 2u * (uint32_t)(to + 1), be16(image + PLAYER_KIND + 2u * (uint32_t)(from + 1)));
-        wr16(image + PLAYER_SLOT_USED + 2u * (uint32_t)to, be16(image + PLAYER_SLOT_USED + 2u * (uint32_t)from));
+        crt_memmove((const uint8_t *)slot_name(from), (uint8_t *)slot_name(to), PLAYER_NAME_BYTES);
+        uint8_t *to_emblem = pak_entry(emblem_sprites, to);
+        crt_memmove(pak_entry(emblem_sprites, from), to_emblem, SLOT_EMBLEM_BYTES);
+        player_is_computer[to + 1] = player_is_computer[from + 1];
+        player_slot_used[to] = player_slot_used[from];
         to++;
     }
     for (; to < SETUP_SLOTS; to++)
-        wr16(image + PLAYER_SLOT_USED + 2u * (uint32_t)to, 0);
+        player_slot_used[to] = 0;
     for (int16_t shuffle = 0; shuffle < SLOT_SHUFFLES; shuffle++) {
-        int16_t players = (int16_t)be16(image + NUM_PLAYERS);
-        int16_t a = (int16_t)(xbios_random(image) % players);
-        players = (int16_t)be16(image + NUM_PLAYERS);
-        int16_t b = (int16_t)(xbios_random(image) % players);
+        int16_t a = (int16_t)(xbios_random(LEGACY_IMAGE) % num_players);
+        int16_t b = (int16_t)(xbios_random(LEGACY_IMAGE) % num_players);
         if (a == b)
             continue;
-        crt_memswap(image + (PLAYER_KIND + 2u * (uint32_t)(a + 1)), image + (PLAYER_KIND + 2u * (uint32_t)(b + 1)), 2);
-        crt_memswap(image + slot_name(a), image + slot_name(b), PLAYER_NAME_BYTES);
-        uint32_t bank = be32(image + EMBLEM_SPRITES);
-        uint32_t second = pak_entry_at(image, bank, b);
-        crt_memswap(image + pak_entry_at(image, bank, a), image + second, SLOT_EMBLEM_SWAP_BYTES);
+        crt_memswap((uint8_t *)&player_is_computer[a + 1], (uint8_t *)&player_is_computer[b + 1], sizeof player_is_computer[0]);
+        crt_memswap((uint8_t *)slot_name(a), (uint8_t *)slot_name(b), PLAYER_NAME_BYTES);
+        uint8_t *second = pak_entry(emblem_sprites, b);
+        crt_memswap(pak_entry(emblem_sprites, a), second, SLOT_EMBLEM_SWAP_BYTES);
     }
 }
 
@@ -109,11 +141,10 @@ static void frame_cell(int16_t x, int16_t y, int16_t colour)
 }
 
 /* player_setup_screen's files, buttons and waits */
-#define SETUP_PAK           FMP_ADDR(0x1dd8au)   /* "select3.pak", in TEXT */
-#define EMBLEM_CHOICES_FILE FMP_ADDR(0x1dd96u)   /* "emblemes.spr" */
-#define NAME_BLANK          FMP_ADDR(0x1dda3u)   /* twenty spaces: the name rubbed out before it is typed again */
-#define SETUP_BUTTONS       FMP_ADDR(0x29c82u)   /* find_rect_at table: the screen's buttons, ids as below */
-#define SETUP_PICK_LAST     5                    /* buttons 0-5: the six emblems shown */
+#define SETUP_PAK           "select3.pak"        /* the original's strings at $1DD8A, $1DD96, $1DDA3, in TEXT */
+#define EMBLEM_CHOICES_FILE "emblemes.spr"
+#define NAME_BLANK          "                    "   /* twenty spaces: the name rubbed out before it is typed again */
+#define SETUP_PICK_LAST     5                    /* setup_buttons' ids: 0-5 the six emblems shown */
 #define SETUP_SLOT_FIRST    6                    /* 6-9: the four slots */
 #define SETUP_SLOT_LAST     9
 #define SETUP_HUMANS        10                   /* the stock emblems' page */
@@ -124,7 +155,7 @@ static void frame_cell(int16_t x, int16_t y, int16_t colour)
 #define SETUP_TIME          15                   /* the turn time, 1-9 minutes round */
 #define SETUP_NO_KEY        (-1)                 /* a key that is none of these: polled again at once */
 #define SETUP_CURSOR_SHAPE  1
-#define SETUP_COMPUTER_ICONS 6                   /* SETUP_ICONS_FIRST on the computers' page: emblemes.spr's second six */
+#define SETUP_COMPUTER_ICONS 6                   /* setup_icons_first on the computers' page: emblemes.spr's second six */
 #define EMBLEM_BANK_HEADER  0x10                 /* the slots' bank: four entry offsets, then the entries */
 #define SETUP_TIME_DEFAULT  3
 #define SETUP_TIME_MAX      9
@@ -136,7 +167,7 @@ static void frame_cell(int16_t x, int16_t y, int16_t colour)
 #define NAME_FIELD_COL      5
 #define NAME_FIELD_LEN      16
 #define SETUP_LEAVE_FRAMES  1000                 /* the last picture: Vsyncs until a press, at most */
-#define SETUP_INPUT_PC      0x1d95cu             /* the loop's MOUSE_BUTTONS read (LAST_KEY's follows in the pass) */
+#define SETUP_INPUT_PC      0x1d95cu             /* the loop's mouse_buttons read (last_key's follows in the pass) */
 #define SETUP_RELEASE_PC    0x1dd16u             /* after a redraw: buttons and key released */
 #define SETUP_LEFT_PC       0x1dd3au             /* the last picture: the buttons released... */
 #define SETUP_LEAVE_PC      0x1dd44u             /* ...then a press or SETUP_LEAVE_FRAMES */
@@ -167,58 +198,54 @@ static int16_t setup_key_button(uint8_t key, int16_t computers)
     return SETUP_NO_KEY;
 }
 
-/* the slot's player is marked used (PLAYER_SLOT_USED) */
-static void use_slot(uint8_t *image, int16_t slot)
+/* the slot's player is marked used */
+static void use_slot(int16_t slot)
 {
-    wr16(image + PLAYER_SLOT_USED + 2u * (uint32_t)(int32_t)slot, 1);
-}
-
-static uint32_t slot_kind(int16_t slot)
-{
-    return PLAYER_KIND + 2u * (uint32_t)(int32_t)(int16_t)(slot + 1);
+    player_slot_used[slot] = 1;
 }
 
 /* SETUP_EMBLEM_FILE: an emblem file chosen (choose_emblem_file), its sprite copied into the slot's and its name taken;
  * on the computers' page a slot not yet a computer becomes one of a random kind */
-static void take_emblem_file(uint8_t *image, int16_t slot, int16_t computers)
+static void take_emblem_file(int16_t slot, int16_t computers)
 {
     if (choose_emblem_file() < 0)
         return;
-    uint32_t dst = pak_entry_at(image, be32(image + EMBLEM_SPRITES), slot);
-    copy_sprite(image, pak_entry_at(image, be32(image + EMBLEM_FILE_BUFFER), 0), dst);
-    use_slot(image, slot);
-    if (computers && !be16(image + slot_kind(slot)))
-        wr16(image + slot_kind(slot), (uint16_t)(xbios_random(image) % (PLAYER_KINDS - 1) + 1));
-    crt_memmove(image + (be32(image + EMBLEM_FILE_BUFFER) + EMBLEM_FILE_NAME), image + slot_name(slot), PLAYER_NAME_BYTES);
+    uint8_t *dst = pak_entry(emblem_sprites, slot);
+    copy_sprite(pak_entry(emblem_file_buffer, 0), dst);
+    use_slot(slot);
+    int16_t *kind = &player_is_computer[slot + 1];
+    if (computers && !*kind)
+        *kind = (int16_t)(xbios_random(LEGACY_IMAGE) % (PLAYER_KINDS - 1) + 1);
+    crt_memmove(emblem_file_buffer + EMBLEM_FILE_NAME, (uint8_t *)slot_name(slot), PLAYER_NAME_BYTES);
 }
 
 /* SETUP_NAME: the used slot's name typed again on the front screen (input_text_field, from the old one) */
-static int edit_slot_name(uint8_t *image, int16_t slot)
+static int edit_slot_name(int16_t slot)
 {
-    if (!be16(image + PLAYER_SLOT_USED + 2u * (uint32_t)(int32_t)slot))
+    if (!player_slot_used[slot])
         return 0;
-    FRAME_ARRAY(name, NAME_EDIT_BYTES);
-    FRAME_ARRAY(no_args, GPRINTF_LONG_ARG);       /* the blank reads none: an address to hand gprintf */
-    crt_strcpy((char *)(image + name), (const char *)(image + slot_name(slot)));
+    char name[NAME_EDIT_BYTES];
+    uint16_t no_args[GPRINTF_LONG_ARG / 2];       /* the blank reads none: an address to hand gprintf */
+    crt_strcpy(name, slot_name(slot));
     set_mouse_hidden(1);
-    gprintf(NAME_PROMPT_X, NAME_Y, screen_front, (const char *)(image + NAME_BLANK), image + no_args);
-    uint32_t back = be32(image + SCREEN_BACK_PTR);
-    wr32(image + SCREEN_BACK_PTR, be32(image + SCREEN_FRONT_PTR));
-    input_text_field((char *)(image + name), NAME_FIELD_COL, NAME_Y, NAME_FIELD_LEN);   /* given up or not, the text is kept */
-    crt_strcpy((char *)(image + slot_name(slot)), (const char *)(image + name));
-    wr32(image + SCREEN_BACK_PTR, back);
+    gprintf(NAME_PROMPT_X, NAME_Y, screen_front, NAME_BLANK, no_args);
+    uint8_t *back = screen_back;
+    screen_back = screen_front;
+    input_text_field(name, NAME_FIELD_COL, NAME_Y, NAME_FIELD_LEN);   /* given up or not, the text is kept */
+    crt_strcpy(slot_name(slot), name);
+    screen_back = back;
     set_mouse_hidden(0);
-    xbios_vsync(image);
+    xbios_vsync(LEGACY_IMAGE);
     return 1;
 }
 
-/* MOUSE_BUTTONS and LAST_KEY both up, polled at `site` (the buttons' read; the key's follows in the pass); 0 when the
+/* mouse_buttons and last_key both up, polled at `site` (the buttons' read; the key's follows in the pass); 0 when the
  * kit's cap ran out */
-static int input_up(uint8_t *image, uint32_t site)
+static int input_up(uint32_t site)
 {
     uint16_t buttons;
-    while (sched_poll16(image, MOUSE_BUTTONS, site, &buttons))
-        if (!(buttons >> 8) && !image[LAST_KEY])
+    while (sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), site, &buttons))
+        if (!(buttons >> 8) && !last_key)
             return 1;
     return 0;
 }
@@ -233,129 +260,124 @@ static int input_up(uint8_t *image, uint32_t site)
  * every later one does so again and waits for the input released -- the flag is never set back, nor set before the
  * first (the original leaves the word unset: 0 under the harness). Last every player framed, the buttons released,
  * a press or 1000 frames, the blocks freed and the turn countdown set from the turn time. */
-void player_setup_screen(uint8_t *image)
+void player_setup_screen(void)
 {
     int16_t compact = 1, computers = 0, redraw = 0;
-    set_mouse_cursor_shape_at(image, SETUP_CURSOR_SHAPE, 0);
-    unpack_pak_screen((const char *)(image + SETUP_PAK));
-    wr32(image + EMBLEM_FILE_BUFFER, (uint32_t)gemdos_malloc(image, EMBLEM_FILE_BYTES));
-    wr32(image + EMBLEM_CHOICE_SPRITES, (uint32_t)load_file_at(image, EMBLEM_CHOICES_FILE, 0));
-    crt_memset(image + be32(image + EMBLEM_SPRITES), EMBLEM_BANK_BYTES, 0);
+    set_mouse_cursor_shape(SETUP_CURSOR_SHAPE, NULL);
+    unpack_pak_screen(SETUP_PAK);
+    emblem_file_buffer = (uint8_t *)(uintptr_t)gemdos_malloc(LEGACY_IMAGE, EMBLEM_FILE_BYTES);
+    emblem_choice_sprites = load_file(EMBLEM_CHOICES_FILE, NULL);
+    crt_memset(emblem_sprites, EMBLEM_BANK_BYTES, 0);
     for (uint32_t slot = 0; slot < SETUP_SLOTS; slot++)
-        wr32(image + be32(image + EMBLEM_SPRITES) + 4 * slot, EMBLEM_BANK_HEADER + slot * SLOT_EMBLEM_BYTES);
-    wr32(image + be32(image + EMBLEM_FILE_BUFFER), EMBLEM_FILE_FIRST);
-    wr16(image + SETUP_ICONS_FIRST, 0);
-    wr16(image + SETUP_SLOT, 0);
-    wr16(image + TIME_LIMIT, SETUP_TIME_DEFAULT);
-    wr16(image + be32(image + PAK_SCREEN_BUFFER) + PAK_SCREEN_PALETTE, 0);
-    xbios_setpalette(image, be32(image + PAK_SCREEN_BUFFER) + PAK_SCREEN_PALETTE);
-    xbios_vsync(image);
-    copy_32000_bytes(image + (be32(image + PAK_SCREEN_BUFFER) + PAK_SCREEN_PIXELS), screen_front);
-    draw_setup_screen(image, (int16_t)be16(image + SETUP_SLOT), computers, 0);
+        wr32(emblem_sprites + 4 * slot, EMBLEM_BANK_HEADER + slot * SLOT_EMBLEM_BYTES);
+    wr32(emblem_file_buffer, EMBLEM_FILE_FIRST);
+    setup_icons_first = 0;
+    setup_slot = 0;
+    time_limit = SETUP_TIME_DEFAULT;
+    wr16(pak_screen_buffer + PAK_SCREEN_PALETTE, 0);
+    xbios_setpalette(LEGACY_IMAGE, LEGACY_ADDRESS(pak_screen_buffer + PAK_SCREEN_PALETTE));
+    xbios_vsync(LEGACY_IMAGE);
+    copy_32000_bytes(pak_screen_buffer + PAK_SCREEN_PIXELS, screen_front);
+    draw_setup_screen(setup_slot, computers, 0);
     for (int16_t slot = 0; slot < SETUP_SLOTS; slot++) {
-        wr16(image + PLAYER_SLOT_USED + 2u * (uint32_t)slot, 0);
-        wr16(image + slot_kind(slot), 0);
+        player_slot_used[slot] = 0;
+        player_is_computer[slot + 1] = 0;
     }
     for (int choosing = 1; choosing;) {
         uint16_t buttons;
-        if (!sched_poll16(image, MOUSE_BUTTONS, SETUP_INPUT_PC, &buttons))
+        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), SETUP_INPUT_PC, &buttons))
             return;
         int16_t button;
         if ((buttons >> 8) == SELECT_RIGHT) {
-            button = find_rect_at_at(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), SETUP_BUTTONS);
+            button = find_rect_at(mouse_x, mouse_y, setup_buttons[0]);
         } else {
-            uint8_t key = image[LAST_KEY];
+            uint8_t key = last_key;
             if (key == SCANCODE_CONTROL)
                 compact = 0;
             button = setup_key_button(key, computers);
             if (button == SETUP_NO_KEY)
                 continue;
         }
-        int16_t slot = (int16_t)be16(image + SETUP_SLOT);
+        int16_t slot = setup_slot;
         if (button >= 0 && button <= SETUP_PICK_LAST) {
-            pick_computer_opponent(image, (int16_t)(button + (int16_t)be16(image + SETUP_ICONS_FIRST)), slot);
-            use_slot(image, slot);
-            wr16(image + slot_kind(slot), computers ? (uint16_t)(button + 1) : 0);
+            pick_computer_opponent((int16_t)(button + setup_icons_first), slot);
+            use_slot(slot);
+            player_is_computer[slot + 1] = computers ? (int16_t)(button + 1) : 0;
             redraw = 1;
         } else if (button >= SETUP_SLOT_FIRST && button <= SETUP_SLOT_LAST) {
             if (button - SETUP_SLOT_FIRST == slot)
-                wr16(image + PLAYER_SLOT_USED + 2u * (uint32_t)(int32_t)slot, 0);
-            wr16(image + SETUP_SLOT, (uint16_t)(button - SETUP_SLOT_FIRST));
+                player_slot_used[slot] = 0;
+            setup_slot = (int16_t)(button - SETUP_SLOT_FIRST);
             redraw = 1;
         } else if (button == SETUP_HUMANS || button == SETUP_COMPUTERS) {
             computers = button == SETUP_COMPUTERS;
-            wr16(image + SETUP_ICONS_FIRST, computers ? SETUP_COMPUTER_ICONS : 0);
+            setup_icons_first = computers ? SETUP_COMPUTER_ICONS : 0;
             redraw = 1;
         } else if (button == SETUP_EMBLEM_FILE) {
-            take_emblem_file(image, slot, computers);
+            take_emblem_file(slot, computers);
             redraw = 1;
         } else if (button == SETUP_DONE) {
-            count_players(image);
-            if ((int16_t)be16(image + NUM_PLAYERS) >= SETUP_PLAYERS_MIN) {
+            count_players();
+            if (num_players >= SETUP_PLAYERS_MIN) {
                 if (compact)
-                    compact_player_slots(image);
+                    compact_player_slots();
                 choosing = 0;
             }
         } else if (button == SETUP_NAME) {
-            if (edit_slot_name(image, slot))
+            if (edit_slot_name(slot))
                 redraw = 1;
         } else if (button == SETUP_TIME) {
-            int16_t minutes = (int16_t)(be16(image + TIME_LIMIT) + 1);
-            wr16(image + TIME_LIMIT, (uint16_t)(minutes > SETUP_TIME_MAX ? SETUP_TIME_MIN : minutes));
+            int16_t minutes = (int16_t)(time_limit + 1);
+            time_limit = minutes > SETUP_TIME_MAX ? SETUP_TIME_MIN : minutes;
             redraw = 1;
         }
-        xbios_random(image);
+        xbios_random(LEGACY_IMAGE);
         random16();
         if (redraw == 1) {
-            draw_setup_screen(image, (int16_t)be16(image + SETUP_SLOT), computers, 0);
-            if (!input_up(image, SETUP_RELEASE_PC))
+            draw_setup_screen(setup_slot, computers, 0);
+            if (!input_up(SETUP_RELEASE_PC))
                 return;
         }
     }
-    draw_setup_screen(image, (int16_t)be16(image + SETUP_SLOT), computers, 1);
+    draw_setup_screen(setup_slot, computers, 1);
     uint16_t buttons;
     do
-        if (!sched_poll16(image, MOUSE_BUTTONS, SETUP_LEFT_PC, &buttons))
+        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), SETUP_LEFT_PC, &buttons))
             return;
     while (buttons >> 8);
     for (int16_t frame = 0; frame < SETUP_LEAVE_FRAMES; frame++) {
-        if (!sched_poll16(image, MOUSE_BUTTONS, SETUP_LEAVE_PC, &buttons))
+        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), SETUP_LEAVE_PC, &buttons))
             return;
-        if ((buttons >> 8) || image[LAST_KEY])
+        if ((buttons >> 8) || last_key)
             break;
-        xbios_vsync(image);
+        xbios_vsync(LEGACY_IMAGE);
     }
-    gemdos_mfree(image, be32(image + EMBLEM_FILE_BUFFER));
-    gemdos_mfree(image, be32(image + EMBLEM_CHOICE_SPRITES));
-    wr32(image + TURN_COUNTDOWN, (uint32_t)((int32_t)(int16_t)be16(image + TIME_LIMIT) * TICKS_PER_MINUTE));
+    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(emblem_file_buffer));
+    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(emblem_choice_sprites));
+    turn_countdown = (int32_t)time_limit * TICKS_PER_MINUTE;
 }
 
 /* $1DDB8: the set-up screen on the unpacked .PAK picture: the icons and chosen emblems, a frame round `slot`'s
  * emblem and round the human or computer button (`computer`), the turn time's clock hand, then either every
  * player's emblem framed in its colour (`all_framed`) or the slot's name; screens swapped */
-void draw_setup_screen(uint8_t *image, int16_t slot, int16_t computer, int16_t all_framed)
+void draw_setup_screen(int16_t slot, int16_t computer, int16_t all_framed)
 {
     set_mouse_hidden(1);
-    copy_32000_bytes(image + (be32(image + PAK_SCREEN_BUFFER) + PAK_PICTURE_OFFSET), screen_back);
-    draw_setup_icons(image, (int16_t)be16(image + SETUP_ICONS_FIRST));
-    draw_chosen_emblems(image);
-    frame_cell((int16_t)be16(image + (CHOSEN_EMBLEM_X + (uint32_t)((int32_t)slot * 2))),
-               (int16_t)be16(image + (CHOSEN_EMBLEM_Y + (uint32_t)((int32_t)slot * 2))), SETUP_FRAME_COLOUR);
+    copy_32000_bytes(pak_screen_buffer + PAK_PICTURE_OFFSET, screen_back);
+    draw_setup_icons(setup_icons_first);
+    draw_chosen_emblems();
+    frame_cell(chosen_emblem_x[slot], chosen_emblem_y[slot], SETUP_FRAME_COLOUR);
     frame_cell(computer ? SETUP_COMPUTER_X : SETUP_HUMAN_X, SETUP_KIND_Y, SETUP_FRAME_COLOUR);
     set_text_colours(SETUP_TEXT_INK, SETUP_TEXT_PAPER);
-    wr16(image + TEXT_OPAQUE, TEXT_OPAQUE_ON);
-    uint32_t minutes = (uint32_t)((int32_t)(int16_t)be16(image + TIME_LIMIT) * 2);
-    draw_line(SETUP_CLOCK_X, SETUP_CLOCK_Y, (int16_t)(be16(image + (TIME_HAND_DX + minutes)) + SETUP_CLOCK_X),
-              (int16_t)(be16(image + (TIME_HAND_DY + minutes)) + SETUP_CLOCK_Y), 0);
+    text_opaque = (int16_t)TEXT_OPAQUE_ON;
+    draw_line(SETUP_CLOCK_X, SETUP_CLOCK_Y, (int16_t)(time_hand_dx[time_limit] + SETUP_CLOCK_X), (int16_t)(time_hand_dy[time_limit] + SETUP_CLOCK_Y), 0);
     if (all_framed) {
-        for (int16_t player = 1; player <= (int16_t)be16(image + NUM_PLAYERS); player++)
-            frame_cell((int16_t)be16(image + (CHOSEN_EMBLEM_X + (uint32_t)((int32_t)(player - 1) * 2))),
-                       (int16_t)be16(image + (CHOSEN_EMBLEM_Y + (uint32_t)((int32_t)(player - 1) * 2))),
-                       (int16_t)be16(image + (PLAYER_COLOURS + (uint32_t)((int32_t)player * 2))));
-    } else if (be16(image + (PLAYER_SLOT_USED + (uint32_t)((int32_t)slot * 2)))) {
+        for (int16_t player = 1; player <= num_players; player++)
+            frame_cell(chosen_emblem_x[player - 1], chosen_emblem_y[player - 1], player_colours[player]);
+    } else if (player_slot_used[slot]) {
         draw_file_title(player_names[(int16_t)(slot + 1)]);
     }
     swap_screens();
     set_mouse_hidden(0);
-    xbios_vsync(image);
+    xbios_vsync(LEGACY_IMAGE);
 }

@@ -108,6 +108,13 @@ var 0x00029b3e frame_decor_sprite
 var 0x00029b5e frame_kind_sprite
 var 0x00029b7e frame_piece_x
 var 0x00029b94 frame_piece_y
+var 0x0002963c computer_names
+var 0x00029c5a chosen_emblem_x
+var 0x00029c62 chosen_emblem_y
+var 0x00029c6a emblem_choice_x
+var 0x00029c76 emblem_choice_y
+var 0x00029d2c time_hand_dx
+var 0x00029d40 time_hand_dy
 var 0x00028ef5 pexec_empty_cmdline
 fn 0x00011c1c set_trap6_vector
 cmt 0x00011c1c Setexc(0x26 = TRAP #6 vector, keyboard_remap): parks the flag in an unused vector slot so the child EMBLEMES.TOS can read it back with Setexc(0x26, -1).

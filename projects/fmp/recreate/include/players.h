@@ -10,7 +10,6 @@
 #define PLAYER_TURRETS      FMP_ADDR(0x2ab96u)   /* 3 words per player (stride 6): the astronef's turret units */
 #define PLAYER_TURRET_STRIDE (TURRETS_PER_ASTRONEF * 2)
 #define PLAYER_ASTRONEF     FMP_ADDR(0x2abb4u)   /* word per player: the astronef's unit number */
-#define PLAYER_SLOT_USED    FMP_ADDR(0x2bad8u)   /* word per setup slot 0..3 */
 #define SETUP_SLOTS         4
 #define ASTRONEF_OWNER_AT_TURN_START FMP_ADDR(0x2ae42u)   /* word per player 0..num_players */
 #define ACTION_POINTS_SPENT FMP_ADDR(0x2abfau)
@@ -72,7 +71,7 @@ static inline int16_t fire_range(const uint8_t *image, uint32_t unit, int16_t co
 #define TIMER_MINUTES       FMP_ADDR(0x2ae2au)
 #define TIMER_TENS          FMP_ADDR(0x2ae2cu)
 #define TIMER_UNUSED        FMP_ADDR(0x2ae2eu)
-#define TURN_COUNTDOWN      FMP_ADDR(0x2ae30u)   /* long: timer-C ticks left */
+#define TURN_COUNTDOWN      FMP_ADDR(0x2ae30u)   /* turn_countdown, for the image-model code */
 #define TIMER_EVENT         FMP_ADDR(0x2ae34u)   /* nonzero once the countdown ran out (2), or a look ended the deployment (1) */
 #define TIMER_EVENT_EXPIRED 2                    /* ...the countdown's value */
 uint32_t ask_robot_takeover(uint8_t *image);                                           /* $145F4 */
@@ -505,7 +504,7 @@ void init_player_bits(uint8_t *image);                                          
 void count_reserve_units(uint8_t *image);                                              /* $1599C */
 void trim_reserve(int16_t kind);                                                       /* $18920 */
 void give_units(int16_t count, int16_t type, int16_t player);                          /* $1881A */
-void count_players(uint8_t *image);                                                    /* $1E0C2 */
+void count_players(void);                                                              /* $1E0C2 */
 int16_t count_weather_layers(uint8_t *image, int16_t player);                          /* $1C700 */
 void record_astronef_owners(uint8_t *image);                                           /* $1159E */
 void capture_astronef(uint8_t *image, uint32_t astronef, int16_t new_owner, int16_t loser);   /* $13810 */

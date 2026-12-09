@@ -60,7 +60,7 @@ FUNCTIONS = (
     # players, turns, reserve
     Function("count_turrets_left", 0x13b06, ("w",), "combat.c", result="w"),
     Function("ring_direction", 0x13ba2, ("w", "w", "w", "w"), "combat.c", result="w"),
-    Function("count_players", 0x1e0c2, (), "setup.c"),
+    Function("count_players", 0x1e0c2, (), "setup.c", native=True),
     Function("count_weather_layers", 0x1c700, ("w",), "dialogs.c", result="w"),
     Function("count_reserve_units", 0x1599c, (), "panels.c"),
     Function("min_cost_hex", 0x1655a, ("l", "l", "l"), "pathfind.c", result="w", native=True),
@@ -97,7 +97,7 @@ FUNCTIONS = (
     Function("hex_in_fire_range", 0x18e8e, ("w", "w", "w"), "board_setup.c", result="l", native=True),
     Function("ready_shooter", 0x13f78, ("w", "w"), "combat.c", result="w"),
     Function("unit_at_screen", 0x13b52, ("w", "w", "l", "l", "w"), "combat.c", result="l"),
-    Function("copy_sprite", 0x1e07a, ("l", "l"), "setup.c"),
+    Function("copy_sprite", 0x1e07a, ("l", "l"), "setup.c", native=True),
     # batch 4
     Function("nop_stub", 0x289c2, (), "gfx.c", native=True),
     Function("set_clip_y", 0x28982, ("w", "w"), "gfx.c", native=True),
@@ -196,9 +196,9 @@ FUNCTIONS = (
     Function("draw_timer", 0x15c1a, ("w", "w"), "panels.c"),
     Function("draw_action_points", 0x15c86, ("w", "w"), "panels.c"),
     Function("draw_message_bar", 0x15d4c, ("w", "w", "w"), "panels.c"),
-    Function("draw_setup_icons", 0x1df78, ("w",), "setup.c"),
-    Function("draw_chosen_emblems", 0x1dfce, (), "setup.c"),
-    Function("pick_computer_opponent", 0x1e024, ("w", "w"), "setup.c"),
+    Function("draw_setup_icons", 0x1df78, ("w",), "setup.c", native=True),
+    Function("draw_chosen_emblems", 0x1dfce, (), "setup.c", native=True),
+    Function("pick_computer_opponent", 0x1e024, ("w", "w"), "setup.c", native=True),
     Function("show_unit_info", 0x10058, ("w", "w", "l"), "game.c", result="l"),
     # batch 12: plot_pixel, the game-state walker, the .PAK decompressor, the ore run (frame arrays: frame.h)
     Function("plot_pixel", 0x18532, ("w", "w", "w"), "board_setup.c", native=True),
@@ -294,7 +294,7 @@ FUNCTIONS = (
     # batch 26: on the 32-bit helpers (lmul32 / lmod_signed, folded into C's * and %)
     Function("remove_item_at", 0x17e00, ("l",), "actions.c"),
     Function("destroy_item_at", 0x1a5d4, ("w", "w", "w"), "actions.c"),
-    Function("compact_player_slots", 0x1e0f0, (), "setup.c"),
+    Function("compact_player_slots", 0x1e0f0, (), "setup.c", native=True),
     # batch 27: the overview's legend
     Function("draw_overview_legend", 0x1b38e, (), "overview.c", native=True),
     Function("draw_overview_frame", 0x1be38, (), "overview.c", native=True),
@@ -360,7 +360,7 @@ FUNCTIONS = (
     Function("look_at_board", 0x14eac, (), "panels.c", result="w"),
     # batch 41: the credits, the set-up screen, the disk prompts
     Function("show_credits", 0x11902, (), "menu.c", native=True),
-    Function("draw_setup_screen", 0x1ddb8, ("w", "w", "w"), "setup.c"),
+    Function("draw_setup_screen", 0x1ddb8, ("w", "w", "w"), "setup.c", native=True),
     Function("prompt_insert_disk", 0x1d2d0, ("l", "w"), "dialogs.c"),
     Function("prompt_game_disk", 0x1d29e, (), "dialogs.c"),
     # batch 42: the panel drags (host only: their loops poll through poll_select_input's moved site)
@@ -618,7 +618,7 @@ FUNCTIONS = (
     Function("human_turn_loop", 0x11c72, ("w", "w"), "turn.c", regs=("d4", "d5")),
     Function("human_turn", 0x108dc, ("w", "w", "w"), "turn.c", regs=(None, "d4", "d5")),
     Function("play_turn", 0x105e2, ("w",), "turn.c"),
-    Function("player_setup_screen", 0x1d81e, (), "setup.c"),
+    Function("player_setup_screen", 0x1d81e, (), "setup.c", native=True),
     # batch 122: the game; it never returns (end_of_game halts at 0x25fc4), so a new game stops at its own turn_landing
     Function("game_main", 0x10a6e, (), "game.c", stop=0x25fc4),
     # batch 123: the game's record, then the game (its cases stop at game_main's entry)

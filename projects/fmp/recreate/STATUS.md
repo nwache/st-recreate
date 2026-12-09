@@ -3991,3 +3991,24 @@ Results: `make batch` -- `make test` 530 passed (25:41), target mutation 35/40 (
 equivalent: the right click's `choice >= 0 && < OV_CHOICES` as `||` (a -1 reaches overview_choose, which matches no
 case and returns the flag unchanged), draw_overview(2) for 1 (tested for nonzero), the second pass's first `kind` (set
 from each hex before it is read), the initial x and y (read only by the minimap click, which sets them first).
+
+## Toward the native rewrite, step 24: setup.c native (batch 148, 2026-12-09)
+
+The player set-up screen takes no `image`: count_players, copy_sprite, draw_setup_icons, draw_chosen_emblems,
+pick_computer_opponent, compact_player_slots, draw_setup_screen, player_setup_screen.
+
+- **Pinned** (`src/setup.c`, from FULL.PRG): the twelve computer opponents' names, strings in TEXT between two
+  functions ($19638..$196ED, tiling up to the next function), and `computer_names` ($2963C), the DATA table of
+  relocated pointers to them; `chosen_emblem_x` / `_y`, `emblem_choice_x` / `_y`, `setup_buttons` ($29C82, 17
+  rectangles), `time_hand_dx` / `_dy` (const: only read); `player_slot_used`, `setup_slot`, `setup_icons_first`,
+  `emblem_choice_sprites`. In world_state.c: `turn_countdown` ($2AE30, volatile: game.c's Timer C handler counts it
+  down). The file names and the blank are C literals (no logged call sees their addresses).
+- edit_slot_name's frame buffers are plain locals; game.c calls player_setup_screen natively. names.txt: 7 names.
+
+Review (one Sonnet reviewer, the eight against listing.asm and the old C, the strings, tables and pointers against
+FULL.PRG): no defect. Applied (binary identical): a comment naming a removed macro.
+
+Results: `make batch` -- `make test` 524 passed (26:29), target mutation 38/40. Survivors, both explained before: the
+shuffle loop from 1 (batch 26: the trap model's Random answers one value a case, so the two picks agree and no swap
+runs; the hundredth pass is invisible), the first picture drawn all-framed (batch 121: every later redraw repaints
+the whole picture).

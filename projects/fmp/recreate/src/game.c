@@ -821,7 +821,7 @@ void game_main(uint8_t *image)
             wr16(image + PLAYER_HOLD_COUNTS + 2u * (uint32_t)player,
                  (uint16_t)count_unit_list(image + be32(image + PLAYER_UNIT_LISTS + 4u * (uint32_t)player)));
     } else {
-        player_setup_screen(image);
+        player_setup_screen();
         prompt_game_disk(image);
         init_alliances(image);
     }

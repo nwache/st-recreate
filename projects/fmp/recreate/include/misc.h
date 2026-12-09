@@ -110,24 +110,24 @@ static inline uint32_t pak_entry_at(uint8_t *image, uint32_t container, int16_t 
     return LEGACY_ADDRESS(pak_entry(image + container, index));
 }
 void init_settings_record(int16_t *record, int16_t flags);                              /* $19304 */
-void copy_sprite(uint8_t *image, uint32_t src, uint32_t dst);                          /* $1E07A */
+void copy_sprite(const uint8_t *src, uint8_t *dst);                                    /* $1E07A */
 
-#define EMBLEM_CHOICE_SPRITES FMP_ADDR(0x2bae4u)   /* pointer to emblemes.spr's bank: the choosable emblems */
+extern uint8_t *emblem_choice_sprites;           /* $2BAE4: emblemes.spr's bank, the choosable emblems */
 #define EMBLEM_SPRITES      FMP_ADDR(0x2ad56u)   /* pointer to the player slots' emblem bank */
 #define EMBLEM_CHOICES      6
-#define EMBLEM_CHOICE_X     FMP_ADDR(0x29c6au)   /* word per choice: where it is drawn */
-#define EMBLEM_CHOICE_Y     FMP_ADDR(0x29c76u)
+extern const int16_t emblem_choice_x[EMBLEM_CHOICES], emblem_choice_y[EMBLEM_CHOICES];   /* $29C6A, $29C76: where each is drawn */
 #define SETUP_SLOTS         4
-#define CHOSEN_EMBLEM_X     FMP_ADDR(0x29c5au)   /* word per slot */
-#define CHOSEN_EMBLEM_Y     FMP_ADDR(0x29c62u)
-#define SETUP_ICONS_FIRST   FMP_ADDR(0x2bae2u)   /* word: draw_setup_screen's first icon (draw_setup_icons' argument) */
-#define SETUP_SLOT          FMP_ADDR(0x2bae0u)   /* word: the set-up slot 0..3 being chosen for */
-#define EMBLEM_FILE_BUFFER  FMP_ADDR(0x2bae8u)   /* long: -> player_setup_screen's block for an emblem file */
+extern const int16_t chosen_emblem_x[SETUP_SLOTS], chosen_emblem_y[SETUP_SLOTS];   /* $29C5A, $29C62: each slot's emblem */
+extern int16_t player_slot_used[SETUP_SLOTS];    /* $2BAD8: the set-up slot has a player */
+extern int16_t setup_icons_first;                /* $2BAE2: draw_setup_screen's first icon (draw_setup_icons' argument) */
+extern int16_t setup_slot;                       /* $2BAE0: the set-up slot 0..3 being chosen for */
 #define EMBLEM_FILE_BYTES   0x240                /* ...its size: a one-entry bank (EMBLEM_FILE_FIRST), the sprite, the name */
 #define EMBLEM_FILE_FIRST   4                    /* ...the entry's offset, past the bank's one header long */
 #define EMBLEM_FILE_NAME    0x202                /* ...and where the file's player name lies */
-#define TIME_HAND_DX        FMP_ADDR(0x29d2cu)   /* word per turn time: the set-up clock hand's end, from its centre */
-#define TIME_HAND_DY        FMP_ADDR(0x29d40u)
+#define TIME_HAND_ENTRIES   10                   /* per turn time 0..9 */
+extern const int16_t time_hand_dx[TIME_HAND_ENTRIES], time_hand_dy[TIME_HAND_ENTRIES];   /* $29D2C, $29D40: the clock hand's end */
+#define SETUP_BUTTON_ENTRIES 17                  /* setup_buttons: the screen's 16 buttons, RECT_NONE ended */
+extern const int16_t setup_buttons[SETUP_BUTTON_ENTRIES][RECT_ENTRY_WORDS];   /* $29C82 */
 #define PAK_PICTURE_OFFSET  40                   /* an unpacked .PAK picture's pixels, past its header */
 #define SETUP_CELL_FRAME    33                   /* draw_setup_screen: a frame from 1 before an emblem cell to 33 past it */
 #define SETUP_FRAME_COLOUR  11
@@ -138,17 +138,18 @@ void copy_sprite(uint8_t *image, uint32_t src, uint32_t dst);                   
 #define SETUP_TEXT_PAPER    4
 #define SETUP_CLOCK_X       128                  /* ...the turn time's clock centre */
 #define SETUP_CLOCK_Y       176
-void draw_setup_screen(uint8_t *image, int16_t slot, int16_t computer, int16_t all_framed);   /* $1DDB8 */
-#define COMPUTER_NAMES      FMP_ADDR(0x2963cu)   /* pointer per computer opponent: its name */
+void draw_setup_screen(int16_t slot, int16_t computer, int16_t all_framed);            /* $1DDB8 */
+#define COMPUTER_NAME_COUNT 12                   /* computer_names: one per emblemes.spr emblem */
+extern const char *const computer_names[COMPUTER_NAME_COUNT];   /* $2963C: each computer opponent's name, in TEXT */
 #define PLAYER_NAMES        FMP_ADDR(0x29104u)   /* 32 bytes per player, from player 1 at +32 */
-void draw_setup_icons(uint8_t *image, int16_t first);                                  /* $1DF78 */
-void draw_chosen_emblems(uint8_t *image);                                              /* $1DFCE */
-void pick_computer_opponent(uint8_t *image, int16_t kind, int16_t slot);               /* $1E024 */
+void draw_setup_icons(int16_t first);                                                  /* $1DF78 */
+void draw_chosen_emblems(void);                                                        /* $1DFCE */
+void pick_computer_opponent(int16_t kind, int16_t slot);                               /* $1E024 */
 #define SLOT_EMBLEM_BYTES   0x202                /* ...an emblem moved (its sprite and two more bytes) */
 #define SLOT_EMBLEM_SWAP_BYTES 0x200             /* ...and swapped */
 #define SLOT_SHUFFLES       100                  /* the random swaps after the compaction */
-void compact_player_slots(uint8_t *image);                                             /* $1E0F0 */
-void player_setup_screen(uint8_t *image);                                               /* $1D81E */
+void compact_player_slots(void);                                                       /* $1E0F0 */
+void player_setup_screen(void);                                                        /* $1D81E */
 #define WAIT_2S_FRAMES      100                  /* wait_2s: Vsyncs (50 Hz) */
 #define CLICK_WAIT_FRAMES   200                  /* wait_click_or_4s: Vsyncs at most */
 void wait_2s(uint8_t *image);                                                           /* $11B7E */
