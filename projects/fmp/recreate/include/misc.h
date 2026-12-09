@@ -154,8 +154,8 @@ void player_setup_screen(void);                                                 
 #define CLICK_WAIT_FRAMES   200                  /* wait_click_or_4s: Vsyncs at most */
 void wait_2s(uint8_t *image);                                                           /* $11B7E */
 void wait_click_or_4s(uint8_t *image);                                                  /* $10450 */
-#define GAME_DISK_FILE      FMP_ADDR(0x1d268u)   /* "toutspr.pak", in TEXT: on the game disk only */
-int32_t game_disk_present(uint8_t *image);                                              /* $1D238 */
+#define GAME_DISK_FILE      "toutspr.pak"        /* the original's at $1D268, in TEXT: on the game disk only */
+int32_t game_disk_present(void);                                                        /* $1D238 */
 uint8_t *load_file(const char *name, uint8_t *buffer);                                 /* $19414 */
 /* ...for callers still on the image model: the name and the buffer as addresses (0: Malloc one), the buffer returned
  * as one */

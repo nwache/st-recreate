@@ -176,7 +176,7 @@ void halt_reset_computer(void)
  * screen; a press; halt_reset_computer, which never returns */
 void end_of_game(void)
 {
-    prompt_game_disk(LEGACY_IMAGE);
+    prompt_game_disk();
     compute_scores();
     sfx_13();
     draw_terrain(LEGACY_IMAGE, LEGACY_ADDRESS(map_current), view_col, view_row, 1);

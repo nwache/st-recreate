@@ -61,7 +61,7 @@ FUNCTIONS = (
     Function("count_turrets_left", 0x13b06, ("w",), "combat.c", result="w"),
     Function("ring_direction", 0x13ba2, ("w", "w", "w", "w"), "combat.c", result="w"),
     Function("count_players", 0x1e0c2, (), "setup.c", native=True),
-    Function("count_weather_layers", 0x1c700, ("w",), "dialogs.c", result="w"),
+    Function("count_weather_layers", 0x1c700, ("w",), "dialogs.c", result="w", native=True),
     Function("count_reserve_units", 0x1599c, (), "panels.c"),
     Function("min_cost_hex", 0x1655a, ("l", "l", "l"), "pathfind.c", result="w", native=True),
     Function("init_player_bits", 0x10f6e, (), "game.c"),
@@ -240,7 +240,7 @@ FUNCTIONS = (
     # batch 14: the file and wait helpers on the bindings
     Function("wait_2s", 0x11b7e, (), "game.c"),
     Function("wait_click_or_4s", 0x10450, (), "game.c"),
-    Function("game_disk_present", 0x1d238, (), "dialogs.c", result="l"),
+    Function("game_disk_present", 0x1d238, (), "dialogs.c", result="l", native=True),
     Function("load_file", 0x19414, ("l", "l"), "platform.c", result="l", native=True),
     Function("unload_music", 0x26088, (), "sound.c", native=True),
     Function("alloc_path_maps", 0x163bc, (), "pathfind.c", native=True),
@@ -272,15 +272,15 @@ FUNCTIONS = (
     Function("draw_text_transparent", 0x1ea0a, ("w", "w", "w", "l"), "text.c", native=True),
     # batch 20: the path numbers, the computer players' slots, the zone overlay, the astronef panel
     Function("draw_path_numbers", 0x146ee, ("w",), "text.c", native=True),
-    Function("draw_computer_player_slots", 0x1cc22, (), "dialogs.c"),
+    Function("draw_computer_player_slots", 0x1cc22, (), "dialogs.c", native=True),
     Function("draw_zone_overlay", 0x15eb2, ("w", "w"), "panels.c"),
     Function("draw_astronef_panel", 0x15804, ("w", "w", "l", "w"), "panels.c"),
     # batch 21: gprintf (its varargs walked through the image: "rest_at")
     Function("gprintf", 0x26d66, ("w", "w", "l", "l", "rest_at"), "text.c", result="l", native=True),
     # batch 22: the first gprintf callers
     Function("draw_file_title", 0x1e362, ("l",), "files.c", native=True),
-    Function("draw_owned_astronef_slots", 0x1cf1c, (), "dialogs.c"),
-    Function("draw_tide_forecast", 0x1c746, ("w", "w"), "dialogs.c"),
+    Function("draw_owned_astronef_slots", 0x1cf1c, (), "dialogs.c", native=True),
+    Function("draw_tide_forecast", 0x1c746, ("w", "w"), "dialogs.c", native=True),
     # batch 23: a score row and the landing marker
     Function("draw_score_row", 0x25c6a, ("w", "w", "w", "w"), "text.c", native=True),
     Function("draw_landing_marker", 0x16f10, ("w", "w", "w", "w"), "landing.c"),
@@ -351,8 +351,8 @@ FUNCTIONS = (
     Function("ai_rebuild_turrets", 0x20d60, (), "ai_turn.c"),
     Function("show_message_wait", 0x1ec4e, ("l",), "text.c", native=True),   # its waits' sites move, spliced
     Function("draw_main_menu", 0x11828, (), "menu.c", native=True),
-    Function("animate_shutter_players", 0x1cbb6, ("w",), "dialogs.c"),
-    Function("animate_shutter_astronefs", 0x1d1ce, ("w",), "dialogs.c"),
+    Function("animate_shutter_players", 0x1cbb6, ("w",), "dialogs.c", native=True),
+    Function("animate_shutter_astronefs", 0x1d1ce, ("w",), "dialogs.c", native=True),
     # batch 40: the view's animations and looks
     Function("scroll_view_to", 0x18382, ("w", "w", "w", "w"), "panels.c", result="w"),
     Function("animate_path", 0x18442, ("w", "w", "w", "w", "l", "l", "w"), "panels.c", result="l"),
@@ -361,8 +361,8 @@ FUNCTIONS = (
     # batch 41: the credits, the set-up screen, the disk prompts
     Function("show_credits", 0x11902, (), "menu.c", native=True),
     Function("draw_setup_screen", 0x1ddb8, ("w", "w", "w"), "setup.c", native=True),
-    Function("prompt_insert_disk", 0x1d2d0, ("l", "w"), "dialogs.c"),
-    Function("prompt_game_disk", 0x1d29e, (), "dialogs.c"),
+    Function("prompt_insert_disk", 0x1d2d0, ("l", "w"), "dialogs.c", native=True),
+    Function("prompt_game_disk", 0x1d29e, (), "dialogs.c", native=True),
     # batch 42: the panel drags (host only: their loops poll through poll_select_input's moved site)
     Function("drag_unit_panel", 0x1afa0, ("w", "l", "l", "w", "w", "w"), "panels.c"),
     Function("drag_status_panel", 0x1b08e, ("l", "l", "w", "w", "w", "w", "w", "w", "w"), "panels.c"),
@@ -477,14 +477,14 @@ FUNCTIONS = (
     Function("ai_move_barge", 0x200d2, ("l", "w", "w", "w", "l", "l"), "ai_script.c"),
     Function("ai_move_unit_along", 0x2030e, ("l", "w", "w", "w", "l", "l"), "ai_script.c"),
     # batch 72: the tide forecast (host only: its waits poll poll_select_input's site, which the splice moves)
-    Function("tide_forecast_screen", 0x1c538, (), "dialogs.c"),
+    Function("tide_forecast_screen", 0x1c538, (), "dialogs.c", native=True),
     # batch 73: an alliance offered (host only, as batch 72)
-    Function("propose_alliance", 0x1ccae, (), "dialogs.c"),
+    Function("propose_alliance", 0x1ccae, (), "dialogs.c", native=True),
     # batch 74: the astronefs chosen under the shutter (host only, as batch 72)
-    Function("choose_owned_astronef", 0x1d012, (), "dialogs.c", result="w"),
+    Function("choose_owned_astronef", 0x1d012, (), "dialogs.c", result="w", native=True),
     # batch 75: the take-off question (host only, as batch 72)
-    Function("astronef_dialog", 0x1c8a6, (), "dialogs.c", result="w"),
-    Function("ask_take_off", 0x1116e, ("w",), "dialogs.c", result="w"),
+    Function("astronef_dialog", 0x1c8a6, (), "dialogs.c", result="w", native=True),
+    Function("ask_take_off", 0x1116e, ("w",), "dialogs.c", result="w", native=True),
     # batch 76: a computer player's deployment from its .dep file (cases do not animate: the landing's two sample
     # starts in one run are beyond the hardware model)
     Function("computer_deploy", 0x1f1f6, ("w", "w", "w"), "ai_turn.c", result="l"),
@@ -606,7 +606,7 @@ FUNCTIONS = (
     # 2026-12-06 with the copy protection (STATUS.md, "Copy protection removed")
     # batch 115: the disk swaps, on the kit's declared-absent files (host only: they wait in wait_for_press, whose site
     # the splice moves)
-    Function("prompt_save_disk", 0x1d274, (), "dialogs.c"),
+    Function("prompt_save_disk", 0x1d274, (), "dialogs.c", native=True),
     Function("save_game_dialog", 0x1d328, (), "disk.c", native=True),
     # batch 116: the emblem editor as a child program, on the kit's declared Pexec (mode 0 only)
     Function("run_emblemes", 0x1192a, (), "menu.c", result="l", native=True),

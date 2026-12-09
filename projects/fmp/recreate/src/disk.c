@@ -176,7 +176,7 @@ void save_game_dialog(void)
     timer_running = 0;
     set_mouse_hidden(1);
     xbios_vsync(LEGACY_IMAGE);
-    prompt_save_disk(LEGACY_IMAGE);
+    prompt_save_disk();
     const uint16_t *cursor = set_mouse_cursor_shape(CURSOR_SHAPE_KEEP, 0);
     set_mouse_cursor_shape(SAVE_DIALOG_CURSOR_SHAPE, 0);
     set_mouse_hidden(0);

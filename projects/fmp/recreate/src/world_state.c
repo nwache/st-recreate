@@ -66,6 +66,7 @@ FMP_AT(0x2ae40) int16_t view_players;
 FMP_AT(0x2abf8) int16_t panel_buttons_enabled;
 FMP_AT(0x2ae34) volatile int16_t timer_event;
 FMP_AT(0x2ae30) volatile int32_t turn_countdown;
+FMP_AT(0x2ae18) int16_t astronef_chosen[MAX_PLAYERS + 1];
 FMP_AT(0x2abf4) int16_t computer_view_shown;
 FMP_AT(0x2b264) uint8_t *ai_graph_neighbours[AI_MOVE_CLASSES];
 

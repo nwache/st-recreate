@@ -277,7 +277,7 @@ static void main_menu_loop(void)
         case MENU_INTRO_GAME:
             intro_chosen = 1;
             gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(block));
-            prompt_game_disk(LEGACY_IMAGE);
+            prompt_game_disk();
             play_intro_sequence();
             start_game(LEGACY_IMAGE);
             break;
@@ -286,17 +286,17 @@ static void main_menu_loop(void)
             leave_menu(block);
             break;
         case MENU_CREDITS:
-            prompt_game_disk(LEGACY_IMAGE);
+            prompt_game_disk();
             show_credits();
             draw_main_menu();
             break;
         case MENU_EMBLEMS:
-            prompt_game_disk(LEGACY_IMAGE);
+            prompt_game_disk();
             run_emblemes();
             draw_main_menu();
             break;
         case MENU_LOAD_GAME:
-            prompt_game_disk(LEGACY_IMAGE);
+            prompt_game_disk();
             loading_saved_game = 1;
             intro_chosen = 0;
             leave_menu(block);

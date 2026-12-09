@@ -79,6 +79,7 @@ extern int16_t view_players;                     /* $2AE40: the players chosen, 
 extern int16_t panel_buttons_enabled;            /* $2ABF8: the button rows that respond (PANEL_BUTTONS_ENABLED) */
 extern volatile int16_t timer_event;             /* $2AE34: the countdown ran out (2: game.c's Timer C handler), or a look ended (1) */
 extern volatile int32_t turn_countdown;          /* $2AE30: Timer C ticks left in the turn (game.c's handler counts it down) */
+extern int16_t astronef_chosen[MAX_PLAYERS + 1];  /* $2AE18: the player's astronef slot is chosen to take off (ASTRONEF_CHOSEN) */
 extern int16_t computer_view_shown;              /* $2ABF4: the overview stands in for the board (COMPUTER_VIEW_SHOWN) */
 extern uint8_t *ai_graph_neighbours[AI_MOVE_CLASSES];   /* $2B264: each class's move-graph neighbour slots */
 

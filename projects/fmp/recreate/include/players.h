@@ -6,6 +6,7 @@
 
 #include "fmp.h"
 #include "world_state.h"
+#include "menu.h"
 
 #define PLAYER_TURRETS      FMP_ADDR(0x2ab96u)   /* 3 words per player (stride 6): the astronef's turret units */
 #define PLAYER_TURRET_STRIDE (TURRETS_PER_ASTRONEF * 2)
@@ -386,37 +387,38 @@ extern const int8_t near_row_deltas_even[NEAR_ENTRIES];                         
 #define SHUTTER_SLOTS_COLOUR 6                   /* ...its colour, and each player's slot within it */
 #define SHUTTER_SLOT_X      0x80
 #define SHUTTER_SLOT_PIXELS 16
-void draw_computer_player_slots(uint8_t *image);                                       /* $1CC22 */
+void draw_computer_player_slots(void);                                                  /* $1CC22 */
 void remove_item_at(uint8_t *image, uint32_t unit);                                    /* $17E00 */
 void destroy_item_at(uint8_t *image, int16_t col, int16_t row, int16_t item);          /* $1A5D4 */
-#define ASTRONEF_CHOSEN     FMP_ADDR(0x2ae18u)   /* word per player: 1 when its astronef slot is already chosen */
-#define SLOT_MARK_FORMAT    FMP_ADDR(0x1d00eu)   /* "OK", in TEXT */
+#define ASTRONEF_CHOSEN     FMP_ADDR(0x2ae18u)   /* astronef_chosen, for the image-model code */
+#define SLOT_MARK_FORMAT    "OK"                 /* the original's at $1D00E, in TEXT */
 #define SLOT_MARK_Y         0x68
 #define SLOT_MARK_INK       2
 #define SLOT_MARK_PAPER     0
 #define SHUTTER_FRAME       4                    /* the shutter's frame sprite (PANEL_FRAME_SPRITES), by its bottom */
-void draw_owned_astronef_slots(uint8_t *image);                                        /* $1CF1C */
+void draw_owned_astronef_slots(void);                                                   /* $1CF1C */
 #define SHUTTER_LEFT_X      120                  /* the shutter halves' bottom-left x when closed, and their y */
 #define SHUTTER_RIGHT_X     152
 #define SHUTTER_Y           114
-void animate_shutter_players(uint8_t *image, int16_t offset);                          /* $1CBB6 */
-void animate_shutter_astronefs(uint8_t *image, int16_t offset);                        /* $1D1CE */
+void animate_shutter_players(int16_t offset);                                           /* $1CBB6 */
+void animate_shutter_astronefs(int16_t offset);                                         /* $1D1CE */
 #define SHUTTER_OPEN        32                   /* the shutter's last frame: each half that many pixels out */
 #define SHUTTER_SFX         6                    /* sfx_loop's entry while it opens */
-void tide_forecast_screen(uint8_t *image);                                             /* $1C538 */
+void tide_forecast_screen(void);                                                        /* $1C538 */
 /* ---- propose_alliance ---- */
 #define SHUTTER_CURSOR_SHAPE 1                   /* the cursor shape while the shutter is up */
-#define PLAYER_SLOT_RECTS   FMP_ADDR(0x29c28u)   /* find_rect_at table: the four players' slots under the shutter */
+extern const int16_t player_slot_rects[MAX_PLAYERS + 1][RECT_ENTRY_WORDS];   /* $29C28: the four slots under the shutter, ended */
 #define SLOT_KEY_FIRST      0x3b                 /* F1..F4 pick the shutter's slots 1..4 (an alliance, an astronef) */
 #define ALLIANCE_ODDS_MASK  0x1f                 /* xbios_random's low bits all clear (1 in 32): the computer's side set */
-#define ALLIANCE_OK         FMP_ADDR(0x1cf18u)   /* "OK", in TEXT, over the accepting player's slot */
+#define ALLIANCE_OK         "OK"                 /* the original's at $1CF18, in TEXT, over the accepting player's slot */
 #define ALLIANCE_OK_INK     2
 #define ALLIANCE_OK_Y       0x68
 #define ALLIANCE_OK_VBLS    200                  /* ...shown until a press or this many VBLs */
-void propose_alliance(uint8_t *image);                                                 /* $1CCAE */
-int16_t choose_owned_astronef(uint8_t *image);                                         /* $1D012 */
+void propose_alliance(void);                                                            /* $1CCAE */
+int16_t choose_owned_astronef(void);                                                    /* $1D012 */
 /* ---- astronef_dialog: the take-off question's two answers (take off, stay) under the shutter ---- */
-#define TAKE_OFF_RECTS      FMP_ADDR(0x29c0au)   /* find_rect_at table: answer 0 (take off), answer 1 (stay) */
+#define TAKE_OFF_RECT_ENTRIES 3                  /* take_off_rects: answer 0 (take off), answer 1 (stay), ended */
+extern const int16_t take_off_rects[TAKE_OFF_RECT_ENTRIES][RECT_ENTRY_WORDS];   /* $29C0A */
 #define TAKE_OFF_SPRITE     2                    /* the question, in SHUTTER_SPRITES */
 #define TAKE_OFF_BOX_X      0x7e                 /* the current answer's box: answer 0's left */
 #define TAKE_OFF_BOX_STRIDE 0x21                 /* ...each answer's this much further right */
@@ -424,8 +426,8 @@ int16_t choose_owned_astronef(uint8_t *image);                                  
 #define TAKE_OFF_BOX_Y0     0x5a
 #define TAKE_OFF_BOX_Y1     0x6a
 #define TAKE_OFF_BOX_COLOUR 0xb
-int16_t astronef_dialog(uint8_t *image);                                               /* $1C8A6 */
-int16_t ask_take_off(uint8_t *image, int16_t player);                                  /* $1116E */
+int16_t astronef_dialog(void);                                                          /* $1C8A6 */
+int16_t ask_take_off(int16_t player);                                                   /* $1116E */
 #define TAKE_OFF_PATH_XS    FMP_ADDR(0x297feu)   /* astronef_take_off: the departing marker's path steps (animate_path) */
 #define TAKE_OFF_PATH_YS    FMP_ADDR(0x29834u)
 void astronef_take_off(uint8_t *image, uint32_t astronef);                             /* $13D04 */
@@ -454,13 +456,13 @@ int16_t turn21_take_off_decision(uint8_t *image);                               
 void game_main(uint8_t *image);                                                        /* $10A6E */
 void start_game(uint8_t *image);                                                       /* $101BE */
 void fmp_main(uint8_t *image);                                                         /* $1013A main (a name C reserves) */
-#define GAME_DISK_PROMPT    FMP_ADDR(0x1d2b0u)   /* "INSERT FULL METAL PLANETE DISK", in TEXT */
-void prompt_insert_disk(uint8_t *image, uint32_t text, int16_t prompt_while);          /* $1D2D0 */
-void prompt_game_disk(uint8_t *image);                                                 /* $1D29E */
-#define SAVE_DISK_PROMPT    FMP_ADDR(0x1d288u)   /* "INSERT SAVE GAME DISK", in TEXT */
-void prompt_save_disk(uint8_t *image);                                                 /* $1D274 */
+#define GAME_DISK_PROMPT    "INSERT FULL METAL PLANETE DISK"   /* the original's at $1D2B0, in TEXT */
+void prompt_insert_disk(const char *text, int16_t prompt_while);                        /* $1D2D0 */
+void prompt_game_disk(void);                                                            /* $1D29E */
+#define SAVE_DISK_PROMPT    "INSERT SAVE GAME DISK"   /* the original's at $1D288, in TEXT */
+void prompt_save_disk(void);                                                            /* $1D274 */
 void save_game_dialog(void);                                                           /* $1D328 */
-#define FORECAST_FORMAT     FMP_ADDR(0x1c898u)   /* "%I%C21+2+3+4", in TEXT */
+#define FORECAST_FORMAT     "%I%C21+2+3+4"       /* the original's at $1C898, in TEXT */
 #define FORECAST_X          0x85                 /* draw_tide_forecast: the turns' labels, then a 16-px cell each */
 #define FORECAST_LABEL_Y    0x59
 #define FORECAST_TOP        0x63                 /* a cell: sky to the tide's line, water below */
@@ -477,7 +479,7 @@ void save_game_dialog(void);                                                    
 #define TIDE_LOW_VALUE      0                    /* tide_schedule's values: the line is low, high, or the cell is water */
 #define TIDE_HIGH_VALUE     1
 #define TIDE_FLOOD_VALUE    2
-void draw_tide_forecast(uint8_t *image, int16_t turns, int16_t from);                  /* $1C746 */
+void draw_tide_forecast(int16_t turns, int16_t from);                                   /* $1C746 */
 #define PLAYER_KIND         FMP_ADDR(0x2ab8cu)   /* word per player: 0 human, 1-6 a computer kind */
 #define KIND_ALLIANCES      FMP_ADDR(0x28e7cu)   /* 7x7 bytes: kind pairs that start allied */
 #define PLAYER_KINDS        7
@@ -505,7 +507,7 @@ void count_reserve_units(uint8_t *image);                                       
 void trim_reserve(int16_t kind);                                                       /* $18920 */
 void give_units(int16_t count, int16_t type, int16_t player);                          /* $1881A */
 void count_players(void);                                                              /* $1E0C2 */
-int16_t count_weather_layers(uint8_t *image, int16_t player);                          /* $1C700 */
+int16_t count_weather_layers(int16_t player);                                           /* $1C700 */
 void record_astronef_owners(uint8_t *image);                                           /* $1159E */
 void capture_astronef(uint8_t *image, uint32_t astronef, int16_t new_owner, int16_t loser);   /* $13810 */
 void reset_shots(uint8_t *image);                                                      /* $113A6 */

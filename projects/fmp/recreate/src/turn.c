@@ -270,7 +270,7 @@ static enum next turn_key(struct turn_loop *t, uint8_t key)
         save_game_dialog();
         break;
     case SCANCODE_D:
-        propose_alliance(image);
+        propose_alliance();
         break;
     case SCANCODE_J:
         if ((uint16_t)ask_robot_takeover(image)) {
@@ -279,7 +279,7 @@ static enum next turn_key(struct turn_loop *t, uint8_t key)
         }
         break;
     case SCANCODE_TIDE:
-        tide_forecast_screen(image);
+        tide_forecast_screen();
         break;
     case SCANCODE_LSHIFT: case SCANCODE_RSHIFT:
         t->x = (int16_t)(word_at(image, MOUSE_X) + word_at(image, BOARD_SCROLL_X));
@@ -1220,9 +1220,9 @@ static void play_round(uint8_t *image, int16_t base_points)
         set_word(image, COMPUTER_VIEW_SHOWN, 0);
         if (be16(image + SKIP_REQUESTED)) {
             set_word(image, SKIP_REQUESTED, 0);
-            prompt_save_disk(image);
+            prompt_save_disk();
             save_game_dialog();
-            prompt_game_disk(image);
+            prompt_game_disk();
         }
         reset_shots(image);
         check_mountain_tanks(image, (int16_t)be16(image + CURRENT_PLAYER), 1);

@@ -4012,3 +4012,27 @@ Results: `make batch` -- `make test` 524 passed (26:29), target mutation 38/40. 
 shuffle loop from 1 (batch 26: the trap model's Random answers one value a case, so the two picks agree and no swap
 runs; the hundredth pass is invisible), the first picture drawn all-framed (batch 121: every later redraw repaints
 the whole picture).
+
+## Toward the native rewrite, step 25: dialogs.c native (batch 149, 2026-12-09)
+
+The shutter dialogs, the tide forecast and the disk prompts take no `image`: count_weather_layers, game_disk_present,
+draw_computer_player_slots, draw_owned_astronef_slots, draw_tide_forecast, animate_shutter_players / _astronefs,
+prompt_insert_disk, prompt_game_disk, prompt_save_disk, tide_forecast_screen, propose_alliance, choose_owned_astronef,
+astronef_dialog, ask_take_off.
+
+- **Pinned** (`src/dialogs.c`): `take_off_rects` ($29C0A) and `player_slot_rects` ($29C28), the find_rect_at tables
+  (const: only read); in world_state.c `astronef_chosen` ($2AE18; game.c's turn-21 decision still reaches it through
+  ASTRONEF_CHOSEN until game.c turns native).
+- The TEXT strings (toutspr.pak, the two "OK", the forecast labels, the two disk prompts) are C literals: Fopen's
+  model matches the name's bytes against the staged files and logs no pointer, and gprintf / show_message read bytes.
+- The cursor kept by the shutter dialogs is the `const uint16_t *` set_mouse_cursor_shape returns. Callers in disk.c,
+  menu.c, scores.c, turn.c and game.c call natively. names.txt: 3 names.
+
+Review (one Sonnet reviewer, the fifteen against listing.asm and the old C, the tables and strings against FULL.PRG,
+Fopen's model in the kit): no defect. Applied (binary identical): two comments naming the macro.
+
+Results: `make batch` -- `make test` 526 passed (28:38), target mutation 30/40 (7 timed out). Survivors, each of a kind
+explained before: `picked = 2` and set_mouse_hidden(2) (tested for truth), the cursor hidden midway (batch 73), the
+closed-shutter frame drawn 1 open (overdrawn on both screens, batch 72), `handle <= 0` (the model's handles start at
+6, batch 41's), Fopen's mode (unmodelled), the frame buffer one word long (the formats read no argument), the F1-F4
+range's two ends (batch 74: the original never polls on the key path, so a held key cannot end a case).

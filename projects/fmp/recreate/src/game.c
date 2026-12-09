@@ -440,7 +440,7 @@ int32_t handle_hotkeys(uint8_t *image)
         if (be16(image + TIMER_RUNNING)) {
             xbios_setpalette(image, PAUSE_PALETTE);
             wr16(image + TIMER_RUNNING, 0);
-            if ((int16_t)random16() % EGG_ODDS == 0 && (int16_t)game_disk_present(image))
+            if ((int16_t)random16() % EGG_ODDS == 0 && (int16_t)game_disk_present())
                 pause_easter_egg(image);
         } else {
             xbios_setpalette(image, GAME_PALETTE);
@@ -643,7 +643,7 @@ int16_t turn21_take_off_decision(uint8_t *image)
             return 0;
         begin_player_turn(image, player);
         set_mouse_hidden(0);
-        answers[player] = ask_take_off(image, player);
+        answers[player] = ask_take_off(player);
         save_player_state(image, player);
     }
     for (first_player(image); current_player_listed(image); next_player(image)) {
@@ -783,7 +783,7 @@ void game_main(uint8_t *image)
     wr16(image + VIEW_COL, 0);
     init_dissolve_order();
     randomize_tides(image);
-    prompt_game_disk(image);
+    prompt_game_disk();
     load_sprites();
     load_sounds();
     wr32(image + DIR_SPRITES, (uint32_t)load_file_at(image, GAME_DIR_SPR_NAME, 0));
@@ -822,7 +822,7 @@ void game_main(uint8_t *image)
                  (uint16_t)count_unit_list(image + be32(image + PLAYER_UNIT_LISTS + 4u * (uint32_t)player)));
     } else {
         player_setup_screen();
-        prompt_game_disk(image);
+        prompt_game_disk();
         init_alliances(image);
     }
     set_action_mode(image, 0);
