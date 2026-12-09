@@ -109,25 +109,20 @@ int16_t pick_up_at(int16_t col, int16_t row, int16_t player)
         } else {
             unit_map[hex] = 0;
         }
-        apply_tide_to_board(LEGACY_IMAGE);
+        apply_tide_to_board();
         return occupant;
     }
     int16_t item = pontoon_map[hex];
     if (!item)
         return 0;
     pontoon_map[hex] = 0;
-    apply_tide_to_board(LEGACY_IMAGE);
+    apply_tide_to_board();
     return item;
-}
-
-static int32_t board_index(int16_t col, int16_t row)
-{
-    return (int32_t)col * BOARD_ROWS + row;
 }
 
 static int16_t class_at(const uint8_t *map, int16_t col, int16_t row)
 {
-    return (int16_t)terrain_class(LEGACY_IMAGE, map[board_index(col, row)]);
+    return (int16_t)terrain_class(map[board_index(col, row)]);
 }
 
 static uint8_t zone_at(int16_t col, int16_t row)
@@ -304,7 +299,7 @@ int16_t can_drop_at(int16_t col, int16_t row, int16_t unit_no)
         dropped = 1;
     }
     if (unit[UNIT_TYPE] == PONTOON)
-        apply_tide_to_board(LEGACY_IMAGE);
+        apply_tide_to_board();
     return dropped;
 }
 

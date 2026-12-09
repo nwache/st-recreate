@@ -41,7 +41,6 @@ extern int16_t clip_x_min, clip_x_max;           /* $2A6E4, $2A6E6 */
 #define SPRITE_OPAQUE       0x4000               /* index bit: store the planes without the transparency mask */
 #define SPRITE_INDEX_SCALE  4                    /* bytes per bank entry */
 #define GROUP_BYTES         (PLANES * 2)         /* one 16-pixel group, four plane words */
-#define PIXEL_BITS          FMP_ADDR(0x28fbeu)   /* 16 words: pixel n's bit in a plane word (plot_pixel) */
 #define COLOUR_MASK         0xf                  /* plot_pixel: four planes' worth of colour */
 
 void draw_sprite(uint8_t *image, int16_t index, int16_t x, int16_t y, uint32_t screen, uint32_t bank);  /* $2810C */
@@ -49,13 +48,14 @@ void blit_sprite_clipped(uint8_t *image, uint32_t dst, uint32_t src, int16_t las
                          uint32_t flags);                                             /* $2832A (glue) */
 void draw_sprite_bottom(uint8_t *image, int16_t index, int16_t x, int16_t y, uint32_t screen,
                         uint32_t bank);                                               /* $28156 */
-void copy_160_byte_blocks(uint8_t *image, uint32_t src, uint32_t dst, uint16_t blocks);  /* $28636 */
+void copy_160_byte_blocks(uint8_t *image, uint32_t src, uint32_t dst, uint16_t blocks);/* $28636 */
 void copy_32000_bytes(uint8_t *image, uint32_t src, uint32_t dst);                     /* $28620 */
 uint32_t get_pixel(uint8_t *image, int16_t x, int16_t y);                              /* $2868C */
 void nop_stub(uint8_t *image);                                                         /* $289C2 */
 void set_clip_y(uint8_t *image, int16_t y_min, int16_t y_max);                         /* $28982 */
 void set_clip_rows(uint8_t *image, int16_t top, int16_t bottom);                       /* $2899A */
-void plot_pixel(uint8_t *image, int16_t x, int16_t y, int16_t colour);                 /* $18532 */
+extern const uint16_t pixel_bits[PIXEL_GROUP];   /* $28FBE: pixel n's bit in a plane word (board_setup.c) */
+void plot_pixel(int16_t x, int16_t y, int16_t colour);                                 /* $18532 */
 
 /* ---- fill_rect: an unrolled fill whose `bra.s` into the run of middle-group stores it rewrites per call ---- */
 #define FILL_SPAN_DISPLACEMENTS FMP_ADDR(0x28760u) /* byte per group span 1..19: that branch's displacement */

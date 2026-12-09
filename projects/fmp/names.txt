@@ -119,6 +119,16 @@ var 0x0002a6e0 clip_y_min
 var 0x0002a6e2 clip_y_max
 var 0x0002a6e4 clip_x_min
 var 0x0002a6e6 clip_x_max
+var 0x00028fbe pixel_bits
+var 0x00028fde terrain_classes
+var 0x00029353 ring_distances
+var 0x00029378 ring_col_deltas
+var 0x0002939d near_col_deltas
+var 0x000293b0 ring_row_deltas_odd
+var 0x000293d5 ring_row_deltas_even
+var 0x000293fa near_row_deltas_odd
+var 0x0002940d near_row_deltas_even
+var 0x0002b1a0 coverage_unit_limit
 fn 0x0002899a set_clip_rows
 cmt 0x0002899a (top, bottom) -> row byte offsets top*160, bottom*160, kept in TEXT-segment variables.
 var 0x00027294 clip_top_row_offset

@@ -70,7 +70,7 @@ static void dissolve_pixel(uint8_t *image, uint32_t to, uint32_t from, int16_t x
     wr32(image + SCREEN_BACK_PTR, from);
     int16_t colour = (int16_t)get_pixel(image, x, y);
     wr32(image + SCREEN_BACK_PTR, to);
-    plot_pixel(image, x, y, colour);
+    plot_pixel(x, y, colour);
 }
 
 /* $14BD8: `from` copied onto `to` pixel by pixel: 256 steps, each the same offset in every 16 x 16 cell (the

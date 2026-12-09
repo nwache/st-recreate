@@ -13,6 +13,7 @@
 #define TIDES               3                    /* normal, low, high */
 #define TERRAIN_CLASS_COUNT 5                    /* the classes terrain_class returns */
 #define HEX_DIRECTIONS      6                    /* a hex's neighbours, direction 0..5 */
+#define TURRETS_PER_ASTRONEF 3
 
 extern uint8_t *unit_table;                      /* $2A940: record 0 of the unit records (UNIT_TABLE_PTR) */
 extern uint8_t *unit_map;                        /* $2AC16: a byte per hex, the unit (or ore item) on it */
@@ -29,11 +30,24 @@ extern const int16_t tide_terrain_table[TIDES * TERRAIN_CLASS_COUNT];   /* $290B
 extern uint16_t *hex_flags;                      /* $2AC1A: a word per hex, its terrain, zone and off-board bits */
 extern int16_t view_row;                         /* $2AB6C: the board view's first row */
 extern int16_t view_col;                         /* $2AB6E: ...and its first column */
+extern uint8_t *unit_first;                      /* $2A944: record 1 (UNIT_FIRST_PTR) */
+extern uint8_t *player_unit_lists[MAX_PLAYERS + 1];   /* $2AA90: each slot's 73-byte hold list */
+extern int16_t player_turrets[MAX_PLAYERS + 1][TURRETS_PER_ASTRONEF]; /* $2AB96: each slot's astronef's three turret units */
+extern int16_t player_active[MAX_PLAYERS + 1];        /* $2AB80: the slot still plays */
+extern int16_t num_players;                      /* $2ABD4 */
+extern uint16_t player_bit[MAX_PLAYERS + 1];          /* $2AE0E: each slot's own hex_flags bit, 0x10 << (p - 1) */
+extern uint8_t *ai_hex_scores[MAX_PLAYERS + 1];       /* $2AC76: each slot's byte-per-hex map (fire coverage counts) */
 
 /* one step to a neighbour, by direction 0..5 (hex_step's three word tables, one after the other from $29082): the row
  * delta from an even column, the column delta, the row delta from an odd column */
 enum { HEX_STEP_ROW_EVEN, HEX_STEP_COL, HEX_STEP_ROW_ODD, HEX_STEP_TABLES };
 extern const int16_t hex_step_table[HEX_STEP_TABLES][HEX_DIRECTIONS];  /* $29082 */
+
+/* a hex's index in the byte- and word-per-hex maps: column-major, BOARD_ROWS rows a column */
+static inline int32_t board_index(int16_t col, int16_t row)
+{
+    return (int32_t)col * BOARD_ROWS + row;
+}
 
 /* unit record `unit_no` (the original's `ext.l; lsl.l #4; add.l unit_table`) */
 static inline uint8_t *unit_record_at(int16_t unit_no)

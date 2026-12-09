@@ -349,7 +349,7 @@ static void carry_out_path(struct turn_loop *t)
     t->animate = 0;
     set_word(image, ACTION_POINTS, (int16_t)(word_at(image, ACTION_POINTS) - word_at(image, PENDING_MOVE_COST)));
     set_word(image, SELECTED_UNIT, 0);
-    apply_tide_to_board(image);
+    apply_tide_to_board();
     set_word(image, PENDING_MOVE_COST, 0);
     select_released(image);
 }
@@ -564,9 +564,10 @@ static void click_capture(struct turn_loop *t)
             int16_t col2 = (int8_t)image[unit + UNIT_COL2], row2 = (int8_t)image[unit + UNIT_ROW2];
             if ((uint16_t)hex_flags_clear(unit_col(image, unit), unit_row(image, unit), others)
                 && (uint16_t)hex_flags_clear(col2, row2, others)
-                && count_combat_units_next_to_pair(image, me, unit_col(image, unit), unit_row(image, unit), col2, row2, capturer) >= 2)
+                && count_combat_units_next_to_pair(me, unit_col(image, unit), unit_row(image, unit), col2, row2,
+                                                   LEGACY_WORD(image, capturer)) >= 2)
                 set_word(image, SELECTED_UNIT, 1);
-        } else if ((uint16_t)hex_flags_clear(col, row, others) && count_adjacent_combat_units(image, me, col, row, capturer) >= 2)
+        } else if ((uint16_t)hex_flags_clear(col, row, others) && count_adjacent_combat_units(me, col, row, LEGACY_WORD(image, capturer)) >= 2)
             set_word(image, SELECTED_UNIT, 1);
     }
     if (!selected(image))
@@ -613,7 +614,7 @@ static void step_selected_unit(struct turn_loop *t)
     image[unit + UNIT_COL] = (uint8_t)col;
     image[unit + UNIT_ROW] = (uint8_t)row;
     set_word(image, SELECTED_UNIT, 0);
-    apply_tide_to_board(image);
+    apply_tide_to_board();
     set_word(image, ACTION_POINTS, (int16_t)(word_at(image, ACTION_POINTS) - STEP_COST));
     set_action_mode(image, MODE_PATH);
     update_unit_stuck_flags(image, player(image));
@@ -655,7 +656,7 @@ static void click_mountain(struct turn_loop *t)
     if (!pointer_step_open(t))
         return;
     int16_t col = frame_word(t, TL_COL), row = frame_word(t, TL_ROW);
-    int16_t class = (int16_t)terrain_class(image, image[be32(image + MAP_NORMAL_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row)]);
+    int16_t class = (int16_t)terrain_class(image[be32(image + MAP_NORMAL_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row)]);
     if (class == TERRAIN_REEF || class == TERRAIN_MOUNTAIN)
         step_selected_unit(t);
 }
@@ -1185,7 +1186,7 @@ static void play_round(uint8_t *image, int16_t base_points)
         set_word(image, TURRETS_LEFT + (uint32_t)((int32_t)(int16_t)be16(image + CURRENT_PLAYER) * 2), (uint16_t)left);
     }
     init_player_bits(image);
-    apply_tide_to_board(image);
+    apply_tide_to_board();
     FOR_EACH_PLAYER(image)
         update_unit_stuck_flags(image, (int16_t)be16(image + CURRENT_PLAYER));
     FOR_EACH_PLAYER(image)
@@ -1196,7 +1197,7 @@ static void play_round(uint8_t *image, int16_t base_points)
             continue;
         select_released(image);                      /* wait_select_released, its poll counted */
         begin_player_turn(image, (int16_t)be16(image + CURRENT_PLAYER));
-        apply_tide_to_board(image);
+        apply_tide_to_board();
         int16_t points = base_points;
         if (check_mountain_tanks(image, (int16_t)be16(image + CURRENT_PLAYER), 0)) {
             points = (int16_t)(points - PENALTY_POINTS);

@@ -101,10 +101,19 @@ def _reserve_world(rng, shift):
     return table, pokes
 
 
+PAST_RESERVE_EVERY = 4      # one case in 4: the record past the table an unowned unit of a capped type (batch 132)
+
+
 @case("trim_reserve")
 def trim_reserve(rng, shift):
+    """...and one case in PAST_RESERVE_EVERY the record past the table (World's past_table) an unowned tank, crab or
+    pontoon: the walk stops at unit 84, so a walk one record long would remove it once its type is over the cap"""
     while True:
-        _, pokes = _reserve_world(rng, shift)
+        table, pokes = _reserve_world(rng, shift)
+        if rng.randrange(PAST_RESERVE_EVERY) == 0:
+            table[UNITS * RECORD + OWNER] = 0
+            table[UNITS * RECORD + TYPE] = rng.choice((TANK, CRAB, PONTOON))
+            pokes[UNIT_TABLE] = bytes(table)
         yield [rng.choice((3, 3, 3, 0, 2, 4, 0x103))], pokes
 
 

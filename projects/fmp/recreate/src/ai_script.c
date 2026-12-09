@@ -352,7 +352,7 @@ static void leave_astronef_hold(uint8_t *image, int16_t carrier, uint32_t carrie
 static void spend_and_retide(uint8_t *image, int16_t cost)
 {
     wr16(image + ACTION_POINTS, (uint16_t)(be16(image + ACTION_POINTS) - cost));
-    apply_tide_to_board(image);
+    apply_tide_to_board();
 }
 
 static int action_points_cover(const uint8_t *image, int16_t cost)
@@ -379,7 +379,7 @@ static uint32_t command_move(uint8_t *image, uint32_t cursor)
         wr16(image + SHOT_ANIMATING, 0);
     }
     center_view_on((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW]);
-    apply_tide_to_board(image);                /* the tide first, then the points: this opcode's own order */
+    apply_tide_to_board();                /* the tide first, then the points: this opcode's own order */
     wr16(image + ACTION_POINTS, (uint16_t)(be16(image + ACTION_POINTS) - steps));
     return 1;
 }
@@ -474,7 +474,7 @@ static uint32_t command_fire(uint8_t *image, uint32_t cursor)
     animate_shot(image, hex_screen_x(col, row), y);
     wr16(image + ACTION_POINTS, (uint16_t)(be16(image + ACTION_POINTS) - AI_FIRE_COST));
     count_reserve_units(image);
-    apply_tide_to_board(image);
+    apply_tide_to_board();
     return 0;
 }
 
@@ -537,7 +537,7 @@ static uint32_t command_capture_astronef(uint8_t *image, uint32_t cursor)
     capture_astronef(image, unit_record(image, astronef), new_owner, image[cursor]);
     if (game_halted())                     /* the original hangs in end_of_game (host only) */
         return 1;
-    apply_tide_to_board(image);
+    apply_tide_to_board();
     return 1;
 }
 

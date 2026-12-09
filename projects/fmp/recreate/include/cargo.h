@@ -25,7 +25,7 @@ void draw_landing_marker(uint8_t *image, int16_t x, int16_t y, int16_t orientati
 #define LANDING_ZONE_MAP_PTR FMP_ADDR(0x2b19cu)  /* pointer to a byte per hex: the player whose zone it is */
 #define HEX_OFF_BOARD       0x4000               /* hex_flags bit of the half hexes at odd columns' ends */
 
-int16_t barge_slots_for(uint8_t *image, uint32_t unit);                               /* $1A14E */
+int16_t barge_slots_for(uint8_t *image, uint32_t unit);                                /* $1A14E */
 void rotate_barge(uint8_t *image, int16_t unit_no);                                    /* $1B238 */
 #define TURRETS_LEFT        FMP_ADDR(0x2ab76u)   /* word per owner slot: the astronef's intact turrets */
 #define FLAGS_WRECK         (FLAG_DESTROYED | FLAG_STUCK)   /* 0x11: a destroyed turret, left on its hex */
@@ -53,9 +53,9 @@ void clear_ore_in_zone(uint8_t *image, int16_t player);                         
 #define ORE_SPACING         3                    /* ore on every third hex of every third column */
 #define ORE_ODD_FIRST_ROW   2                    /* odd columns start two rows down */
 void place_initial_ore(uint8_t *image);                                                /* $17138 */
-void init_hex_flags(uint8_t *image);                                                   /* $18AB8 */
+void init_hex_flags(void);                                                             /* $18AB8 */
 int16_t cargo_slot_of(uint8_t *image, uint32_t unit, int16_t item);                    /* $1AF66 */
-uint32_t hex_in_list(uint8_t *image, int16_t col, int16_t row, uint32_t list);        /* $1B27C */
+uint32_t hex_in_list(uint8_t *image, int16_t col, int16_t row, uint32_t list);         /* $1B27C */
 uint32_t landing_site_taken(uint8_t *image, int16_t site);                             /* $1F104 */
 #define SITE_CONFLICTS      FMP_ADDR(0x29780u)   /* word per site: the sites too close to land beside it */
 #define LANDING_SITES       15

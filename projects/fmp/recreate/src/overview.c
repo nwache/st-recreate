@@ -158,7 +158,7 @@ void draw_minimap(uint8_t *image)
             if (be16(image + MINIMAP_SHOW_ZONES)) {
                 colour = (int16_t)be16(image + MINIMAP_ZONE_COLOURS + 2u * (image[zones++] & MINIMAP_ZONE_BITS));
             } else {
-                int16_t class = (int16_t)terrain_class(image, image[terrain++]);
+                int16_t class = (int16_t)terrain_class(image[terrain++]);
                 uint32_t shade = MINIMAP_CLASS_SHADES + (uint32_t)((int32_t)tide * MINIMAP_SHADES_PER_TIDE + (int32_t)class * 2);
                 colour = (int16_t)be16(image + (MINIMAP_SHADE_COLOURS + (uint32_t)((int32_t)(int16_t)be16(image + shade) * 2)));
             }

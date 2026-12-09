@@ -37,7 +37,7 @@ void place_initial_ore(uint8_t *image)
         int16_t first = (col & 1) ? ORE_ODD_FIRST_ROW : 0, end = (col & 1) ? BOARD_ROWS : BOARD_ROWS - 1;
         for (int16_t row = first; row < end; row += ORE_SPACING) {
             uint32_t hex = (uint32_t)(col * BOARD_ROWS + row);
-            if ((uint16_t)terrain_class(image, image[terrain + hex]) == TERRAIN_SEA
+            if ((uint16_t)terrain_class(image[terrain + hex]) == TERRAIN_SEA
                 || (be16(image + flags + hex * HEX_FLAG_BYTES) & HEX_OFF_BOARD))
                 continue;
             image[units + hex] = ORE_FIRST;
@@ -172,7 +172,7 @@ static int16_t deploy_drop(uint8_t *image, int16_t carried, int16_t col, int16_t
 
 static int land_or_mountain(uint8_t *image, int16_t col, int16_t row)
 {
-    int16_t class = (int16_t)terrain_class(image, deploy_map(image, MAP_CURRENT_PTR, col, row));
+    int16_t class = (int16_t)terrain_class(deploy_map(image, MAP_CURRENT_PTR, col, row));
     return class == TERRAIN_LAND || class == TERRAIN_MOUNTAIN;
 }
 

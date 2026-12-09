@@ -53,7 +53,6 @@ enum unit_type { TANK = 1, SUPER_TANK, BOAT, TURRET, CRAB, BARGE, LAYER, PONTOON
 #define CURRENT_PLAYER      FMP_ADDR(0x2ab74u)
 #define NUM_PLAYERS         FMP_ADDR(0x2abd4u)
 #define ACTION_POINTS       FMP_ADDR(0x2ac12u)
-#define TERRAIN_CLASSES     FMP_ADDR(0x28fdeu)   /* byte per terrain value: 0 land, 1 sea, 3 mountain, 4 reef ... */
 
 /* the image address of unit record `unit_no` (the original's `ext.l; lsl.l #4; add.l unit_table`) */
 static inline uint32_t unit_record(const uint8_t *image, int16_t unit_no)

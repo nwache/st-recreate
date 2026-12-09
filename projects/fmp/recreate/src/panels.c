@@ -545,7 +545,7 @@ void show_hex_terrain(uint8_t *image, int16_t col, int16_t row)
     int16_t x = (SCREEN_PIXELS - TERRAIN_VIEW_WIDTH) / 2, y = (SCREEN_ROWS - TERRAIN_VIEW_HEIGHT) / 2;
     draw_message_bar(image, x, y, TERRAIN_VIEW_WIDTH >> CELL_SHIFT);
     uint8_t terrain = image[be32(image + MAP_CURRENT_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row)];
-    int16_t class = (int16_t)terrain_class(image, terrain);
+    int16_t class = (int16_t)terrain_class(terrain);
     draw_sprite(image, (int16_t)be16(image + (TERRAIN_CLASS_SPRITES + (uint32_t)((int32_t)class * 2))), (int16_t)(x + TERRAIN_SPRITE_DX),
                 (int16_t)(y + TERRAIN_SPRITE_DY), be32(image + SCREEN_BACK_PTR), be32(image + SPRITE_BANK_2AF04));
     draw_hex_outline(image, (int16_t)(x + TERRAIN_OUTLINE_DX), (int16_t)(y + TERRAIN_SPRITE_DY), 0);

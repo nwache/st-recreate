@@ -126,7 +126,7 @@ void hexes_within_3(uint8_t *image, int16_t col, int16_t row, uint32_t out)
     for (int16_t i = 0; i < RING_ENTRIES; i++) {
         int16_t hex_col = (int16_t)(col + (int8_t)image[RING_COL_DELTAS + (uint32_t)i]);
         int16_t hex_row = (int16_t)(row + (int8_t)image[rows + (uint32_t)i]);
-        if ((hex_col == col && hex_row == row) || !(uint16_t)hex_on_board(image, hex_col, hex_row))
+        if ((hex_col == col && hex_row == row) || !(uint16_t)hex_on_board(hex_col, hex_row))
             continue;
         wr16(image + out, (uint16_t)hex_col);
         wr16(image + out + 2, (uint16_t)hex_row);
@@ -607,7 +607,7 @@ int16_t ai_plan_shot_at(uint8_t *image, uint32_t target, uint32_t plan)
     if (fire_zone) {
         crt_memmove(image, be32(image + HEX_FLAGS_PTR), be32(image + FIRE_ZONE_FLAGS_PTR), BOARD_HEXES * HEX_FLAG_BYTES);
         wr32(image + HEX_FLAGS_PTR, be32(image + FIRE_ZONE_FLAGS_PTR));
-        mark_fire_zone(image, target);
+        mark_fire_zone(image + target);
         for (uint32_t class = 0; class < 3; class++)
             build_move_graph(image, class_block_mask(image, class), be32(image + AI_GRAPH_LIST_ENDS_2 + 4 * class),
                              be32(image + AI_GRAPH_NEIGHBOURS_2 + 4 * class));
@@ -800,7 +800,7 @@ static void overlay_fire_zone(uint8_t *image, uint32_t enemy)
         return;
     crt_memmove(image, be32(image + HEX_FLAGS_PTR), be32(image + FIRE_ZONE_FLAGS_PTR), HEX_FLAGS_BYTES);
     wr32(image + HEX_FLAGS_PTR, be32(image + FIRE_ZONE_FLAGS_PTR));
-    mark_fire_zone(image, enemy);
+    mark_fire_zone(image + enemy);
 }
 
 /* the unit routed from (from_col, from_row) to (to_col, to_row) and moved there (AI_ACT_MOVE); a carried unit is
@@ -838,7 +838,7 @@ void ai_move_avoiding_fire(uint8_t *image, uint32_t unit, uint32_t enemy, int16_
     uint32_t flags = be32(image + HEX_FLAGS_PTR);
     route_and_move(image, unit, enemy, from_col, from_row, to_col, to_row);
     wr32(image + HEX_FLAGS_PTR, flags);
-    apply_tide_to_board(image);
+    apply_tide_to_board();
 }
 
 /* the plan's (first or second) unit moved from its set-out hex to its planned hex */
@@ -1041,7 +1041,7 @@ void ai_free_stranded(uint8_t *image)
             }
         }
     }
-    apply_tide_to_board(image);
+    apply_tide_to_board();
     update_unit_stuck_flags(image, (int16_t)be16(image + CURRENT_PLAYER));
 }
 

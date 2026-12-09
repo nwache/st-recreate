@@ -19,6 +19,13 @@ FMP_AT(0x2aefa) int16_t ore_aboard[MAX_PLAYERS + 1];
 FMP_AT(0x2ac1a) uint16_t *hex_flags;
 FMP_AT(0x2ab6c) int16_t view_row;
 FMP_AT(0x2ab6e) int16_t view_col;
+FMP_AT(0x2a944) uint8_t *unit_first;
+FMP_AT(0x2aa90) uint8_t *player_unit_lists[MAX_PLAYERS + 1];
+FMP_AT(0x2ab96) int16_t player_turrets[MAX_PLAYERS + 1][TURRETS_PER_ASTRONEF];
+FMP_AT(0x2ab80) int16_t player_active[MAX_PLAYERS + 1];
+FMP_AT(0x2abd4) int16_t num_players;
+FMP_AT(0x2ae0e) uint16_t player_bit[MAX_PLAYERS + 1];
+FMP_AT(0x2ac76) uint8_t *ai_hex_scores[MAX_PLAYERS + 1];
 
 /* the original's words: directions 0..5 go, from an even column, to rows +1 +1 +1 0 -1 0 and columns -1 0 +1 +1 0 -1;
  * an odd column's rows are one less where the column changes */

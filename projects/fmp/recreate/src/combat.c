@@ -83,18 +83,18 @@ uint32_t can_fire_at(uint8_t *image, int16_t target_no, int16_t shooter_no, int1
     if (image[unit_record(image, shooter_no) + UNIT_SHOTS] < (uint16_t)shots || target_no == 0)
         return 0;
     if (target_no >= ORE_FIRST)
-        return (uint16_t)hex_in_fire_range(image, shooter_no, col, row) != 0;
+        return (uint16_t)hex_in_fire_range(shooter_no, col, row) != 0;
     uint32_t target = unit_record(image, target_no);
     uint8_t type = image[target + UNIT_TYPE];
     if ((type == TURRET && (image[target + UNIT_FLAGS] & FLAG_DESTROYED)) || type == ASTRONEF
         || image[target + UNIT_OWNER] == be16(image + CURRENT_PLAYER))
         return 0;
     if (type == BARGE)
-        return (uint16_t)hex_in_fire_range(image, shooter_no, (int8_t)image[target + UNIT_COL],
+        return (uint16_t)hex_in_fire_range(shooter_no, (int8_t)image[target + UNIT_COL],
                                            (int8_t)image[target + UNIT_ROW])
-            || (uint16_t)hex_in_fire_range(image, shooter_no, (int8_t)image[target + UNIT_COL2],
+            || (uint16_t)hex_in_fire_range(shooter_no, (int8_t)image[target + UNIT_COL2],
                                            (int8_t)image[target + UNIT_ROW2]);
-    return (uint16_t)hex_in_fire_range(image, shooter_no, col, row) != 0;
+    return (uint16_t)hex_in_fire_range(shooter_no, col, row) != 0;
 }
 
 /* $13A70: the unit number of an astronef (or one of its turrets) next to (col, row) whose turrets are all
@@ -135,7 +135,7 @@ static int shot_step_hex(uint8_t *image, uint32_t shooter, int16_t target_no, in
     }
     if (!(uint16_t)hex_flags_clear(*col, *row, barred))
         return 0;
-    return hexes_in_range(image, *col, *row, skip_col, skip_row, skip2_col, skip2_row, enemy) < 2;
+    return hexes_in_range(*col, *row, skip_col, skip_row, skip2_col, skip2_row, enemy) < 2;
 }
 
 /* the shooter steps to (col, row) for its shot: one action point, *moved_out = 1 */
@@ -291,7 +291,7 @@ void capture_astronef(uint8_t *image, uint32_t astronef, int16_t new_owner, int1
     image[be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row)] = 0;
     loser_ship = unit_record(image, (int16_t)be16(image + (PLAYER_ASTRONEF + (uint32_t)((int32_t)loser * 2))));
     load_unit_into(image, (int16_t)(((int32_t)(astronef - be32(image + UNIT_TABLE_PTR))) / (1 << UNIT_RECORD_SHIFT)), loser_ship);
-    apply_tide_to_board(image);
+    apply_tide_to_board();
     update_unit_stuck_flags(image, new_owner);
     update_others_stuck_flags(image, new_owner);
     wr16(image + ACTION_POINTS, (uint16_t)(be16(image + ACTION_POINTS) + CAPTURE_BONUS_POINTS));

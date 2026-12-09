@@ -828,8 +828,8 @@ void game_main(uint8_t *image)
     set_action_mode(image, 0);
     if (loading) {
         init_player_bits(image);
-        init_hex_flags(image);
-        apply_tide_to_board(image);
+        init_hex_flags();
+        apply_tide_to_board();
         redraw_board(image);
         wr16(image + STATUS_PANEL_SHOWN, 1);
         play_turns(image, (int16_t)be16(image + TURN_NUMBER));
@@ -844,12 +844,12 @@ void game_main(uint8_t *image)
         for (uint32_t i = 0; i < PLAYER_VIEW_RECORD / 2; i++)
             wr16(image + record + 2 * i, new_view_record[i]);
     }
-    init_unit_table(image);
+    init_unit_table();
     for (int16_t player = 1; player <= (int16_t)be16(image + NUM_PLAYERS); player++)
-        fill_player_unit_list(image, player);
+        fill_player_unit_list(player);
     init_player_bits(image);
-    init_hex_flags(image);
-    apply_tide_to_board(image);
+    init_hex_flags();
+    apply_tide_to_board();
     place_initial_ore(image);
     redraw_board(image);
     wr16(image + STATUS_PANEL_SHOWN, 1);

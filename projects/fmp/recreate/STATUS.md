@@ -3532,3 +3532,47 @@ after the ledger comparison `make test` 524 passed (8:59, warm; the item count f
 22/25 (1 did not compile). The `>> 9` mutant is now killed. The three survivors are load_pak_resource's, as in batch 14:
 Fopen's mode 0 -> 1 (the model ignores the mode) and the handle test `< 1` / `<= 0` for `< 0` (the model's handles
 start at 6, and an unstaged name is refused on both sides rather than answered).
+
+## Toward the native rewrite, step 8: board_setup.c native, the rings as tables (batch 132, 2026-12-09)
+
+The fifteen board set-up functions take no `image`: terrain_class, hex_on_board, trim_reserve, give_units,
+init_hex_flags, fill_player_unit_list, hex_in_fire_range, init_unit_table, mark_fire_zone, hexes_in_range,
+build_fire_coverage_map, apply_tide_to_board, count_adjacent_combat_units, count_combat_units_next_to_pair and
+plot_pixel.
+
+- **The tables pinned** (`src/board_setup.c`): `terrain_classes` ($28FDE, 126 bytes: the table ends where the VT52
+  string "\033f" at $2905C begins, which hide_text_cursor prints), `pixel_bits` ($28FBE, 16 words) and the seven ring
+  tables, end to end from $29353 to $29420 (`ring_distances`, `ring_col_deltas`, `near_col_deltas`,
+  `ring_row_deltas_odd`, `ring_row_deltas_even`, `near_row_deltas_odd`, `near_row_deltas_even`). Their initializers
+  were generated from FULL.PRG's bytes, and the splice's check confirms them. `coverage_unit_limit` ($2B1A0) is
+  pinned too. names.txt gains the ten names.
+- **More world state** (`world_state.c`): `unit_first`, `player_unit_lists`, `player_turrets` (`[5][3]`, stride 6),
+  `player_active`, `num_players`, `player_bit`, `ai_hex_scores`. `board_index` moves from units.c to world_state.h,
+  for both modules.
+- **fire_range** has a native form, `unit_fire_range(unit, col, row)` (players.h), reading hex_flags. The image-model
+  `fire_range(image, unit, ...)` now just calls it, so the rule is written once.
+- Helpers in place of repeated code: `put_aboard` (fill_player_unit_list's two hold-list entries),
+  `own_free_unit_on` (the occupant, owner and stuck tests shared by hexes_in_range and the two adjacency counts),
+  `step_if_on_board` (the adjacency scans' off-board re-test), `ring_rows` / `near_rows`.
+- Call sites: mark_fire_zone's image-model callers pass `image + unit`; turn.c passes `LEGACY_WORD(image, capturer)`
+  for the adjacency counts' slot. The ring macros stay for combat.c and ai_tactics.c until those turn native.
+
+Review (one Sonnet reviewer, the fifteen against listing.asm and the old C; the jump tables at $188BA and $18E58
+decoded; the pinned addresses, sizes and table bytes scripted against FULL.PRG; every call site): no defect. Nits
+applied: the FMP_ADDR macros nothing uses any more removed (PIXEL_BITS, RING_DISTANCES, the NEAR_* tables,
+COVERAGE_UNIT_LIMIT, TERRAIN_CLASSES), prototype comments aligned, `near_rows` beside `ring_rows`. Not done: TIDES
+and NEUTRAL_OWNER are each defined twice, the same values, from before this batch.
+
+Results: `make batch` -- first run `make test` 534 passed (24:15, the cache cold: the catalog changed), target mutation
+35/40 (3 did not compile). Its survivors gave three pins, each checked by planting the mutant by hand (its cases fail):
+- hexes_in_range's ring scan starting at entry 1: gen_batch5 now puts the asked player's super tank on ring entry 0 (column
+  -3, distance 3, the one entry only a range-3 unit reaches) one case in 4 (`RING_FAR_EVERY`);
+- apply_tide_to_board's coverage scan starting at hex 1: two of an active player's tanks at column 0, rows 1 and 2, hex 0
+  on the board, one case in 4 (`CORNER_EVERY`);
+- trim_reserve's walk one record long: the record past the table (World's past_table) an unowned tank, crab or pontoon
+  one case in 4 (gen_cargo, `PAST_RESERVE_EVERY`).
+After the pins and the nits, `make test` 527 passed (23:11, cold again) and the target mutation is 37/40 (3 did not
+compile). Survivors: apply_tide_to_board's coverage scan running one word past the hex-flags map (no game state there:
+the word after the map's Malloc block); count_combat_units_next_to_pair's `i <= count`, equivalent (the extra pass
+repeats the same `listed[dir]` test, or tests a zero entry against a nonzero occupant); init_unit_table's
+`sizeof before / sizeof before[1]`, equivalent.

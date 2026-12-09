@@ -127,7 +127,7 @@ void change_unit_owner(uint8_t *image, uint32_t unit, int16_t player, int16_t sl
             image[carried + UNIT_SLOT] = (uint8_t)slot;
             image[carried + UNIT_OWNER] = (uint8_t)player;
         }
-    apply_tide_to_board(image);
+    apply_tide_to_board();
     update_unit_stuck_flags(image, player);
 }
 
@@ -172,7 +172,7 @@ static int16_t stand_at(uint8_t *image, uint32_t map_cell, uint32_t unit, int16_
     image[map_cell] = (uint8_t)item;
     image[unit + UNIT_COL] = (uint8_t)col;
     image[unit + UNIT_ROW] = (uint8_t)row;
-    apply_tide_to_board(image);
+    apply_tide_to_board();
     return 0;
 }
 
@@ -228,7 +228,7 @@ int16_t place_item_at(uint8_t *image, int16_t col, int16_t row, int16_t item, in
     if (item >= ORE_FIRST) {
         if (hex_flags_clear(col, row, (int16_t)(others | be16(image + ORE_BLOCKING_FLAGS) | HEX_OCCUPIED))) {
             image[unit_cell] = (uint8_t)item;
-            apply_tide_to_board(image);
+            apply_tide_to_board();
             return 0;
         }
         return load_into_occupant(image, item, image[unit_cell], player, load_ore_into);
@@ -850,7 +850,7 @@ void astronef_take_off(uint8_t *image, uint32_t astronef)
         turret = unit_record(image, (int16_t)be16(image + (PLAYER_TURRETS + (uint32_t)((int32_t)slot * TURRETS_PER_ASTRONEF * 2 + n * 2))));
         lift_off(image, turret);
     }
-    apply_tide_to_board(image);
+    apply_tide_to_board();
     sfx_12_short_b(image);
     uint16_t playing;
     do
@@ -902,7 +902,7 @@ int16_t take_from_hex(uint8_t *image, int16_t col, int16_t row, int16_t mover_no
             if (!pontoon || item != 0 || image[mover + UNIT_TYPE] == LAYER)
                 return 0;
             image[pontoon_at] = 0;
-            apply_tide_to_board(image);
+            apply_tide_to_board();
             return pontoon;
         }
         uint32_t may = CARRY_TABLE + (uint32_t)image[mover + UNIT_TYPE] * CARRY_TABLE_ROW + image[record + UNIT_TYPE];
@@ -916,7 +916,7 @@ int16_t take_from_hex(uint8_t *image, int16_t col, int16_t row, int16_t mover_no
         }
     }
     image[unit_map + (uint32_t)hex] = 0;
-    apply_tide_to_board(image);
+    apply_tide_to_board();
     return item;
 }
 
@@ -967,6 +967,6 @@ void destroy_item_at(uint8_t *image, int16_t col, int16_t row, int16_t item)
         image[be32(image + UNIT_MAP_PTR) + offset] = 0;
         destroy_unit(image, item);
     }
-    apply_tide_to_board(image);
+    apply_tide_to_board();
     update_unit_stuck_flags(image, (int16_t)be16(image + CURRENT_PLAYER));
 }
