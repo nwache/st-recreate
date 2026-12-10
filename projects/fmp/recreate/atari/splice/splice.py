@@ -64,8 +64,12 @@ BUILD = RECREATE / "build" / "splice"
 
 CROSS = "m68k-linux-gnu-"
 # -Os, not -O2: the C must end below the generators' scratch at 0x50000 when test_splice loads it 0x4000 up (-O2 ran
-# past it: 0x25b9a bytes against -Os's 0x1e560 then), and a smaller program leaves an ST more free memory
-CFLAGS = ["-mcpu=68000", "-Os", "-fomit-frame-pointer", "-ffreestanding", "-fno-builtin", "-fno-pic",
+# past it: 0x25b9a bytes against -Os's 0x1e560 then), and a smaller program leaves an ST more free memory.
+# ALIGNMENT_FLAGS: without them GCC 16 joins adjacent byte stores (store merging) and loads (the bswap pass) into word /
+# long accesses at odd addresses, an address error on a 68000 (docs/gotchas.md, Alignment; test_build_tools.py checks).
+# Not -fno-expensive-optimizations, which also stops the load merging: it miscompiled pack_bytes (a register never loaded)
+ALIGNMENT_FLAGS = ["-fno-store-merging", "-fdisable-tree-bswap"]
+CFLAGS = ["-mcpu=68000", "-Os", *ALIGNMENT_FLAGS, "-fomit-frame-pointer", "-ffreestanding", "-fno-builtin", "-fno-pic",
           "-fno-delete-null-pointer-checks", "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Werror",
           "-std=c99", "-DFMP_TARGET", "-DFMP_PINNED", f"-I{RECREATE / 'include'}", f"-I{KIT_INCLUDE}",
           "-ffunction-sections", "-fdata-sections"]   # a section per function, so --gc-sections drops the host-only ones

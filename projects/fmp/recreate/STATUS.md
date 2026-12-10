@@ -4355,9 +4355,9 @@ command + 3) one word store each, its load merging made bytes_to_pointer's four 
 safe while the bytes came through the image model), and command_place_barge's four hex bytes one long read. The three
 now go through `volatile uint8_t` pointers, byte for byte as the original copies them; Hatari smoke ok after. The
 test's Musashi does not emulate address errors, so `make test` passed with all three. A scan of every source's
-object for word/long accesses at an odd displacement finds no other (a heuristic: an odd base register is not seen);
-`-fno-store-merging -fno-expensive-optimizations` would close the class for the whole build (Deferred, with address
-errors in the oracle's Musashi).
+object for word/long accesses at an odd displacement finds no other (a heuristic: an odd base register is not seen).
+The build flags that close the class for the whole program follow in the next section; address errors in the oracle's
+Musashi stay Deferred.
 `test_standalone.py`'s reference floor drops to 300 (490 held now).
 
 Results: `make test` 525 passed (25:17, after the fixes; 528 before), Hatari smoke ok (after the fixes), standalone
@@ -4369,3 +4369,28 @@ Results: `make test` 525 passed (25:17, after the fixes; 528 before), Hatari smo
   `<= BOARD_ROWS` (row 24 is the next column's row 0, visited again: the test and FLAG_STUCK are idempotent; the last
   column's row 24 reads one byte past unit_map, which no world fills with a tank); count_ore_aboard's slot loop one long reads the next
   record's owner byte (0..4, never >= ORE_FIRST).
+
+## Build flags: no merged byte accesses (after batch 160, 2026-12-10)
+
+The target build (splice.py's CFLAGS, shared by the standalone build and test_pinned) adds ALIGNMENT_FLAGS,
+`-fno-store-merging -fdisable-tree-bswap`, closing for the whole program the class batch 160's smoke run found: GCC 16
+joining byte accesses into word or long ones at odd addresses (the first stops the stores, the second, the bswap pass,
+the loads). ai_script.c's three volatile sites stay (they hold whatever the flags). The program grows 0x3E0 bytes (its
+end 0x47BBC -> 0x47F9C).
+
+The first try, `-fno-expensive-optimizations` for the loads, failed `make test` on pack_bytes: GCC 16 dropped the
+reload of `size` into d1 after the crt_memmove call and returned the cursor plus whatever crt_memmove left in d1 (its
+count, or 0 on its backward path). A miscompile, the same with -fno-ipa-ra; that flag is not used. Disabling the bswap
+pass alone changes two functions beyond store merging's (ai_find_shooters, tos.c's frame_long); pack_bytes compiles as
+before.
+
+test_build_tools.py guards it: a probe (a long read and a word store at +3) must show both merges at `-mcpu=68000 -Os`
+and none with CFLAGS, and the linked program must hold no word or long access at an odd displacement off an address
+register (a heuristic: an odd base register is not seen; it flags the pre-fix batch 160 build's three reads, not
+ai_run_action's indexed store). The program has no by-value copy of a struct of bytes (those still move words); its
+`__builtin_memcpy` (copy_160_byte_blocks) copies even screens, as the original's movem does. Musashi still raises no
+address error: Deferred, the guard against an odd base register.
+
+Results: `make test` 535 passed (8:00), Hatari smoke ok (the computer's turn and back to a human), standalone
+10 + 508 passed (1 skipped). Review (my-code-review, high: three reviewers): the flag pair necessary and sufficient
+for the byte merges, no CFLAGS consumer disturbed; applied: the guard tests, the README's rationale, stale comments.

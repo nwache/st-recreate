@@ -312,8 +312,8 @@ void ai_move_barge(uint8_t *unit, int16_t unit_no, int16_t steps, int16_t animat
 #define CAPTURE_DONE_WAIT_PC    0x1fc04u
 
 /* the long in the four bytes at `at`, read byte by byte as the original copies them: AI_ACT_MOVE's pointers sit at
- * odd offsets, where a 68000 long read is an address error. Volatile, or GCC 16 joins the four reads into one long read
- * (its bswap load merging; the Hatari smoke run, batch 160) */
+ * odd offsets, where a 68000 long read is an address error. Volatile, so GCC 16 cannot join the four reads into one
+ * long read whatever the flags (splice.py's ALIGNMENT_FLAGS stop it too; the Hatari smoke run, batch 160) */
 static const uint8_t *bytes_to_pointer(const uint8_t *at)
 {
     const volatile uint8_t *byte = at;
@@ -523,7 +523,7 @@ static uint32_t command_capture_astronef(const uint8_t *operand)
  * the second, free and carried by none; it leaves an astronef carrier's hold. One point, spent without a check */
 static uint32_t command_place_barge(const volatile uint8_t *operand)
 {
-    /* volatile: GCC 16 reads the four hex bytes, at an odd offset, as one long (an address error on a 68000) */
+    /* volatile: GCC 16 can read the four hex bytes, at an odd offset, as one long (an address error on a 68000) */
     int16_t carrier = *operand++, barge_no = *operand++, col = *operand++, row = *operand++;
     int16_t col2 = *operand++, row2 = *operand++;
     uint8_t *barge = unit_record_at(barge_no);
@@ -575,8 +575,8 @@ static const uint8_t ACTION_OPERANDS[AI_ACT_NONE] = {
 int16_t ai_run_action(int16_t opcode, const uint16_t *operands)
 {
     uint8_t command[AI_ACTION_BYTES];
-    volatile uint8_t *at = command;      /* byte stores: GCC 16 joins a pointer word's two into one word store at an odd
-                                          * offset, an address error on a 68000 (the Hatari smoke run, batch 160) */
+    volatile uint8_t *at = command;      /* byte stores: GCC 16 can join a pointer word's two into one word store at an
+                                          * odd offset, an address error on a 68000 (the Hatari smoke run, batch 160) */
     uint16_t count = (uint16_t)opcode < AI_ACT_NONE ? ACTION_OPERANDS[opcode] : 0;
     if (!count)
         opcode = AI_ACT_NONE;

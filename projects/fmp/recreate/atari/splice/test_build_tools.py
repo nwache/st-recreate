@@ -5,6 +5,8 @@ test_splice.py runs them end to end, but a stub path no catalog row takes, a var
 unmutated file, or a shifted load that answered about the Ghidra image would pass it unseen: the first is never
 generated, the second turns every mutant into a survivor, the third only draws other scenes.
 """
+import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -92,3 +94,48 @@ def test_the_shifted_image_is_the_program_moved():
     same = sum(ghidra[a] == shifted[a + SHIFT] for a in text)
     assert same > 0.95 * len(text)
     assert ghidra[splice.GHIDRA_TEXT:splice.GHIDRA_TEXT + SHIFT] != shifted[splice.GHIDRA_TEXT:splice.GHIDRA_TEXT + SHIFT]
+
+
+# a word or long access off an address register at an odd displacement: an address error on a 68000 when the base is
+# even, which Musashi does not raise (docs/gotchas.md, "Alignment"). A heuristic: an odd base register is not seen.
+ODD_ACCESS = re.compile(r"\s(?:movea?|cmp|add|sub|tst|clr|and|or|eor)[wl]\s.*%(?:a[0-7]|sp|fp)@\(-?\d*[13579][,)]")
+MERGE_PROBE = """
+unsigned long get(const unsigned char *at) { return (unsigned long)at[3] << 24 | (unsigned long)at[4] << 16
+                                                    | (unsigned long)at[5] << 8 | at[6]; }
+void put(unsigned char *at, unsigned short w) { at[3] = (unsigned char)(w >> 8); at[4] = (unsigned char)w; }
+"""
+
+
+def _need_cross(tool):
+    if not shutil.which(splice.CROSS + tool):
+        pytest.skip(f"no {splice.CROSS}{tool}")
+
+
+def _odd_accesses(obj):
+    listing = subprocess.run([splice.CROSS + "objdump", "-d", str(obj)], capture_output=True, text=True, check=True)
+    return [line for line in listing.stdout.splitlines() if ODD_ACCESS.search(line)]
+
+
+def _probe_accesses(tmp_path, flags):
+    source, obj = tmp_path / "probe.c", tmp_path / "probe.o"
+    source.write_text(MERGE_PROBE)
+    splice.run([splice.CROSS + "gcc", *flags, "-c", str(source), "-o", str(obj)])
+    return _odd_accesses(obj)
+
+
+def test_the_alignment_flags_keep_byte_accesses_apart(tmp_path):
+    """GCC 16 joins byte loads and stores into word / long ones at an odd address (the probe: a long read at +3, a word
+    store at +3); with the target build's flags it must not"""
+    _need_cross("gcc")
+    _need_cross("objdump")
+    assert len(_probe_accesses(tmp_path, ["-mcpu=68000", "-Os"])) == 2          # the scan sees the merge
+    assert not _probe_accesses(tmp_path, splice.CFLAGS)
+
+
+def test_the_spliced_program_has_no_word_access_at_an_odd_displacement():
+    """the linked program, as make test built it (build/splice/splice.elf)"""
+    _need_cross("objdump")
+    elf = splice.BUILD / "splice.elf"
+    if not elf.exists():
+        pytest.skip("no spliced build (atari/splice/splice.py)")
+    assert not _odd_accesses(elf)

@@ -42,6 +42,10 @@ fixups 1,915 -> 7,037.
   calls `memcpy` / `memset` at `-Os`, so `runtime.c` has them (a long at a time on even addresses), beside
   the 32-bit multiply and divide helpers libgcc's 68020 multilib cannot supply. `test_splice.py` refuses
   the whole run if the program ever reaches $50000 again.
+- **Why `ALIGNMENT_FLAGS`** (`-fno-store-merging -fdisable-tree-bswap`). Without them GCC 16 joins byte loads
+  and stores into word / long accesses at odd addresses, an address error on the ST that Musashi never raises
+  ([`docs/gotchas.md`](../../../../../docs/gotchas.md), Alignment). `test_build_tools.py` checks that the flags keep a
+  probe's bytes apart and scans the linked program. They cost about 0x3E0 bytes.
 - **Why `image` is 0.** The cores address memory as `image + <address>`. On the ST every pointer the
   program holds is already a real address. The constant addresses in the cores go through `FMP_ADDR`
   ([`../../include/addrs.h`](../../include/addrs.h)), which under `-DFMP_TARGET` makes each one a

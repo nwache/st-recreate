@@ -43,8 +43,12 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   Musashi do not fault, so only the Hatari smoke run shows it: FMP's `run_ai_command` read a path pointer with
   `be32` at an odd offset, and the first computer move crashed. Assemble such a value byte by byte.
   The compiler can undo that: GCC 16 joins adjacent byte loads or stores into one word or long access even at an odd
-  address, with `-mcpu=68000` and `-mstrict-align` (FMP batch 160: three sites in ai_script.c once it went native).
-  Read and write such bytes through a `volatile uint8_t *`, and check the disassembly.
+  address, with `-mcpu=68000` (which already implies `-mstrict-align`; FMP batch 160: three sites in ai_script.c once
+  it went native). FMP's target build passes `-fno-store-merging -fdisable-tree-bswap` (splice.py's
+  ALIGNMENT_FLAGS: the first stops the stores, the second the loads; `-fno-expensive-optimizations` also stops the loads
+  but miscompiled `pack_bytes`, an argument's reload into d1 dropped after a call, caught by `make test`), and test_build_tools.py scans
+  the linked program; a `volatile uint8_t *` keeps the bytes apart whatever the flags. A by-value copy of a struct of
+  bytes, or `__builtin_memcpy`, still moves words and longs: keep those to even data.
 - **An address is a 32-bit number.** `image + BASE + (uint32_t)((int32_t)i * 2)` with `i = -1` adds 4 GB on a
   64-bit host. Sum first: `image + (BASE + ...)` (the catalog suite's lint refuses the split form).
 - An array the original keeps in its frame and passes down by address is a `FRAME_ARRAY` (FMP's
