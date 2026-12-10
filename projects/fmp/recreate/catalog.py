@@ -53,7 +53,7 @@ FUNCTIONS = (
     Function("rotate_barge", 0x1b238, ("w",), "actions.c"),
     Function("landing_site_taken", 0x1f104, ("w",), "ai_turn.c", result="l"),
     Function("transporter_full", 0x248a6, ("l",), "ai_plan.c", result="l", native=True),
-    Function("clear_ore_in_zone", 0x171c2, ("w",), "landing.c"),
+    Function("clear_ore_in_zone", 0x171c2, ("w",), "landing.c", native=True),
     Function("init_hex_flags", 0x18ab8, (), "board_setup.c", native=True),
     Function("trim_reserve", 0x18920, ("w",), "board_setup.c", native=True),
     Function("give_units", 0x1881a, ("w", "w", "w"), "board_setup.c", native=True),
@@ -113,7 +113,7 @@ FUNCTIONS = (
     Function("in_fire_range", 0x13fd2, ("l", "w", "w", "w", "w", "w"), "combat.c", result="l", native=True),
     Function("can_fire_at", 0x13e74, ("w", "w", "w", "w", "w"), "combat.c", result="l", native=True),
     Function("hex_step_on_board", 0x1685a, ("w", "w", "w"), "hex.c", result="l", native=True),
-    Function("place_initial_ore", 0x17138, (), "landing.c"),
+    Function("place_initial_ore", 0x17138, (), "landing.c", native=True),
     Function("fixup_font_glyphs", 0x115e0, (), "menu.c", native=True),
     # batch 5
     Function("crt_memmove", 0x28dcc, ("l", "l", "w"), "crt0.c", native=True),
@@ -283,7 +283,7 @@ FUNCTIONS = (
     Function("draw_tide_forecast", 0x1c746, ("w", "w"), "dialogs.c", native=True),
     # batch 23: a score row and the landing marker
     Function("draw_score_row", 0x25c6a, ("w", "w", "w", "w"), "text.c", native=True),
-    Function("draw_landing_marker", 0x16f10, ("w", "w", "w", "w"), "landing.c"),
+    Function("draw_landing_marker", 0x16f10, ("w", "w", "w", "w"), "landing.c", native=True),
     # batch 24: the status panel
     Function("draw_status_panel", 0x159fc, ("w", "w", "w"), "panels.c", native=True),
     # batch 25: the message bar text, the blank input field, the selected unit's panel
@@ -496,13 +496,13 @@ FUNCTIONS = (
     Function("computer_choose_landing", 0x1f096, (), "ai_turn.c", result="w"),
     # batch 79: every astronef of the computer player's taking off (host only, as astronef_take_off)
     Function("computer_take_off", 0x21498, (), "actions.c"),
-    # batch 80: a human player's deployment (host only: its input and timer waits poll sites the splice moves)
-    Function("human_deploy", 0x17246, ("w", "w"), "landing.c"),
-    # batch 81: the deployment turn, every player in turn (host only, as human_deploy)
+    # batch 80: a human player's deployment (host only until its waits became scheduled sites; native at batch 153)
+    Function("human_deploy", 0x17246, ("w", "w"), "landing.c", native=True),
+    # batch 81: the deployment turn, every player in turn (host only at first, as human_deploy was)
     Function("turn_deployment", 0x10480, (), "game.c"),
-    # batch 82: a human player's landing site (host only, as human_deploy)
-    Function("human_choose_landing", 0x16ace, ("w", "l"), "landing.c", result="w"),
-    # batch 83: the landing turn, every player in turn (host only, as human_choose_landing)
+    # batch 82: a human player's landing site (host only at first; native at batch 153)
+    Function("human_choose_landing", 0x16ace, ("w", "l"), "landing.c", result="w", native=True),
+    # batch 83: the landing turn, every player in turn (host only at first, as human_choose_landing was)
     Function("turn_landing", 0x102f0, (), "game.c"),
     # batch 84: the turn-21 take-off decision (host only, as ask_take_off)
     Function("turn21_take_off_decision", 0x10fb6, (), "game.c", result="w"),

@@ -136,6 +136,12 @@ var 0x0002aee2 unit_panel_rects
 var 0x0002a9ec active_buttons
 var 0x0002ae66 list_force_scroll_down
 var 0x0002ae64 list_force_scroll_up
+var 0x0002979e deploy_path_xs
+var 0x000297ce deploy_path_ys
+var 0x00029276 astronef_view_layout
+var 0x0002aaae astronef_view_buttons
+var 0x0002988e mode_cursor_shape_data
+var 0x0002986a mode_cursor_shapes
 var 0x0002ae58 fire_col
 var 0x0002ae5a fire_row
 var 0x0002ae5c fire_victim

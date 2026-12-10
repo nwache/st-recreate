@@ -33,7 +33,10 @@ extern const uint16_t *const cursor_shapes[CURSOR_SHAPE_COUNT];   /* $2A37C: sha
 extern const uint16_t *cursor_shape;             /* $2A3A0: the current shape */
 #define CURSOR_SHAPE_KEEP   (-1)
 #define CURSOR_SHAPE_CUSTOM 0
-#define MODE_CURSOR_SHAPES  FMP_ADDR(0x2986au)   /* pointer per action mode: its cursor shape */
+#define MODE_CURSOR_COUNT   6                    /* mode_cursor_shapes: the pinned first six of its nine entries (modes 0..5) */
+extern const uint16_t mode_cursor_shape_data[MODE_CURSOR_COUNT][CURSOR_SHAPE_WORDS];   /* $2988E */
+extern const uint16_t *const mode_cursor_shapes[MODE_CURSOR_COUNT];   /* $2986A: per action mode, its custom shape */
+#define MODE_CURSOR_SHAPES  FMP_ADDR(0x2986au)   /* ...the same table, for the image-model code */
 #define MOUSE_CLAMP_ON      0xff
 extern volatile uint8_t mouse_clamped;           /* $2A1A8: the pointer is kept inside mouse_box */
 enum { MOUSE_BOX_MIN_X, MOUSE_BOX_MIN_Y, MOUSE_BOX_MAX_X, MOUSE_BOX_MAX_Y, MOUSE_BOX_WORDS };

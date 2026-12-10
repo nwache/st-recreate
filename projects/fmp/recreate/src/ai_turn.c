@@ -100,7 +100,7 @@ static void map_placed(uint8_t *image, const int16_t *placed, int put_back)
  * on both its hexes), or aboard the unit at (col, row) when flags has DEPLOY_ABOARD; then its flags, hexes and
  * facing (a barge's towards its second hex, any other gone). Then the astronef oriented, the view centred on it, and
  * the hold's count redone. When `animate`, the four placed units (the astronef and its turrets) are lifted, the view
- * scrolled there and the landing animated (DEPLOY_PATH_XS / _YS) -- either cut short returns -1 -- then put back,
+ * scrolled there and the landing animated (deploy_path_xs / _ys) -- either cut short returns -1 -- then put back,
  * with the landing sounds waited out. 0 when done. */
 int32_t computer_deploy(uint8_t *image, int16_t player, int16_t site, int16_t animate)
 {
@@ -171,7 +171,7 @@ int32_t computer_deploy(uint8_t *image, int16_t player, int16_t site, int16_t an
     if (scroll_view_to(0, 0, (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW)))
         return -1;
     if (animate_path(0, DEPLOY_PATH_Y, (int16_t)be16(image + (PLAYER_ASTRONEF + (uint32_t)((int32_t)player * 2))),
-                     image[last + UNIT_FACING], LEGACY_WORD(image, DEPLOY_PATH_XS), LEGACY_WORD(image, DEPLOY_PATH_YS), 1))
+                     image[last + UNIT_FACING], deploy_path_xs, deploy_path_ys, 1))
         return -1;
     map_placed(image, placed, 1);
     redraw_board();

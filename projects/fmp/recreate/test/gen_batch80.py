@@ -131,6 +131,8 @@ def human_deploy(rng, shift):
                            _poke(shift, poll - 1, MOUSE_Y + 1, BUTTON_Y), _poke(shift, poll, MOUSE_BUTTONS, 2),
                            _poke(shift, poll + 1, MOUSE_BUTTONS, 0)]
                 poll += 2
+            else:                                      # the key held: one to three more passes scroll up again
+                poll += 2 * rng.choice((1, 2, 3))
         if kind == "pick":
             stores.append(_poke(shift, poll, MOUSE_BUTTONS, 2))                # the right click on the entry
             stores.append(_poke(shift, poll + 1, MOUSE_BUTTONS, 0))            # ...released at the next poll

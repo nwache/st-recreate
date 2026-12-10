@@ -4119,3 +4119,33 @@ Survivors, each of a kind explained before (batches 59, 70): draw_terrain's flag
 start value (it moves only frames the next ones overdraw); animate_unit_move's `facing >= 5` (a facing 5 restarts its
 turn from 0 and reaches the same facing, the extra frames overdrawn, the final state the same); animate_shot clearing
 record 0 at every frame but the sixth (record 0 ends cleared either way, the target icons overdrawn).
+
+## Toward the native rewrite, step 29: landing.c native (batch 153, 2026-12-10)
+
+The landing and the deployment take no `image`: clear_ore_in_zone, place_initial_ore, draw_landing_marker,
+human_choose_landing, human_deploy (and their helpers: deploy_list_click, deploy_drop, turrets_fit, place_astronef).
+Records and lists are pointers; human_choose_landing takes the turrets as a word pointer (game.c hands
+`player_turrets` through LEGACY_WORD); the panel's corner is a plain two-word local.
+
+- **Pinned** (`src/landing.c`, from FULL.PRG): `deploy_path_xs` / `_ys` ($2979E, $297CE, 24 words each with the
+  PATH_STEP_END; ai_turn.c's computer_deploy uses them too), `astronef_view_layout` ($29276, 10 entries with the
+  RECT_NONE one, const) and `astronef_view_buttons` ($2AAAE, up to $2AB12). In cursor.c: `mode_cursor_shape_data`
+  ($2988E, six 32-word shapes) and `mode_cursor_shapes` ($2986A, the first six of the original's nine pointers; modes
+  6-8 point at shapes of other sizes, left for later). The old DEPLOY_CURSOR is `mode_cursor_shapes[MODE_MOVE]`.
+- The waits on sample_playing and last_key are addressed as `LOW_MEMORY + LEGACY_ADDRESS(&global)`, as files.c's.
+  The d4 shadow calls are unchanged. names.txt: 6 names.
+
+Review (one Sonnet reviewer, the five against listing.asm and the old C, the tables against FULL.PRG, the call
+sites): no defect. Applied (binary identical): the cursor table's comment (nine pointers, six pinned), four stale
+"host only" catalog comments, DEPLOY_CURSOR removed. Noted: human_deploy clears scroll_cols before scroll_rows, the
+original the reverse -- as the old C, and nothing reads them in between.
+
+Results: `make batch` -- `make test` 526 passed (29:05), target mutation 30/40 (1 did not compile, 1 timed out).
+- The scroll-down test's `&&` -> `||`: a gap. In gen_batch80's held-scroll-key cases the timer ended the session one
+  pass after the press, so no second scroll-up met a nonzero scroll; the key now stays held one to three more passes.
+  The mutant planted by hand fails (memory differs), the C passes.
+- Equivalent: `panel[3]` (the array's size), `dispatch = 2`, `timer_event = 2` and draw_terrain's flag 2 (truthy),
+  `input <= HOLD_SLOT_BUTTONS` (no button 4 in the layout).
+- Unpinned, as batch 80 left them: the astronef panel drawn or dragged at (panel[1], panel[1]) -- the corner is
+  (0, 0) until a drag, and no script drags the panel; the two cursor-hiding tests while a unit is carried, which
+  batch 80's first pass listed among those its scripts do not reach.

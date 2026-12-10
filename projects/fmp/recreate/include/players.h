@@ -225,8 +225,9 @@ void orient_astronef(uint8_t *image, uint32_t astronef);                        
 #define DEPLOY_ABOARD       0x04                 /* flags: the unit goes aboard the unit at its hex */
 #define DEPLOY_PLACED_MAX   36                   /* the original's frame holds this many placed unit numbers */
 #define DEPLOY_ANIMATED_UNITS 4                  /* animate: the astronef and its three turrets */
-#define DEPLOY_PATH_XS      FMP_ADDR(0x2979eu)   /* animate: the landing marker's path steps (animate_path) */
-#define DEPLOY_PATH_YS      FMP_ADDR(0x297ceu)
+#define DEPLOY_PATH_WORDS   24                   /* deploy_path_xs / _ys: 23 steps and the PATH_STEP_END */
+extern const int16_t deploy_path_xs[DEPLOY_PATH_WORDS];   /* $2979E: the landing marker's path steps (animate_path) */
+extern const int16_t deploy_path_ys[DEPLOY_PATH_WORDS];   /* $297CE */
 #define DEPLOY_PATH_Y       0x28                 /* ...from (0, this) */
 int32_t computer_deploy(uint8_t *image, int16_t player, int16_t site, int16_t animate);/* $1F1F6 */
 int16_t computer_choose_landing(uint8_t *image);                                       /* $1F096 */
@@ -352,7 +353,10 @@ int16_t take_from_hex(uint8_t *image, int16_t col, int16_t row, int16_t mover_no
 #define BARGE_VIEW_BUTTONS  FMP_ADDR(0x2a9f0u)   /* ... and where begin_unit_list_view places it */
 #define LAYER_VIEW_LAYOUT   FMP_ADDR(0x291d6u)
 #define LAYER_VIEW_BUTTONS  FMP_ADDR(0x2aa40u)
-#define ASTRONEF_VIEW_LAYOUT FMP_ADDR(0x29276u)
+#define ASTRONEF_VIEW_ENTRIES 10                 /* the astronef panel's nine buttons and the RECT_NONE entry */
+extern const int16_t astronef_view_layout[ASTRONEF_VIEW_ENTRIES][RECT_ENTRY_WORDS];   /* $29276: at (0, 0) */
+extern int16_t astronef_view_buttons[ASTRONEF_VIEW_ENTRIES][RECT_ENTRY_WORDS];        /* $2AAAE: at the panel */
+#define ASTRONEF_VIEW_LAYOUT FMP_ADDR(0x29276u)  /* ...the same tables, for the image-model code */
 #define ASTRONEF_VIEW_BUTTONS FMP_ADDR(0x2aaaeu)
 #define COMMON_VIEW_LAYOUT  FMP_ADDR(0x291a4u)
 #define COMMON_VIEW_BUTTONS FMP_ADDR(0x2ab12u)
@@ -438,15 +442,14 @@ void computer_take_off(uint8_t *image);                                         
 #define LANDING_COL_LAST    (BOARD_COLS - 2)
 #define LANDING_ROW_FIRST   1                    /* ... and its outer rows (an odd column's one row lower) */
 #define LANDING_ROW_LAST    (BOARD_ROWS - 3)
-int16_t human_choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turrets);   /* $16ACE */
+int16_t human_choose_landing(int16_t astronef_no, const int16_t *turrets);             /* $16ACE */
 /* ---- human_deploy ---- */
-#define DEPLOY_CURSOR       FMP_ADDR(0x29872u)   /* long: the deployment's cursor shape (set_mouse_cursor_shape's custom) */
 #define DEPLOY_KEY_FREE_MODE 0x1d                /* Ctrl: toggles setting units down anywhere can_drop_at allows */
 #define DEPLOY_KEY_SCROLL_DOWN 0x10              /* Q / W: the hold list's scroll buttons; Esc: the look button */
 #define DEPLOY_KEY_SCROLL_UP 0x11
 #define DEPLOY_KEY_LOOK     0x01
 #define DEPLOY_ICON_OFFSET  15                   /* the carried unit's icon this far up and left of the mouse */
-void human_deploy(uint8_t *image, int16_t player, int16_t zone);                       /* $17246 */
+void human_deploy(int16_t player, int16_t zone);                                       /* $17246 */
 #define DEPLOY_BY_HAND      LANDING_STATE        /* word per player: 1 deploys a computer player by hand (turn_deployment) */
 void turn_deployment(uint8_t *image);                                                  /* $10480 */
 void turn_landing(uint8_t *image);                                                     /* $102F0 */

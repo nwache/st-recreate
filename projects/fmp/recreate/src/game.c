@@ -562,19 +562,19 @@ static void choose_landing_sites(uint8_t *image)
         int16_t astronef_no = (int16_t)be16(image + PLAYER_ASTRONEF + word);
         uint32_t turrets = PLAYER_TURRETS + (uint32_t)((int32_t)player * TURRETS_PER_ASTRONEF * 2);
         if (!be16(image + PLAYER_KIND + word)) {
-            site = human_choose_landing(image, astronef_no, turrets);
+            site = human_choose_landing(astronef_no, LEGACY_WORD(image, turrets));
             reg_word(&fmp_regs.d4, site);
         } else {
             site = computer_choose_landing(image);
             reg_word(&fmp_regs.d4, site);
             if (site < 0) {
-                site = human_choose_landing(image, astronef_no, turrets);
+                site = human_choose_landing(astronef_no, LEGACY_WORD(image, turrets));
                 reg_word(&fmp_regs.d4, site);
                 wr16(image + DEPLOY_BY_HAND + word, 1);
             }
         }
         wr16(image + PLAYER_LANDING_SITE + word, (uint16_t)site);
-        clear_ore_in_zone(image, site);
+        clear_ore_in_zone(site);
         wr16(image + VIEW_STATE_E, 0);
         save_player_state(image, player);
     }
@@ -606,7 +606,7 @@ void turn_deployment(uint8_t *image)
         clear_zone_overlay(site);
         set_mouse_hidden(0);
         if (!be16(image + PLAYER_KIND + word) || (int16_t)be16(image + DEPLOY_BY_HAND + word) == 1) {
-            human_deploy(image, player, site);
+            human_deploy(player, site);
         } else {
             computer_deploy(image, player, site, 0);
             redraw_board();
@@ -850,7 +850,7 @@ void game_main(uint8_t *image)
     init_player_bits(image);
     init_hex_flags();
     apply_tide_to_board();
-    place_initial_ore(image);
+    place_initial_ore();
     redraw_board();
     wr16(image + STATUS_PANEL_SHOWN, 1);
     play_turns(image, 1);

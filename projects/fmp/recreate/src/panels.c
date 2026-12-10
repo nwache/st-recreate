@@ -556,7 +556,7 @@ int32_t animate_path(int16_t x, int16_t y, int16_t unit_no, int16_t orientation,
     for (int16_t step = 0; step_xs[step] != PATH_STEP_END; step++)
         for (int16_t frame = 0; frame < PATH_FRAMES_PER_STEP; frame++) {
             draw_view_frame();
-            draw_landing_marker(LEGACY_IMAGE, x, y, orientation, unit_no);
+            draw_landing_marker(x, y, orientation, unit_no);
             x = (int16_t)(x + (step_xs[step] >> 1));
             y = (int16_t)(y + (step_ys[step] >> 1));
             swap_screens();
