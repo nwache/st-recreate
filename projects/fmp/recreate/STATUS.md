@@ -4092,3 +4092,30 @@ Results: `make batch` -- `make test` 533 passed (26:35), target mutation 37/40 (
   unowned tank, crab or pontoon; the mutant planted by hand fails, the C passes.
 - draw_zone_overlay's tenth column (`<=`) and `column & 2` for `& 1`: equivalent, as batch 20 found -- the extra or
   missing hexes lie off the screen, where fill_rect's clip refuses them, and the row skip follows `across`.
+
+## Toward the native rewrite, step 28: panels.c's board view native (batch 152, 2026-12-10)
+
+The rest of panels.c takes no `image`: draw_unit_icon, draw_board_units, draw_terrain, render_view_to_buffer,
+redraw_board, scroll_view_to, animate_path, show_hex_terrain, look_at_board, drag_unit_panel, drag_status_panel,
+handle_unit_panel_click, animate_shot, animate_unit_move. panels.c is native whole. Screens, maps, step lists and
+paths are pointers; the panel corners and the list scroll handed to the drag and click functions are word pointers.
+The two drags share a `drag_panel` loop with a frame callback.
+
+- **Pinned** (`src/panels.c`, const from FULL.PRG): `barge_icon_dx` / `_dy` ($28F8C, $28F94, 8 bytes each),
+  `terrain_class_sprites` ($28F9C), `panel_buttons_template` ($2955A, 14 entries with the RECT_NONE one, which
+  translate_rect_table copies too), `unit_turn_table` ($29BAA, 6x6), `unit_step_dx` / `_dy` ($29BF2, $29BFE); and
+  `panel_buttons` ($2ACBA, 14 entries, up to panel_y), `shot_animating` ($2B1AA). In world_state.c: `hex_overlay_bank`,
+  `hex_overlay_on` ($2ACB4, GAME_SETTING_B), `status_panel_shown`, `panel_x` / `panel_y`, `unit_panel_rects`
+  ($2AEE2), `active_buttons` ($2A9EC), `list_force_scroll_down` / `_up`. The image-model code keeps the macros.
+- Call sites in actions.c, ai_script.c, ai_turn.c, dialogs.c, disk.c, game.c, landing.c, scores.c and turn.c call
+  natively (the path tables through LEGACY_WORD until their callers turn native). names.txt: 12 names.
+
+Review (one Sonnet reviewer, the fourteen against listing.asm and the old C, the tables against FULL.PRG, every call
+site): no defect. Applied (binary identical): actions.c's `panel_x` / `panel_y` parameters, which now shadowed the
+globals, renamed `panel_x_ref` / `panel_y_ref`; a comma expression split.
+
+Results: `make batch` -- `make test` 526 passed (25:52), target mutation 35/40 (3 did not compile, 1 timed out).
+Survivors, each of a kind explained before (batches 59, 70): draw_terrain's flag 1 -> 2 twice (truthy); the slide's
+start value (it moves only frames the next ones overdraw); animate_unit_move's `facing >= 5` (a facing 5 restarts its
+turn from 0 and reaches the same facing, the extra frames overdrawn, the final state the same); animate_shot clearing
+record 0 at every frame but the sixth (record 0 ends cleared either way, the target icons overdrawn).

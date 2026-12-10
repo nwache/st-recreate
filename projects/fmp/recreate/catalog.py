@@ -323,10 +323,10 @@ FUNCTIONS = (
     Function("draw_tile32_aligned", 0x16062, ("w", "w", "w", "l", "l"), "gfx.c", native=True),
     Function("draw_tile16_aligned", 0x16138, ("w", "w", "w", "l", "l"), "gfx.c", native=True),
     # batch 33: the unit icon
-    Function("draw_unit_icon", 0x15004, ("w", "w", "w", "l"), "panels.c"),
-    Function("draw_board_units", 0x1490e, ("w", "w"), "panels.c"),
-    Function("draw_terrain", 0x1480a, ("l", "w", "w", "w"), "panels.c"),
-    Function("render_view_to_buffer", 0x1c1a0, (), "panels.c"),
+    Function("draw_unit_icon", 0x15004, ("w", "w", "w", "l"), "panels.c", native=True),
+    Function("draw_board_units", 0x1490e, ("w", "w"), "panels.c", native=True),
+    Function("draw_terrain", 0x1480a, ("l", "w", "w", "w"), "panels.c", native=True),
+    Function("render_view_to_buffer", 0x1c1a0, (), "panels.c", native=True),
     # batch 34: the AI planners
     Function("ai_plan_astronef_capture", 0x2374e, ("l",), "ai_tactics.c", result="w"),
     Function("ai_plan_capture", 0x22cde, ("l", "l"), "ai_tactics.c", result="w"),
@@ -341,7 +341,7 @@ FUNCTIONS = (
     # batch 38: swap_screens (its trap #5 handler on the host; on target the C traps) and its callers
     Function("swap_screens", 0x26a4a, (), "screen.c", splice=False, native=True),   # 4 bytes: no room for a jump
     Function("swap_screens_trap5", 0x26a7e, (), "screen.c", irq=True, native=True),   # its trap #5 handler, an exception
-    Function("redraw_board", 0x14fb8, (), "panels.c"),
+    Function("redraw_board", 0x14fb8, (), "panels.c", native=True),
     Function("show_player_banner", 0x1704e, (), "text.c", native=True),
     Function("show_round_banner", 0x10580, (), "text.c", native=True),
     Function("computer_view_update", 0x1eca4, (), "overview.c", native=True),
@@ -354,19 +354,19 @@ FUNCTIONS = (
     Function("animate_shutter_players", 0x1cbb6, ("w",), "dialogs.c", native=True),
     Function("animate_shutter_astronefs", 0x1d1ce, ("w",), "dialogs.c", native=True),
     # batch 40: the view's animations and looks
-    Function("scroll_view_to", 0x18382, ("w", "w", "w", "w"), "panels.c", result="w"),
-    Function("animate_path", 0x18442, ("w", "w", "w", "w", "l", "l", "w"), "panels.c", result="l"),
-    Function("show_hex_terrain", 0x15dce, ("w", "w"), "panels.c"),
-    Function("look_at_board", 0x14eac, (), "panels.c", result="w"),
+    Function("scroll_view_to", 0x18382, ("w", "w", "w", "w"), "panels.c", result="w", native=True),
+    Function("animate_path", 0x18442, ("w", "w", "w", "w", "l", "l", "w"), "panels.c", result="l", native=True),
+    Function("show_hex_terrain", 0x15dce, ("w", "w"), "panels.c", native=True),
+    Function("look_at_board", 0x14eac, (), "panels.c", result="w", native=True),
     # batch 41: the credits, the set-up screen, the disk prompts
     Function("show_credits", 0x11902, (), "menu.c", native=True),
     Function("draw_setup_screen", 0x1ddb8, ("w", "w", "w"), "setup.c", native=True),
     Function("prompt_insert_disk", 0x1d2d0, ("l", "w"), "dialogs.c", native=True),
     Function("prompt_game_disk", 0x1d29e, (), "dialogs.c", native=True),
     # batch 42: the panel drags (host only: their loops poll through poll_select_input's moved site)
-    Function("drag_unit_panel", 0x1afa0, ("w", "l", "l", "w", "w", "w"), "panels.c"),
-    Function("drag_status_panel", 0x1b08e, ("l", "l", "w", "w", "w", "w", "w", "w", "w"), "panels.c"),
-    Function("handle_unit_panel_click", 0x1b184, ("w", "l", "l", "l", "w", "w"), "panels.c", result="w"),
+    Function("drag_unit_panel", 0x1afa0, ("w", "l", "l", "w", "w", "w"), "panels.c", native=True),
+    Function("drag_status_panel", 0x1b08e, ("l", "l", "w", "w", "w", "w", "w", "w", "w"), "panels.c", native=True),
+    Function("handle_unit_panel_click", 0x1b184, ("w", "l", "l", "l", "w", "w"), "panels.c", result="w", native=True),
     # batch 43: the overview screen (host only: its polls and waits go through the scheduled-write model)
     Function("overview_screen", 0x1b952, (), "overview.c", native=True),
     # batch 44: the sample player's MFP and YM2149 glue (supervisor code; the kit's hardware-write and PSG ledgers)
@@ -450,7 +450,7 @@ FUNCTIONS = (
     # batch 61: the first sfx_* callers
     Function("play_move_sound", 0x1b354, ("w", "w", "w"), "actions.c"),
     Function("draw_tide_banner", 0x1028e, ("w", "l"), "game.c"),
-    Function("animate_shot", 0x20c74, ("w", "w"), "panels.c"),
+    Function("animate_shot", 0x20c74, ("w", "w"), "panels.c", native=True),
     # batch 62: setting a unit down, loading ore, building a unit into a hold
     Function("can_drop_at", 0x17d2a, ("w", "w", "w"), "units.c", result="w", native=True),
     Function("build_unit", 0x17e4c, ("l", "w", "w", "w"), "units.c", native=True),
@@ -472,7 +472,7 @@ FUNCTIONS = (
     # batch 69: an astronef's click
     Function("handle_astronef_click", 0x1ab62, ("l", "l", "l", "l", "l", "w", "w", "w"), "actions.c"),
     # batch 70: a unit's move animated along its path
-    Function("animate_unit_move", 0x1c1e4, ("w", "w", "l", "l"), "panels.c"),
+    Function("animate_unit_move", 0x1c1e4, ("w", "w", "l", "l"), "panels.c", native=True),
     # batch 71: the AI's movers
     Function("ai_move_barge", 0x200d2, ("l", "w", "w", "w", "l", "l"), "ai_script.c"),
     Function("ai_move_unit_along", 0x2030e, ("l", "w", "w", "w", "l", "l"), "ai_script.c"),

@@ -92,6 +92,15 @@ FMP_AT(0x2abfa) int16_t action_points_spent;
 FMP_AT(0x2ae36) int16_t action_mode;
 FMP_AT(0x2acb2) int16_t ore_tally_only;
 FMP_AT(0x2ab76) int16_t turrets_left[MAX_PLAYERS + 1];
+FMP_AT(0x2ab56) uint8_t *hex_overlay_bank;
+FMP_AT(0x2acb4) int16_t hex_overlay_on;
+FMP_AT(0x2abd6) int16_t status_panel_shown;
+FMP_AT(0x2ad48) int16_t panel_x;
+FMP_AT(0x2ad46) int16_t panel_y;
+FMP_AT(0x2aee2) int16_t *unit_panel_rects;
+FMP_AT(0x2a9ec) const int16_t *active_buttons;
+FMP_AT(0x2ae66) int16_t list_force_scroll_down;
+FMP_AT(0x2ae64) int16_t list_force_scroll_up;
 
 /* the original's words: directions 0..5 go, from an even column, to rows +1 +1 +1 0 -1 0 and columns -1 0 +1 +1 0 -1;
  * an odd column's rows are one less where the column changes */

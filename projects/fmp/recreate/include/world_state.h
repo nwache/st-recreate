@@ -109,6 +109,14 @@ extern int16_t action_mode;                      /* $2AE36: the turn loop's mode
 extern int16_t ore_tally_only;                   /* $2ACB2: the astronef panel tallies the ore aboard alone, an icon beside
                                                   * it; the panel's button 9 toggles it (GAME_SETTING_A) */
 extern int16_t turrets_left[MAX_PLAYERS + 1];    /* $2AB76: each slot's astronef's intact turrets (TURRETS_LEFT) */
+extern uint8_t *hex_overlay_bank;                /* $2AB56: the one-tile bank start_game builds, drawn over each hex */
+extern int16_t hex_overlay_on;                   /* $2ACB4: the overlay drawn (GAME_SETTING_B, HEX_OVERLAY_ON) */
+extern int16_t status_panel_shown;               /* $2ABD6: the status panel is up (STATUS_PANEL_SHOWN) */
+extern int16_t panel_x, panel_y;                 /* $2AD48, $2AD46: the status panel's corner (PANEL_X, PANEL_Y) */
+extern int16_t *unit_panel_rects;                /* $2AEE2: the selected unit's panel rects, at the panel (UNIT_PANEL_RECTS_PTR) */
+extern const int16_t *active_buttons;            /* $2A9EC: ...and their template at (0, 0) (ACTIVE_BUTTONS_PTR) */
+extern int16_t list_force_scroll_down;           /* $2AE66: forces handle_unit_panel_click's scroll down (LIST_FORCE_SCROLL_DOWN) */
+extern int16_t list_force_scroll_up;             /* $2AE64: ...and up (LIST_FORCE_SCROLL_UP) */
 
 /* one step to a neighbour, by direction 0..5 (hex_step's three word tables, one after the other from $29082): the row
  * delta from an even column, the column delta, the row delta from an odd column */

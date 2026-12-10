@@ -264,9 +264,9 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
     overview_screen();
     set_mouse_hidden(1);
     sfx_12();
-    scroll_view_to(image, 0, 0, (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW));
-    animate_path(image, 0, DEPLOY_PATH_Y, astronef_no, orientation, DEPLOY_PATH_XS, DEPLOY_PATH_YS, 1);
-    draw_terrain(image, be32(image + MAP_CURRENT_PTR), (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW), 1);
+    scroll_view_to(0, 0, (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW));
+    animate_path(0, DEPLOY_PATH_Y, astronef_no, orientation, LEGACY_WORD(image, DEPLOY_PATH_XS), LEGACY_WORD(image, DEPLOY_PATH_YS), 1);
+    draw_terrain(map_current, (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW), 1);
     for (;;) {
         int16_t x = (int16_t)be16(image + MOUSE_X), y = (int16_t)be16(image + MOUSE_Y);
         int16_t redraw = (int16_t)handle_hotkeys(image);
@@ -309,10 +309,10 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
             }
         }
         int16_t view_col = (int16_t)be16(image + VIEW_COL), view_row = (int16_t)be16(image + VIEW_ROW);
-        draw_terrain(image, be32(image + MAP_CURRENT_PTR), view_col, view_row, redraw);
+        draw_terrain(map_current, view_col, view_row, redraw);
         if (!hide_zones)
             draw_zone_overlay(view_col, view_row);
-        draw_board_units(image, view_col, view_row);
+        draw_board_units(view_col, view_row);
         if (placed) {
             swap_screens();
             copy_32000_bytes(screen_front, screen_back);
@@ -344,9 +344,9 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
     int16_t astronef_no = (int16_t)be16(image + (PLAYER_ASTRONEF + (uint32_t)((int32_t)player * 2)));
     wr16(image + (PLAYER_HOLD_COUNTS + (uint32_t)((int32_t)player * 2)), (uint16_t)count_unit_list(image + list));
     int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
-    draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 1);
+    draw_terrain(map_current, col, row, 1);
     draw_zone_overlay(col, row);
-    draw_board_units(image, col, row);
+    draw_board_units(col, row);
     if (be16(image + STATUS_PANEL_SHOWN))
         draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
     swap_screens();
@@ -396,11 +396,11 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
                 else if (input == UNIT_BUTTON_SCROLL_UP && scroll < HOLD_LIST_LAST)
                     scroll++;
                 else if (input == UNIT_BUTTON_DRAG && !carried)
-                    drag_unit_panel(image, astronef_no, panel, panel + 2, x, y, scroll);
+                    drag_unit_panel(astronef_no, LEGACY_WORD(image, panel), LEGACY_WORD(image, panel + 2), x, y, scroll);
                 else if (input == UNIT_BUTTON_CLOSE) {
                     if (!input_released_polled())
                         return;
-                    if (look_at_board(image))
+                    if (look_at_board())
                         wr16(image + TIMER_EVENT, 1);
                 }
             } else if ((int16_t)polled == SELECT_LEFT) {
@@ -421,9 +421,9 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
         wr16(image + VIEW_COL, (uint16_t)(be16(image + VIEW_COL) + be16(image + SCROLL_COLS)));
         wr16(image + VIEW_ROW, (uint16_t)(be16(image + VIEW_ROW) + be16(image + SCROLL_ROWS)));
         col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
-        draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, redraw);
+        draw_terrain(map_current, col, row, redraw);
         draw_zone_overlay(col, row);
-        draw_board_units(image, col, row);
+        draw_board_units(col, row);
         if (be16(image + STATUS_PANEL_SHOWN)) {
             if (!be16(image + TIMER_EVENT))
                 draw_astronef_panel((int16_t)be16(image + panel), (int16_t)be16(image + panel + 2), image + unit_record(image, astronef_no), scroll);
@@ -432,8 +432,8 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
         if (carried) {
             if (!shown)
                 set_mouse_hidden(1);
-            draw_unit_icon(image, carried, (int16_t)(x - DEPLOY_ICON_OFFSET - be16(image + BOARD_SCROLL_X)),
-                           (int16_t)(y - DEPLOY_ICON_OFFSET - be16(image + BOARD_SCROLL_Y)), be32(image + SCREEN_BACK_PTR));
+            draw_unit_icon(carried, (int16_t)(x - DEPLOY_ICON_OFFSET - be16(image + BOARD_SCROLL_X)),
+                           (int16_t)(y - DEPLOY_ICON_OFFSET - be16(image + BOARD_SCROLL_Y)), screen_back);
         } else if (shown) {
             set_mouse_hidden(0);
         }

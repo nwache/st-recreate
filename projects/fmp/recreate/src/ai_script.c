@@ -268,7 +268,7 @@ void ai_move_unit_along(uint8_t *image, uint32_t unit, int16_t unit_no, int16_t 
 {
     image[unit_map_cell(image, image[cols], image[rows])] = 0;
     if (animate)
-        animate_unit_move(image, unit_no, steps, cols, rows);
+        animate_unit_move(unit_no, steps, image + cols, image + rows);
     uint32_t last = (uint32_t)(int32_t)steps, before = (uint32_t)(int32_t)(int16_t)(steps - 1);
     uint8_t col = image[cols + last], row = image[rows + last];
     image[unit_map_cell(image, col, row)] = (uint8_t)unit_no;
@@ -303,7 +303,7 @@ void ai_move_barge(uint8_t *image, uint32_t unit, int16_t unit_no, int16_t steps
         image[unit_map_cell(image, (int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW])] = 0;
         image[unit_map_cell(image, (int8_t)image[unit + UNIT_COL2], (int8_t)image[unit + UNIT_ROW2])] = 0;
         if (animate)
-            animate_unit_move(image, unit_no, steps, cols, rows);
+            animate_unit_move(unit_no, steps, image + cols, image + rows);
         uint32_t last = (uint32_t)(int32_t)steps, before = (uint32_t)(int32_t)(int16_t)(steps - 1);
         uint8_t col = image[cols + before], row = image[rows + before];
         image[unit_map_cell(image, col, row)] = (uint8_t)unit_no;
@@ -470,7 +470,7 @@ static uint32_t command_fire(uint8_t *image, uint32_t cursor)
         image[record0 + byte] = image[victim + byte];
     destroy_item_at(image, col, row, target);
     int16_t y = hex_screen_y(col);
-    animate_shot(image, hex_screen_x(col, row), y);
+    animate_shot(hex_screen_x(col, row), y);
     wr16(image + ACTION_POINTS, (uint16_t)(be16(image + ACTION_POINTS) - AI_FIRE_COST));
     count_reserve_units();
     apply_tide_to_board();
@@ -612,6 +612,6 @@ int16_t ai_run_action(uint8_t *image, int16_t opcode, const uint16_t *operands)
     int16_t verdict = (int16_t)run_ai_command(image, command);
     if (game_halted())
         return verdict;
-    redraw_board(image);
+    redraw_board();
     return verdict;
 }

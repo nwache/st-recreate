@@ -5,6 +5,8 @@
 #include <stdint.h>
 
 #include "fmp.h"
+#include "world_state.h"
+#include "menu.h"
 
 #define DIGIT_SPRITES       FMP_ADDR(0x2b122u)   /* pointer to the digit sprite bank, 0..9 */
 #define CADRE_SPRITES       FMP_ADDR(0x2b126u)   /* pointer to cadre.pak's bank: the message bar's pieces */
@@ -119,11 +121,11 @@ void draw_selected_unit_panel(int16_t x, int16_t y, int16_t unit_no, int16_t fir
 #define ICON_ASTRONEF_ODD   4                    /* odd facings, 3 px up; even ones 3 px left */
 #define ICON_ASTRONEF_EVEN  5
 #define ICON_ASTRONEF_NUDGE 3
-#define BARGE_ICON_DX       FMP_ADDR(0x28f8cu)   /* signed byte per facing: the barge sprite's offset */
-#define BARGE_ICON_DY       FMP_ADDR(0x28f94u)
+#define FACINGS_PADDED      8                    /* barge_icon_dx / _dy: a byte per facing, padded to 8 */
+extern const int8_t barge_icon_dx[FACINGS_PADDED], barge_icon_dy[FACINGS_PADDED];   /* $28F8C, $28F94 */
 #define OWNER_DOT_FROM      15                   /* the owner's colour: a 3x3 dot at (x+15, y+15)..(x+17, y+17) */
 #define OWNER_DOT_TO        17
-void draw_unit_icon(uint8_t *image, int16_t unit_no, int16_t x, int16_t y, uint32_t screen);   /* $15004 */
+void draw_unit_icon(int16_t unit_no, int16_t x, int16_t y, uint8_t *screen);   /* $15004 */
 #define VIEW_COLUMNS        9                    /* draw_board_units: the view's columns, each a screen row of hexes */
 #define VIEW_ROWS_EVEN      10                   /* hexes drawn in an even column, an odd one one more, 16 px left */
 #define VIEW_ODD_SHIFT      16
@@ -133,17 +135,16 @@ void draw_unit_icon(uint8_t *image, int16_t unit_no, int16_t x, int16_t y, uint3
 #define VIEW_CLIP_BOTTOM    200
 #define BARGE_LAST          (BARGE_FIRST + MAX_PLAYERS - 1)
 #define ASTRONEF_LAST       (ASTRONEF_FIRST + MAX_PLAYERS - 1)
-void draw_board_units(uint8_t *image, int16_t first_col, int16_t first_row);           /* $1490E */
-#define TERRAIN_TILES       SPRITE_BANK_2AF04    /* pointer: the terrain bank, a 32x32 tile per terrain value */
-#define HEX_OVERLAY_BANK    FMP_ADDR(0x2ab56u)   /* pointer: a one-tile bank start_game builds (16x32, colour 10) */
-#define HEX_OVERLAY_ON      GAME_SETTING_B       /* word: nonzero, the overlay tile drawn over every hex */
-void draw_terrain(uint8_t *image, uint32_t map, int16_t first_col, int16_t first_row, int16_t to_buffer);   /* $1480A */
-#define STATUS_PANEL_SHOWN  FMP_ADDR(0x2abd6u)   /* word: the status panel is up (redraw_board redraws it) */
-void redraw_board(uint8_t *image);                                                     /* $14FB8 */
-#define SHOT_ANIMATING      FMP_ADDR(0x2b1aau)   /* word: 1 while animate_shot runs */
+void draw_board_units(int16_t first_col, int16_t first_row);           /* $1490E */
+#define HEX_OVERLAY_BANK    FMP_ADDR(0x2ab56u)   /* hex_overlay_bank (world_state.h), for the image-model code */
+void draw_terrain(const uint8_t *map, int16_t first_col, int16_t first_row, int16_t to_buffer);   /* $1480A */
+#define STATUS_PANEL_SHOWN  FMP_ADDR(0x2abd6u)   /* status_panel_shown (world_state.h), for the image-model code */
+void redraw_board(void);                                                     /* $14FB8 */
+extern int16_t shot_animating;                   /* $2B1AA: 1 while animate_shot runs */
+#define SHOT_ANIMATING      FMP_ADDR(0x2b1aau)   /* ...for the image-model code */
 #define SHOT_TARGET_FRAMES  5                    /* animate_shot: the target (record 0) drawn under these first frames,
                                                     then record 0 cleared */
-void animate_shot(uint8_t *image, int16_t x, int16_t y);                                /* $20C74 */
+void animate_shot(int16_t x, int16_t y);                                /* $20C74 */
 #define PATH_STEP_END       32000                /* animate_path: the step list's end */
 #define PATH_FRAMES_PER_STEP 2                   /* ...half a step a frame */
 #define TERRAIN_VIEW_WIDTH  64                   /* show_hex_terrain's window, centred on the screen */
@@ -151,32 +152,32 @@ void animate_shot(uint8_t *image, int16_t x, int16_t y);                        
 #define TERRAIN_SPRITE_DX   16                   /* ...the terrain sprite from its corner, and the hex outline */
 #define TERRAIN_SPRITE_DY   8
 #define TERRAIN_OUTLINE_DX  32
-#define TERRAIN_CLASS_SPRITES FMP_ADDR(0x28f9cu) /* word per terrain class: its sprite in SPRITE_BANK_2AF04 */
+extern const int16_t terrain_class_sprites[TERRAIN_CLASS_COUNT];   /* $28F9C: per terrain class, its sprite in terrain_tiles */
 #define LOOK_PANEL_MAX_X    256                  /* look_at_board: the status panel kept left of this */
 #define LOOK_DONE_BUTTON    12                   /* ...the panel button that ends the look with 1 */
-int16_t scroll_view_to(uint8_t *image, int16_t col, int16_t row, int16_t to_col, int16_t to_row);   /* $18382 */
-int32_t animate_path(uint8_t *image, int16_t x, int16_t y, int16_t unit_no, int16_t orientation, uint32_t step_xs,
-                     uint32_t step_ys, int16_t skippable);                            /* $18442 */
-void show_hex_terrain(uint8_t *image, int16_t col, int16_t row);                       /* $15DCE */
-int16_t look_at_board(uint8_t *image);                                                 /* $14EAC */
+#define PANEL_BUTTON_ENTRIES 14                  /* the status panel's 13 buttons and the RECT_NONE entry */
+extern const int16_t panel_buttons_template[PANEL_BUTTON_ENTRIES][RECT_ENTRY_WORDS];   /* $2955A: at (0, 0) */
+extern int16_t panel_buttons[PANEL_BUTTON_ENTRIES][RECT_ENTRY_WORDS];   /* $2ACBA: ...moved to the panel */
+int16_t scroll_view_to(int16_t col, int16_t row, int16_t to_col, int16_t to_row);   /* $18382 */
+int32_t animate_path(int16_t x, int16_t y, int16_t unit_no, int16_t orientation, const int16_t *step_xs, const int16_t *step_ys,
+                     int16_t skippable);                            /* $18442 */
+void show_hex_terrain(int16_t col, int16_t row);                       /* $15DCE */
+int16_t look_at_board(void);                                                 /* $14EAC */
 #define PANEL_X_SNAP        0xfff0               /* a dragged panel's x, snapped to 16 pixels */
-#define UNIT_PANEL_RECTS_PTR FMP_ADDR(0x2aee2u)  /* pointer: the selected unit's panel rects, at the panel */
-#define LIST_FORCE_SCROLL_DOWN FMP_ADDR(0x2ae66u) /* word: forces handle_unit_panel_click's button 5 (scroll down)... */
-#define LIST_FORCE_SCROLL_UP FMP_ADDR(0x2ae64u)   /* ...and its button 6 (up) */
+#define UNIT_PANEL_RECTS_PTR FMP_ADDR(0x2aee2u)  /* unit_panel_rects (world_state.h), for the image-model code */
+#define LIST_FORCE_SCROLL_DOWN FMP_ADDR(0x2ae66u) /* list_force_scroll_down / _up (world_state.h), likewise */
+#define LIST_FORCE_SCROLL_UP FMP_ADDR(0x2ae64u)
 #define UNIT_LIST_SCROLL_MAX 72
 enum layer_panel_button { LAYER_BUTTON_ORE, LAYER_BUTTON_TANK, LAYER_BUTTON_PONTOON, LAYER_BUTTON_CRAB, LAYER_SLOT_BUTTONS };
 enum unit_panel_button { UNIT_BUTTON_SCROLL_DOWN = 5, UNIT_BUTTON_SCROLL_UP, UNIT_BUTTON_DRAG, UNIT_BUTTON_CLOSE, UNIT_BUTTON_TOGGLE };
-void drag_unit_panel(uint8_t *image, int16_t unit_no, uint32_t x, uint32_t y, int16_t grab_x, int16_t grab_y, int16_t scroll);   /* $1AFA0 */
-void drag_status_panel(uint8_t *image, uint32_t x, uint32_t y, int16_t grab_x, int16_t grab_y, int16_t unit_x, int16_t unit_y,
-                       int16_t unit_no, int16_t scroll, int16_t overview);            /* $1B08E */
-int16_t handle_unit_panel_click(uint8_t *image, int16_t selected, uint32_t panel_x, uint32_t panel_y, uint32_t scroll, int16_t x,
-                                int16_t y);                                           /* $1B184 */
-void render_view_to_buffer(uint8_t *image);                                            /* $1C1A0 */
+void drag_unit_panel(int16_t unit_no, int16_t *x, int16_t *y, int16_t grab_x, int16_t grab_y, int16_t scroll);   /* $1AFA0 */
+void drag_status_panel(int16_t *x, int16_t *y, int16_t grab_x, int16_t grab_y, int16_t unit_x, int16_t unit_y, int16_t unit_no,
+                       int16_t scroll, int16_t overview);            /* $1B08E */
+int16_t handle_unit_panel_click(int16_t selected, int16_t *panel_x_at, int16_t *panel_y_at, int16_t *scroll, int16_t x, int16_t y);   /* $1B184 */
+void render_view_to_buffer(void);                                            /* $1C1A0 */
 /* ---- animate_unit_move ---- */
-#define UNIT_TURN_TABLE     FMP_ADDR(0x29baau)   /* word [facing * 6 + towards]: the facing one turn nearer `towards` */
-#define UNIT_TURN_ROW       12                   /* ...a facing's row of six words */
-#define UNIT_STEP_DX        FMP_ADDR(0x29bf2u)   /* word per facing: the slide's x step a frame, in half pixels */
-#define UNIT_STEP_DY        FMP_ADDR(0x29bfeu)   /* ...and its y step */
+extern const int16_t unit_turn_table[HEX_DIRECTIONS][HEX_DIRECTIONS];   /* $29BAA: [facing][towards], one turn nearer */
+extern const int16_t unit_step_dx[HEX_DIRECTIONS], unit_step_dy[HEX_DIRECTIONS];   /* $29BF2, $29BFE: the slide, half pixels */
 #define MOVE_SFX_SHIP       5                    /* sfx_loop entries: a barge's or a boat's move... */
 #define MOVE_SFX_LAND       6                    /* ...anything else's */
 #define MOVE_VIEW_MIN       (-32)                /* a path hex outside these screen bounds recentres the view */
@@ -184,7 +185,7 @@ void render_view_to_buffer(uint8_t *image);                                     
 #define MOVE_VIEW_Y_MAX     199
 #define MOVE_TURN_VSYNCS    5                    /* VBLs waited after each turn's frame */
 #define MOVE_SLIDE_FRAMES   15                   /* frames of the slide to the next hex */
-void animate_unit_move(uint8_t *image, int16_t unit_no, int16_t steps, uint32_t cols, uint32_t rows);  /* $1C1E4 */
+void animate_unit_move(int16_t unit_no, int16_t steps, const uint8_t *cols, const uint8_t *rows);  /* $1C1E4 */
 void draw_number_sprites(int16_t value, int16_t x, int16_t y);         /* $1A2AA */
 void draw_timer(int16_t x, int16_t y);                                 /* $15C1A */
 void draw_action_points(int16_t x, int16_t y);                         /* $15C86 */

@@ -212,7 +212,7 @@ void tide_forecast_screen(void)
             return;
     }
     set_mouse_hidden(0);
-    redraw_board(LEGACY_IMAGE);
+    redraw_board();
 }
 
 /* a poll_select_input wait until a press; the press, or 0 when the kit's cap ran out */
@@ -284,7 +284,7 @@ static void close_shutter_dialog(const uint16_t *cursor)
 {
     set_mouse_cursor_shape(CURSOR_SHAPE_CUSTOM, cursor);
     set_mouse_hidden(0);
-    redraw_board(LEGACY_IMAGE);
+    redraw_board();
 }
 
 /* $1CCAE: an alliance offered to a computer player: the shutter over the players' slots (a right press opens it frame
@@ -413,7 +413,7 @@ int16_t astronef_dialog(void)
     }
     set_mouse_hidden(0);
     set_mouse_cursor_shape(CURSOR_SHAPE_CUSTOM, cursor);
-    redraw_board(LEGACY_IMAGE);
+    redraw_board();
     set_mouse_hidden(1);
     if (!choice)
         for (int16_t slot = 1; slot <= num_players; slot++)

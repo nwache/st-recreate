@@ -285,7 +285,7 @@ static enum next turn_key(struct turn_loop *t, uint8_t key)
         t->x = (int16_t)(word_at(image, MOUSE_X) + word_at(image, BOARD_SCROLL_X));
         t->y = (int16_t)(word_at(image, MOUSE_Y) + word_at(image, BOARD_SCROLL_Y));
         pointer_hex(t, TL_COL, TL_ROW);
-        show_hex_terrain(image, frame_word(t, TL_COL), frame_word(t, TL_ROW));
+        show_hex_terrain(frame_word(t, TL_COL), frame_word(t, TL_ROW));
         site = TERRAIN_KEY_UP_PC;
         break;
     case SCANCODE_SPACE:
@@ -387,8 +387,10 @@ static void click_path(struct turn_loop *t)
 /* mode 1 with a unit picked: its panel takes the click */
 static void unit_panel_click(struct turn_loop *t)
 {
-    set_word(t->image, SELECTED_UNIT, handle_unit_panel_click(t->image, selected(t->image), t->frame + TL_PANEL_X,
-                                                              t->frame + TL_PANEL_Y, t->frame + TL_SCROLL, t->x, t->y));
+    uint8_t *image = t->image;
+    set_word(image, SELECTED_UNIT, handle_unit_panel_click(selected(image), LEGACY_WORD(image, t->frame + TL_PANEL_X),
+                                                           LEGACY_WORD(image, t->frame + TL_PANEL_Y), LEGACY_WORD(image, t->frame + TL_SCROLL),
+                                                           t->x, t->y));
 }
 
 /* mode 1: a unit's information panel (not a destroyed turret's) */
@@ -775,14 +777,14 @@ static enum next board_click(struct turn_loop *t)
     if (button >= 0 && word_at(image, STATUS_PANEL_SHOWN)) {
         switch (button) {
         case PANEL_BUTTON_DRAG:
-            drag_status_panel(image, PANEL_X, PANEL_Y, t->x, t->y, frame_word(t, TL_PANEL_X), frame_word(t, TL_PANEL_Y),
+            drag_status_panel(&panel_x, &panel_y, t->x, t->y, frame_word(t, TL_PANEL_X), frame_word(t, TL_PANEL_Y),
                               selected(image), frame_word(t, TL_SCROLL), 0);
             return NEXT_DRAW;
         case PANEL_BUTTON_ROWS:
             return NEXT_PANEL_ROWS;
         case PANEL_BUTTON_LOOK:
             select_released();
-            if (look_at_board(image))
+            if (look_at_board())
                 set_word(image, TIMER_EVENT, 1);
             set_frame_word(t, TL_REDRAW, 1);
             return NEXT_DRAW;
@@ -973,7 +975,7 @@ static void draw_shot(struct turn_loop *t)
     if (word_at(image, FIRE_STEP) < FIRE_VICTIM_FRAMES) {
         int16_t y = hex_screen_y(word_at(image, FIRE_VICTIM_COL));
         int16_t x = hex_screen_x(word_at(image, FIRE_VICTIM_COL), word_at(image, FIRE_VICTIM_ROW));
-        draw_unit_icon(image, word_at(image, FIRE_VICTIM), x, y, back);
+        draw_unit_icon(word_at(image, FIRE_VICTIM), x, y, image + back);
     }
     if (word_at(image, FIRE_STEP) >= 0) {
         if (word_at(image, FIRE_STEP) == FIRE_VICTIM_FRAMES)
@@ -1006,8 +1008,8 @@ static enum pass draw_pass(struct turn_loop *t)
     int path = selected(image) && mode(image) == MODE_PATH;
     if (path)
         drag_path(t);
-    draw_terrain(image, be32(image + MAP_CURRENT_PTR), word_at(image, VIEW_COL), word_at(image, VIEW_ROW), frame_word(t, TL_REDRAW));
-    draw_board_units(image, word_at(image, VIEW_COL), word_at(image, VIEW_ROW));
+    draw_terrain(map_current, word_at(image, VIEW_COL), word_at(image, VIEW_ROW), frame_word(t, TL_REDRAW));
+    draw_board_units(word_at(image, VIEW_COL), word_at(image, VIEW_ROW));
     if (path)
         draw_path_numbers(word_at(image, PENDING_MOVE_COST));
     if (mode(image) == MODE_FIRE && t->target_no) {
@@ -1024,8 +1026,8 @@ static enum pass draw_pass(struct turn_loop *t)
             draw_selected_unit_panel(frame_word(t, TL_PANEL_X), frame_word(t, TL_PANEL_Y), selected(image), frame_word(t, TL_SCROLL));
         if (word_at(image, CARRIED_ITEM)) {
             set_mouse_hidden(1);
-            draw_unit_icon(image, word_at(image, CARRIED_ITEM), (int16_t)(t->x - HEX_CENTRE - word_at(image, BOARD_SCROLL_X)),
-                           (int16_t)(t->y - HEX_CENTRE - word_at(image, BOARD_SCROLL_Y)), be32(image + SCREEN_BACK_PTR));
+            draw_unit_icon(word_at(image, CARRIED_ITEM), (int16_t)(t->x - HEX_CENTRE - word_at(image, BOARD_SCROLL_X)),
+                           (int16_t)(t->y - HEX_CENTRE - word_at(image, BOARD_SCROLL_Y)), screen_back);
         } else
             set_mouse_hidden(0);
         if (!word_at(image, ACTION_POINTS) && mode(image) == MODE_MOVE) {
@@ -1072,7 +1074,7 @@ void human_turn_loop(uint8_t *image, int16_t x, int16_t y)
     set_word(image, FIRE_STEP, 0);
     set_word(image, FIRE_ACTIVE, 0);
     set_word(image, PENDING_MOVE_COST, 0);
-    redraw_board(image);
+    redraw_board();
     set_mouse_hidden(0);
     set_action_mode(image, MODE_PATH);
     set_word(image, SELECTED_UNIT, 0);
@@ -1230,5 +1232,5 @@ static void play_round(uint8_t *image, int16_t base_points)
     }
     set_word(image, CURRENT_PLAYER, (uint16_t)(be16(image + CURRENT_PLAYER) - 1));
     set_word(image, STATUS_PANEL_SHOWN, 0);
-    redraw_board(image);
+    redraw_board();
 }

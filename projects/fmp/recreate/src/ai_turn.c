@@ -69,7 +69,7 @@ void ai_rebuild_turrets(uint8_t *image)
     }
     if (col >= 0) {
         center_view_on(col, row);
-        redraw_board(image);
+        redraw_board();
     }
 }
 
@@ -168,13 +168,13 @@ int32_t computer_deploy(uint8_t *image, int16_t player, int16_t site, int16_t an
     uint32_t last = unit_record(image, placed[DEPLOY_ANIMATED_UNITS - 1]);
     center_view_on((int8_t)image[last + UNIT_COL], (int8_t)image[last + UNIT_ROW]);
     sfx_12();
-    if (scroll_view_to(image, 0, 0, (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW)))
+    if (scroll_view_to(0, 0, (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW)))
         return -1;
-    if (animate_path(image, 0, DEPLOY_PATH_Y, (int16_t)be16(image + (PLAYER_ASTRONEF + (uint32_t)((int32_t)player * 2))),
-                     image[last + UNIT_FACING], DEPLOY_PATH_XS, DEPLOY_PATH_YS, 1))
+    if (animate_path(0, DEPLOY_PATH_Y, (int16_t)be16(image + (PLAYER_ASTRONEF + (uint32_t)((int32_t)player * 2))),
+                     image[last + UNIT_FACING], LEGACY_WORD(image, DEPLOY_PATH_XS), LEGACY_WORD(image, DEPLOY_PATH_YS), 1))
         return -1;
     map_placed(image, placed, 1);
-    redraw_board(image);
+    redraw_board();
     stop_looping_sample();
     sfx_12_short();
     if (!sample_waited_out(DEPLOY_SAMPLE_WAIT_PC))
@@ -329,7 +329,7 @@ void computer_turn(uint8_t *image, int16_t base_points, int16_t kind)
     wr32(image + AI_UNIT_VALUES_PTR, AI_KIND_UNIT_VALUES + (uint32_t)((int32_t)kind * AI_KIND_UNIT_VALUES_BYTES));
     wr32(image + AI_TYPE_VALUES_PTR, AI_KIND_TYPE_VALUES + (uint32_t)((int32_t)kind * AI_KIND_TYPE_VALUES_BYTES));
     wr16(image + ACTION_POINTS_SPENT, 0);
-    redraw_board(image);
+    redraw_board();
     wr16(image + AI_HAUL_STOP, 0);
     wr16(image + AI_LIST_CHANGED, 0);
     carve_graph_slots((uint8_t **)(image + AI_GRAPH_NEIGHBOURS_2), pak_screen_buffer);

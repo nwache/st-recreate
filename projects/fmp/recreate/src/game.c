@@ -380,11 +380,11 @@ void begin_player_turn(uint8_t *image, int16_t player)
         wr16(image + PANEL_BUTTONS_ENABLED, LAST_TURN_PANEL_ROWS);
     wr16(image + ACTION_POINTS_SPENT, 0);
     wr16(image + BONUS_ACTION_POINTS, 0);
-    redraw_board(image);
+    redraw_board();
     show_player_banner();
     start_turn_timer(image);
     reset_shots(image);
-    redraw_board(image);
+    redraw_board();
 }
 
 /* handle_hotkeys' waits for the key's release (LAST_KEY, which the IKBD interrupt writes), each at the instruction
@@ -420,7 +420,7 @@ static void pause_easter_egg(uint8_t *image)
             return;
     } while (!(key >> 8));                       /* LAST_KEY is the word's high byte */
     xbios_setpalette(image, PAUSE_PALETTE);
-    redraw_board(image);
+    redraw_board();
 }
 
 /* $14CB8: the turn loop's hotkeys -- R the scores, P pause (the timer stopped under a dimmed palette, or running
@@ -480,7 +480,7 @@ int32_t handle_hotkeys(uint8_t *image)
         key_released(image, OVERVIEW_KEY_UP_WAIT_PC);
         return 1;
     case KEY_LOOK:
-        if (look_at_board(image))
+        if (look_at_board())
             wr16(image + TIMER_EVENT, 1);
         key_released(image, LOOK_KEY_UP_WAIT_PC);
         return 0;
@@ -493,8 +493,8 @@ int32_t handle_hotkeys(uint8_t *image)
 void draw_tide_banner(uint8_t *image, int16_t rising, uint32_t map)
 {
     int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
-    draw_terrain(image, map, col, row, 1);
-    draw_board_units(image, col, row);
+    draw_terrain(image + map, col, row, 1);
+    draw_board_units(col, row);
     show_message(round_banner);
     if (rising)
         sfx_09();
@@ -582,7 +582,7 @@ static void choose_landing_sites(uint8_t *image)
     wr16(image + BOARD_SCROLL_X, BOARD_SCROLL_PLAY);
     wr16(image + STATUS_PANEL_SHOWN, 0);
     wr16(image + CURRENT_PLAYER, (uint16_t)(be16(image + CURRENT_PLAYER) - 1));
-    redraw_board(image);
+    redraw_board();
 }
 
 /* $10480: the deployment turn: the round's banner, then each active player in turn -- its turn begun, its landing
@@ -609,7 +609,7 @@ void turn_deployment(uint8_t *image)
             human_deploy(image, player, site);
         } else {
             computer_deploy(image, player, site, 0);
-            redraw_board(image);
+            redraw_board();
             sfx_04();
             wait_click_or_4s(image);
         }
@@ -618,7 +618,7 @@ void turn_deployment(uint8_t *image)
     }
     wr16(image + CURRENT_PLAYER, (uint16_t)(be16(image + CURRENT_PLAYER) - 1));
     wr16(image + STATUS_PANEL_SHOWN, 0);
-    redraw_board(image);
+    redraw_board();
 }
 
 #define TAKE_OFF_SLOT_LAST 5      /* turn21_take_off_decision walks the astronef slots 1..5, one past MAX_PLAYERS */
@@ -661,7 +661,7 @@ int16_t turn21_take_off_decision(uint8_t *image)
             if (image[astronef + UNIT_OWNER] != be16(image + CURRENT_PLAYER) || !be16(image + (ASTRONEF_CHOSEN + slot_word)))
                 continue;
             center_view_on((int8_t)image[astronef + UNIT_COL], (int8_t)image[astronef + UNIT_ROW]);
-            redraw_board(image);
+            redraw_board();
             astronef_take_off(image, astronef);
             uint16_t owned = (uint16_t)(be16(image + (ASTRONEFS_OWNED + word)) - 1);
             wr16(image + (ASTRONEFS_OWNED + word), owned);
@@ -830,7 +830,7 @@ void game_main(uint8_t *image)
         init_player_bits(image);
         init_hex_flags();
         apply_tide_to_board();
-        redraw_board(image);
+        redraw_board();
         wr16(image + STATUS_PANEL_SHOWN, 1);
         play_turns(image, (int16_t)be16(image + TURN_NUMBER));
         return;
@@ -851,7 +851,7 @@ void game_main(uint8_t *image)
     init_hex_flags();
     apply_tide_to_board();
     place_initial_ore(image);
-    redraw_board(image);
+    redraw_board();
     wr16(image + STATUS_PANEL_SHOWN, 1);
     play_turns(image, 1);
 }

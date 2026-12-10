@@ -268,17 +268,17 @@ int16_t place_item_at(uint8_t *image, int16_t col, int16_t row, int16_t item, in
 #define DISCARD_UNIT_LAST   0x30                 /* load back and keep ore instead (their role not yet traced) */
 void end_unit_action(uint8_t *image);                                                  /* $13C18 */
 void deselect_unit(uint8_t *image, int16_t mode);                                      /* $13CE8 */
-void handle_crab_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x, uint32_t panel_y,
+void handle_crab_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x_ref, uint32_t panel_y_ref,
                        int16_t x, int16_t y);                                         /* $196EE */
-void handle_layer_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x, uint32_t panel_y,
+void handle_layer_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x_ref, uint32_t panel_y_ref,
                         int16_t x, int16_t y);                                        /* $1A304 */
-void handle_barge_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x, uint32_t panel_y,
+void handle_barge_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x_ref, uint32_t panel_y_ref,
                         int16_t x, int16_t y, int16_t locked);                        /* $1A848 */
 #define CARRIED_FACING      FMP_ADDR(0x2b1ceu)   /* word: the carried item's facing when taken (handle_astronef_click) */
 #define HOLD_SLOT_BUTTONS   4                    /* handle_astronef_click: panel buttons 0-3 are hold list entries */
 #define HOLD_LIST_LAST      0x48                 /* ...the list's last entry, as far as the scroll goes */
-void handle_astronef_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t scroll_ref, uint32_t panel_x,
-                           uint32_t panel_y, int16_t x, int16_t y, int16_t locked);   /* $1AB62 */
+void handle_astronef_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t scroll_ref, uint32_t panel_x_ref,
+                           uint32_t panel_y_ref, int16_t x, int16_t y, int16_t locked);   /* $1AB62 */
 void apply_tide(uint8_t *image, int16_t rising);                                       /* $10250 */
 #define NEAR_RING_HEXES     FMP_ADDR(0x2a94cu)   /* the hexes around the selected unit (unit_neighbour_hexes, all) */
 #define TURRET_RING_HEXES   FMP_ADDR(0x2a99cu)   /* ...with only intact turrets */

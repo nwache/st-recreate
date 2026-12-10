@@ -179,7 +179,7 @@ void end_of_game(void)
     prompt_game_disk();
     compute_scores();
     sfx_13();
-    draw_terrain(LEGACY_IMAGE, LEGACY_ADDRESS(map_current), view_col, view_row, 1);
+    draw_terrain(map_current, view_col, view_row, 1);
     load_file("astrofin.spr", pak_screen_buffer);
     draw_sprite(0, END_PICTURE_X, 0, screen_back, pak_screen_buffer);
     copy_32000_bytes(screen_back, pak_screen_buffer);

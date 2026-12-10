@@ -182,7 +182,7 @@ void save_game_dialog(void)
     set_mouse_hidden(0);
     save_or_load_dialog(1);
     set_mouse_cursor_shape(CURSOR_SHAPE_CUSTOM, cursor);
-    redraw_board(LEGACY_IMAGE);
+    redraw_board();
     timer_running = 1;
 }
 

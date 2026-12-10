@@ -1,6 +1,6 @@
-/* The panels and the board view. Native (batch 151): the panel drawers, count_reserve_units through draw_hex_outline,
- * verified on target by atari/splice/test_splice.py (gen_players.py and the panel batches); the board view below them
- * is still on the image model. */
+/* The panels and the board view, native (batches 151, 152): the panel drawers, then the board's terrain and units and
+ * the animations over them. Verified on target by atari/splice/test_splice.py (gen_players.py and the panel, view and
+ * animation batches). */
 #include "machine.h"
 #include "gfx.h"
 #include "panels.h"
@@ -21,6 +21,8 @@
 #include "hex.h"
 #include "crt0.h"
 #include "sound.h"
+#include "ikbd.h"
+#include "fmp_at.h"
 
 /* $1599C: what a weather layer can still build -- an unowned tank, crab or pontoon left in the table */
 void count_reserve_units(void)
@@ -278,18 +280,27 @@ void draw_hex_outline(int16_t x, int16_t y, int16_t colour)
     draw_line(left, upper, x, y, colour);
 }
 
-/* one sprite of the bank `bank_ptr` points at, on `screen` */
-static void icon_sprite(uint8_t *image, int16_t index, int16_t x, int16_t y, uint32_t screen, uint32_t bank_ptr)
-{
-    draw_sprite(index, x, y, image + screen, image + be32(image + bank_ptr));
-}
-
-/* a unit sprite, lowered by UNIT_SPRITE_DY[index] and `dy` more */
-static void icon_unit_sprite(uint8_t *image, int16_t index, int16_t x, int16_t y, int16_t dy, uint32_t screen)
-{
-    int16_t lowered = (int16_t)(y + (int16_t)be16(image + UNIT_SPRITE_DY + 2u * (uint32_t)index) + dy);
-    icon_sprite(image, index, x, lowered, screen, UNIT_SPRITES);
-}
+/* per facing, the barge sprite's offset from the hex (signed bytes; facings 6 and 7 never occur, the pads are 0) */
+FMP_AT(0x28f8c) const int8_t barge_icon_dx[FACINGS_PADDED] = {0, 0, 0, -16, -32, -16, 0, 0};
+FMP_AT(0x28f94) const int8_t barge_icon_dy[FACINGS_PADDED] = {-24, 4, 0, 0, 4, -24, 0, 0};
+/* per terrain class, its sprite in terrain_tiles */
+FMP_AT(0x28f9c) const int16_t terrain_class_sprites[TERRAIN_CLASS_COUNT] = {67, 28, 75, 53, 39};
+/* the status panel's buttons at the panel's corner (0, 0), find_rect_at's table; translate_rect_table copies it, moved,
+ * to panel_buttons */
+FMP_AT(0x2955a) const int16_t panel_buttons_template[PANEL_BUTTON_ENTRIES][RECT_ENTRY_WORDS] = {
+    {0, 0, 40, 0, 43}, {1, 40, 80, 22, 43}, {2, 4, 27, 43, 67}, {3, 28, 50, 43, 67}, {4, 51, 73, 43, 67},
+    {5, 4, 27, 67, 91}, {6, 28, 50, 67, 91}, {7, 51, 73, 67, 91}, {8, 4, 27, 91, 115}, {9, 28, 50, 91, 115},
+    {10, 51, 73, 91, 115}, {11, 4, 72, 115, 139}, {LOOK_DONE_BUTTON, 40, 80, 0, 21}, {RECT_NONE, 0, 0, 0, 0},
+};
+/* [facing][towards]: the facing one turn nearer `towards` */
+FMP_AT(0x29baa) const int16_t unit_turn_table[HEX_DIRECTIONS][HEX_DIRECTIONS] = {
+    {0, 1, 1, 1, 5, 5}, {0, 1, 2, 2, 0, 0}, {1, 1, 2, 3, 3, 3}, {4, 2, 2, 3, 4, 4}, {5, 5, 3, 3, 4, 5}, {0, 0, 0, 4, 4, 5},
+};
+/* per facing, a move's slide a frame, in half pixels */
+FMP_AT(0x29bf2) const int16_t unit_step_dx[HEX_DIRECTIONS] = {2, 4, 2, -2, -4, -2};
+FMP_AT(0x29bfe) const int16_t unit_step_dy[HEX_DIRECTIONS] = {-3, 0, 3, 3, 0, -3};
+FMP_AT(0x2acba) int16_t panel_buttons[PANEL_BUTTON_ENTRIES][RECT_ENTRY_WORDS];
+FMP_AT(0x2b1aa) int16_t shot_animating;
 
 /* the sprite of a type facing `facing`: (type - 1) * 8 + facing */
 static int16_t icon_index(int16_t type, int16_t facing)
@@ -297,95 +308,101 @@ static int16_t icon_index(int16_t type, int16_t facing)
     return (int16_t)(facing + (int16_t)((type - 1) * ICON_FACINGS_PER_TYPE));
 }
 
+/* a unit sprite on `screen`, lowered by unit_sprite_dy[index] and `dy` more */
+static void icon_unit_sprite(int16_t index, int16_t x, int16_t y, int16_t dy, uint8_t *screen)
+{
+    draw_sprite(index, x, (int16_t)(y + unit_sprite_dy[index] + dy), screen, unit_sprites);
+}
+
 /* $15004: unit `unit_no` (or ore, from ORE_FIRST) at (x, y) on `screen`, by type: a turret's base and gun (or its
  * wreck), a crab with up to two cargo beside it, a barge offset by its facing (the loaded sprite when it carries
  * anything), a layer with ore it carries, the pontoon, the astronef; the others by type and facing. All but the
- * pontoon and the turret then get their owner's colour dot (PLAYER_COLOURS by UNIT_SLOT), on `screen`. */
-void draw_unit_icon(uint8_t *image, int16_t unit_no, int16_t x, int16_t y, uint32_t screen)
+ * pontoon and the turret then get their owner's colour dot (player_colours by UNIT_SLOT), on `screen`. */
+void draw_unit_icon(int16_t unit_no, int16_t x, int16_t y, uint8_t *screen)
 {
     if (unit_no >= ORE_FIRST) {
-        icon_sprite(image, (int16_t)(unit_no - ORE_FIRST), x, y, screen, ORE_SPRITES);
+        draw_sprite((int16_t)(unit_no - ORE_FIRST), x, y, screen, ore_sprites);
         return;
     }
     int16_t dot_x = x, dot_y = y;
-    uint32_t unit = unit_record(image, unit_no);
-    int16_t type = image[unit + UNIT_TYPE], facing = image[unit + UNIT_FACING];
+    const uint8_t *unit = unit_record_at(unit_no);
+    int16_t type = unit[UNIT_TYPE], facing = unit[UNIT_FACING];
     switch (type) {
     case TURRET:
-        icon_sprite(image, ICON_TURRET_BASE, x, y, screen, SHOT_SPRITES);
-        if (image[unit + UNIT_FLAGS] & FLAG_DESTROYED)
-            icon_sprite(image, ICON_TURRET_WRECK, x, y, screen, SHOT_SPRITES);
+        draw_sprite(ICON_TURRET_BASE, x, y, screen, shot_sprites);
+        if (unit[UNIT_FLAGS] & FLAG_DESTROYED)
+            draw_sprite(ICON_TURRET_WRECK, x, y, screen, shot_sprites);
         else
-            icon_unit_sprite(image, (int16_t)(facing + ICON_TURRET_TOP), x, y, 0, screen);
+            icon_unit_sprite((int16_t)(facing + ICON_TURRET_TOP), x, y, 0, screen);
         break;
     case CRAB: {
-        icon_unit_sprite(image, (int16_t)(facing + ICON_CRAB), x, y, 0, screen);
+        icon_unit_sprite((int16_t)(facing + ICON_CRAB), x, y, 0, screen);
         int16_t spread = 0;
-        if (image[unit + UNIT_CARGO] && image[unit + UNIT_CARGO + 1])
+        if (unit[UNIT_CARGO] && unit[UNIT_CARGO + 1])
             x = (int16_t)(x - ICON_CARGO_SPREAD / 2), spread = ICON_CARGO_SPREAD;
-        for (uint32_t slot = 0; slot < 2; slot++, x = (int16_t)(x + spread)) {
-            uint8_t cargo = image[unit + UNIT_CARGO + slot];
+        for (int slot = 0; slot < CRAB_SLOTS; slot++, x = (int16_t)(x + spread)) {
+            uint8_t cargo = unit[UNIT_CARGO + slot];
             if (cargo >= ORE_FIRST) {
-                icon_sprite(image, (int16_t)(cargo - ORE_FIRST), x, y, screen, ORE_SPRITES);
+                draw_sprite((int16_t)(cargo - ORE_FIRST), x, y, screen, ore_sprites);
             } else if (cargo) {
-                int16_t cargo_type = image[unit_record(image, cargo) + UNIT_TYPE];
-                icon_unit_sprite(image, cargo_type == PONTOON ? ICON_PONTOON : icon_index(cargo_type, facing), x, y, ICON_CARGO_DY, screen);
+                int16_t cargo_type = unit_record_at(cargo)[UNIT_TYPE];
+                icon_unit_sprite(cargo_type == PONTOON ? ICON_PONTOON : icon_index(cargo_type, facing), x, y, ICON_CARGO_DY, screen);
             }
         }
         break;
     }
     case BARGE: {
         int loaded = 0;
-        for (uint32_t slot = 0; slot < CARGO_SLOTS && !loaded; slot++)
-            loaded = image[unit + UNIT_CARGO + slot] != 0;
-        x = (int16_t)(x + (int8_t)image[BARGE_ICON_DX + (uint32_t)facing]);
-        y = (int16_t)(y + (int8_t)image[BARGE_ICON_DY + (uint32_t)facing]);
+        for (int slot = 0; slot < CARGO_SLOTS && !loaded; slot++)
+            loaded = unit[UNIT_CARGO + slot] != 0;
+        x = (int16_t)(x + barge_icon_dx[facing]);
+        y = (int16_t)(y + barge_icon_dy[facing]);
         if (loaded)
-            icon_sprite(image, facing, x, y, screen, SPRITE_BANK_2B110);
+            draw_sprite(facing, x, y, screen, icon_sprites);
         else
-            icon_sprite(image, (int16_t)(facing + ICON_BARGE_EMPTY), x, y, screen, UNIT_SPRITES);
+            draw_sprite((int16_t)(facing + ICON_BARGE_EMPTY), x, y, screen, unit_sprites);
         break;
     }
     case LAYER:
-        icon_unit_sprite(image, (int16_t)(facing + ICON_LAYER), x, y, 0, screen);
-        if (image[unit + UNIT_CARGO] >= ORE_FIRST)
-            icon_sprite(image, (int16_t)(image[unit + UNIT_CARGO] - ORE_FIRST), x, y, screen, ORE_SPRITES);
+        icon_unit_sprite((int16_t)(facing + ICON_LAYER), x, y, 0, screen);
+        if (unit[UNIT_CARGO] >= ORE_FIRST)
+            draw_sprite((int16_t)(unit[UNIT_CARGO] - ORE_FIRST), x, y, screen, ore_sprites);
         break;
     case PONTOON:
-        icon_unit_sprite(image, ICON_PONTOON, x, y, 0, screen);
+        icon_unit_sprite(ICON_PONTOON, x, y, 0, screen);
         break;
     case ASTRONEF:
         if (facing & 1)
-            icon_sprite(image, ICON_ASTRONEF_ODD, x, (int16_t)(y - ICON_ASTRONEF_NUDGE), screen, SHOT_SPRITES);
+            draw_sprite(ICON_ASTRONEF_ODD, x, (int16_t)(y - ICON_ASTRONEF_NUDGE), screen, shot_sprites);
         else
-            icon_sprite(image, ICON_ASTRONEF_EVEN, (int16_t)(x - ICON_ASTRONEF_NUDGE), y, screen, SHOT_SPRITES);
+            draw_sprite(ICON_ASTRONEF_EVEN, (int16_t)(x - ICON_ASTRONEF_NUDGE), y, screen, shot_sprites);
         break;
     default:
-        icon_unit_sprite(image, icon_index(type, facing), x, y, 0, screen);
+        icon_unit_sprite(icon_index(type, facing), x, y, 0, screen);
     }
     if (type == PONTOON || type == TURRET)
         return;
-    uint32_t back = be32(image + SCREEN_BACK_PTR);
-    wr32(image + SCREEN_BACK_PTR, screen);
-    fill_rect((int16_t)(dot_x + OWNER_DOT_FROM), (int16_t)(dot_y + OWNER_DOT_FROM), (int16_t)(dot_x + OWNER_DOT_TO), (int16_t)(dot_y + OWNER_DOT_TO),
-              (int16_t)be16(image + PLAYER_COLOURS + 2u * image[unit + UNIT_SLOT]));
-    wr32(image + SCREEN_BACK_PTR, back);
+    uint8_t *back = screen_back;
+    screen_back = screen;
+    fill_rect((int16_t)(dot_x + OWNER_DOT_FROM), (int16_t)(dot_y + OWNER_DOT_FROM), (int16_t)(dot_x + OWNER_DOT_TO),
+              (int16_t)(dot_y + OWNER_DOT_TO), player_colours[unit[UNIT_SLOT]]);
+    screen_back = back;
 }
 
 /* $1490E: the units of the view from (first_col, first_row) on the back screen, column by column (a column is a
  * screen row of hexes), each hex its pontoon layer then what stands on it: a barge only at its own (head) hex,
  * and the astronefs held back and drawn last, over everything. The clip rows are opened to the whole screen. */
-void draw_board_units(uint8_t *image, int16_t first_col, int16_t first_row)
+void draw_board_units(int16_t first_col, int16_t first_row)
 {
     int16_t held_unit[MAX_PLAYERS], held_x[MAX_PLAYERS], held_y[MAX_PLAYERS], held = 0, y = VIEW_TOP_Y;
     set_clip_y(0, VIEW_CLIP_BOTTOM);
-    uint32_t hex = (uint32_t)((int32_t)first_col * BOARD_ROWS + first_row);   /* muls: the whole product */
+    int32_t hex = board_index(first_col, first_row);   /* muls: the whole product */
     for (int16_t col = first_col; col < (int16_t)(first_col + VIEW_COLUMNS); col++, y = (int16_t)(y + VIEW_HEX_Y)) {
         int16_t rows = (int16_t)(VIEW_ROWS_EVEN + (col & 1)), x = (int16_t)(col & 1 ? -VIEW_ODD_SHIFT : 0);
         for (int16_t row = 0; row < rows; row++, hex++, x = (int16_t)(x + VIEW_HEX_X)) {
-            uint8_t pontoon = image[be32(image + PONTOON_MAP_PTR) + hex], unit = image[be32(image + UNIT_MAP_PTR) + hex];
+            uint8_t pontoon = pontoon_map[hex], unit = unit_map[hex];
             if (pontoon)
-                draw_unit_icon(image, pontoon, x, y, be32(image + SCREEN_BACK_PTR));
+                draw_unit_icon(pontoon, x, y, screen_back);
             if (!unit)
                 continue;
             if (unit >= ASTRONEF_FIRST && unit <= ASTRONEF_LAST) {
@@ -393,98 +410,112 @@ void draw_board_units(uint8_t *image, int16_t first_col, int16_t first_row)
                 continue;
             }
             if (unit >= BARGE_FIRST && unit <= BARGE_LAST) {
-                uint32_t barge = unit_record(image, unit);
-                if ((int8_t)image[barge + UNIT_COL] != col || (int8_t)image[barge + UNIT_ROW] != (int16_t)(first_row + row))
+                const uint8_t *barge = unit_record_at(unit);
+                if ((int8_t)barge[UNIT_COL] != col || (int8_t)barge[UNIT_ROW] != (int16_t)(first_row + row))
                     continue;
             }
-            draw_unit_icon(image, unit, x, y, be32(image + SCREEN_BACK_PTR));
+            draw_unit_icon(unit, x, y, screen_back);
         }
-        hex += (uint32_t)(BOARD_ROWS - rows);
+        hex += BOARD_ROWS - rows;
     }
     for (int16_t n = 0; n < held; n++)
-        draw_unit_icon(image, held_unit[n], held_x[n], held_y[n], be32(image + SCREEN_BACK_PTR));
+        draw_unit_icon(held_unit[n], held_x[n], held_y[n], screen_back);
 }
 
-/* $1480A: when `to_buffer`, the view's terrain from `map` (a byte per hex) drawn into PAK_SCREEN_BUFFER -- the
- * same walk as draw_board_units, each hex a terrain tile and, while HEX_OVERLAY_ON, the overlay over it; then,
+/* $1480A: when `to_buffer`, the view's terrain from `map` (a byte per hex) drawn into pak_screen_buffer -- the
+ * same walk as draw_board_units, each hex a terrain tile and, while hex_overlay_on, the overlay tile over it; then,
  * either way, the buffer copied to the back screen */
-void draw_terrain(uint8_t *image, uint32_t map, int16_t first_col, int16_t first_row, int16_t to_buffer)
+void draw_terrain(const uint8_t *map, int16_t first_col, int16_t first_row, int16_t to_buffer)
 {
     if (to_buffer) {
-        uint32_t back = be32(image + SCREEN_BACK_PTR);
-        wr32(image + SCREEN_BACK_PTR, be32(image + PAK_SCREEN_BUFFER));
+        uint8_t *back = screen_back;
+        screen_back = pak_screen_buffer;
         set_clip_y(0, VIEW_CLIP_BOTTOM);
-        uint32_t hex = map + (uint32_t)((int32_t)first_col * BOARD_ROWS + first_row);   /* muls: the whole product */
+        const uint8_t *hex = map + board_index(first_col, first_row);   /* muls: the whole product */
         int16_t y = VIEW_TOP_Y;
         for (int16_t col = first_col; col < (int16_t)(first_col + VIEW_COLUMNS); col++, y = (int16_t)(y + VIEW_HEX_Y)) {
             int16_t rows = (int16_t)(VIEW_ROWS_EVEN + (col & 1)), x = (int16_t)(col & 1 ? -VIEW_ODD_SHIFT : 0);
             for (int16_t row = 0; row < rows; row++, hex++, x = (int16_t)(x + VIEW_HEX_X)) {
-                uint32_t screen = be32(image + SCREEN_BACK_PTR);
-                draw_tile32_aligned(image[hex], x, y, image + screen, image + be32(image + TERRAIN_TILES));
-                if (be16(image + HEX_OVERLAY_ON))
-                    draw_tile16_aligned(0, x, y, image + screen, image + be32(image + HEX_OVERLAY_BANK));
+                draw_tile32_aligned(*hex, x, y, screen_back, terrain_tiles);
+                if (hex_overlay_on)
+                    draw_tile16_aligned(0, x, y, screen_back, hex_overlay_bank);
             }
-            hex += (uint32_t)(BOARD_ROWS - rows);
+            hex += BOARD_ROWS - rows;
         }
-        wr32(image + SCREEN_BACK_PTR, back);
+        screen_back = back;
     }
-    copy_32000_bytes(image + be32(image + PAK_SCREEN_BUFFER), screen_back);
+    copy_32000_bytes(pak_screen_buffer, screen_back);
 }
 
-/* $1C1A0: the current view's terrain and units into PAK_SCREEN_BUFFER, the background of the move animations (and
- * by draw_terrain's tail, copied to the back screen) */
-void render_view_to_buffer(uint8_t *image)
+/* the view's terrain at the current tide from its corner, into the buffer (to_buffer) and to the back screen */
+static void draw_view_terrain(int16_t to_buffer)
 {
-    int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
-    draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 1);
-    uint32_t back = be32(image + SCREEN_BACK_PTR);
-    wr32(image + SCREEN_BACK_PTR, be32(image + PAK_SCREEN_BUFFER));
-    draw_board_units(image, col, row);
-    wr32(image + SCREEN_BACK_PTR, back);
+    draw_terrain(map_current, view_col, view_row, to_buffer);
+}
+
+/* a frame of the board from the buffer: the terrain, then the units */
+static void draw_view_frame(void)
+{
+    int16_t col = view_col, row = view_row;
+    draw_terrain(map_current, col, row, 0);
+    draw_board_units(col, row);
+}
+
+/* the status panel at its place, when it is up */
+static void draw_shown_status_panel(void)
+{
+    if (status_panel_shown)
+        draw_status_panel(panel_x, panel_y, 1);
+}
+
+/* $1C1A0: the current view's terrain and units into pak_screen_buffer, the background of the move animations (and
+ * by draw_terrain's tail, copied to the back screen) */
+void render_view_to_buffer(void)
+{
+    int16_t col = view_col, row = view_row;
+    draw_terrain(map_current, col, row, 1);
+    uint8_t *back = screen_back;
+    screen_back = pak_screen_buffer;
+    draw_board_units(col, row);
+    screen_back = back;
 }
 
 /* $14FB8: the view's terrain and units, the status panel when it is shown, then the screens swapped */
-void redraw_board(uint8_t *image)
+void redraw_board(void)
 {
-    int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
-    draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 1);
-    draw_board_units(image, col, row);
-    if (be16(image + STATUS_PANEL_SHOWN))
-        draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
+    int16_t col = view_col, row = view_row;
+    draw_terrain(map_current, col, row, 1);
+    draw_board_units(col, row);
+    draw_shown_status_panel();
     swap_screens();
 }
 
-/* $20C74: a shot at screen (x, y): the shot sound, then FIRE_TIMER frames (FIRE_TIMER re-read each pass) of the
- * board redrawn from the terrain buffer the first draw fills, the target (record 0) under the first frames and
- * cleared at the next, the frame's flash, the status panel when up, the screens swapped */
-void animate_shot(uint8_t *image, int16_t x, int16_t y)
+/* $20C74: a shot at screen (x, y): the shot sound, then fire_timer frames (re-read each pass) of the board redrawn
+ * from the terrain buffer the first draw fills, the target (record 0) under the first frames and cleared at the
+ * next, the frame's flash, the status panel when up, the screens swapped */
+void animate_shot(int16_t x, int16_t y)
 {
-    int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
-    wr16(image + SHOT_ANIMATING, 1);
-    draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 1);
+    shot_animating = 1;
+    draw_view_terrain(1);
     sfx_08();
-    wr16(image + FIRE_TIMER, FIRE_TIMER_START);
-    for (int16_t frame = 0; frame < (int16_t)be16(image + FIRE_TIMER); frame++) {
-        col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
-        draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 0);
-        draw_board_units(image, col, row);
+    fire_timer = FIRE_TIMER_START;
+    for (int16_t frame = 0; frame < fire_timer; frame++) {
+        draw_view_frame();
         if (frame < SHOT_TARGET_FRAMES)
-            draw_unit_icon(image, 0, x, y, be32(image + SCREEN_BACK_PTR));
+            draw_unit_icon(0, x, y, screen_back);
         else if (frame == SHOT_TARGET_FRAMES)
-            crt_memset(image + be32(image + UNIT_TABLE_PTR), 1u << UNIT_RECORD_SHIFT, 0);
-        draw_sprite(frame, x, y, screen_back, image + be32(image + FLASH_SPRITES));
-        if (be16(image + STATUS_PANEL_SHOWN))
-            draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
+            crt_memset(unit_table, 1u << UNIT_RECORD_SHIFT, 0);
+        draw_sprite(frame, x, y, screen_back, flash_sprites);
+        draw_shown_status_panel();
         swap_screens();
     }
-    wr16(image + SHOT_ANIMATING, 0);
+    shot_animating = 0;
 }
 
 /* a press (a mouse button or a key) while a computer plays: what cuts the view's animations short */
-static int skip_pressed(const uint8_t *image)
+static int skip_pressed(void)
 {
-    return (image[MOUSE_BUTTONS] || image[LAST_KEY])
-           && be16(image + (PLAYER_KIND + (uint32_t)((int32_t)(int16_t)be16(image + CURRENT_PLAYER) * 2)));
+    return (mouse_buttons || last_key) && player_is_computer[current_player];
 }
 
 static int16_t axis_step(int16_t from, int16_t to)
@@ -494,284 +525,276 @@ static int16_t axis_step(int16_t from, int16_t to)
 
 /* $18382: the view scrolled from (col, row) to (to_col, to_row) a hex a frame, each axis stepping by its sign
  * until it arrives; a press while a computer plays stops it (1). The view is left where it stopped. */
-int16_t scroll_view_to(uint8_t *image, int16_t col, int16_t row, int16_t to_col, int16_t to_row)
+int16_t scroll_view_to(int16_t col, int16_t row, int16_t to_col, int16_t to_row)
 {
     int16_t col_step = axis_step(col, to_col), row_step = axis_step(row, to_row), stopped = 0;
     while (col != to_col || row != to_row) {
-        draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 1);
-        draw_board_units(image, col, row);
+        draw_terrain(map_current, col, row, 1);
+        draw_board_units(col, row);
         if (col != to_col)
             col = (int16_t)(col + col_step);
         if (row != to_row)
             row = (int16_t)(row + row_step);
         swap_screens();
-        if (skip_pressed(image)) {
+        if (skip_pressed()) {
             stopped = 1;
             break;
         }
     }
-    wr16(image + VIEW_COL, (uint16_t)col);
-    wr16(image + VIEW_ROW, (uint16_t)row);
+    view_col = col;
+    view_row = row;
     return stopped;
 }
 
 /* $18442: the landing marker (unit_no, orientation) moved from (x, y) along a path of pixel steps (step_xs /
- * step_ys, words, ended by PATH_STEP_END in step_xs), half a step a frame over the redrawn board, then the mouse
- * put at the end; when `skippable`, a press while a computer plays stops it (1) */
-int32_t animate_path(uint8_t *image, int16_t x, int16_t y, int16_t unit_no, int16_t orientation, uint32_t step_xs,
-                     uint32_t step_ys, int16_t skippable)
+ * step_ys, ended by PATH_STEP_END in step_xs), half a step a frame over the redrawn board, then the mouse put at the
+ * end; when `skippable`, a press while a computer plays stops it (1) */
+int32_t animate_path(int16_t x, int16_t y, int16_t unit_no, int16_t orientation, const int16_t *step_xs, const int16_t *step_ys,
+                     int16_t skippable)
 {
-    draw_terrain(image, be32(image + MAP_CURRENT_PTR), (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW), 1);
-    for (int16_t step = 0; (int16_t)be16(image + step_xs + 2u * (uint32_t)step) != PATH_STEP_END; step++)
+    draw_view_terrain(1);
+    for (int16_t step = 0; step_xs[step] != PATH_STEP_END; step++)
         for (int16_t frame = 0; frame < PATH_FRAMES_PER_STEP; frame++) {
-            int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
-            draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 0);
-            draw_board_units(image, col, row);
-            draw_landing_marker(image, x, y, orientation, unit_no);
-            x = (int16_t)(x + ((int16_t)be16(image + step_xs + 2u * (uint32_t)step) >> 1));
-            y = (int16_t)(y + ((int16_t)be16(image + step_ys + 2u * (uint32_t)step) >> 1));
+            draw_view_frame();
+            draw_landing_marker(LEGACY_IMAGE, x, y, orientation, unit_no);
+            x = (int16_t)(x + (step_xs[step] >> 1));
+            y = (int16_t)(y + (step_ys[step] >> 1));
             swap_screens();
-            if (skip_pressed(image) && skippable)
+            if (skip_pressed() && skippable)
                 return 1;
         }
-    wr16(image + MOUSE_X, (uint16_t)x);
-    wr16(image + MOUSE_Y, (uint16_t)y);
+    mouse_x = x;
+    mouse_y = y;
     return 0;
 }
 
-/* show_hex_terrain's wait for the key's release (LAST_KEY, which the IKBD interrupt writes) */
+/* show_hex_terrain's wait for the key's release (last_key, which the IKBD interrupt writes) */
 #define TERRAIN_KEY_UP_WAIT_PC 0x15e94u
 
 /* $15DCE: the terrain class of (col, row) on the current map as its sprite in a small framed window in the
  * middle of a copy of the front screen, with a hex outline beside it, until the key is released; then the
  * board redrawn and the cursor shown */
-void show_hex_terrain(uint8_t *image, int16_t col, int16_t row)
+void show_hex_terrain(int16_t col, int16_t row)
 {
     set_mouse_hidden(1);
-    xbios_vsync(image);
+    xbios_vsync(LEGACY_IMAGE);
     copy_32000_bytes(screen_front, screen_back);
     int16_t x = (SCREEN_PIXELS - TERRAIN_VIEW_WIDTH) / 2, y = (SCREEN_ROWS - TERRAIN_VIEW_HEIGHT) / 2;
     draw_message_bar(x, y, TERRAIN_VIEW_WIDTH >> CELL_SHIFT);
-    uint8_t terrain = image[be32(image + MAP_CURRENT_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row)];
-    int16_t class = (int16_t)terrain_class(terrain);
-    draw_sprite((int16_t)be16(image + (TERRAIN_CLASS_SPRITES + (uint32_t)((int32_t)class * 2))), (int16_t)(x + TERRAIN_SPRITE_DX),
-                (int16_t)(y + TERRAIN_SPRITE_DY), screen_back, image + be32(image + SPRITE_BANK_2AF04));
+    int16_t class = (int16_t)terrain_class(map_current[board_index(col, row)]);
+    draw_sprite(terrain_class_sprites[class], (int16_t)(x + TERRAIN_SPRITE_DX), (int16_t)(y + TERRAIN_SPRITE_DY), screen_back,
+                terrain_tiles);
     draw_hex_outline((int16_t)(x + TERRAIN_OUTLINE_DX), (int16_t)(y + TERRAIN_SPRITE_DY), 0);
     swap_screens();
-    if (!sched_wait8(image, LAST_KEY, 0, TERRAIN_KEY_UP_WAIT_PC))
+    if (!sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&last_key), 0, TERRAIN_KEY_UP_WAIT_PC))
         return;
-    redraw_board(image);
+    redraw_board();
     set_mouse_hidden(0);
+}
+
+/* the status panel's buttons moved to its corner (x, y) */
+static void place_panel_buttons(int16_t x, int16_t y)
+{
+    translate_rect_table(x, y, (uint8_t *)panel_buttons, (const uint8_t *)panel_buttons_template);
 }
 
 /* $14EAC: a free look at the board with the status panel (moved left of LOOK_PANEL_MAX_X meanwhile) until a key
  * (1 for Return), a press (1 on the panel's LOOK_DONE_BUTTON) or the turn timer running out (1); the panel then
  * put back and the board redrawn. The original redraws until one comes: a case's static input ends the first. */
-int16_t look_at_board(uint8_t *image)
+int16_t look_at_board(void)
 {
-    int16_t saved_x = (int16_t)be16(image + PANEL_X), done = 0;
-    if ((int16_t)be16(image + PANEL_X) > LOOK_PANEL_MAX_X)
-        wr16(image + PANEL_X, LOOK_PANEL_MAX_X);
-    translate_rect_table((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), image + PANEL_BUTTONS, image + PANEL_BUTTONS_TEMPLATE);
-    draw_terrain(image, be32(image + MAP_CURRENT_PTR), (int16_t)be16(image + VIEW_COL), (int16_t)be16(image + VIEW_ROW), 1);
+    int16_t saved_x = panel_x, done = 0;
+    if (panel_x > LOOK_PANEL_MAX_X)
+        panel_x = LOOK_PANEL_MAX_X;
+    place_panel_buttons(panel_x, panel_y);
+    draw_view_terrain(1);
     for (;;) {
-        int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
-        draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 0);
-        draw_board_units(image, col, row);
-        draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 0);
+        draw_view_frame();
+        draw_status_panel(panel_x, panel_y, 0);
         swap_screens();
-        if (image[LAST_KEY]) {
-            done = image[LAST_KEY] == SCANCODE_RETURN;
+        if (last_key) {
+            done = last_key == SCANCODE_RETURN;
             break;
         }
         uint16_t pressed;
         if (!select_poll(&pressed))
             break;                                     /* the kit's cap ran out: the case is void */
         if (pressed) {
-            done = find_rect_at_at(image, (int16_t)be16(image + MOUSE_X), (int16_t)be16(image + MOUSE_Y), PANEL_BUTTONS) == LOOK_DONE_BUTTON;
+            done = find_rect_at(mouse_x, mouse_y, panel_buttons[0]) == LOOK_DONE_BUTTON;
             break;
         }
-        if (be16(image + TIMER_EVENT)) {
+        if (timer_event) {
             done = 1;
             break;
         }
     }
-    wr16(image + PANEL_X, (uint16_t)saved_x);
-    translate_rect_table(saved_x, (int16_t)be16(image + PANEL_Y), image + PANEL_BUTTONS, image + PANEL_BUTTONS_TEMPLATE);
-    redraw_board(image);
-    if (be16(image + TIMER_EVENT))
+    panel_x = saved_x;
+    place_panel_buttons(saved_x, panel_y);
+    redraw_board();
+    if (timer_event)
         done = 1;
     return done;
+}
+
+/* a dragged panel's corner (*x, *y) follows the mouse while the button stays down, `frame` drawing each step; then *x
+ * snapped to PANEL_X_SNAP. 0 when the kit's cap ran out (the case is void). */
+static int drag_panel(int16_t *x, int16_t *y, int16_t grab_x, int16_t grab_y, void (*frame)(const void *), const void *what)
+{
+    int16_t dx = (int16_t)(grab_x - board_scroll_x - *x), dy = (int16_t)(grab_y - board_scroll_y - *y);
+    set_mouse_hidden(1);
+    for (;;) {
+        uint16_t pressed;
+        if (!select_poll(&pressed))
+            return 0;
+        if (!pressed)
+            break;
+        *x = (int16_t)(mouse_x - dx);
+        *y = (int16_t)(mouse_y - dy);
+        frame(what);
+        swap_screens();
+    }
+    *x = (int16_t)(*x & PANEL_X_SNAP);
+    set_mouse_hidden(0);
+    return 1;
+}
+
+/* what drag_unit_panel redraws under its panel: the unit, its panel's corner and its list's scroll */
+struct unit_drag { int16_t unit_no; const int16_t *x, *y; int16_t scroll; };
+
+static void unit_drag_frame(const void *what)
+{
+    const struct unit_drag *d = what;
+    draw_view_frame();
+    draw_status_panel(panel_x, panel_y, 1);
+    draw_selected_unit_panel(*d->x, *d->y, d->unit_no, d->scroll);
 }
 
 /* $1AFA0: the selected unit's panel dragged by the mouse while the button stays down (grabbed at (grab_x, grab_y)
  * on the board, `*x` / `*y` the panel's corner), the board and status panel redrawn under it each frame; then
  * *x snapped to PANEL_X_SNAP and the panel's rects moved with it */
-void drag_unit_panel(uint8_t *image, int16_t unit_no, uint32_t x, uint32_t y, int16_t grab_x, int16_t grab_y, int16_t scroll)
+void drag_unit_panel(int16_t unit_no, int16_t *x, int16_t *y, int16_t grab_x, int16_t grab_y, int16_t scroll)
 {
-    int16_t dx = (int16_t)(grab_x - (int16_t)be16(image + BOARD_SCROLL_X) - (int16_t)be16(image + x));
-    int16_t dy = (int16_t)(grab_y - (int16_t)be16(image + BOARD_SCROLL_Y) - (int16_t)be16(image + y));
-    set_mouse_hidden(1);
-    for (;;) {
-        uint16_t pressed;
-        if (!select_poll(&pressed))
-            return;
-        if (!pressed)
-            break;
-        wr16(image + x, (uint16_t)(be16(image + MOUSE_X) - dx));
-        wr16(image + y, (uint16_t)(be16(image + MOUSE_Y) - dy));
-        int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
-        draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 0);
-        draw_board_units(image, col, row);
-        draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
-        draw_selected_unit_panel((int16_t)be16(image + x), (int16_t)be16(image + y), unit_no, scroll);
-        swap_screens();
-    }
-    wr16(image + x, be16(image + x) & PANEL_X_SNAP);
-    set_mouse_hidden(0);
-    translate_rect_table((int16_t)be16(image + x), (int16_t)be16(image + y), image + be32(image + UNIT_PANEL_RECTS_PTR),
-                         image + be32(image + ACTIVE_BUTTONS_PTR));
+    struct unit_drag d = {unit_no, x, y, scroll};
+    if (drag_panel(x, y, grab_x, grab_y, unit_drag_frame, &d))
+        translate_rect_table(*x, *y, (uint8_t *)unit_panel_rects, (const uint8_t *)active_buttons);
+}
+
+/* what drag_status_panel redraws: the status panel's corner, the unit panel (when unit_no) and the overview flag */
+struct status_drag { const int16_t *x, *y; int16_t unit_x, unit_y, unit_no, scroll, overview; };
+
+static void status_drag_frame(const void *what)
+{
+    const struct status_drag *d = what;
+    if (!d->overview)
+        draw_view_frame();
+    else
+        draw_overview(0);
+    if (d->unit_no && !d->overview)
+        draw_selected_unit_panel(d->unit_x, d->unit_y, d->unit_no, d->scroll);
+    draw_status_panel(*d->x, *d->y, 1);
 }
 
 /* $1B08E: the status panel dragged likewise (grabbed at (grab_x, grab_y), `*x` / `*y` its corner) over the board --
  * or over the overview, with `overview` -- the selected unit's panel redrawn too when `unit_no` is set (and not on
  * the overview); then *x snapped and the panel's buttons moved with it */
-void drag_status_panel(uint8_t *image, uint32_t x, uint32_t y, int16_t grab_x, int16_t grab_y, int16_t unit_x, int16_t unit_y,
-                       int16_t unit_no, int16_t scroll, int16_t overview)
+void drag_status_panel(int16_t *x, int16_t *y, int16_t grab_x, int16_t grab_y, int16_t unit_x, int16_t unit_y, int16_t unit_no,
+                       int16_t scroll, int16_t overview)
 {
-    int16_t dx = (int16_t)(grab_x - (int16_t)be16(image + BOARD_SCROLL_X) - (int16_t)be16(image + x));
-    int16_t dy = (int16_t)(grab_y - (int16_t)be16(image + BOARD_SCROLL_Y) - (int16_t)be16(image + y));
-    set_mouse_hidden(1);
-    for (;;) {
-        uint16_t pressed;
-        if (!select_poll(&pressed))
-            return;
-        if (!pressed)
-            break;
-        wr16(image + x, (uint16_t)(be16(image + MOUSE_X) - dx));
-        wr16(image + y, (uint16_t)(be16(image + MOUSE_Y) - dy));
-        if (!overview) {
-            int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
-            draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 0);
-            draw_board_units(image, col, row);
-        } else {
-            draw_overview(0);
-        }
-        if (unit_no && !overview)
-            draw_selected_unit_panel(unit_x, unit_y, unit_no, scroll);
-        draw_status_panel((int16_t)be16(image + x), (int16_t)be16(image + y), 1);
-        swap_screens();
-    }
-    wr16(image + x, be16(image + x) & PANEL_X_SNAP);
-    set_mouse_hidden(0);
-    translate_rect_table((int16_t)be16(image + x), (int16_t)be16(image + y), image + PANEL_BUTTONS, image + PANEL_BUTTONS_TEMPLATE);
+    struct status_drag d = {x, y, unit_x, unit_y, unit_no, scroll, overview};
+    if (drag_panel(x, y, grab_x, grab_y, status_drag_frame, &d))
+        place_panel_buttons(*x, *y);
 }
 
 /* $1B184: a click at (x, y) on the selected unit's panel: buttons 5 / 6 scroll its list down / up within
- * 0..UNIT_LIST_SCROLL_MAX (forced while LIST_FORCE_SCROLL_DOWN / _UP is set), 7 drags the panel, 8 closes it (0 back,
- * else `selected`), 9 toggles bit 0 of GAME_SETTING_A's low byte */
-int16_t handle_unit_panel_click(uint8_t *image, int16_t selected, uint32_t panel_x, uint32_t panel_y, uint32_t scroll, int16_t x,
-                                int16_t y)
+ * 0..UNIT_LIST_SCROLL_MAX (forced while list_force_scroll_down / _up is set), 7 drags the panel, 8 closes it (0 back,
+ * else `selected`), 9 toggles bit 0 of ore_tally_only's low byte */
+int16_t handle_unit_panel_click(int16_t selected, int16_t *panel_x_at, int16_t *panel_y_at, int16_t *scroll, int16_t x, int16_t y)
 {
-    int16_t button = find_rect_at_at(image, x, y, be32(image + UNIT_PANEL_RECTS_PTR));
-    if (be16(image + LIST_FORCE_SCROLL_DOWN))
+    int16_t button = find_rect_at(x, y, unit_panel_rects);
+    if (list_force_scroll_down)
         button = UNIT_BUTTON_SCROLL_DOWN;
-    else if (be16(image + LIST_FORCE_SCROLL_UP))
+    else if (list_force_scroll_up)
         button = UNIT_BUTTON_SCROLL_UP;
     switch (button) {
     case UNIT_BUTTON_SCROLL_DOWN:
-        if ((int16_t)be16(image + scroll) > 0)
-            wr16(image + scroll, (uint16_t)(be16(image + scroll) - 1));
+        if (*scroll > 0)
+            (*scroll)--;
         break;
     case UNIT_BUTTON_SCROLL_UP:
-        if ((int16_t)be16(image + scroll) < UNIT_LIST_SCROLL_MAX)
-            wr16(image + scroll, (uint16_t)(be16(image + scroll) + 1));
+        if (*scroll < UNIT_LIST_SCROLL_MAX)
+            (*scroll)++;
         break;
     case UNIT_BUTTON_DRAG:
-        drag_unit_panel(image, selected, panel_x, panel_y, x, y, (int16_t)be16(image + scroll));
+        drag_unit_panel(selected, panel_x_at, panel_y_at, x, y, *scroll);
         break;
     case UNIT_BUTTON_CLOSE:
         selected = 0;
         break;
     case UNIT_BUTTON_TOGGLE:
-        image[GAME_SETTING_A + 1] ^= 1;
+        ore_tally_only ^= 1;                           /* the original's bchg on the word's low byte */
         break;
     }
     return selected;
 }
 
-/* the unit's icon at (x, y) over the rendered view (PAK_SCREEN_BUFFER), the status panel when up, the screens swapped */
-static void unit_move_frame(uint8_t *image, int16_t unit_no, int16_t x, int16_t y)
+/* the unit's icon at (x, y) over the rendered view (pak_screen_buffer), the status panel when up, the screens swapped */
+static void unit_move_frame(int16_t unit_no, int16_t x, int16_t y)
 {
-    copy_32000_bytes(image + be32(image + PAK_SCREEN_BUFFER), screen_back);
-    draw_unit_icon(image, unit_no, x, y, be32(image + SCREEN_BACK_PTR));
-    if (be16(image + STATUS_PANEL_SHOWN))
-        draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
+    copy_32000_bytes(pak_screen_buffer, screen_back);
+    draw_unit_icon(unit_no, x, y, screen_back);
+    draw_shown_status_panel();
     swap_screens();
 }
 
-/* the path hex `step`'s screen position */
-static void path_hex_xy(uint8_t *image, uint32_t cols, uint32_t rows, int16_t step, int16_t *x, int16_t *y)
-{
-    uint32_t at = (uint32_t)(int32_t)step;
-    *x = hex_screen_x(image[cols + at], image[rows + at]);
-    *y = hex_screen_y(image[cols + at]);
-}
-
 /* $1C1E4: `unit_no` animated along `steps` hexes of a path (its columns and rows as byte arrays, `steps` + 1 hexes;
- * a barge one step fewer), over the view rendered to PAK_SCREEN_BUFFER, with the move sound looping (5 for a barge or
+ * a barge one step fewer), over the view rendered to pak_screen_buffer, with the move sound looping (5 for a barge or
  * a boat, else 6). At each step the view recentres on a hex off screen, the unit turns a facing at a time towards the
- * next hex (UNIT_TURN_TABLE; a frame and MOVE_TURN_VSYNCS VBLs each), then slides there in MOVE_SLIDE_FRAMES frames
- * (UNIT_STEP_DX / DY, in half pixels). Then the board is redrawn with the unit at the path's end. */
-void animate_unit_move(uint8_t *image, int16_t unit_no, int16_t steps, uint32_t cols, uint32_t rows)
+ * next hex (unit_turn_table; a frame and MOVE_TURN_VSYNCS VBLs each), then slides there in MOVE_SLIDE_FRAMES frames
+ * (unit_step_dx / dy, in half pixels). Then the board is redrawn with the unit at the path's end. */
+void animate_unit_move(int16_t unit_no, int16_t steps, const uint8_t *cols, const uint8_t *rows)
 {
     if (!steps)
         return;
-    render_view_to_buffer(image);
-    uint32_t unit = unit_record(image, unit_no);
-    if (image[unit + UNIT_TYPE] == BARGE)
+    render_view_to_buffer();
+    uint8_t *unit = unit_record_at(unit_no);
+    if (unit[UNIT_TYPE] == BARGE)
         steps--;
-    sfx_loop(image[unit + UNIT_TYPE] == BARGE || image[unit + UNIT_TYPE] == BOAT ? MOVE_SFX_SHIP : MOVE_SFX_LAND);
+    sfx_loop(unit[UNIT_TYPE] == BARGE || unit[UNIT_TYPE] == BOAT ? MOVE_SFX_SHIP : MOVE_SFX_LAND);
     for (int16_t step = 0; step < steps; step++) {
-        int16_t x, y;
-        uint32_t at = (uint32_t)(int32_t)step, next = (uint32_t)(int32_t)(int16_t)(step + 1);
-        path_hex_xy(image, cols, rows, step, &x, &y);
+        int16_t x = hex_screen_x(cols[step], rows[step]), y = hex_screen_y(cols[step]);
         if (x > MOVE_VIEW_X_MAX || x < MOVE_VIEW_MIN || y < MOVE_VIEW_MIN || y > MOVE_VIEW_Y_MAX) {
-            center_view_on(image[cols + at], image[rows + at]);
-            render_view_to_buffer(image);
+            center_view_on(cols[step], rows[step]);
+            render_view_to_buffer();
         }
-        path_hex_xy(image, cols, rows, step, &x, &y);
-        int16_t facing = image[unit + UNIT_FACING];
+        x = hex_screen_x(cols[step], rows[step]);
+        y = hex_screen_y(cols[step]);
+        int16_t facing = unit[UNIT_FACING];
         if (facing > FACINGS - 1)
             facing = 0;
-        int16_t towards = hex_direction_to(image[cols + at], image[rows + at], image[cols + next], image[rows + next]);
+        int16_t next = (int16_t)(step + 1);
+        int16_t towards = hex_direction_to(cols[step], rows[step], cols[next], rows[next]);
         int16_t previous;
         do {
             previous = facing;
-            facing = (int16_t)be16(image + (UNIT_TURN_TABLE + (uint32_t)((int32_t)facing * UNIT_TURN_ROW + (int32_t)towards * 2)));
-            image[unit + UNIT_FACING] = (uint8_t)facing;
+            facing = unit_turn_table[facing][towards];
+            unit[UNIT_FACING] = (uint8_t)facing;
             if (facing != previous) {
-                unit_move_frame(image, unit_no, x, y);
+                unit_move_frame(unit_no, x, y);
                 for (int16_t vbl = 0; vbl < MOVE_TURN_VSYNCS; vbl++)
-                    xbios_vsync(image);
+                    xbios_vsync(LEGACY_IMAGE);
             }
         } while (facing != towards);
-        int16_t dx = (int16_t)be16(image + (UNIT_STEP_DX + (uint32_t)((int32_t)facing * 2)));
-        int16_t dy = (int16_t)be16(image + (UNIT_STEP_DY + (uint32_t)((int32_t)facing * 2)));
-        int16_t slide_x = 0, slide_y = 0;
+        int16_t dx = unit_step_dx[facing], dy = unit_step_dy[facing], slide_x = 0, slide_y = 0;
         for (int16_t frame = 0; frame < MOVE_SLIDE_FRAMES; frame++) {
             slide_x = (int16_t)(slide_x + dx);
             slide_y = (int16_t)(slide_y + dy);
-            unit_move_frame(image, unit_no, (int16_t)(x + (slide_x >> 1)), (int16_t)(y + (slide_y >> 1)));
+            unit_move_frame(unit_no, (int16_t)(x + (slide_x >> 1)), (int16_t)(y + (slide_y >> 1)));
         }
     }
-    int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW), x, y;
-    draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 1);
-    draw_board_units(image, col, row);
-    path_hex_xy(image, cols, rows, steps, &x, &y);
-    draw_unit_icon(image, unit_no, x, y, be32(image + SCREEN_BACK_PTR));
-    if (be16(image + STATUS_PANEL_SHOWN))
-        draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
+    draw_view_terrain(1);
+    draw_board_units(view_col, view_row);
+    draw_unit_icon(unit_no, hex_screen_x(cols[steps], rows[steps]), hex_screen_y(cols[steps]), screen_back);
+    draw_shown_status_panel();
     swap_screens();
     stop_looping_sample();
 }

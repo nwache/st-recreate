@@ -479,7 +479,7 @@ static int16_t board_click(uint8_t *image, int16_t unit_no, int16_t carried, int
 /* a click at (x, y) while `*unit_ref` (a transporter) is selected with `*carried_ref` in hand, both updated. On its
  * panel (when shown): the slot buttons, the panel dragged, or closed (carrying nothing: no unit, mode 0); else a
  * board click. */
-static void transporter_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x, uint32_t panel_y,
+static void transporter_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x_ref, uint32_t panel_y_ref,
                               int16_t x, int16_t y, const struct click_rules *rules)
 {
     int16_t unit_no = (int16_t)be16(image + unit_ref), carried = (int16_t)be16(image + carried_ref);
@@ -488,7 +488,7 @@ static void transporter_click(uint8_t *image, uint32_t unit_ref, uint32_t carrie
         if (button < rules->slot_buttons)
             carried = rules->slot_click(image, unit_no, button, carried);
         else if (button == UNIT_BUTTON_DRAG)
-            drag_unit_panel(image, unit_no, panel_x, panel_y, x, y, 0);
+            drag_unit_panel(unit_no, LEGACY_WORD(image, panel_x_ref), LEGACY_WORD(image, panel_y_ref), x, y, 0);
         else if (button == UNIT_BUTTON_CLOSE && !carried) {
             unit_no = 0;
             set_action_mode(image, 0);
@@ -515,11 +515,11 @@ static void crab_put_down(uint8_t *image, int16_t col, int16_t row, int16_t item
 }
 
 /* $196EE: a click while a crab is selected (transporter_click): cargo slots 0-1 */
-void handle_crab_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x, uint32_t panel_y,
+void handle_crab_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x_ref, uint32_t panel_y_ref,
                        int16_t x, int16_t y)
 {
     static const struct click_rules crab = { CRAB_SLOTS, cargo_slot_click, crab_own_hex_slot, crab_put_down };
-    transporter_click(image, unit_ref, carried_ref, panel_x, panel_y, x, y, &crab);
+    transporter_click(image, unit_ref, carried_ref, panel_x_ref, panel_y_ref, x, y, &crab);
 }
 
 /* a layer panel click on its one slot (`button` 0-3: ore, a tank, a pontoon, a crab): the carried item put in if the
@@ -586,11 +586,11 @@ static void layer_put_down(uint8_t *image, int16_t col, int16_t row, int16_t ite
 }
 
 /* $1A304: a click while a layer is selected (transporter_click): its one slot by panel buttons 0-3 */
-void handle_layer_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x, uint32_t panel_y,
+void handle_layer_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x_ref, uint32_t panel_y_ref,
                         int16_t x, int16_t y)
 {
     static const struct click_rules layer = { LAYER_SLOT_BUTTONS, layer_slot_click, layer_own_hex_slot, layer_put_down };
-    transporter_click(image, unit_ref, carried_ref, panel_x, panel_y, x, y, &layer);
+    transporter_click(image, unit_ref, carried_ref, panel_x_ref, panel_y_ref, x, y, &layer);
 }
 
 /* a barge slot click (`slot` 0-3). Carrying an item: it is loaded into the barge (load_unit_into / load_ore_into);
@@ -656,7 +656,7 @@ static int16_t barge_own_hex_slot(uint8_t *image, uint32_t unit)
 /* $1A848: a click while a barge is selected, its cargo compacted first: its four slots by panel buttons 0-3, the
  * panel dragged, or closed (carrying nothing: no unit, CARRIED_FROM cleared, mode 0); else, unless `locked`, a board
  * click (board_click, its put-down effect the crab's) */
-void handle_barge_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x, uint32_t panel_y,
+void handle_barge_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x_ref, uint32_t panel_y_ref,
                         int16_t x, int16_t y, int16_t locked)
 {
     static const struct click_rules barge = { CARGO_SLOTS, barge_slot_click, barge_own_hex_slot, crab_put_down };
@@ -667,7 +667,7 @@ void handle_barge_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref,
         if (button < CARGO_SLOTS)
             carried = barge_slot_click_at(image, unit_no, button, carried, locked);
         else if (button == UNIT_BUTTON_DRAG)
-            drag_unit_panel(image, unit_no, panel_x, panel_y, x, y, 0);
+            drag_unit_panel(unit_no, LEGACY_WORD(image, panel_x_ref), LEGACY_WORD(image, panel_y_ref), x, y, 0);
         else if (button == UNIT_BUTTON_CLOSE && !carried) {
             unit_no = 0;
             wr16(image + CARRIED_FROM, 0);
@@ -752,8 +752,8 @@ static int on_astronef(uint8_t *image, uint32_t astronef, int16_t col, int16_t r
  * astronef or its turrets puts the item at the hold list's end (the scroll set there); else the item put down
  * (place_item_at) -- anywhere, a point spent with the step sound, when it came out of a unit, or only back where it
  * was taken from the board (sfx_04), a barge only if still facing as it was taken. */
-void handle_astronef_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t scroll_ref, uint32_t panel_x,
-                           uint32_t panel_y, int16_t x, int16_t y, int16_t locked)
+void handle_astronef_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t scroll_ref, uint32_t panel_x_ref,
+                           uint32_t panel_y_ref, int16_t x, int16_t y, int16_t locked)
 {
     int16_t unit_no = (int16_t)be16(image + unit_ref), carried = (int16_t)be16(image + carried_ref);
     uint32_t astronef = unit_record(image, unit_no);
@@ -772,7 +772,7 @@ void handle_astronef_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_r
         else if (button == UNIT_BUTTON_SCROLL_UP && scroll < HOLD_LIST_LAST)
             wr16(image + scroll_ref, (uint16_t)(scroll + 1));
         else if (button == UNIT_BUTTON_DRAG)
-            drag_unit_panel(image, unit_no, panel_x, panel_y, x, y, scroll);
+            drag_unit_panel(unit_no, LEGACY_WORD(image, panel_x_ref), LEGACY_WORD(image, panel_y_ref), x, y, scroll);
         else if (button == UNIT_BUTTON_CLOSE && !carried) {
             unit_no = 0;
             wr16(image + CARRIED_FROM, 0);
@@ -860,8 +860,8 @@ void astronef_take_off(uint8_t *image, uint32_t astronef)
     sfx_12();
     int16_t turret_no = (int16_t)ldiv_signed(turret - be32(image + UNIT_TABLE_PTR), 1u << UNIT_RECORD_SHIFT);
     int16_t col = (int8_t)image[turret + UNIT_COL], row = (int8_t)image[turret + UNIT_ROW];
-    animate_path(image, hex_screen_x(col, row), hex_screen_y(col), turret_no, reg_low(fmp_regs.d6), TAKE_OFF_PATH_XS,
-                 TAKE_OFF_PATH_YS, 0);
+    animate_path(hex_screen_x(col, row), hex_screen_y(col), turret_no, reg_low(fmp_regs.d6), LEGACY_WORD(image, TAKE_OFF_PATH_XS),
+                 LEGACY_WORD(image, TAKE_OFF_PATH_YS), 0);
     stop_looping_sample();
 }
 
@@ -873,7 +873,7 @@ void computer_take_off(uint8_t *image)
     for (int16_t unit_no = 1; unit_no < UNIT_COUNT; unit_no++, unit += 1u << UNIT_RECORD_SHIFT)
         if (image[unit + UNIT_TYPE] == ASTRONEF && image[unit + UNIT_OWNER] == (uint16_t)be16(image + CURRENT_PLAYER)) {
             center_view_on((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW]);
-            redraw_board(image);
+            redraw_board();
             astronef_take_off(image, unit);
         }
 }
