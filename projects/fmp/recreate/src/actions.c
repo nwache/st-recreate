@@ -81,7 +81,7 @@ int16_t take_unit_from_reserve(uint8_t *image, int16_t type, uint32_t builder)
         taken = n;
         break;
     }
-    count_reserve_units(image);
+    count_reserve_units();
     return taken;
 }
 
@@ -106,7 +106,7 @@ void destroy_unit(uint8_t *image, int16_t unit_no)
         for (int slot = 0; slot < CARGO_SLOTS; slot++)
             image[unit + UNIT_CARGO + (uint32_t)slot] = 0;
     }
-    count_reserve_units(image);
+    count_reserve_units();
 }
 
 /* $1A7A2: `player` (owner slot `slot`) takes the unit, and a crab's or barge's cargo; any alliance between
@@ -952,7 +952,7 @@ void destroy_item_at(uint8_t *image, int16_t col, int16_t row, int16_t item)
         image[pontoon_hex] = 0;
         remove_item_at(image, pontoon);
         image[be32(image + UNIT_MAP_PTR) + offset] = 0;
-        count_reserve_units(image);
+        count_reserve_units();
     } else {
         uint32_t unit = unit_record(image, item);
         for (uint32_t slot = 0; slot < CARGO_SLOTS; slot++) {

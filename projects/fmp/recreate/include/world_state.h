@@ -94,6 +94,21 @@ extern int16_t fire_victim_row, fire_victim_col; /* $2AE5E, $2AE60: the victim's
 extern int16_t fire_timer;                       /* $2AEF2: frames, from FIRE_TIMER_START */
 extern int16_t computer_view_shown;              /* $2ABF4: the overview stands in for the board (COMPUTER_VIEW_SHOWN) */
 extern uint8_t *ai_graph_neighbours[AI_MOVE_CLASSES];   /* $2B264: each class's move-graph neighbour slots */
+/* what the reserve still holds unowned, count_reserve_units' flags (RESERVE_HAS_*) */
+extern int16_t reserve_has_tank;                 /* $2B11C */
+extern int16_t reserve_has_pontoon;              /* $2B11E */
+extern int16_t reserve_has_crab;                 /* $2B120 */
+/* the turn's time left as three digits (volatile: game.c's Timer C handler counts them down) */
+extern volatile int16_t timer_seconds;           /* $2AE26 (TIMER_SECONDS) */
+extern volatile int16_t timer_minutes;           /* $2AE2A (TIMER_MINUTES) */
+extern volatile int16_t timer_tens;              /* $2AE2C: tens of seconds (TIMER_TENS) */
+extern int16_t pending_move_cost;                /* $2AE62: the points the selected move would cost (PENDING_MOVE_COST) */
+extern int16_t bonus_action_points;              /* $2ABFC: added to the points shown (BONUS_ACTION_POINTS) */
+extern int16_t action_points_spent;              /* $2ABFA (ACTION_POINTS_SPENT) */
+extern int16_t action_mode;                      /* $2AE36: the turn loop's mode, MODE_INFORMATION / MODE_MOVE (ACTION_MODE) */
+extern int16_t ore_tally_only;                   /* $2ACB2: the astronef panel tallies the ore aboard alone, an icon beside
+                                                  * it; the panel's button 9 toggles it (GAME_SETTING_A) */
+extern int16_t turrets_left[MAX_PLAYERS + 1];    /* $2AB76: each slot's astronef's intact turrets (TURRETS_LEFT) */
 
 /* one step to a neighbour, by direction 0..5 (hex_step's three word tables, one after the other from $29082): the row
  * delta from an even column, the column delta, the row delta from an odd column */

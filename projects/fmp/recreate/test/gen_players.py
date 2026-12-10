@@ -1,7 +1,7 @@
 """Case generators for per-player counters and turn bookkeeping (combat.c, setup.c, dialogs.c, panels.c,
 pathfind.c, game.c, ai_tactics.c)."""
 from recreate_kit.batch.cases import case
-from world import BOARD_COLS, BOARD_ROWS, word, world
+from world import BOARD_COLS, BOARD_ROWS, CRAB, OWNER, PONTOON, SLOT, TANK, TYPE, World, word, world
 
 COST_MAP = 0x60000
 HEXES = 0x61000
@@ -20,11 +20,26 @@ def _world_only(name, count=200, players=None):
 
 _world_only("count_turrets_left", players=(0, 1, 2, 3, 4))
 _world_only("count_weather_layers", players=(0, 1, 2, 3, 4, 0x102))
-_world_only("count_reserve_units")
 _world_only("reset_shots", count=60)
 _world_only("init_player_bits", count=20)
 _world_only("record_astronef_owners")
 _world_only("spend_action_point", count=60)
+
+
+@case("count_reserve_units")
+def count_reserve_units(rng, shift):
+    """Random worlds; in a quarter, the reserve's only unowned tank, crab or pontoon at an edge of the table, unit 1
+    or unit 84 (every other one given to player 1), so a walk one record short at either end misses it."""
+    while True:
+        state = World(rng, shift)
+        if rng.random() < 0.25:
+            for record in state.records[1:]:
+                if record[TYPE] in (TANK, CRAB, PONTOON) and not record[OWNER]:
+                    record[OWNER] = record[SLOT] = 1
+            lone = state.records[rng.choice((1, len(state.records) - 1))]
+            lone[OWNER] = lone[SLOT] = 0
+            lone[TYPE] = rng.choice((TANK, CRAB, PONTOON))
+        yield [], state.pokes()
 
 
 @case("find_unit_of_type")

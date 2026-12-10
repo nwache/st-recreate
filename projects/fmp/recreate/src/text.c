@@ -327,7 +327,7 @@ uint32_t gprintf(int16_t x, int16_t y, uint8_t *screen, const char *format, cons
  * each astronef the player held as the turn began */
 void draw_score_row(int16_t player, int16_t y, int16_t units, int16_t ore)
 {
-    draw_message_bar(LEGACY_IMAGE, SCORE_BAR_X, y, SCORE_BAR_WIDTH);
+    draw_message_bar(SCORE_BAR_X, y, SCORE_BAR_WIDTH);
     draw_sprite((int16_t)(player - 1), SCORE_EMBLEM_X, (int16_t)(y + SCORE_ICON_DY), screen_back, emblem_sprites);
     draw_sprite(0, SCORE_ASTRONEF_X, (int16_t)(y + SCORE_ICON_DY), screen_back, score_astronef_sprites);
     draw_sprite(0, SCORE_COUNTS_X, y, screen_back, ore_sprites);
@@ -354,7 +354,7 @@ void show_message_at(const char *text, int16_t y)
     const char *args[] = {text};                  /* gprintf's one argument, the string */
     int16_t width = (int16_t)((int16_t)(crt_strlen(text) + MESSAGE_PADDING) << CELL_SHIFT);
     int16_t x = (int16_t)((int16_t)(SCREEN_PIXELS - width) / 2);
-    draw_message_bar(LEGACY_IMAGE, x, y, (int16_t)(width >> CELL_SHIFT));
+    draw_message_bar(x, y, (int16_t)(width >> CELL_SHIFT));
     gprintf((int16_t)(x + MESSAGE_TEXT_DX), (int16_t)(y + MESSAGE_TEXT_DY), screen_back, MESSAGE_FORMAT, args);
 }
 

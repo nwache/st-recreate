@@ -352,7 +352,7 @@ void computer_turn(uint8_t *image, int16_t base_points, int16_t kind)
         wr16(image + BONUS_ACTION_POINTS, points_left > BANKED_POINTS_MAX ? BANKED_POINTS_MAX
                                           : points_left > BANKED_POINTS_STEP ? BANKED_POINTS_STEP : 0);
         if (word_of(image, TURN_NUMBER) < AI_RETURN_TURN) {
-            count_reserve_units(image);
+            count_reserve_units();
             ai_count_units_by_type(image, word_of(image, CURRENT_PLAYER));
             add_points(image, (int16_t)-word_of(image, BONUS_ACTION_POINTS));
             wr16(image + AI_LIST_CHANGED, 0);

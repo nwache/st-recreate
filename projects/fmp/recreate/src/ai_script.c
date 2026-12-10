@@ -472,7 +472,7 @@ static uint32_t command_fire(uint8_t *image, uint32_t cursor)
     int16_t y = hex_screen_y(col);
     animate_shot(image, hex_screen_x(col, row), y);
     wr16(image + ACTION_POINTS, (uint16_t)(be16(image + ACTION_POINTS) - AI_FIRE_COST));
-    count_reserve_units(image);
+    count_reserve_units();
     apply_tide_to_board();
     return 0;
 }

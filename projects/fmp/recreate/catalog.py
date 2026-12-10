@@ -62,7 +62,7 @@ FUNCTIONS = (
     Function("ring_direction", 0x13ba2, ("w", "w", "w", "w"), "combat.c", result="w", native=True),
     Function("count_players", 0x1e0c2, (), "setup.c", native=True),
     Function("count_weather_layers", 0x1c700, ("w",), "dialogs.c", result="w", native=True),
-    Function("count_reserve_units", 0x1599c, (), "panels.c"),
+    Function("count_reserve_units", 0x1599c, (), "panels.c", native=True),
     Function("min_cost_hex", 0x1655a, ("l", "l", "l"), "pathfind.c", result="w", native=True),
     Function("init_player_bits", 0x10f6e, (), "game.c"),
     Function("reset_shots", 0x113a6, (), "game.c"),
@@ -192,10 +192,10 @@ FUNCTIONS = (
     Function("draw_sprite", 0x2810c, ("w", "w", "w", "l", "l"), "gfx.c", native=True),
     Function("draw_sprite_bottom", 0x28156, ("w", "w", "w", "l", "l"), "gfx.c", native=True),
     # batch 11: sprite drawers on draw_sprite, the setup emblems, the unit info view
-    Function("draw_number_sprites", 0x1a2aa, ("w", "w", "w"), "panels.c"),
-    Function("draw_timer", 0x15c1a, ("w", "w"), "panels.c"),
-    Function("draw_action_points", 0x15c86, ("w", "w"), "panels.c"),
-    Function("draw_message_bar", 0x15d4c, ("w", "w", "w"), "panels.c"),
+    Function("draw_number_sprites", 0x1a2aa, ("w", "w", "w"), "panels.c", native=True),
+    Function("draw_timer", 0x15c1a, ("w", "w"), "panels.c", native=True),
+    Function("draw_action_points", 0x15c86, ("w", "w"), "panels.c", native=True),
+    Function("draw_message_bar", 0x15d4c, ("w", "w", "w"), "panels.c", native=True),
     Function("draw_setup_icons", 0x1df78, ("w",), "setup.c", native=True),
     Function("draw_chosen_emblems", 0x1dfce, (), "setup.c", native=True),
     Function("pick_computer_opponent", 0x1e024, ("w", "w"), "setup.c", native=True),
@@ -252,11 +252,11 @@ FUNCTIONS = (
     Function("fill_rect", 0x286dc, ("w", "w", "w", "w", "w"), "gfx.c", native=True),
     Function("set_clip_x", 0x2896a, ("w", "w"), "gfx.c", native=True),
     # batch 16: the unit info panels
-    Function("draw_panel_frame", 0x15474, ("w", "w", "l"), "panels.c"),
-    Function("draw_combat_unit_panel", 0x154e4, ("w", "w", "l"), "panels.c"),
-    Function("draw_crab_panel", 0x15542, ("w", "w", "l"), "panels.c"),
-    Function("draw_layer_panel", 0x15626, ("w", "w", "l"), "panels.c"),
-    Function("draw_barge_panel", 0x15706, ("w", "w", "l"), "panels.c"),
+    Function("draw_panel_frame", 0x15474, ("w", "w", "l"), "panels.c", native=True),
+    Function("draw_combat_unit_panel", 0x154e4, ("w", "w", "l"), "panels.c", native=True),
+    Function("draw_crab_panel", 0x15542, ("w", "w", "l"), "panels.c", native=True),
+    Function("draw_layer_panel", 0x15626, ("w", "w", "l"), "panels.c", native=True),
+    Function("draw_barge_panel", 0x15706, ("w", "w", "l"), "panels.c", native=True),
     # batch 17: the resource loaders
     Function("load_sprites", 0x23bea, (), "sprites.c", native=True),
     Function("show_pak_screen", 0x118a8, ("l",), "menu.c", native=True),
@@ -273,8 +273,8 @@ FUNCTIONS = (
     # batch 20: the path numbers, the computer players' slots, the zone overlay, the astronef panel
     Function("draw_path_numbers", 0x146ee, ("w",), "text.c", native=True),
     Function("draw_computer_player_slots", 0x1cc22, (), "dialogs.c", native=True),
-    Function("draw_zone_overlay", 0x15eb2, ("w", "w"), "panels.c"),
-    Function("draw_astronef_panel", 0x15804, ("w", "w", "l", "w"), "panels.c"),
+    Function("draw_zone_overlay", 0x15eb2, ("w", "w"), "panels.c", native=True),
+    Function("draw_astronef_panel", 0x15804, ("w", "w", "l", "w"), "panels.c", native=True),
     # batch 21: gprintf (its varargs walked through the image: "rest_at")
     Function("gprintf", 0x26d66, ("w", "w", "l", "l", "rest_at"), "text.c", result="l", native=True),
     # batch 22: the first gprintf callers
@@ -285,12 +285,12 @@ FUNCTIONS = (
     Function("draw_score_row", 0x25c6a, ("w", "w", "w", "w"), "text.c", native=True),
     Function("draw_landing_marker", 0x16f10, ("w", "w", "w", "w"), "landing.c"),
     # batch 24: the status panel
-    Function("draw_status_panel", 0x159fc, ("w", "w", "w"), "panels.c"),
+    Function("draw_status_panel", 0x159fc, ("w", "w", "w"), "panels.c", native=True),
     # batch 25: the message bar text, the blank input field, the selected unit's panel
     Function("draw_blank_field", 0x1ea5c, ("w", "w", "w", "w", "l"), "files.c", native=True),
     Function("show_message_at", 0x170c4, ("l", "w"), "text.c", native=True),
     Function("show_message", 0x170b0, ("l",), "text.c", native=True),
-    Function("draw_selected_unit_panel", 0x1a19c, ("w", "w", "w", "w"), "panels.c"),
+    Function("draw_selected_unit_panel", 0x1a19c, ("w", "w", "w", "w"), "panels.c", native=True),
     # batch 26: on the 32-bit helpers (lmul32 / lmod_signed, folded into C's * and %)
     Function("remove_item_at", 0x17e00, ("l",), "actions.c"),
     Function("destroy_item_at", 0x1a5d4, ("w", "w", "w"), "actions.c"),
@@ -318,7 +318,7 @@ FUNCTIONS = (
     # batch 32: draw_line and its callers
     Function("draw_line", 0x27b04, ("w", "w", "w", "w", "w"), "gfx.c", native=True),
     Function("draw_rect", 0x27a88, ("w", "w", "w", "w", "w"), "gfx.c", native=True),
-    Function("draw_hex_outline", 0x15f6a, ("w", "w", "w"), "panels.c"),
+    Function("draw_hex_outline", 0x15f6a, ("w", "w", "w"), "panels.c", native=True),
     Function("flash_menu_button", 0x11b9a, ("w",), "menu.c", native=True),
     Function("draw_tile32_aligned", 0x16062, ("w", "w", "w", "l", "l"), "gfx.c", native=True),
     Function("draw_tile16_aligned", 0x16138, ("w", "w", "w", "l", "l"), "gfx.c", native=True),

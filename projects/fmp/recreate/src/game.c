@@ -326,7 +326,7 @@ uint32_t show_unit_info(uint8_t *image, int16_t dx, int16_t dy, uint32_t unit)
         dst = BARGE_VIEW_BUTTONS, src = BARGE_VIEW_LAYOUT;
         break;
     case LAYER:
-        count_reserve_units(image);
+        count_reserve_units();
         dst = LAYER_VIEW_BUTTONS, src = LAYER_VIEW_LAYOUT;
         break;
     case TURRET: case ASTRONEF: {

@@ -1,4 +1,6 @@
-/* panels module helpers, verified against the original by test/test_catalog.py (gen_players.py). */
+/* The panels and the board view. Native (batch 151): the panel drawers, count_reserve_units through draw_hex_outline,
+ * verified on target by atari/splice/test_splice.py (gen_players.py and the panel batches); the board view below them
+ * is still on the image model. */
 #include "machine.h"
 #include "gfx.h"
 #include "panels.h"
@@ -21,133 +23,145 @@
 #include "sound.h"
 
 /* $1599C: what a weather layer can still build -- an unowned tank, crab or pontoon left in the table */
-void count_reserve_units(uint8_t *image)
+void count_reserve_units(void)
 {
-    wr16(image + RESERVE_HAS_TANK, 0);
-    wr16(image + RESERVE_HAS_PONTOON, 0);
-    wr16(image + RESERVE_HAS_CRAB, 0);
-    uint32_t unit = be32(image + UNIT_FIRST_PTR);
+    reserve_has_tank = 0;
+    reserve_has_pontoon = 0;
+    reserve_has_crab = 0;
+    const uint8_t *unit = unit_first;
     for (int16_t n = 1; n < UNIT_COUNT; n++, unit += 1u << UNIT_RECORD_SHIFT) {
-        if (image[unit + UNIT_OWNER])
+        if (unit[UNIT_OWNER])
             continue;
-        switch (image[unit + UNIT_TYPE]) {
-        case TANK: wr16(image + RESERVE_HAS_TANK, 1); break;
-        case CRAB: wr16(image + RESERVE_HAS_CRAB, 1); break;
-        case PONTOON: wr16(image + RESERVE_HAS_PONTOON, 1); break;
+        switch (unit[UNIT_TYPE]) {
+        case TANK: reserve_has_tank = 1; break;
+        case CRAB: reserve_has_crab = 1; break;
+        case PONTOON: reserve_has_pontoon = 1; break;
         default: break;
         }
     }
 }
 
+/* one sprite of `bank` on the back screen */
+static void back_sprite(int16_t index, int16_t x, int16_t y, uint8_t *bank)
+{
+    draw_sprite(index, x, y, screen_back, bank);
+}
+
 /* $1A2AA: a two-digit value as digit sprites: tens at x, units 8 px right (the quotient and remainder of a
  * signed division, as `divs` gives them) */
-void draw_number_sprites(uint8_t *image, int16_t value, int16_t x, int16_t y)
+void draw_number_sprites(int16_t value, int16_t x, int16_t y)
 {
-    draw_back_sprite(image, (int16_t)(value / 10), x, y, DIGIT_SPRITES);
-    draw_back_sprite(image, (int16_t)(value % 10), (int16_t)(x + DIGIT_PIXELS), y, DIGIT_SPRITES);
+    back_sprite((int16_t)(value / 10), x, y, digit_sprites);
+    back_sprite((int16_t)(value % 10), (int16_t)(x + DIGIT_PIXELS), y, digit_sprites);
 }
 
 /* $15C1A: the turn's time left, three digit sprites */
-void draw_timer(uint8_t *image, int16_t x, int16_t y)
+void draw_timer(int16_t x, int16_t y)
 {
-    draw_back_sprite(image, (int16_t)be16(image + TIMER_MINUTES), x, y, DIGIT_SPRITES);
-    draw_back_sprite(image, (int16_t)be16(image + TIMER_TENS), (int16_t)(x + DIGIT_PIXELS), y, DIGIT_SPRITES);
-    draw_back_sprite(image, (int16_t)be16(image + TIMER_SECONDS), (int16_t)(x + 2 * DIGIT_PIXELS), y, DIGIT_SPRITES);
+    back_sprite(timer_minutes, x, y, digit_sprites);
+    back_sprite(timer_tens, (int16_t)(x + DIGIT_PIXELS), y, digit_sprites);
+    back_sprite(timer_seconds, (int16_t)(x + 2 * DIGIT_PIXELS), y, digit_sprites);
 }
 
 /* $15C86: the action points shown -- left, less the pending move's cost, plus the bonus and the spent -- as
  * two digits (the original's own sum, in words) */
-void draw_action_points(uint8_t *image, int16_t x, int16_t y)
+void draw_action_points(int16_t x, int16_t y)
 {
-    int16_t shown = (int16_t)(be16(image + ACTION_POINTS) - be16(image + PENDING_MOVE_COST) + be16(image + BONUS_ACTION_POINTS)
-                              + be16(image + ACTION_POINTS_SPENT));
-    draw_number_sprites(image, shown, x, y);
+    draw_number_sprites((int16_t)(action_points - pending_move_cost + bonus_action_points + action_points_spent), x, y);
 }
 
 /* $15D4C: a bar `width` characters wide from cadre.pak's pieces: the left end at x, the right end at
  * x + (width - 1) * 8, then middles from x + 8 while the count, width - 3, stays >= 0 */
-void draw_message_bar(uint8_t *image, int16_t x, int16_t y, int16_t width)
+void draw_message_bar(int16_t x, int16_t y, int16_t width)
 {
-    draw_back_sprite(image, BAR_LEFT, x, y, CADRE_SPRITES);
-    draw_back_sprite(image, BAR_RIGHT, (int16_t)((int16_t)((width - 1) << 3) + x), y, CADRE_SPRITES);
+    back_sprite(BAR_LEFT, x, y, cadre_data);
+    back_sprite(BAR_RIGHT, (int16_t)((int16_t)((width - 1) << 3) + x), y, cadre_data);
     width = (int16_t)(width - BAR_ENDS);
     for (x = (int16_t)(x + BAR_CHAR_PIXELS); width >= 0; width--, x = (int16_t)(x + BAR_CHAR_PIXELS))
-        draw_back_sprite(image, BAR_MIDDLE, x, y, CADRE_SPRITES);
+        back_sprite(BAR_MIDDLE, x, y, cadre_data);
 }
 
 /* $15474: the panel frame at (x, y) and a swatch of the unit's slot's colour */
-void draw_panel_frame(uint8_t *image, int16_t x, int16_t y, uint32_t unit)
+void draw_panel_frame(int16_t x, int16_t y, const uint8_t *unit)
 {
-    draw_back_sprite(image, PANEL_FRAME, x, y, PANEL_FRAME_SPRITES);
-    int16_t colour = (int16_t)be16(image + PLAYER_COLOURS + 2u * image[unit + UNIT_SLOT]);
-    fill_rect((int16_t)(x + SWATCH_X0), (int16_t)(y + SWATCH_Y0), (int16_t)(x + SWATCH_X1), (int16_t)(y + SWATCH_Y1), colour);
+    back_sprite(PANEL_FRAME, x, y, panel_frame_sprites);
+    fill_rect((int16_t)(x + SWATCH_X0), (int16_t)(y + SWATCH_Y0), (int16_t)(x + SWATCH_X1), (int16_t)(y + SWATCH_Y1),
+              player_colours[unit[UNIT_SLOT]]);
 }
 
 /* $154E4: the frame, then a shot icon per shot the unit has left (its shots byte, compared unsigned) */
-void draw_combat_unit_panel(uint8_t *image, int16_t x, int16_t y, uint32_t unit)
+void draw_combat_unit_panel(int16_t x, int16_t y, const uint8_t *unit)
 {
-    draw_panel_frame(image, x, y, unit);
+    draw_panel_frame(x, y, unit);
     y = (int16_t)(y + SHOTS_DY);
     x = (int16_t)(x + SHOTS_DX);
-    for (uint16_t shot = 0; shot < image[unit + UNIT_SHOTS]; shot++, x = (int16_t)(x + SHOT_STEP))
-        draw_back_sprite(image, PANEL_SHOT, x, y, SHOT_SPRITES);
+    for (uint16_t shot = 0; shot < unit[UNIT_SHOTS]; shot++, x = (int16_t)(x + SHOT_STEP))
+        back_sprite(PANEL_SHOT, x, y, shot_sprites);
 }
 
-/* A cargo slot's item at (x, y): ore as its own sprite, a unit as its type's (lowered by UNIT_SPRITE_DY + 1),
- * nothing for an empty slot. Returns the unit's type, 0 for ore or nothing. */
-static uint8_t draw_cargo_item(uint8_t *image, uint8_t item, int16_t x, int16_t y)
+/* the panel sprite of unit `unit_no`'s type: a pontoon's, else (type - 1) * 8 + 6; *type set to the type */
+static int16_t panel_unit_sprite(int16_t unit_no, uint8_t *type)
 {
-    if (item >= ORE_FIRST) {
-        draw_back_sprite(image, (int16_t)(item - ORE_FIRST), x, y, ORE_SPRITES);
-        return 0;
-    }
-    if (!item)
-        return 0;
-    uint8_t type = image[be32(image + UNIT_TABLE_PTR) + ((uint32_t)item << UNIT_RECORD_SHIFT) + UNIT_TYPE];
-    int16_t sprite = type == PONTOON ? PONTOON_SPRITE : (int16_t)((type - 1) * UNIT_SPRITE_STRIDE + UNIT_SPRITE_BASE);
-    int16_t dy = (int16_t)be16(image + (UNIT_SPRITE_DY + (uint32_t)((int32_t)sprite * 2)));
-    draw_back_sprite(image, sprite, x, (int16_t)(dy + y + 1), UNIT_SPRITES);
+    *type = unit_record_at(unit_no)[UNIT_TYPE];
+    return *type == PONTOON ? PONTOON_SPRITE : (int16_t)((*type - 1) * UNIT_SPRITE_STRIDE + UNIT_SPRITE_BASE);
+}
+
+/* unit `unit_no` in a panel's slot at (x, y): its type's sprite, lowered by UNIT_SPRITE_DY + 1; returns the type */
+static uint8_t draw_slot_unit(int16_t unit_no, int16_t x, int16_t y)
+{
+    uint8_t type;
+    int16_t sprite = panel_unit_sprite(unit_no, &type);
+    back_sprite(sprite, x, (int16_t)(unit_sprite_dy[sprite] + y + 1), unit_sprites);
     return type;
 }
 
-/* $15542: the frame, then the crab's two cargo slots */
-void draw_crab_panel(uint8_t *image, int16_t x, int16_t y, uint32_t unit)
+/* A cargo slot's item at (x, y): ore as its own sprite, a unit as its type's, nothing for an empty slot. Returns the
+ * unit's type, 0 for ore or nothing. */
+static uint8_t draw_cargo_item(uint8_t item, int16_t x, int16_t y)
 {
-    draw_panel_frame(image, x, y, unit);
+    if (item >= ORE_FIRST) {
+        back_sprite((int16_t)(item - ORE_FIRST), x, y, ore_sprites);
+        return 0;
+    }
+    return item ? draw_slot_unit(item, x, y) : 0;
+}
+
+/* $15542: the frame, then the crab's two cargo slots */
+void draw_crab_panel(int16_t x, int16_t y, const uint8_t *unit)
+{
+    draw_panel_frame(x, y, unit);
     y = (int16_t)(y + CARGO_DY);
     for (int16_t slot = 0; slot < CRAB_SLOTS; slot++, x = (int16_t)(x + CARGO_STEP))
-        draw_cargo_item(image, image[unit + UNIT_CARGO + (uint32_t)slot], x, y);
+        draw_cargo_item(unit[UNIT_CARGO + slot], x, y);
 }
 
 /* $15626: the frame, then -- only when the layer's first slot holds ore -- that ore and, in the next three
  * slots, a tank, a pontoon and a crab for what the reserve still has (count_reserve_units' flags) */
-void draw_layer_panel(uint8_t *image, int16_t x, int16_t y, uint32_t unit)
+void draw_layer_panel(int16_t x, int16_t y, const uint8_t *unit)
 {
-    draw_panel_frame(image, x, y, unit);
+    draw_panel_frame(x, y, unit);
     y = (int16_t)(y + CARGO_DY);
-    uint8_t item = image[unit + UNIT_CARGO];
+    uint8_t item = unit[UNIT_CARGO];
     if (item < ORE_FIRST)
         return;
-    draw_back_sprite(image, (int16_t)(item - ORE_FIRST), x, y, ORE_SPRITES);
-    const struct { uint32_t flag; int16_t sprite; } reserve[] = {
-        {RESERVE_HAS_TANK, TANK_SPRITE}, {RESERVE_HAS_PONTOON, PONTOON_SPRITE}, {RESERVE_HAS_CRAB, CRAB_SPRITE},
+    back_sprite((int16_t)(item - ORE_FIRST), x, y, ore_sprites);
+    const struct { const int16_t *flag; int16_t sprite; } reserve[] = {
+        {&reserve_has_tank, TANK_SPRITE}, {&reserve_has_pontoon, PONTOON_SPRITE}, {&reserve_has_crab, CRAB_SPRITE},
     };
-    for (uint32_t i = 0; i < sizeof reserve / sizeof reserve[0]; i++)
-        if (be16(image + reserve[i].flag)) {
-            int16_t dy = (int16_t)be16(image + (UNIT_SPRITE_DY + (uint32_t)(reserve[i].sprite * 2)));
-            draw_back_sprite(image, reserve[i].sprite, (int16_t)(x + CARGO_STEP * (int16_t)(i + 1)), (int16_t)(y + dy),
-                             UNIT_SPRITES);
-        }
+    for (int16_t i = 0; i < (int16_t)(sizeof reserve / sizeof reserve[0]); i++)
+        if (*reserve[i].flag)
+            back_sprite(reserve[i].sprite, (int16_t)(x + CARGO_STEP * (i + 1)), (int16_t)(y + unit_sprite_dy[reserve[i].sprite]),
+                        unit_sprites);
 }
 
 /* $15706: the frame, then the barge's four cargo slots; a crab or a layer aboard fills two of them, so the
  * next slot is skipped */
-void draw_barge_panel(uint8_t *image, int16_t x, int16_t y, uint32_t unit)
+void draw_barge_panel(int16_t x, int16_t y, const uint8_t *unit)
 {
-    draw_panel_frame(image, x, y, unit);
+    draw_panel_frame(x, y, unit);
     y = (int16_t)(y + CARGO_DY);
     for (int16_t slot = 0; slot < BARGE_SLOTS; slot++, x = (int16_t)(x + CARGO_STEP)) {
-        uint8_t type = draw_cargo_item(image, image[unit + UNIT_CARGO + (uint32_t)slot], x, y);
+        uint8_t type = draw_cargo_item(unit[UNIT_CARGO + slot], x, y);
         if (type == CRAB || type == LAYER) {
             slot++;
             x = (int16_t)(x + CARGO_STEP);
@@ -157,109 +171,103 @@ void draw_barge_panel(uint8_t *image, int16_t x, int16_t y, uint32_t unit)
 
 /* $15EB2: from board (col, row) on, a mark at the centre of each visible hex whose zone_overlay_map byte is
  * set: nine columns, an odd one 11 hexes across starting half a hex left, an even one 10 */
-void draw_zone_overlay(uint8_t *image, int16_t col, int16_t row)
+void draw_zone_overlay(int16_t col, int16_t row)
 {
-    uint32_t hex = be32(image + ZONE_OVERLAY_MAP_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row);   /* muls: a long */
+    const uint8_t *hex = zone_overlay_map + board_index(col, row);   /* muls: a long */
     int16_t y = OVERLAY_TOP;
     for (int16_t column = col; column < (int16_t)(col + OVERLAY_COLUMNS); column++, y = (int16_t)(y + HEX_PIXELS_DOWN)) {
         int16_t across = (column & 1) ? OVERLAY_ROWS_ODD : OVERLAY_ROWS_EVEN, x = (column & 1) ? OVERLAY_ODD_X : 0;
         for (int16_t n = 0; n < across; n++, x = (int16_t)(x + HEX_PIXELS_ALONG))
-            if (image[hex++])
-                fill_rect((int16_t)(x + ZONE_MARK_OFFSET), (int16_t)(y + ZONE_MARK_OFFSET), (int16_t)(x + ZONE_MARK_END), (int16_t)(y + ZONE_MARK_END),
-                          ZONE_MARK_COLOUR);
-        hex += (uint32_t)(BOARD_ROWS - across);
+            if (*hex++)
+                fill_rect((int16_t)(x + ZONE_MARK_OFFSET), (int16_t)(y + ZONE_MARK_OFFSET), (int16_t)(x + ZONE_MARK_END),
+                          (int16_t)(y + ZONE_MARK_END), ZONE_MARK_COLOUR);
+        hex += BOARD_ROWS - across;
     }
+}
+
+/* in information mode, the unit's status bar: stuck or free */
+static void draw_status_bar(int16_t x, int16_t y, const uint8_t *unit)
+{
+    fill_rect((int16_t)(x + ASTRONEF_BAR_X0), (int16_t)(y + ASTRONEF_BAR_Y0), (int16_t)(x + ASTRONEF_BAR_X1),
+              (int16_t)(y + ASTRONEF_BAR_Y1), unit[UNIT_FLAGS] & FLAG_STUCK ? ASTRONEF_STUCK_COLOUR : ASTRONEF_FREE_COLOUR);
 }
 
 /* $15804: the frame; in information mode a status bar (stuck or free); the hold's tally -- or, when
- * GAME_SETTING_A is set, an icon in its place and the tally the ore aboard alone -- as two digit sprites; then
+ * ore_tally_only is set, an icon in its place and the tally the ore aboard alone -- as two digit sprites; then
  * four of the hold list's units from `first` */
-void draw_astronef_panel(uint8_t *image, int16_t x, int16_t y, uint32_t unit, int16_t first)
+void draw_astronef_panel(int16_t x, int16_t y, const uint8_t *unit, int16_t first)
 {
-    draw_panel_frame(image, x, y, unit);
-    if (be16(image + ACTION_MODE) == MODE_INFORMATION)
-        fill_rect((int16_t)(x + ASTRONEF_BAR_X0), (int16_t)(y + ASTRONEF_BAR_Y0), (int16_t)(x + ASTRONEF_BAR_X1), (int16_t)(y + ASTRONEF_BAR_Y1),
-                  image[unit + UNIT_FLAGS] & FLAG_STUCK ? ASTRONEF_STUCK_COLOUR : ASTRONEF_FREE_COLOUR);
-    uint8_t slot = image[unit + UNIT_SLOT];
-    uint32_t list = be32(image + PLAYER_UNIT_LISTS + 4u * slot);
-    int16_t tally = (int16_t)be16(image + ORE_ABOARD + 2u * slot);
-    if (be16(image + GAME_SETTING_A))
-        draw_back_sprite(image, PANEL_SHOT, (int16_t)(x + ASTRONEF_ICON_X), (int16_t)(y + ASTRONEF_TALLY_Y), PANEL_FRAME_SPRITES);
+    draw_panel_frame(x, y, unit);
+    if (action_mode == MODE_INFORMATION)
+        draw_status_bar(x, y, unit);
+    uint8_t slot = unit[UNIT_SLOT];
+    const uint8_t *list = player_unit_lists[slot];
+    int16_t tally = ore_aboard[slot];
+    if (ore_tally_only)
+        back_sprite(PANEL_SHOT, (int16_t)(x + ASTRONEF_ICON_X), (int16_t)(y + ASTRONEF_TALLY_Y), panel_frame_sprites);
     else
-        tally = (int16_t)(be16(image + PLAYER_HOLD_COUNTS + 2u * slot) + be16(image + TURRETS_LEFT + 2u * slot) + 2 * tally + 1);
-    wr16(image + TEXT_OPAQUE, 0);
+        tally = (int16_t)(player_hold_counts[slot] + turrets_left[slot] + 2 * tally + 1);
+    text_opaque = 0;
     set_text_colours(ASTRONEF_TALLY_INK, ASTRONEF_TALLY_PAPER);
-    draw_number_sprites(image, tally, (int16_t)(x + ASTRONEF_TALLY_X), (int16_t)(y + ASTRONEF_TALLY_Y));
+    draw_number_sprites(tally, (int16_t)(x + ASTRONEF_TALLY_X), (int16_t)(y + ASTRONEF_TALLY_Y));
     y = (int16_t)(y + CARGO_DY);
-    for (int16_t i = first; i < (int16_t)(first + ASTRONEF_HOLD_SLOTS); i++, x = (int16_t)(x + CARGO_STEP)) {
-        uint8_t member = image[list + (uint32_t)(int32_t)i];
-        if (!member)
-            continue;
-        uint8_t type = image[be32(image + UNIT_TABLE_PTR) + ((uint32_t)member << UNIT_RECORD_SHIFT) + UNIT_TYPE];
-        int16_t sprite = type == PONTOON ? PONTOON_SPRITE : (int16_t)((type - 1) * UNIT_SPRITE_STRIDE + UNIT_SPRITE_BASE);
-        int16_t dy = (int16_t)be16(image + (UNIT_SPRITE_DY + (uint32_t)((int32_t)sprite * 2)));
-        draw_back_sprite(image, sprite, x, (int16_t)(dy + y + 1), UNIT_SPRITES);
-    }
+    for (int16_t i = first; i < (int16_t)(first + ASTRONEF_HOLD_SLOTS); i++, x = (int16_t)(x + CARGO_STEP))
+        if (list[i])
+            draw_slot_unit(list[i], x, y);
 }
 
 /* $159FC: the panel, the current player's emblem (the last player's when it is past them), a sprite per
- * enabled button row (PANEL_BUTTONS_ENABLED), the bar of the astronefs it holds in their slots' colours, the
+ * enabled button row (panel_buttons_enabled), the bar of the astronefs it holds in their slots' colours, the
  * timer (or three blank digits), the action points, the turn number and the player's name */
-void draw_status_panel(uint8_t *image, int16_t x, int16_t y, int16_t show_timer)
+void draw_status_panel(int16_t x, int16_t y, int16_t show_timer)
 {
-    FRAME_ARRAY(args, GPRINTF_LONG_ARG);
-    int16_t player = (int16_t)be16(image + CURRENT_PLAYER), players = (int16_t)be16(image + NUM_PLAYERS);
-    draw_back_sprite(image, STATUS_FRAME, x, y, PANEL_FRAME_SPRITES);
-    draw_back_sprite(image, (int16_t)((player < players ? player : players) - 1), (int16_t)(x + STATUS_EMBLEM_DX),
-                     (int16_t)(y + STATUS_EMBLEM_DY), EMBLEM_SPRITES);
-    for (int16_t line = 0; line < (int16_t)be16(image + PANEL_BUTTONS_ENABLED); line++)
-        draw_back_sprite(image, (int16_t)(line + 1), x, (int16_t)(line * STATUS_LINE_STEP + y + STATUS_LINE_Y), PANEL_FRAME_SPRITES);
-    int16_t owned = (int16_t)be16(image + (ASTRONEFS_OWNED + (uint32_t)((int32_t)player * 2)));
+    int16_t player = current_player;
+    back_sprite(STATUS_FRAME, x, y, panel_frame_sprites);
+    back_sprite((int16_t)((player < num_players ? player : num_players) - 1), (int16_t)(x + STATUS_EMBLEM_DX),
+                (int16_t)(y + STATUS_EMBLEM_DY), emblem_sprites);
+    for (int16_t line = 0; line < panel_buttons_enabled; line++)
+        back_sprite((int16_t)(line + 1), x, (int16_t)(line * STATUS_LINE_STEP + y + STATUS_LINE_Y), panel_frame_sprites);
+    int16_t owned = player_astronefs_owned[player];
     if (owned) {
         int16_t width = (int16_t)(STATUS_BAR_WIDTH / owned), bar_x = (int16_t)(x + STATUS_BAR_X);
-        for (int16_t n = 0; n < owned; n++, bar_x = (int16_t)(bar_x + width)) {
-            uint32_t slot = OWNED_ASTRONEF_SLOTS + (uint32_t)((int32_t)player * OWNED_SLOTS_STRIDE + n * 2);
-            int16_t colour = (int16_t)be16(image + (PLAYER_COLOURS + (uint32_t)((int32_t)(int16_t)be16(image + slot) * 2)));
-            fill_rect(bar_x, (int16_t)(y + STATUS_BAR_Y0), (int16_t)(bar_x + width), (int16_t)(y + STATUS_BAR_Y1), colour);
-        }
+        for (int16_t n = 0; n < owned; n++, bar_x = (int16_t)(bar_x + width))
+            fill_rect(bar_x, (int16_t)(y + STATUS_BAR_Y0), (int16_t)(bar_x + width), (int16_t)(y + STATUS_BAR_Y1),
+                      player_colours[owned_astronef_slots[player][n]]);
     }
-    wr16(image + TEXT_OPAQUE, 0);
+    text_opaque = 0;
     set_text_colours(STATUS_TEXT_INK, STATUS_TEXT_PAPER);
     if (show_timer)
-        draw_timer(image, (int16_t)(x + STATUS_TIMER_DX), (int16_t)(y + STATUS_TIMER_DY));
+        draw_timer((int16_t)(x + STATUS_TIMER_DX), (int16_t)(y + STATUS_TIMER_DY));
     else
         for (int16_t digit = 0; digit < 3; digit++)
-            draw_back_sprite(image, 0, (int16_t)(x + STATUS_TIMER_DX + digit * DIGIT_PIXELS), (int16_t)(y + STATUS_TIMER_DY), DIGIT_SPRITES);
-    draw_action_points(image, (int16_t)(x + STATUS_POINTS_DX), (int16_t)(y + STATUS_POINTS_DY));
+            back_sprite(0, (int16_t)(x + STATUS_TIMER_DX + digit * DIGIT_PIXELS), (int16_t)(y + STATUS_TIMER_DY), digit_sprites);
+    draw_action_points((int16_t)(x + STATUS_POINTS_DX), (int16_t)(y + STATUS_POINTS_DY));
     draw_turn_number(STATUS_TURN_X, STATUS_BOTTOM_Y);
-    wr32(image + args, PLAYER_NAMES + (uint32_t)((int32_t)player << PLAYER_NAME_SHIFT));
-    gprintf(STATUS_NAME_X, STATUS_BOTTOM_Y, screen_back, (const char *)(image + STATUS_NAME_FORMAT), image + args);
+    const char *args[] = {player_names[player]};       /* gprintf's one argument, the name */
+    gprintf(STATUS_NAME_X, STATUS_BOTTOM_Y, screen_back, STATUS_NAME_FORMAT, args);
 }
 
 /* $1A19C: the unit's panel by its type (a crab's, barge's, layer's, astronef's, else the combat one); in
  * information mode, for anything but an astronef, the status bar and its owner's saved action points */
-void draw_selected_unit_panel(uint8_t *image, int16_t x, int16_t y, int16_t unit_no, int16_t first)
+void draw_selected_unit_panel(int16_t x, int16_t y, int16_t unit_no, int16_t first)
 {
-    uint32_t unit = unit_record(image, unit_no);
-    switch (image[unit + UNIT_TYPE]) {
-    case CRAB: draw_crab_panel(image, x, y, unit); break;
-    case BARGE: draw_barge_panel(image, x, y, unit); break;
-    case LAYER: draw_layer_panel(image, x, y, unit); break;
-    case ASTRONEF: draw_astronef_panel(image, x, y, unit, first); break;
-    default: draw_combat_unit_panel(image, x, y, unit); break;
+    const uint8_t *unit = unit_record_at(unit_no);
+    switch (unit[UNIT_TYPE]) {
+    case CRAB: draw_crab_panel(x, y, unit); break;
+    case BARGE: draw_barge_panel(x, y, unit); break;
+    case LAYER: draw_layer_panel(x, y, unit); break;
+    case ASTRONEF: draw_astronef_panel(x, y, unit, first); break;
+    default: draw_combat_unit_panel(x, y, unit); break;
     }
-    if (be16(image + ACTION_MODE) != MODE_INFORMATION || image[unit + UNIT_TYPE] == ASTRONEF)
+    if (action_mode != MODE_INFORMATION || unit[UNIT_TYPE] == ASTRONEF)
         return;
-    fill_rect((int16_t)(x + ASTRONEF_BAR_X0), (int16_t)(y + ASTRONEF_BAR_Y0), (int16_t)(x + ASTRONEF_BAR_X1), (int16_t)(y + ASTRONEF_BAR_Y1),
-              image[unit + UNIT_FLAGS] & FLAG_STUCK ? ASTRONEF_STUCK_COLOUR : ASTRONEF_FREE_COLOUR);
-    draw_number_sprites(image, (int16_t)be16(image + SAVED_ACTION_POINTS + 2u * image[unit + UNIT_OWNER]), (int16_t)(x + ASTRONEF_TALLY_X),
-                        (int16_t)(y + ASTRONEF_TALLY_Y));
+    draw_status_bar(x, y, unit);
+    draw_number_sprites(saved_action_points[unit[UNIT_OWNER]], (int16_t)(x + ASTRONEF_TALLY_X), (int16_t)(y + ASTRONEF_TALLY_Y));
 }
 
 /* $15F6A: the six edges, clockwise from the top vertex (x, y) */
-void draw_hex_outline(uint8_t *image, int16_t x, int16_t y, int16_t colour)
+void draw_hex_outline(int16_t x, int16_t y, int16_t colour)
 {
-    (void)image;
     int16_t left = (int16_t)(x - HEX_HALF_WIDTH), right = (int16_t)(x + HEX_HALF_WIDTH);
     int16_t upper = (int16_t)(y + HEX_SHOULDER), lower = (int16_t)(y + HEX_HEIGHT - HEX_SHOULDER), bottom = (int16_t)(y + HEX_HEIGHT);
     draw_line(x, y, right, upper, colour);
@@ -442,7 +450,7 @@ void redraw_board(uint8_t *image)
     draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 1);
     draw_board_units(image, col, row);
     if (be16(image + STATUS_PANEL_SHOWN))
-        draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
+        draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
     swap_screens();
 }
 
@@ -466,7 +474,7 @@ void animate_shot(uint8_t *image, int16_t x, int16_t y)
             crt_memset(image + be32(image + UNIT_TABLE_PTR), 1u << UNIT_RECORD_SHIFT, 0);
         draw_sprite(frame, x, y, screen_back, image + be32(image + FLASH_SPRITES));
         if (be16(image + STATUS_PANEL_SHOWN))
-            draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
+            draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
         swap_screens();
     }
     wr16(image + SHOT_ANIMATING, 0);
@@ -543,12 +551,12 @@ void show_hex_terrain(uint8_t *image, int16_t col, int16_t row)
     xbios_vsync(image);
     copy_32000_bytes(screen_front, screen_back);
     int16_t x = (SCREEN_PIXELS - TERRAIN_VIEW_WIDTH) / 2, y = (SCREEN_ROWS - TERRAIN_VIEW_HEIGHT) / 2;
-    draw_message_bar(image, x, y, TERRAIN_VIEW_WIDTH >> CELL_SHIFT);
+    draw_message_bar(x, y, TERRAIN_VIEW_WIDTH >> CELL_SHIFT);
     uint8_t terrain = image[be32(image + MAP_CURRENT_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row)];
     int16_t class = (int16_t)terrain_class(terrain);
     draw_sprite((int16_t)be16(image + (TERRAIN_CLASS_SPRITES + (uint32_t)((int32_t)class * 2))), (int16_t)(x + TERRAIN_SPRITE_DX),
                 (int16_t)(y + TERRAIN_SPRITE_DY), screen_back, image + be32(image + SPRITE_BANK_2AF04));
-    draw_hex_outline(image, (int16_t)(x + TERRAIN_OUTLINE_DX), (int16_t)(y + TERRAIN_SPRITE_DY), 0);
+    draw_hex_outline((int16_t)(x + TERRAIN_OUTLINE_DX), (int16_t)(y + TERRAIN_SPRITE_DY), 0);
     swap_screens();
     if (!sched_wait8(image, LAST_KEY, 0, TERRAIN_KEY_UP_WAIT_PC))
         return;
@@ -570,7 +578,7 @@ int16_t look_at_board(uint8_t *image)
         int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
         draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 0);
         draw_board_units(image, col, row);
-        draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 0);
+        draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 0);
         swap_screens();
         if (image[LAST_KEY]) {
             done = image[LAST_KEY] == SCANCODE_RETURN;
@@ -615,8 +623,8 @@ void drag_unit_panel(uint8_t *image, int16_t unit_no, uint32_t x, uint32_t y, in
         int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
         draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 0);
         draw_board_units(image, col, row);
-        draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
-        draw_selected_unit_panel(image, (int16_t)be16(image + x), (int16_t)be16(image + y), unit_no, scroll);
+        draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
+        draw_selected_unit_panel((int16_t)be16(image + x), (int16_t)be16(image + y), unit_no, scroll);
         swap_screens();
     }
     wr16(image + x, be16(image + x) & PANEL_X_SNAP);
@@ -650,8 +658,8 @@ void drag_status_panel(uint8_t *image, uint32_t x, uint32_t y, int16_t grab_x, i
             draw_overview(0);
         }
         if (unit_no && !overview)
-            draw_selected_unit_panel(image, unit_x, unit_y, unit_no, scroll);
-        draw_status_panel(image, (int16_t)be16(image + x), (int16_t)be16(image + y), 1);
+            draw_selected_unit_panel(unit_x, unit_y, unit_no, scroll);
+        draw_status_panel((int16_t)be16(image + x), (int16_t)be16(image + y), 1);
         swap_screens();
     }
     wr16(image + x, be16(image + x) & PANEL_X_SNAP);
@@ -698,7 +706,7 @@ static void unit_move_frame(uint8_t *image, int16_t unit_no, int16_t x, int16_t 
     copy_32000_bytes(image + be32(image + PAK_SCREEN_BUFFER), screen_back);
     draw_unit_icon(image, unit_no, x, y, be32(image + SCREEN_BACK_PTR));
     if (be16(image + STATUS_PANEL_SHOWN))
-        draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
+        draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
     swap_screens();
 }
 
@@ -763,7 +771,7 @@ void animate_unit_move(uint8_t *image, int16_t unit_no, int16_t steps, uint32_t 
     path_hex_xy(image, cols, rows, steps, &x, &y);
     draw_unit_icon(image, unit_no, x, y, be32(image + SCREEN_BACK_PTR));
     if (be16(image + STATUS_PANEL_SHOWN))
-        draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
+        draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
     swap_screens();
     stop_looping_sample();
 }

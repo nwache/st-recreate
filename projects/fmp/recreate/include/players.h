@@ -501,7 +501,7 @@ int16_t ring_direction(int16_t from_col, int16_t from_row, int16_t to_col, int16
 void fire_at_target(int16_t target, int16_t shooter, int16_t shooter2, int16_t col, int16_t row);   /* $1448E */
 void init_alliances(uint8_t *image);                                                   /* $11518 */
 void init_player_bits(uint8_t *image);                                                 /* $10F6E */
-void count_reserve_units(uint8_t *image);                                              /* $1599C */
+void count_reserve_units(void);                                                      /* $1599C */
 void trim_reserve(int16_t kind);                                                       /* $18920 */
 void give_units(int16_t count, int16_t type, int16_t player);                          /* $1881A */
 void count_players(void);                                                              /* $1E0C2 */

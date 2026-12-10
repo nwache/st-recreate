@@ -152,7 +152,7 @@ void draw_overview_frame(void)
     const char *args[] = {player_names[current_player]};       /* gprintf's one argument, the name */
     int16_t x = (int16_t)(((int16_t)(FRAME_NAME_WIDTH - (int16_t)((int16_t)crt_strlen(args[0]) << CELL_SHIFT)) >> 1) + FRAME_NAME_X);
     gprintf(x, FRAME_NAME_Y, screen_back, FRAME_NAME_FORMAT, args);
-    draw_action_points(LEGACY_IMAGE, FRAME_POINTS_X, FRAME_DIGITS_Y);
+    draw_action_points(FRAME_POINTS_X, FRAME_DIGITS_Y);
     draw_sprite((int16_t)(turn_number / 10), FRAME_TURN_X, FRAME_DIGITS_Y, screen_back, digit_sprites);
     draw_sprite((int16_t)(turn_number % 10), (int16_t)(FRAME_TURN_X + DIGIT_PIXELS), FRAME_DIGITS_Y, screen_back, digit_sprites);
 }
@@ -465,7 +465,7 @@ void overview_screen(void)
         draw_overview(redraw);
         text_opaque = (int16_t)TEXT_OPAQUE_ON;
         set_text_colours(OVERVIEW_TIMER_INK, OVERVIEW_TIMER_PAPER);
-        draw_timer(LEGACY_IMAGE, OVERVIEW_TIMER_X, OVERVIEW_TIMER_Y);
+        draw_timer(OVERVIEW_TIMER_X, OVERVIEW_TIMER_Y);
         draw_rect(minimap_frame_x, minimap_frame_y, (int16_t)(minimap_frame_x + minimap_frame_w), (int16_t)(minimap_frame_y + minimap_frame_h),
                   OVERVIEW_FRAME_COLOUR);
         swap_screens();

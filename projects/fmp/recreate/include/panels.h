@@ -46,11 +46,11 @@
 #define UNIT_SPRITE_BASE    6
 #define TANK_SPRITE         6                    /* the layer panel's reserve icons */
 #define CRAB_SPRITE         0x26
-void draw_panel_frame(uint8_t *image, int16_t x, int16_t y, uint32_t unit);            /* $15474 */
-void draw_combat_unit_panel(uint8_t *image, int16_t x, int16_t y, uint32_t unit);      /* $154E4 */
-void draw_crab_panel(uint8_t *image, int16_t x, int16_t y, uint32_t unit);             /* $15542 */
-void draw_layer_panel(uint8_t *image, int16_t x, int16_t y, uint32_t unit);            /* $15626 */
-void draw_barge_panel(uint8_t *image, int16_t x, int16_t y, uint32_t unit);            /* $15706 */
+void draw_panel_frame(int16_t x, int16_t y, const uint8_t *unit);            /* $15474 */
+void draw_combat_unit_panel(int16_t x, int16_t y, const uint8_t *unit);      /* $154E4 */
+void draw_crab_panel(int16_t x, int16_t y, const uint8_t *unit);             /* $15542 */
+void draw_layer_panel(int16_t x, int16_t y, const uint8_t *unit);            /* $15626 */
+void draw_barge_panel(int16_t x, int16_t y, const uint8_t *unit);            /* $15706 */
 #define ZONE_MARK_COLOUR    1                    /* draw_zone_overlay: a 4x4 mark at the hex's centre */
 #define ZONE_MARK_OFFSET    16
 #define ZONE_MARK_END       19
@@ -76,12 +76,12 @@ void draw_barge_panel(uint8_t *image, int16_t x, int16_t y, uint32_t unit);     
 #define ASTRONEF_HOLD_SLOTS 4
 #define ASTRONEF_TALLY_INK  1
 #define ASTRONEF_TALLY_PAPER 2
-void draw_zone_overlay(uint8_t *image, int16_t col, int16_t row);                      /* $15EB2 */
+void draw_zone_overlay(int16_t col, int16_t row);                      /* $15EB2 */
 #define HEX_HALF_WIDTH      16                   /* draw_hex_outline: a 32x32 hex, its top vertex at (x, y) */
 #define HEX_SHOULDER        8                    /* the side edges' rows, y + 8 .. y + 24 */
 #define HEX_HEIGHT          32
-void draw_hex_outline(uint8_t *image, int16_t x, int16_t y, int16_t colour);            /* $15F6A */
-void draw_astronef_panel(uint8_t *image, int16_t x, int16_t y, uint32_t unit, int16_t first);   /* $15804 */
+void draw_hex_outline(int16_t x, int16_t y, int16_t colour);            /* $15F6A */
+void draw_astronef_panel(int16_t x, int16_t y, const uint8_t *unit, int16_t first);   /* $15804 */
 /* ---- draw_status_panel ---- */
 #define STATUS_FRAME        0                    /* PANEL_FRAME_SPRITES: the panel, then a line sprite per line */
 #define PANEL_BUTTONS_ENABLED FMP_ADDR(0x2abf8u) /* word: the button rows that respond, one sprite each */
@@ -100,11 +100,11 @@ void draw_astronef_panel(uint8_t *image, int16_t x, int16_t y, uint32_t unit, in
 #define STATUS_TURN_X       0x128                /* the turn number and the player's name, at the bottom */
 #define STATUS_NAME_X       8
 #define STATUS_BOTTOM_Y     0xbe
-#define STATUS_NAME_FORMAT  FMP_ADDR(0x15c16u)   /* "%s", in TEXT */
+#define STATUS_NAME_FORMAT  "%s"                 /* the original's at $15C16, in TEXT */
 #define STATUS_TEXT_INK     1
 #define STATUS_TEXT_PAPER   13
-void draw_status_panel(uint8_t *image, int16_t x, int16_t y, int16_t show_timer);      /* $159FC */
-void draw_selected_unit_panel(uint8_t *image, int16_t x, int16_t y, int16_t unit_no, int16_t first);   /* $1A19C */
+void draw_status_panel(int16_t x, int16_t y, int16_t show_timer);      /* $159FC */
+void draw_selected_unit_panel(int16_t x, int16_t y, int16_t unit_no, int16_t first);   /* $1A19C */
 /* draw_unit_icon: sprite numbers in UNIT_SPRITES are base + facing, a type's eight facings from (type - 1) * 8 */
 #define ICON_FACINGS_PER_TYPE 8
 #define ICON_TURRET_TOP     0x18                 /* the turret's gun, over its base */
@@ -185,9 +185,9 @@ void render_view_to_buffer(uint8_t *image);                                     
 #define MOVE_TURN_VSYNCS    5                    /* VBLs waited after each turn's frame */
 #define MOVE_SLIDE_FRAMES   15                   /* frames of the slide to the next hex */
 void animate_unit_move(uint8_t *image, int16_t unit_no, int16_t steps, uint32_t cols, uint32_t rows);  /* $1C1E4 */
-void draw_number_sprites(uint8_t *image, int16_t value, int16_t x, int16_t y);         /* $1A2AA */
-void draw_timer(uint8_t *image, int16_t x, int16_t y);                                 /* $15C1A */
-void draw_action_points(uint8_t *image, int16_t x, int16_t y);                         /* $15C86 */
-void draw_message_bar(uint8_t *image, int16_t x, int16_t y, int16_t width);            /* $15D4C */
+void draw_number_sprites(int16_t value, int16_t x, int16_t y);         /* $1A2AA */
+void draw_timer(int16_t x, int16_t y);                                 /* $15C1A */
+void draw_action_points(int16_t x, int16_t y);                         /* $15C86 */
+void draw_message_bar(int16_t x, int16_t y, int16_t width);            /* $15D4C */
 
 #endif

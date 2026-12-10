@@ -311,7 +311,7 @@ static int16_t choose_landing(uint8_t *image, int16_t astronef_no, uint32_t turr
         int16_t view_col = (int16_t)be16(image + VIEW_COL), view_row = (int16_t)be16(image + VIEW_ROW);
         draw_terrain(image, be32(image + MAP_CURRENT_PTR), view_col, view_row, redraw);
         if (!hide_zones)
-            draw_zone_overlay(image, view_col, view_row);
+            draw_zone_overlay(view_col, view_row);
         draw_board_units(image, view_col, view_row);
         if (placed) {
             swap_screens();
@@ -345,10 +345,10 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
     wr16(image + (PLAYER_HOLD_COUNTS + (uint32_t)((int32_t)player * 2)), (uint16_t)count_unit_list(image + list));
     int16_t col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
     draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, 1);
-    draw_zone_overlay(image, col, row);
+    draw_zone_overlay(col, row);
     draw_board_units(image, col, row);
     if (be16(image + STATUS_PANEL_SHOWN))
-        draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
+        draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
     swap_screens();
     FRAME_ARRAY(panel, 4);                            /* the astronef panel's corner: x, then y (drag_unit_panel's refs) */
     wr16(image + panel, 0);
@@ -422,12 +422,12 @@ void human_deploy(uint8_t *image, int16_t player, int16_t zone)
         wr16(image + VIEW_ROW, (uint16_t)(be16(image + VIEW_ROW) + be16(image + SCROLL_ROWS)));
         col = (int16_t)be16(image + VIEW_COL), row = (int16_t)be16(image + VIEW_ROW);
         draw_terrain(image, be32(image + MAP_CURRENT_PTR), col, row, redraw);
-        draw_zone_overlay(image, col, row);
+        draw_zone_overlay(col, row);
         draw_board_units(image, col, row);
         if (be16(image + STATUS_PANEL_SHOWN)) {
             if (!be16(image + TIMER_EVENT))
-                draw_astronef_panel(image, (int16_t)be16(image + panel), (int16_t)be16(image + panel + 2), unit_record(image, astronef_no), scroll);
-            draw_status_panel(image, (int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
+                draw_astronef_panel((int16_t)be16(image + panel), (int16_t)be16(image + panel + 2), image + unit_record(image, astronef_no), scroll);
+            draw_status_panel((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), 1);
         }
         if (carried) {
             if (!shown)

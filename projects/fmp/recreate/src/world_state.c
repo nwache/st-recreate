@@ -80,6 +80,18 @@ FMP_AT(0x2ae60) int16_t fire_victim_col;
 FMP_AT(0x2aef2) int16_t fire_timer;
 FMP_AT(0x2abf4) int16_t computer_view_shown;
 FMP_AT(0x2b264) uint8_t *ai_graph_neighbours[AI_MOVE_CLASSES];
+FMP_AT(0x2b11c) int16_t reserve_has_tank;
+FMP_AT(0x2b11e) int16_t reserve_has_pontoon;
+FMP_AT(0x2b120) int16_t reserve_has_crab;
+FMP_AT(0x2ae26) volatile int16_t timer_seconds;
+FMP_AT(0x2ae2a) volatile int16_t timer_minutes;
+FMP_AT(0x2ae2c) volatile int16_t timer_tens;
+FMP_AT(0x2ae62) int16_t pending_move_cost;
+FMP_AT(0x2abfc) int16_t bonus_action_points;
+FMP_AT(0x2abfa) int16_t action_points_spent;
+FMP_AT(0x2ae36) int16_t action_mode;
+FMP_AT(0x2acb2) int16_t ore_tally_only;
+FMP_AT(0x2ab76) int16_t turrets_left[MAX_PLAYERS + 1];
 
 /* the original's words: directions 0..5 go, from an even column, to rows +1 +1 +1 0 -1 0 and columns -1 0 +1 +1 0 -1;
  * an odd column's rows are one less where the column changes */

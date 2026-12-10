@@ -4066,3 +4066,29 @@ smoke ok. Survivors, all in find_capturable_astronef:
   plant such a record at unit_table + 0xF0 * 16 beside a hex holding ore.
 
 `make standalone` after extract_data.py: 10 + 501 passed (1 skipped).
+
+## Toward the native rewrite, step 27: panels.c's drawers native (batch 151, 2026-12-10)
+
+The panel drawers take no `image`: count_reserve_units, draw_number_sprites, draw_timer, draw_action_points,
+draw_message_bar, draw_panel_frame, draw_combat_unit_panel, draw_crab_panel, draw_layer_panel, draw_barge_panel,
+draw_zone_overlay, draw_astronef_panel, draw_status_panel, draw_selected_unit_panel, draw_hex_outline. Records are
+pointers; the sprite banks are sprites.c's pinned pointers. The board view below them (draw_unit_icon on) is batch 152.
+
+- **Pinned** (world_state.c): `reserve_has_tank` / `_pontoon` / `_crab` ($2B11C..), `timer_seconds` ($2AE26),
+  `timer_minutes` ($2AE2A), `timer_tens` ($2AE2C) -- volatile: game.c's Timer C handler counts them down --,
+  `pending_move_cost` ($2AE62), `bonus_action_points` ($2ABFC), `action_points_spent` ($2ABFA), `action_mode`
+  ($2AE36), `ore_tally_only` ($2ACB2, the first of the four GAME_SETTING words), `turrets_left` ($2AB76). The
+  image-model code keeps the macros for the same words. The status panel's "%s" is a C literal.
+- Call sites in actions.c, ai_script.c, ai_turn.c, game.c, landing.c, turn.c, overview.c and text.c call natively
+  (landing.c hands draw_astronef_panel `image + record`). names.txt: 5 names.
+
+Review (one Sonnet reviewer, the fifteen against listing.asm, the pins against the A4 offsets and the other pins, every
+call site): no defect. Noted: CRAB_SLOTS is defined in three headers (older), and TIMER_* / CADRE_SPRITES in panels.h
+are left for the generators and game.c's image-model code.
+
+Results: `make batch` -- `make test` 533 passed (26:35), target mutation 37/40 (1 did not compile). Survivors:
+- count_reserve_units' walk one record short (`n = 2`, batch 11's survivor, left for this revisit): a gap, every world
+  had another unowned tank. gen_players' case now makes, in a quarter of worlds, unit 1 or unit 84 the reserve's only
+  unowned tank, crab or pontoon; the mutant planted by hand fails, the C passes.
+- draw_zone_overlay's tenth column (`<=`) and `column & 2` for `& 1`: equivalent, as batch 20 found -- the extra or
+  missing hexes lie off the screen, where fill_rect's clip refuses them, and the row skip follows `across`.

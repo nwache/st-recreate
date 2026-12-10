@@ -1021,7 +1021,7 @@ static enum pass draw_pass(struct turn_loop *t)
         draw_shot(t);
     if ((mode(image) == MODE_MOVE || mode(image) == MODE_INFORMATION) && selected(image)) {
         if (word_at(image, STATUS_PANEL_SHOWN))
-            draw_selected_unit_panel(image, frame_word(t, TL_PANEL_X), frame_word(t, TL_PANEL_Y), selected(image), frame_word(t, TL_SCROLL));
+            draw_selected_unit_panel(frame_word(t, TL_PANEL_X), frame_word(t, TL_PANEL_Y), selected(image), frame_word(t, TL_SCROLL));
         if (word_at(image, CARRIED_ITEM)) {
             set_mouse_hidden(1);
             draw_unit_icon(image, word_at(image, CARRIED_ITEM), (int16_t)(t->x - HEX_CENTRE - word_at(image, BOARD_SCROLL_X)),
@@ -1034,7 +1034,7 @@ static enum pass draw_pass(struct turn_loop *t)
         }
     }
     if (word_at(image, STATUS_PANEL_SHOWN))
-        draw_status_panel(image, word_at(image, PANEL_X), word_at(image, PANEL_Y), 1);
+        draw_status_panel(word_at(image, PANEL_X), word_at(image, PANEL_Y), 1);
     set_frame_word(t, TL_REDRAW, 0);
     if (!word_at(image, TIMER_EVENT)) {
         swap_screens();
