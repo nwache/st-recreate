@@ -376,9 +376,9 @@ static uint32_t command_unload(const uint8_t *operand)
         return 0;
     int16_t carrier = *operand++, item = *operand++, col = *operand++, row = *operand++;
     uint8_t *carrier_record = unit_record_at(carrier);
-    unit_neighbour_hexes(LEGACY_IMAGE, LEGACY_ADDRESS(carrier_record), NEAR_RING_HEXES, 1);
-    unit_neighbour_hexes(LEGACY_IMAGE, LEGACY_ADDRESS(carrier_record), TURRET_RING_HEXES, 0);
-    if (place_item_at(LEGACY_IMAGE, col, row, item, carrier, current_player))
+    unit_neighbour_hexes(LEGACY_IMAGE, LEGACY_ADDRESS(carrier_record), LEGACY_ADDRESS(near_ring_hexes), 1);
+    unit_neighbour_hexes(LEGACY_IMAGE, LEGACY_ADDRESS(carrier_record), LEGACY_ADDRESS(turret_ring_hexes), 0);
+    if (place_item_at(col, row, item, carrier, current_player))
         return 0;
     if (item < ORE_FIRST)
         set_free(unit_record_at(item));
@@ -405,7 +405,7 @@ static uint32_t command_load(const uint8_t *operand)
     if (action_points < 1)
         return 0;
     int16_t transporter_no = *operand++, col = *operand++, row = *operand++;
-    uint32_t transporter = LEGACY_ADDRESS(unit_record_at(transporter_no));
+    uint8_t *transporter = unit_record_at(transporter_no);
     int32_t hex = board_index(col, row);
     uint8_t *cell = unit_map + hex;
     int16_t item = *cell;
@@ -413,7 +413,7 @@ static uint32_t command_load(const uint8_t *operand)
         cell = pontoon_map + hex;
         item = *cell;
     }
-    int16_t refused = item >= ORE_FIRST ? load_ore_into(LEGACY_IMAGE, item, transporter) : load_unit_into(LEGACY_IMAGE, item, transporter);
+    int16_t refused = item >= ORE_FIRST ? load_ore_into(item, transporter) : load_unit_into(item, transporter);
     if (refused)
         return 0;
     *cell = 0;
@@ -446,7 +446,7 @@ static uint32_t command_fire(const uint8_t *operand)
     const uint8_t *victim = unit_record_at(target);
     for (int byte = 0; byte < 1 << UNIT_RECORD_SHIFT; byte++)
         unit_table[byte] = victim[byte];
-    destroy_item_at(LEGACY_IMAGE, col, row, target);
+    destroy_item_at(col, row, target);
     int16_t y = hex_screen_y(col);
     animate_shot(hex_screen_x(col, row), y);
     action_points = (int16_t)(action_points - AI_FIRE_COST);
@@ -465,7 +465,7 @@ static uint32_t command_take_over(const uint8_t *operand)
         return 0;
     sfx_02();
     int16_t unit_no = *operand++, player = *operand++;
-    change_unit_owner(LEGACY_IMAGE, LEGACY_ADDRESS(unit_record_at(unit_no)), player, *operand);
+    change_unit_owner(unit_record_at(unit_no), player, *operand);
     spend_and_retide(1);
     sample_waited_out(CAPTURE_DONE_WAIT_PC);
     return 0;
@@ -493,7 +493,7 @@ static uint32_t command_build(const uint8_t *operand)
     int16_t builder_no = *operand++, col = *operand++, row = *operand++, type = *operand++;
     uint8_t *builder = unit_record_at(builder_no);
     builder[UNIT_CARGO] = 0;
-    int16_t built = take_unit_from_reserve(LEGACY_IMAGE, type, LEGACY_ADDRESS(builder));
+    int16_t built = take_unit_from_reserve(type, builder);
     *unit_cell(col, row) = (uint8_t)built;
     uint8_t *unit = unit_record_at(built);
     unit[UNIT_COL] = (uint8_t)col;

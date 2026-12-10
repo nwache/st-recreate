@@ -114,6 +114,14 @@ FMP_AT(0x2baf2) int16_t ai_tanks;
 FMP_AT(0x2baf4) int16_t ai_crabs;
 FMP_AT(0x2bafe) int16_t ai_astronefs;
 FMP_AT(0x2bb00) int16_t ai_haul_stop;
+FMP_AT(0x2ae50) int16_t selected_unit;
+FMP_AT(0x2ae52) int16_t carried_item;
+FMP_AT(0x2aef4) int16_t carried_from;
+FMP_AT(0x2aef6) int16_t carried_row;
+FMP_AT(0x2aef8) int16_t carried_col;
+FMP_AT(0x2b1ce) int16_t carried_facing;
+FMP_AT(0x2a94c) int16_t near_ring_hexes[RING_HEX_WORDS];
+FMP_AT(0x2a99c) int16_t turret_ring_hexes[RING_HEX_WORDS];
 
 /* the original's words: directions 0..5 go, from an even column, to rows +1 +1 +1 0 -1 0 and columns -1 0 +1 +1 0 -1;
  * an odd column's rows are one less where the column changes */

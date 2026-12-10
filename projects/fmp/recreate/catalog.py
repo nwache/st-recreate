@@ -47,10 +47,10 @@ FUNCTIONS = (
     Function("count_ore_aboard", 0x20f72, ("l",), "ai_tactics.c", result="w"),
     Function("find_unit_of_type", 0x23b5a, ("w", "w"), "ai_tactics.c", result="w"),
     Function("spend_action_point", 0x22808, (), "ai_tactics.c"),
-    Function("barge_slots_for", 0x1a14e, ("l",), "actions.c", result="w"),
-    Function("cargo_slot_of", 0x1af66, ("l", "w"), "actions.c", result="w"),
-    Function("hex_in_list", 0x1b27c, ("w", "w", "l"), "actions.c", result="l"),
-    Function("rotate_barge", 0x1b238, ("w",), "actions.c"),
+    Function("barge_slots_for", 0x1a14e, ("l",), "actions.c", result="w", native=True),
+    Function("cargo_slot_of", 0x1af66, ("l", "w"), "actions.c", result="w", native=True),
+    Function("hex_in_list", 0x1b27c, ("w", "w", "l"), "actions.c", result="l", native=True),
+    Function("rotate_barge", 0x1b238, ("w",), "actions.c", native=True),
     Function("landing_site_taken", 0x1f104, ("w",), "ai_turn.c", result="l", native=True),
     Function("transporter_full", 0x248a6, ("l",), "ai_plan.c", result="l", native=True),
     Function("clear_ore_in_zone", 0x171c2, ("w",), "landing.c", native=True),
@@ -79,7 +79,7 @@ FUNCTIONS = (
     Function("ai_command_done", 0x20ab4, ("l",), "ai_script.c", native=True),
     Function("hexes_adjacent", 0x16756, ("w", "w", "w", "w"), "hex.c", result="l", native=True),
     Function("nearby_site_taken", 0x1f136, ("w",), "ai_turn.c", result="l", native=True),
-    Function("take_unit_from_reserve", 0x1a566, ("w", "l"), "actions.c", result="w"),
+    Function("take_unit_from_reserve", 0x1a566, ("w", "l"), "actions.c", result="w", native=True),
     Function("score_count_ore", 0x25a4e, ("w",), "scores.c", result="w", native=True),
     Function("score_less", 0x25aac, ("l", "l"), "scores.c", result="l", native=True),
     Function("move_unit_temp", 0x247ee, ("l", "w"), "ai_plan.c", native=True),
@@ -118,7 +118,7 @@ FUNCTIONS = (
     # batch 5
     Function("crt_memmove", 0x28dcc, ("l", "l", "w"), "crt0.c", native=True),
     Function("crt_memset", 0x28df6, ("l", "w", "w"), "crt0.c", native=True),   # likewise
-    Function("destroy_unit", 0x1a70e, ("w",), "actions.c"),
+    Function("destroy_unit", 0x1a70e, ("w",), "actions.c", native=True),
     Function("sink_unit", 0x23b9a, ("w",), "ai_tactics.c"),
     Function("init_unit_table", 0x18686, (), "board_setup.c", native=True),
     Function("reset_game_state", 0x1096a, (), "game.c"),
@@ -154,15 +154,15 @@ FUNCTIONS = (
     Function("sum_take_off_cost", 0x20f1a, (), "ai_tactics.c", result="w"),
     Function("orient_astronef", 0x1f17a, ("l",), "ai_turn.c", native=True),
     Function("find_capturable_astronef", 0x13a70, ("w", "w"), "combat.c", result="w", native=True),
-    Function("change_unit_owner", 0x1a7a2, ("l", "w", "w"), "actions.c"),
+    Function("change_unit_owner", 0x1a7a2, ("l", "w", "w"), "actions.c", native=True),
     # batch 7: the move graph and its search, pontoon chains, taking an item off a hex
     Function("path_search", 0x16474, ("l", "l", "w", "l", "l"), "pathfind.c", native=True),
     Function("build_move_graph", 0x165a4, ("w", "l", "l"), "pathfind.c", result="w", native=True),
     Function("update_move_graph_around", 0x16634, ("w", "w", "w", "l", "l"), "pathfind.c", native=True),
     Function("adjacent_pontoon", 0x180a0, ("w", "w"), "units.c", result="l", native=True),
     Function("drop_unconnected_pontoons", 0x18010, (), "units.c", native=True),
-    Function("hex_holds", 0x1b2b6, ("w", "w", "w"), "actions.c", result="l"),
-    Function("take_from_hex", 0x1995e, ("w", "w", "w", "w"), "actions.c", result="w"),
+    Function("hex_holds", 0x1b2b6, ("w", "w", "w"), "actions.c", result="l", native=True),
+    Function("take_from_hex", 0x1995e, ("w", "w", "w", "w"), "actions.c", result="w", native=True),
     Function("begin_unit_list_view", 0x10006, ("w", "w", "l", "l", "l"), "game.c", result="l"),
     Function("init_dissolve_order", 0x14b3a, (), "board_view.c", native=True),
     # batch 8: the string library, the AI's move graphs, firing after a step, pointer moves
@@ -292,8 +292,8 @@ FUNCTIONS = (
     Function("show_message", 0x170b0, ("l",), "text.c", native=True),
     Function("draw_selected_unit_panel", 0x1a19c, ("w", "w", "w", "w"), "panels.c", native=True),
     # batch 26: on the 32-bit helpers (lmul32 / lmod_signed, folded into C's * and %)
-    Function("remove_item_at", 0x17e00, ("l",), "actions.c"),
-    Function("destroy_item_at", 0x1a5d4, ("w", "w", "w"), "actions.c"),
+    Function("remove_item_at", 0x17e00, ("l",), "actions.c", native=True),
+    Function("destroy_item_at", 0x1a5d4, ("w", "w", "w"), "actions.c", native=True),
     Function("compact_player_slots", 0x1e0f0, (), "setup.c", native=True),
     # batch 27: the overview's legend
     Function("draw_overview_legend", 0x1b38e, (), "overview.c", native=True),
@@ -448,29 +448,29 @@ FUNCTIONS = (
     Function("sfx_12_short_b", 0x258f8, (), "sound.c", native=True),
     Function("sfx_13", 0x2592a, (), "sound.c", native=True),
     # batch 61: the first sfx_* callers
-    Function("play_move_sound", 0x1b354, ("w", "w", "w"), "actions.c"),
+    Function("play_move_sound", 0x1b354, ("w", "w", "w"), "actions.c", native=True),
     Function("draw_tide_banner", 0x1028e, ("w", "l"), "game.c"),
     Function("animate_shot", 0x20c74, ("w", "w"), "panels.c", native=True),
     # batch 62: setting a unit down, loading ore, building a unit into a hold
     Function("can_drop_at", 0x17d2a, ("w", "w", "w"), "units.c", result="w", native=True),
     Function("build_unit", 0x17e4c, ("l", "w", "w", "w"), "units.c", native=True),
-    Function("load_ore_into", 0x19e08, ("w", "l"), "actions.c", result="w"),
+    Function("load_ore_into", 0x19e08, ("w", "l"), "actions.c", result="w", native=True),
     # batch 63: a unit driven aboard a transporter
-    Function("load_unit_into", 0x19f04, ("w", "l"), "actions.c", result="w"),
+    Function("load_unit_into", 0x19f04, ("w", "l"), "actions.c", result="w", native=True),
     # batch 64: an item put down at a hex, or into a transporter there
-    Function("place_item_at", 0x19b14, ("w", "w", "w", "w", "w"), "actions.c", result="w"),
+    Function("place_item_at", 0x19b14, ("w", "w", "w", "w", "w"), "actions.c", result="w", native=True),
     # batch 65: the tide applied, the carried item finished with
     Function("apply_tide", 0x10250, ("w",), "game.c"),
-    Function("end_unit_action", 0x13c18, (), "actions.c"),
+    Function("end_unit_action", 0x13c18, (), "actions.c", native=True),
     # batch 66: deselecting, a click while moving a unit
-    Function("deselect_unit", 0x13ce8, ("w",), "actions.c"),
-    Function("handle_crab_click", 0x196ee, ("l", "l", "l", "l", "w", "w"), "actions.c"),
+    Function("deselect_unit", 0x13ce8, ("w",), "actions.c", native=True),
+    Function("handle_crab_click", 0x196ee, ("l", "l", "l", "l", "w", "w"), "actions.c", native=True),
     # batch 67: a layer's click (transporter_click shared with the crab's)
-    Function("handle_layer_click", 0x1a304, ("l", "l", "l", "l", "w", "w"), "actions.c"),
+    Function("handle_layer_click", 0x1a304, ("l", "l", "l", "l", "w", "w"), "actions.c", native=True),
     # batch 68: a barge's click
-    Function("handle_barge_click", 0x1a848, ("l", "l", "l", "l", "w", "w", "w"), "actions.c"),
+    Function("handle_barge_click", 0x1a848, ("l", "l", "l", "l", "w", "w", "w"), "actions.c", native=True),
     # batch 69: an astronef's click
-    Function("handle_astronef_click", 0x1ab62, ("l", "l", "l", "l", "l", "w", "w", "w"), "actions.c"),
+    Function("handle_astronef_click", 0x1ab62, ("l", "l", "l", "l", "l", "w", "w", "w"), "actions.c", native=True),
     # batch 70: a unit's move animated along its path
     Function("animate_unit_move", 0x1c1e4, ("w", "w", "l", "l"), "panels.c", native=True),
     # batch 71: the AI's movers
@@ -490,12 +490,12 @@ FUNCTIONS = (
     Function("computer_deploy", 0x1f1f6, ("w", "w", "w"), "ai_turn.c", result="l", native=True),
     # batch 77: an astronef takes off (host only: its sample wait polls a site the splice moves, and the original
     # hands animate_path a register it never sets)
-    Function("astronef_take_off", 0x13d04, ("l",), "actions.c"),
+    Function("astronef_take_off", 0x13d04, ("l",), "actions.c", native=True),
     # batch 78: a computer player's landing site drawn, its deployment animated (host only: its sample waits poll
     # sites the splice moves)
     Function("computer_choose_landing", 0x1f096, (), "ai_turn.c", result="w", native=True),
     # batch 79: every astronef of the computer player's taking off (host only, as astronef_take_off)
-    Function("computer_take_off", 0x21498, (), "actions.c"),
+    Function("computer_take_off", 0x21498, (), "actions.c", native=True),
     # batch 80: a human player's deployment (host only until its waits became scheduled sites; native at batch 153)
     Function("human_deploy", 0x17246, ("w", "w"), "landing.c", native=True),
     # batch 81: the deployment turn, every player in turn (host only at first, as human_deploy was)

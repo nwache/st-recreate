@@ -167,7 +167,7 @@ void sink_unit(uint8_t *image, int16_t unit_no)
         return;
     int32_t hex = (int32_t)(int8_t)image[unit + UNIT_COL] * BOARD_ROWS + (int8_t)image[unit + UNIT_ROW];
     image[be32(image + UNIT_MAP_PTR) + (uint32_t)hex] = 0;
-    destroy_unit(image, unit_no);
+    destroy_unit(unit_no);
 }
 
 /* one entry of the candidate lists: the unit and, with_hex, the hex it acts from (else only the column, -1) */

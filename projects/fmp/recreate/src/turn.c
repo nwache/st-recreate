@@ -178,7 +178,7 @@ static void accept(uint8_t *image)
  * selection only for a unit that cannot fire (above a turret, or no shots), then clears it anyway. */
 static void begin_fire_mode(struct turn_loop *t)
 {
-    end_unit_action(t->image);
+    end_unit_action();
     set_word(t->image, SELECTED_UNIT, 0);
     set_action_mode(t->image, MODE_FIRE);
     t->target_no = 0, t->target2_no = 0, t->shooter2_no = 0;
@@ -241,7 +241,7 @@ static enum next turn_key(struct turn_loop *t, uint8_t key)
     uint32_t site = 0;
     switch (key) {
     case SCANCODE_ESC:
-        end_unit_action(image);
+        end_unit_action();
         set_word(image, SELECTED_UNIT, 0);
         set_word(image, PENDING_MOVE_COST, 0);
         set_action_mode(image, mode(image));
@@ -264,7 +264,7 @@ static enum next turn_key(struct turn_loop *t, uint8_t key)
             return NEXT_TRANSPORTER;
         break;
     case SCANCODE_E:
-        deselect_unit(image, MODE_MOUNTAIN);
+        deselect_unit(MODE_MOUNTAIN);
         break;
     case SCANCODE_S:
         save_game_dialog();
@@ -290,28 +290,28 @@ static enum next turn_key(struct turn_loop *t, uint8_t key)
         break;
     case SCANCODE_SPACE:
         if (word_at(image, TURN_NUMBER) == LAST_TURN) {
-            deselect_unit(image, MODE_TAKE_OFF);
+            deselect_unit(MODE_TAKE_OFF);
             set_word(image, SELECTED_UNIT, 0);
             select_released();
         }
         break;
     case SCANCODE_F1: case SCANCODE_KEYPAD_1:
-        deselect_unit(image, MODE_REBUILD);
+        deselect_unit(MODE_REBUILD);
         break;
     case SCANCODE_F3: case SCANCODE_KEYPAD_3:
-        deselect_unit(image, MODE_FREE_STUCK);
+        deselect_unit(MODE_FREE_STUCK);
         site = FREE_KEY_UP_PC;
         break;
     case SCANCODE_F4: case SCANCODE_KEYPAD_4:
-        deselect_unit(image, MODE_CAPTURE);
+        deselect_unit(MODE_CAPTURE);
         site = CAPTURE_KEY_UP_PC;
         break;
     case SCANCODE_F5: case SCANCODE_KEYPAD_5:
-        deselect_unit(image, MODE_INFORMATION);
+        deselect_unit(MODE_INFORMATION);
         site = INFO_KEY_UP_PC;
         break;
     case SCANCODE_F7: case SCANCODE_KEYPAD_7:
-        deselect_unit(image, MODE_PATH);
+        deselect_unit(MODE_PATH);
         site = PATH_KEY_UP_PC;
         break;
     case SCANCODE_F8: case SCANCODE_KEYPAD_8:
@@ -420,17 +420,18 @@ static void transporter_click(struct turn_loop *t, int16_t locked)
     switch (image[unit_record(image, selected(image)) + UNIT_TYPE]) {
     case CRAB:
         if (!locked)
-            handle_crab_click(image, SELECTED_UNIT, CARRIED_ITEM, px, py, t->x, t->y);
+            handle_crab_click(&selected_unit, &carried_item, LEGACY_WORD(image, px), LEGACY_WORD(image, py), t->x, t->y);
         break;
     case LAYER:
         if (!locked)
-            handle_layer_click(image, SELECTED_UNIT, CARRIED_ITEM, px, py, t->x, t->y);
+            handle_layer_click(&selected_unit, &carried_item, LEGACY_WORD(image, px), LEGACY_WORD(image, py), t->x, t->y);
         break;
     case BARGE:
-        handle_barge_click(image, SELECTED_UNIT, CARRIED_ITEM, px, py, t->x, t->y, locked);
+        handle_barge_click(&selected_unit, &carried_item, LEGACY_WORD(image, px), LEGACY_WORD(image, py), t->x, t->y, locked);
         break;
     case ASTRONEF:
-        handle_astronef_click(image, SELECTED_UNIT, CARRIED_ITEM, t->frame + TL_SCROLL, px, py, t->x, t->y, locked);
+        handle_astronef_click(&selected_unit, &carried_item, LEGACY_WORD(image, t->frame + TL_SCROLL), LEGACY_WORD(image, px),
+                              LEGACY_WORD(image, py), t->x, t->y, locked);
         break;
     }
 }
@@ -575,7 +576,7 @@ static void click_capture(struct turn_loop *t)
     if (!selected(image))
         return;
     sfx_02();
-    change_unit_owner(image, unit, me, frame_word(t, TL_CAPTURER));
+    change_unit_owner(image + unit, me, frame_word(t, TL_CAPTURER));
     set_word(image, ACTION_POINTS, (int16_t)(word_at(image, ACTION_POINTS) - CAPTURE_COST));
     set_action_mode(image, MODE_PATH);
     set_word(image, SELECTED_UNIT, 0);
@@ -727,7 +728,7 @@ static int click_take_off(struct turn_loop *t)
         return 1;
     int16_t cost = (int16_t)(TAKE_OFF_BASE_COST - count_turrets_left(image[unit + UNIT_SLOT]));
     if (word_at(image, ACTION_POINTS) >= cost) {
-        astronef_take_off(image, unit);
+        astronef_take_off(image + unit);
         set_word(image, ACTION_POINTS, (int16_t)(word_at(image, ACTION_POINTS) - cost));
         accept(image);
         return 1;
@@ -792,7 +793,7 @@ static enum next board_click(struct turn_loop *t)
         if (rows_enabled(image, 1)) {
             switch (button) {
             case PANEL_BUTTON_PATH:
-                deselect_unit(image, MODE_PATH);
+                deselect_unit(MODE_PATH);
                 return NEXT_DRAW;
             case PANEL_BUTTON_LOAD:
                 begin_load_mode(image);
@@ -808,11 +809,11 @@ static enum next board_click(struct turn_loop *t)
         if (rows_enabled(image, 2)) {
             switch (button) {
             case PANEL_BUTTON_CAPTURE:
-                deselect_unit(image, MODE_CAPTURE);
+                deselect_unit(MODE_CAPTURE);
                 select_released();
                 return NEXT_DRAW;
             case PANEL_BUTTON_INFORMATION:
-                deselect_unit(image, MODE_INFORMATION);
+                deselect_unit(MODE_INFORMATION);
                 select_released();
                 return NEXT_DRAW;
             case PANEL_BUTTON_OVERVIEW:
@@ -826,7 +827,7 @@ static enum next board_click(struct turn_loop *t)
         if (rows_enabled(image, 3)) {
             switch (button) {
             case PANEL_BUTTON_REBUILD:
-                deselect_unit(image, MODE_REBUILD);
+                deselect_unit(MODE_REBUILD);
                 return NEXT_DRAW;
             case PANEL_BUTTON_GRID:
                 image[GAME_SETTING_B + 1] ^= 1;
@@ -834,12 +835,12 @@ static enum next board_click(struct turn_loop *t)
                 select_released();
                 return NEXT_DRAW;
             case PANEL_BUTTON_FREE_STUCK:
-                deselect_unit(image, MODE_FREE_STUCK);
+                deselect_unit(MODE_FREE_STUCK);
                 return key_up(image, FREE_BUTTON_KEY_UP_PC) ? NEXT_DRAW : NEXT_VOID;
             }
         }
         if (word_at(image, PANEL_BUTTONS_ENABLED) == PANEL_ROWS_LAST_TURN && button == PANEL_BUTTON_TAKE_OFF) {
-            deselect_unit(image, MODE_TAKE_OFF);
+            deselect_unit(MODE_TAKE_OFF);
             set_word(image, SELECTED_UNIT, 0);
             select_released();
             return NEXT_DRAW;
@@ -1042,7 +1043,7 @@ static enum pass draw_pass(struct turn_loop *t)
         swap_screens();
         return PASS_ON;
     }
-    end_unit_action(image);
+    end_unit_action();
     if (word_at(image, TIMER_EVENT) == TIMER_EVENT_EXPIRED) {
         sfx_11();
         show_message((const char *)(image + TIME_OUT_TEXT));

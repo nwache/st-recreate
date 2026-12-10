@@ -4243,3 +4243,28 @@ and names.txt as every batch). Mutation, run directly (baseline 12 s / 46 s): 32
   after a hex is scored; a list with none is the original's undefined case, above).
 - Unpinned: command_load's refusal for want of a point (`return 0` -> 1: no case runs a load with no points left) and
   command_build's `return 1` -> 2 (no case reaches a build's verdict through run_ai_command).
+
+## Toward the native rewrite, step 33: actions.c native (batch 157, 2026-12-10)
+
+The unit rules and the transporters' click handlers take no `image`: barge_slots_for, cargo_slot_of, hex_in_list,
+rotate_barge, take_unit_from_reserve, destroy_unit, change_unit_owner, hex_holds, play_move_sound, end_unit_action,
+place_item_at, load_ore_into, load_unit_into, deselect_unit, handle_crab_click, handle_layer_click,
+handle_barge_click, handle_astronef_click, astronef_take_off, computer_take_off, take_from_hex, remove_item_at,
+destroy_item_at. Records are pointers; the handlers take the selection, the carried item, the panel's corner and the
+hold list's scroll as word pointers (turn.c hands &selected_unit, &carried_item and its frame words through
+LEGACY_WORD). The TRANSPORTER word is written byte by byte (clear_transporter / set_transporter).
+
+- **Pinned** (`src/actions.c`, const from FULL.PRG): `carry_table` ($292DA, 10 x 11 bytes: rows 5-7 and 9 the crab's,
+  barge's, layer's and astronef's), `take_off_path_xs` / `_ys` ($297FE, $29834, 27 words each). In world_state.c:
+  `selected_unit`, `carried_item`, `carried_from`, `carried_row`, `carried_col` ($2AE50..$2AEF8), `carried_facing`
+  ($2B1CE), `near_ring_hexes` / `turret_ring_hexes` ($2A94C, $2A99C, 40 words each up to active_buttons; gen_batch7
+  and 64 poke them). ORE_BLOCKING_FLAGS is read as unit_terrain_masks[TANK]. The callers in turn.c, game.c,
+  ai_tactics.c, ai_script.c, landing.c, combat.c, units.c and ai_turn.c call natively. names.txt: 9 names.
+
+Review (one Sonnet reviewer, the 23 and their helpers against listing.asm and the old C, the tables against FULL.PRG,
+every call site): no defect. Applied (binary identical): the four CARRIED_* macros nothing uses any more dropped, the
+prototypes' spacing.
+
+Results: `make test` 522 passed (25:53). Mutation, run directly: 38/40. Survivors, both equivalent: set_transporter's
+high byte `>> 9` (a unit number is below 0x55, its high byte 0 either way) and transporter_click's drag with scroll 1
+(a crab's or a layer's panel reads no list scroll).

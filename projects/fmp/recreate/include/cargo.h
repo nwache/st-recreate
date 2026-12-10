@@ -26,13 +26,13 @@ void draw_landing_marker(int16_t x, int16_t y, int16_t orientation, int16_t unit
 #define LANDING_ZONE_MAP_PTR FMP_ADDR(0x2b19cu)  /* pointer to a byte per hex: the player whose zone it is */
 #define HEX_OFF_BOARD       0x4000               /* hex_flags bit of the half hexes at odd columns' ends */
 
-int16_t barge_slots_for(uint8_t *image, uint32_t unit);                                /* $1A14E */
-void rotate_barge(uint8_t *image, int16_t unit_no);                                    /* $1B238 */
+int16_t barge_slots_for(const uint8_t *unit);                                           /* $1A14E */
+void rotate_barge(int16_t unit_no);                                                     /* $1B238 */
 #define TURRETS_LEFT        FMP_ADDR(0x2ab76u)   /* word per owner slot: the astronef's intact turrets */
 #define FLAGS_WRECK         (FLAG_DESTROYED | FLAG_STUCK)   /* 0x11: a destroyed turret, left on its hex */
 #define FLAGS_GONE          FLAG_STUCK                      /* 1: a destroyed unit */
 #define FACING_GONE         6
-void destroy_unit(uint8_t *image, int16_t unit_no);                                    /* $1A70E */
+void destroy_unit(int16_t unit_no);                                                     /* $1A70E */
 #ifndef NEUTRAL_OWNER
 #define NEUTRAL_OWNER       5                    /* a pontoon taken from the reserve belongs to no player */
 #endif
@@ -43,7 +43,7 @@ extern int16_t shooter_cols[CANDIDATES];         /* $2B678: per candidate, the h
 extern int16_t shooter_rows[CANDIDATES];         /* $2B876 */
 void move_unit_temp(uint8_t *unit, int16_t index);                                     /* $247EE */
 void restore_unit_pos(uint8_t *unit);                                                   /* $24876 */
-int16_t take_unit_from_reserve(uint8_t *image, int16_t type, uint32_t builder);        /* $1A566 */
+int16_t take_unit_from_reserve(int16_t type, const uint8_t *builder);                   /* $1A566 */
 void clear_ore_in_zone(int16_t player);                                                /* $171C2 */
 #define MAP_NORMAL_PTR      FMP_ADDR(0x2ab5cu)   /* pointer to the normal-tide terrain map, a byte per hex */
 #define TERRAIN_LAND        0
@@ -54,8 +54,8 @@ void clear_ore_in_zone(int16_t player);                                         
 #define ORE_ODD_FIRST_ROW   2                    /* odd columns start two rows down */
 void place_initial_ore(void);                                                          /* $17138 */
 void init_hex_flags(void);                                                             /* $18AB8 */
-int16_t cargo_slot_of(uint8_t *image, uint32_t unit, int16_t item);                    /* $1AF66 */
-uint32_t hex_in_list(uint8_t *image, int16_t col, int16_t row, uint32_t list);         /* $1B27C */
+int16_t cargo_slot_of(const uint8_t *unit, int16_t item);                               /* $1AF66 */
+uint32_t hex_in_list(int16_t col, int16_t row, const int16_t *list);                    /* $1B27C */
 uint32_t landing_site_taken(int16_t site);                                             /* $1F104 */
 #define LANDING_SITES       15
 extern const uint16_t site_conflicts[LANDING_SITES];   /* $29780: per site, the sites too close to land beside it */

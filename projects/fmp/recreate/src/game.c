@@ -662,7 +662,7 @@ int16_t turn21_take_off_decision(uint8_t *image)
                 continue;
             center_view_on((int8_t)image[astronef + UNIT_COL], (int8_t)image[astronef + UNIT_ROW]);
             redraw_board();
-            astronef_take_off(image, astronef);
+            astronef_take_off(image + astronef);
             uint16_t owned = (uint16_t)(be16(image + (ASTRONEFS_OWNED + word)) - 1);
             wr16(image + (ASTRONEFS_OWNED + word), owned);
             if (!owned)

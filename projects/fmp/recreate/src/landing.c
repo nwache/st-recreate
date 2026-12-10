@@ -103,7 +103,7 @@ static int16_t deploy_list_click(uint8_t *list, int16_t entry, int16_t carried, 
         return carried;
     }
     uint8_t item = *cell;
-    if (item && !load_unit_into(LEGACY_IMAGE, item, LEGACY_ADDRESS(unit_record_at(carried))))
+    if (item && !load_unit_into(item, unit_record_at(carried)))
         *cell = 0;
     return carried;
 }
@@ -405,7 +405,7 @@ void human_deploy(int16_t player, int16_t zone)
                 }
             } else if ((int16_t)polled == SELECT_LEFT) {
                 if (carried)
-                    rotate_barge(LEGACY_IMAGE, carried);
+                    rotate_barge(carried);
             } else {
                 int16_t hex_col, hex_row;
                 hex_at_screen(x, y, view_col, &hex_col, &hex_row);

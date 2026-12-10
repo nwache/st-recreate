@@ -251,42 +251,37 @@ void start_turn_points(int16_t base_points);                                    
 void bank_turn_points(void);                                                           /* in $1ECF4 / $108DC */
 int16_t sum_take_off_cost(uint8_t *image);                                             /* $20F1A */
 int16_t astronef_take_off_cost(uint8_t *image, int16_t player);
-uint32_t hex_holds(uint8_t *image, int16_t col, int16_t row, int16_t item);            /* $1B2B6 */
+uint32_t hex_holds(int16_t col, int16_t row, int16_t item);                             /* $1B2B6 */
 #define HEX_FLAG_HOLDS      0x02                 /* hex_flags low byte: hex_holds' test (meaning not yet known) */
-void play_move_sound(uint8_t *image, int16_t col, int16_t row, int16_t item);          /* $1B354 */
+void play_move_sound(int16_t col, int16_t row, int16_t item);                           /* $1B354 */
 #define CRAB_SLOTS          2                    /* a crab's cargo slots (load_ore_into, load_unit_into) */
-int16_t load_ore_into(uint8_t *image, int16_t ore, uint32_t transporter);              /* $19E08 */
-int16_t load_unit_into(uint8_t *image, int16_t unit_no, uint32_t transporter);         /* $19F04 */
+int16_t load_ore_into(int16_t ore, uint8_t *transporter);                               /* $19E08 */
+int16_t load_unit_into(int16_t unit_no, uint8_t *transporter);                          /* $19F04 */
 #define CRAB_HEAVY_CARGO_UNIT 2                  /* place_item_at: a crab carrying unit number 2 is barred as a super tank
                                                     (the original compares the cargo's unit number, not its type) */
-int16_t place_item_at(uint8_t *image, int16_t col, int16_t row, int16_t item, int16_t carrier, int16_t player);  /* $19B14 */
+int16_t place_item_at(int16_t col, int16_t row, int16_t item, int16_t carrier, int16_t player);   /* $19B14 */
 /* the item the selected unit is carrying in move mode (handle_crab_click takes it, end_unit_action finishes it): */
 #define SELECTED_UNIT       FMP_ADDR(0x2ae50u)   /* word: the unit whose action this is */
 #define CARRIED_ITEM        FMP_ADDR(0x2ae52u)   /* word: the item (unit or ore) being carried, 0 for none */
-#define CARRIED_FROM        FMP_ADDR(0x2aef4u)   /* word: the unit it was taken out of, 0 when taken off the board */
-#define CARRIED_ROW         FMP_ADDR(0x2aef6u)   /* words: ...and the hex it was taken from */
-#define CARRIED_COL         FMP_ADDR(0x2aef8u)
 #define DISCARD_UNIT_FIRST  0x2d                 /* end_unit_action: selected units 0x2D..0x30 destroy a unit they would */
 #define DISCARD_UNIT_LAST   0x30                 /* load back and keep ore instead (their role not yet traced) */
-void end_unit_action(uint8_t *image);                                                  /* $13C18 */
-void deselect_unit(uint8_t *image, int16_t mode);                                      /* $13CE8 */
-void handle_crab_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x_ref, uint32_t panel_y_ref,
-                       int16_t x, int16_t y);                                         /* $196EE */
-void handle_layer_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x_ref, uint32_t panel_y_ref,
-                        int16_t x, int16_t y);                                        /* $1A304 */
-void handle_barge_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t panel_x_ref, uint32_t panel_y_ref,
-                        int16_t x, int16_t y, int16_t locked);                        /* $1A848 */
-#define CARRIED_FACING      FMP_ADDR(0x2b1ceu)   /* word: the carried item's facing when taken (handle_astronef_click) */
+void end_unit_action(void);                                                             /* $13C18 */
+void deselect_unit(int16_t mode);                                                       /* $13CE8 */
+void handle_crab_click(int16_t *unit_ref, int16_t *carried_ref, int16_t *panel_x_ref, int16_t *panel_y_ref, int16_t x, int16_t y);   /* $196EE */
+void handle_layer_click(int16_t *unit_ref, int16_t *carried_ref, int16_t *panel_x_ref, int16_t *panel_y_ref, int16_t x, int16_t y);   /* $1A304 */
+void handle_barge_click(int16_t *unit_ref, int16_t *carried_ref, int16_t *panel_x_ref, int16_t *panel_y_ref, int16_t x, int16_t y,
+                        int16_t locked); /* $1A848 */
 #define HOLD_SLOT_BUTTONS   4                    /* handle_astronef_click: panel buttons 0-3 are hold list entries */
 #define HOLD_LIST_LAST      0x48                 /* ...the list's last entry, as far as the scroll goes */
-void handle_astronef_click(uint8_t *image, uint32_t unit_ref, uint32_t carried_ref, uint32_t scroll_ref, uint32_t panel_x_ref,
-                           uint32_t panel_y_ref, int16_t x, int16_t y, int16_t locked);   /* $1AB62 */
+void handle_astronef_click(int16_t *unit_ref, int16_t *carried_ref, int16_t *scroll_ref, int16_t *panel_x_ref, int16_t *panel_y_ref,
+                           int16_t x, int16_t y, int16_t locked); /* $1AB62 */
 void apply_tide(uint8_t *image, int16_t rising);                                       /* $10250 */
 #define NEAR_RING_HEXES     FMP_ADDR(0x2a94cu)   /* the hexes around the selected unit (unit_neighbour_hexes, all) */
 #define TURRET_RING_HEXES   FMP_ADDR(0x2a99cu)   /* ...with only intact turrets */
 #define ACTIVE_BUTTONS_PTR  FMP_ADDR(0x2a9ecu)   /* pointer to the shown panel's button table */
-#define CARRY_TABLE         FMP_ADDR(0x292dau)   /* byte [carrier type * 11 + item type]: may carry it */
 #define CARRY_TABLE_ROW     11
+#define CARRY_TABLE_TYPES   10                   /* carry_table: a row per carrier type 0..9 */
+extern const uint8_t carry_table[CARRY_TABLE_TYPES][CARRY_TABLE_ROW];   /* $292DA */
 #define SHOT_ACTION_POINTS  2                    /* a shot's cost; a step before it costs one more */
 #define AI_GRAPH_LIST_ENDS  FMP_ADDR(0x2b13eu)   /* 3 pointers: each class's move-graph list ends */
 #define AI_GRAPH_NEIGHBOURS FMP_ADDR(0x2b264u)   /* 3 pointers: ...and neighbour slots */
@@ -349,7 +344,7 @@ int16_t check_fire_single(int16_t target_no, int16_t unused, int16_t shooter_no,
 int16_t check_fire_pair(int16_t target_no, int16_t target2_no, int16_t unused, int16_t shooter_no, int16_t x, int16_t y,
                         int16_t target_col, int16_t target_row, int16_t target2_col, int16_t target2_row,
                         int16_t *moved_out);                                           /* $14254 */
-int16_t take_from_hex(uint8_t *image, int16_t col, int16_t row, int16_t mover_no, int16_t player);  /* $1995E */
+int16_t take_from_hex(int16_t col, int16_t row, int16_t mover_no, int16_t player);      /* $1995E */
 #define PLAYER_HOLD_COUNTS  FMP_ADDR(0x2aaa4u)   /* word per slot: the units in its hold list */
 #define BARGE_VIEW_LAYOUT   FMP_ADDR(0x29226u)   /* each info view's button table (the source) ... */
 #define BARGE_VIEW_BUTTONS  FMP_ADDR(0x2a9f0u)   /* ... and where begin_unit_list_view places it */
@@ -366,7 +361,7 @@ uint32_t show_unit_info(uint8_t *image, int16_t dx, int16_t dy, uint32_t unit); 
 uint32_t begin_unit_list_view(uint8_t *image, int16_t dx, int16_t dy, uint32_t unit, uint32_t rect_dst,
                               uint32_t rect_src);                                     /* $10006 */
 int16_t find_capturable_astronef(int16_t col, int16_t row);                            /* $13A70 */
-void change_unit_owner(uint8_t *image, uint32_t unit, int16_t player, int16_t slot);   /* $1A7A2 */
+void change_unit_owner(uint8_t *unit, int16_t player, int16_t slot);                    /* $1A7A2 */
 int16_t hexes_in_range(int16_t col, int16_t row, int16_t skip_col, int16_t skip_row, int16_t skip2_col, int16_t skip2_row,
                        int16_t player);                                                /* $18CE2 */
 #define RING_COL_DELTAS     FMP_ADDR(0x29378u)   /* 37 signed bytes: the hexes within 3, column deltas */
@@ -392,8 +387,8 @@ extern const int8_t near_row_deltas_even[NEAR_ENTRIES];                         
 #define SHUTTER_SLOT_X      0x80
 #define SHUTTER_SLOT_PIXELS 16
 void draw_computer_player_slots(void);                                                  /* $1CC22 */
-void remove_item_at(uint8_t *image, uint32_t unit);                                    /* $17E00 */
-void destroy_item_at(uint8_t *image, int16_t col, int16_t row, int16_t item);          /* $1A5D4 */
+void remove_item_at(const uint8_t *unit);                                               /* $17E00 */
+void destroy_item_at(int16_t col, int16_t row, int16_t item);                           /* $1A5D4 */
 #define ASTRONEF_CHOSEN     FMP_ADDR(0x2ae18u)   /* astronef_chosen, for the image-model code */
 #define SLOT_MARK_FORMAT    "OK"                 /* the original's at $1D00E, in TEXT */
 #define SLOT_MARK_Y         0x68
@@ -432,10 +427,10 @@ extern const int16_t take_off_rects[TAKE_OFF_RECT_ENTRIES][RECT_ENTRY_WORDS];   
 #define TAKE_OFF_BOX_COLOUR 0xb
 int16_t astronef_dialog(void);                                                          /* $1C8A6 */
 int16_t ask_take_off(int16_t player);                                                   /* $1116E */
-#define TAKE_OFF_PATH_XS    FMP_ADDR(0x297feu)   /* astronef_take_off: the departing marker's path steps (animate_path) */
-#define TAKE_OFF_PATH_YS    FMP_ADDR(0x29834u)
-void astronef_take_off(uint8_t *image, uint32_t astronef);                             /* $13D04 */
-void computer_take_off(uint8_t *image);                                                /* $21498 */
+#define TAKE_OFF_PATH_WORDS 27                   /* take_off_path_xs / _ys: 26 steps and the PATH_STEP_END */
+extern const int16_t take_off_path_xs[TAKE_OFF_PATH_WORDS], take_off_path_ys[TAKE_OFF_PATH_WORDS];   /* $297FE, $29834 */
+void astronef_take_off(uint8_t *astronef);                                              /* $13D04 */
+void computer_take_off(void);                                                           /* $21498 */
 /* ---- human_choose_landing ---- */
 #define LANDING_HOT_SPOT    15                   /* the mouse to the hull's middle: the hex the astronef lands on */
 #define LANDING_TURN_VSYNCS 6                    /* the low loop held while the astronef turns */

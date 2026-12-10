@@ -131,6 +131,15 @@ extern int16_t ai_list_changed;                  /* $2BAF0: a command list chang
 extern int16_t ai_tanks, ai_crabs;               /* $2BAF2, $2BAF4 (AI_TANKS, AI_CRABS) */
 extern int16_t ai_astronefs;                     /* $2BAFE (AI_ASTRONEFS) */
 extern int16_t ai_haul_stop;                     /* $2BB00: no ore haul can go on this turn (AI_HAUL_STOP) */
+/* the selection and what it carries in move mode */
+extern int16_t selected_unit;                    /* $2AE50: the unit whose action this is (SELECTED_UNIT) */
+extern int16_t carried_item;                     /* $2AE52: the item (unit or ore) carried, 0 for none (CARRIED_ITEM) */
+extern int16_t carried_from;                     /* $2AEF4: the unit it came out of, 0 when off the board (CARRIED_FROM) */
+extern int16_t carried_row, carried_col;         /* $2AEF6, $2AEF8: ...and the hex it was taken from (CARRIED_ROW / _COL) */
+extern int16_t carried_facing;                   /* $2B1CE: its facing when taken (CARRIED_FACING) */
+#define RING_HEX_WORDS      40                   /* near_ring_hexes / turret_ring_hexes: 80 bytes each, {col, row} pairs */
+extern int16_t near_ring_hexes[RING_HEX_WORDS];  /* $2A94C: the hexes around the selected unit (unit_neighbour_hexes, all) */
+extern int16_t turret_ring_hexes[RING_HEX_WORDS];   /* $2A99C: ...with only intact turrets (TURRET_RING_HEXES) */
 
 /* one step to a neighbour, by direction 0..5 (hex_step's three word tables, one after the other from $29082): the row
  * delta from an even column, the column delta, the row delta from an odd column */

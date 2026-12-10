@@ -256,7 +256,7 @@ void fire_at_target(int16_t target, int16_t shooter, int16_t shooter2, int16_t c
         }
         fire_victim = 0;
     }
-    destroy_item_at(LEGACY_IMAGE, col, row, target);
+    destroy_item_at(col, row, target);
     action_points = (int16_t)(action_points - FIRE_COST);
 }
 
@@ -290,7 +290,7 @@ void capture_astronef(uint8_t *astronef, int16_t new_owner, int16_t loser)
     int16_t col = (int8_t)astronef[UNIT_COL], row = (int8_t)astronef[UNIT_ROW];
     unit_map[board_index(col, row)] = 0;
     uint8_t *loser_ship = unit_record_at(player_astronef[loser]);
-    load_unit_into(LEGACY_IMAGE, (int16_t)((int32_t)(astronef - unit_table) / (1 << UNIT_RECORD_SHIFT)), LEGACY_ADDRESS(loser_ship));
+    load_unit_into((int16_t)((int32_t)(astronef - unit_table) / (1 << UNIT_RECORD_SHIFT)), loser_ship);
     apply_tide_to_board();
     update_unit_stuck_flags(LEGACY_IMAGE, new_owner);
     update_others_stuck_flags(LEGACY_IMAGE, new_owner);

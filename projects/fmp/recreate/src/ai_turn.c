@@ -347,7 +347,7 @@ void computer_turn(int16_t base_points, int16_t kind)
         ai_return_to_astronefs(LEGACY_IMAGE, 0);
         computer_view_shown = 0;
         action_points = (int16_t)(action_points + action_points_spent);
-        computer_take_off(LEGACY_IMAGE);
+        computer_take_off();
     } else {
         if (check_mountain_tanks(LEGACY_IMAGE, current_player, 0))
             ai_split_mountain_tanks(LEGACY_IMAGE);

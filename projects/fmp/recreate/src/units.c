@@ -258,12 +258,12 @@ restart:
                 *at = pontoon;
                 continue;
             }
-            destroy_unit(LEGACY_IMAGE, pontoon);
+            destroy_unit(pontoon);
             uint8_t *unit_at = unit_map + board_index(col, row);
             uint8_t occupant = *unit_at;
             if (occupant) {
                 *unit_at = 0;
-                destroy_unit(LEGACY_IMAGE, occupant);
+                destroy_unit(occupant);
             }
             *at = 0;
             goto restart;
@@ -292,7 +292,7 @@ int16_t can_drop_at(int16_t col, int16_t row, int16_t unit_no)
         *cell = (uint8_t)unit_no;
         unit[UNIT_COL] = (uint8_t)col;
         unit[UNIT_ROW] = (uint8_t)row;
-        if ((uint16_t)hex_holds(LEGACY_IMAGE, col, row, unit_no))
+        if ((uint16_t)hex_holds(col, row, unit_no))
             sfx_00();
         else
             sfx_04();
