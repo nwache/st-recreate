@@ -4268,3 +4268,33 @@ prototypes' spacing.
 Results: `make test` 522 passed (25:53). Mutation, run directly: 38/40. Survivors, both equivalent: set_transporter's
 high byte `>> 9` (a unit number is below 0x55, its high byte 0 either way) and transporter_click's drag with scroll 1
 (a crab's or a layer's panel reads no list scroll).
+
+## Toward the native rewrite, step 34: game.c's first half native (batch 158, 2026-12-10)
+
+The set-up and turn bookkeeping take no `image`: vector_octant, record_astronef_owners, reset_shots, init_player_bits,
+init_alliances, save_player_state, start_turn_timer, blink_turn_marker, timer_c_handler (the Timer C interrupt),
+return_zero, load_player_view, reset_game_state, collect_neighbour_hexes, unit_neighbour_hexes,
+update_unit_stuck_flags, update_others_stuck_flags, randomize_tides, begin_unit_list_view, show_unit_info,
+wait_click_or_4s, set_action_mode, begin_player_turn. Hex lists and rect tables are word pointers; the view record
+(player_view_state, a byte array) is read and written as big-endian words through be16 / wr16.
+
+- **Pinned** (`src/game.c`, const from FULL.PRG): `kind_alliances` ($28E7C, 7 x 7), `common_view_layout` ($291A4, 5
+  entries), `layer_view_layout` / `barge_view_layout` ($291D6, $29226, 8 entries: six buttons, RECT_NONE and a zero
+  row, up to the next); `barge_view_buttons`, `layer_view_buttons`, `common_view_buttons` ($2A9F0, $2AA40, $2AB12),
+  `blink_saved_back`, `blink_colour` ($2A938, $2A93C). In world_state.c: `second_ticks` ($2AE24) and `timer_ticks`
+  ($2AB44, the interrupts counted) -- volatile, the handler writes them --, `timer_unused`, `deploy_by_hand`
+  ($2ABBE), `game_setting_c` / `_d`. In cursor.c `mode_cursor_shapes` now holds all nine pointers, modes 6-8's shapes
+  pinned beside the rest ($29A0E, $29A52, $29A9A: 34, 36 and 32 words, tiling up to the overview frame's data).
+- The image-model callers (turn.c, ai_tactics.c, game.c's second half) hand records as `image + X` and hex lists
+  through LEGACY_WORD; turn.c stores show_unit_info's table straight into unit_panel_rects. names.txt: 17 names
+  (names.txt already called $2AB44 timer_ticks: the C follows it, $2AE24 is second_ticks).
+
+Review (one Sonnet reviewer, the 22 against listing.asm and the old C, the pins against FULL.PRG, the call sites, the
+handler's shared words): no defect. Applied (binary identical): the two timer names as names.txt has them, the dead
+macros (KIND_ALLIANCES, the blink words, the view tables, GAME_SETTING_C / _D, TIMER_UNUSED), a comment.
+
+Results: `make test` 525 passed (24:49). Mutation, run directly (baseline 5 s / 11 s): 37/40.
+- reset_game_state clearing byte 1 of each command list for byte 0: a gap, every world's lists were a single 0 byte.
+  gen_batch5's case now opens each list with two nonzero bytes; the mutant planted by hand fails, the C passes.
+- vector_octant's `dy < 1`: equivalent (dy 0 returns before).
+- wait_click_or_4s' `buttons && last_key`: unpinned, as batch 14 left it (a press would have to arrive mid-wait).

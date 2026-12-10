@@ -180,7 +180,7 @@ static void begin_fire_mode(struct turn_loop *t)
 {
     end_unit_action();
     set_word(t->image, SELECTED_UNIT, 0);
-    set_action_mode(t->image, MODE_FIRE);
+    set_action_mode(MODE_FIRE);
     t->target_no = 0, t->target2_no = 0, t->shooter2_no = 0;
 }
 
@@ -188,7 +188,7 @@ static void begin_fire_mode(struct turn_loop *t)
 static void begin_load_mode(uint8_t *image)
 {
     set_word(image, SELECTED_UNIT, 0);
-    set_action_mode(image, MODE_MOVE);
+    set_action_mode(MODE_MOVE);
 }
 
 /* the selected unit's panel cleared to its corner and shown; its rects kept */
@@ -198,7 +198,7 @@ static void open_unit_panel(struct turn_loop *t, int16_t unit_no, uint32_t unit)
     set_frame_word(t, TL_PANEL_Y, 0);
     set_frame_word(t, TL_PANEL_X, 0);
     set_frame_word(t, TL_SCROLL, 0);
-    wr32(t->image + UNIT_PANEL_RECTS_PTR, show_unit_info(t->image, frame_word(t, TL_PANEL_X), frame_word(t, TL_PANEL_Y), unit));
+    unit_panel_rects = show_unit_info(frame_word(t, TL_PANEL_X), frame_word(t, TL_PANEL_Y), t->image + unit);
     accept(t->image);
 }
 
@@ -244,7 +244,7 @@ static enum next turn_key(struct turn_loop *t, uint8_t key)
         end_unit_action();
         set_word(image, SELECTED_UNIT, 0);
         set_word(image, PENDING_MOVE_COST, 0);
-        set_action_mode(image, mode(image));
+        set_action_mode(mode(image));
         break;
     case SCANCODE_1: case SCANCODE_1 + 1: case SCANCODE_1 + 2: case SCANCODE_1 + 3: case SCANCODE_1 + 4: case SCANCODE_1 + 5:
         move_mouse_one_hex((int16_t)(key - SCANCODE_1));
@@ -523,7 +523,7 @@ static void click_fire(struct turn_loop *t)
                                     t->target_row, LEGACY_WORD(image, redraw));
             if (ok) {
                 fire_at_target(t->target_no, t->shooter_no, t->shooter2_no, t->target_col, t->target_row);
-                set_action_mode(image, MODE_PATH);
+                set_action_mode(MODE_PATH);
                 set_word(image, SELECTED_UNIT, 0);
             }
         }
@@ -578,7 +578,7 @@ static void click_capture(struct turn_loop *t)
     sfx_02();
     change_unit_owner(image + unit, me, frame_word(t, TL_CAPTURER));
     set_word(image, ACTION_POINTS, (int16_t)(word_at(image, ACTION_POINTS) - CAPTURE_COST));
-    set_action_mode(image, MODE_PATH);
+    set_action_mode(MODE_PATH);
     set_word(image, SELECTED_UNIT, 0);
     accept(image);
     select_released();
@@ -619,8 +619,8 @@ static void step_selected_unit(struct turn_loop *t)
     set_word(image, SELECTED_UNIT, 0);
     apply_tide_to_board();
     set_word(image, ACTION_POINTS, (int16_t)(word_at(image, ACTION_POINTS) - STEP_COST));
-    set_action_mode(image, MODE_PATH);
-    update_unit_stuck_flags(image, player(image));
+    set_action_mode(MODE_PATH);
+    update_unit_stuck_flags(player(image));
     accept(image);
     select_released();
 }
@@ -919,7 +919,7 @@ static void drag_path(struct turn_loop *t)
     if (!(uint16_t)hexes_adjacent(frame_word(t, TL_COL2), frame_word(t, TL_ROW2), frame_word(t, TL_COL), frame_word(t, TL_ROW))) {
         set_frame_word(t, TL_STEP_COL, frame_word(t, TL_COL));
         set_frame_word(t, TL_STEP_ROW, frame_word(t, TL_ROW));
-        int16_t dir = (int16_t)vector_octant(image, (int16_t)(frame_word(t, TL_ROW2) - frame_word(t, TL_STEP_ROW)),
+        int16_t dir = (int16_t)vector_octant((int16_t)(frame_word(t, TL_ROW2) - frame_word(t, TL_STEP_ROW)),
                                              (int16_t)(frame_word(t, TL_COL2) - frame_word(t, TL_STEP_COL)));
         hex_step(LEGACY_WORD(image, t->frame + TL_STEP_COL), LEGACY_WORD(image, t->frame + TL_STEP_ROW), dir);
         set_frame_word(t, TL_COL2, frame_word(t, TL_STEP_COL));
@@ -1032,7 +1032,7 @@ static enum pass draw_pass(struct turn_loop *t)
         } else
             set_mouse_hidden(0);
         if (!word_at(image, ACTION_POINTS) && mode(image) == MODE_MOVE) {
-            set_action_mode(image, MODE_PATH);
+            set_action_mode(MODE_PATH);
             set_word(image, SELECTED_UNIT, 0);
         }
     }
@@ -1052,7 +1052,7 @@ static enum pass draw_pass(struct turn_loop *t)
             return PASS_VOID;
     } else
         swap_screens();
-    set_action_mode(image, MODE_PATH);
+    set_action_mode(MODE_PATH);
     set_word(image, SELECTED_UNIT, 0);
     set_word(image, TIMER_EVENT, 0);
     return PASS_TURN_OVER;
@@ -1077,7 +1077,7 @@ void human_turn_loop(uint8_t *image, int16_t x, int16_t y)
     set_word(image, PENDING_MOVE_COST, 0);
     redraw_board();
     set_mouse_hidden(0);
-    set_action_mode(image, MODE_PATH);
+    set_action_mode(MODE_PATH);
     set_word(image, SELECTED_UNIT, 0);
     for (;;) {
         set_word(image, LIST_FORCE_SCROLL_UP, 0);
@@ -1115,7 +1115,7 @@ void human_turn_loop(uint8_t *image, int16_t x, int16_t y)
  * human_turn_loop reads as its pointer position. */
 void human_turn(uint8_t *image, int16_t base_points, int16_t x, int16_t y)
 {
-    update_unit_stuck_flags(image, (int16_t)be16(image + CURRENT_PLAYER));
+    update_unit_stuck_flags((int16_t)be16(image + CURRENT_PLAYER));
     start_turn_points(base_points);
     human_turn_loop(image, x, y);
     bank_turn_points();
@@ -1177,7 +1177,7 @@ void play_turn(uint8_t *image, int16_t base_points)
 static void play_round(uint8_t *image, int16_t base_points)
 {
     pack_game_state();
-    record_astronef_owners(image);
+    record_astronef_owners();
     show_round_banner();
     int16_t tide = image[TIDE_SCHEDULE + (uint32_t)(int32_t)(int16_t)be16(image + TURN_NUMBER)];
     announce_tide(image, tide);
@@ -1188,10 +1188,10 @@ static void play_round(uint8_t *image, int16_t base_points)
         int16_t left = count_turrets_left(player);
         set_word(image, TURRETS_LEFT + (uint32_t)((int32_t)(int16_t)be16(image + CURRENT_PLAYER) * 2), (uint16_t)left);
     }
-    init_player_bits(image);
+    init_player_bits();
     apply_tide_to_board();
     FOR_EACH_PLAYER(image)
-        update_unit_stuck_flags(image, (int16_t)be16(image + CURRENT_PLAYER));
+        update_unit_stuck_flags((int16_t)be16(image + CURRENT_PLAYER));
     FOR_EACH_PLAYER(image)
         check_mountain_tanks(image, (int16_t)be16(image + CURRENT_PLAYER), 1);
     FOR_EACH_PLAYER(image) {
@@ -1199,7 +1199,7 @@ static void play_round(uint8_t *image, int16_t base_points)
         if (!be16(image + (PLAYER_ACTIVE + slot)))
             continue;
         select_released();                      /* wait_select_released, its poll counted */
-        begin_player_turn(image, (int16_t)be16(image + CURRENT_PLAYER));
+        begin_player_turn((int16_t)be16(image + CURRENT_PLAYER));
         apply_tide_to_board();
         int16_t points = base_points;
         if (check_mountain_tanks(image, (int16_t)be16(image + CURRENT_PLAYER), 0)) {
@@ -1211,7 +1211,7 @@ static void play_round(uint8_t *image, int16_t base_points)
             copy_32000_bytes(screen_front, screen_back);
             show_message((const char *)(image + PENALTY_TEXT));
             swap_screens();
-            wait_click_or_4s(image);
+            wait_click_or_4s();
         }
         set_mouse_hidden(0);
         slot = 2u * (uint32_t)(int32_t)(int16_t)be16(image + CURRENT_PLAYER);
@@ -1227,9 +1227,9 @@ static void play_round(uint8_t *image, int16_t base_points)
             save_game_dialog();
             prompt_game_disk();
         }
-        reset_shots(image);
+        reset_shots();
         check_mountain_tanks(image, (int16_t)be16(image + CURRENT_PLAYER), 1);
-        save_player_state(image, (int16_t)be16(image + CURRENT_PLAYER));
+        save_player_state((int16_t)be16(image + CURRENT_PLAYER));
     }
     set_word(image, CURRENT_PLAYER, (uint16_t)(be16(image + CURRENT_PLAYER) - 1));
     set_word(image, STATUS_PANEL_SHOWN, 0);

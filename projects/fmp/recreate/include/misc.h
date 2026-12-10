@@ -153,7 +153,7 @@ void player_setup_screen(void);                                                 
 #define WAIT_2S_FRAMES      100                  /* wait_2s: Vsyncs (50 Hz) */
 #define CLICK_WAIT_FRAMES   200                  /* wait_click_or_4s: Vsyncs at most */
 void wait_2s(void);                                                                     /* $11B7E */
-void wait_click_or_4s(uint8_t *image);                                                  /* $10450 */
+void wait_click_or_4s(void);                                                            /* $10450 */
 #define GAME_DISK_FILE      "toutspr.pak"        /* the original's at $1D268, in TEXT: on the game disk only */
 int32_t game_disk_present(void);                                                        /* $1D238 */
 uint8_t *load_file(const char *name, uint8_t *buffer);                                 /* $19414 */
@@ -278,7 +278,7 @@ extern const int16_t overview_legend_rects[OVERVIEW_LEGEND_ENTRIES][RECT_ENTRY_W
 #define OVERVIEW_TIMER_PAPER 13
 #define OVERVIEW_CURSOR_SHAPE 1                  /* the overview's cursor: CURSOR_SHAPES' first */
 void overview_screen(void);                                                             /* $1B952 */
-uint32_t return_zero(uint8_t *image);                                                  /* $11192 */
+uint32_t return_zero(void);                                                             /* $11192 */
 
 /* a supervisor routine's `move #$2700,sr`: interrupts masked (IPL 7) on target, nothing a host case can see; Supexec,
  * which runs such routines, restores the caller's SR */

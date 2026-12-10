@@ -122,6 +122,12 @@ FMP_AT(0x2aef8) int16_t carried_col;
 FMP_AT(0x2b1ce) int16_t carried_facing;
 FMP_AT(0x2a94c) int16_t near_ring_hexes[RING_HEX_WORDS];
 FMP_AT(0x2a99c) int16_t turret_ring_hexes[RING_HEX_WORDS];
+FMP_AT(0x2ae24) volatile int16_t second_ticks;
+FMP_AT(0x2ae2e) int16_t timer_unused;
+FMP_AT(0x2ab44) volatile uint32_t timer_ticks;
+FMP_AT(0x2abbe) int16_t deploy_by_hand[MAX_PLAYERS + 1];
+FMP_AT(0x2acb6) int16_t game_setting_c;
+FMP_AT(0x2acb8) int16_t game_setting_d;
 
 /* the original's words: directions 0..5 go, from an even column, to rows +1 +1 +1 0 -1 0 and columns -1 0 +1 +1 0 -1;
  * an odd column's rows are one less where the column changes */

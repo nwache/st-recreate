@@ -140,6 +140,12 @@ extern int16_t carried_facing;                   /* $2B1CE: its facing when take
 #define RING_HEX_WORDS      40                   /* near_ring_hexes / turret_ring_hexes: 80 bytes each, {col, row} pairs */
 extern int16_t near_ring_hexes[RING_HEX_WORDS];  /* $2A94C: the hexes around the selected unit (unit_neighbour_hexes, all) */
 extern int16_t turret_ring_hexes[RING_HEX_WORDS];   /* $2A99C: ...with only intact turrets (TURRET_RING_HEXES) */
+/* the turn clock's other words (volatile where game.c's Timer C handler writes them) */
+extern volatile int16_t second_ticks;             /* $2AE24: Timer C ticks into the current second (TIMER_TICKS) */
+extern int16_t timer_unused;                     /* $2AE2E: cleared with the clock, read by nothing (TIMER_UNUSED) */
+extern volatile uint32_t timer_ticks;          /* $2AB44: Timer C interrupts counted (TIMER_C_COUNT) */
+extern int16_t deploy_by_hand[MAX_PLAYERS + 1];  /* $2ABBE: 1 deploys a computer player by hand (DEPLOY_BY_HAND, LANDING_STATE) */
+extern int16_t game_setting_c, game_setting_d;   /* $2ACB6, $2ACB8: the last two GAME_SETTING words (1, 190 at a new game) */
 
 /* one step to a neighbour, by direction 0..5 (hex_step's three word tables, one after the other from $29082): the row
  * delta from an even column, the column delta, the row delta from an odd column */

@@ -1,7 +1,7 @@
 """Case generators for batch 5 (crt0, actions, ai_tactics, board_setup, game, scores, disk, ai_plan, units)."""
 from recreate_kit.batch.cases import case
-from world import (ASTRONEF_UNITS, BOARD_COLS, BOARD_ROWS, CARRIED, FLAGS, FREE, HEX_FLAGS, OWNER, RECORD, SUPER_TANK,
-                   TANK, TRANSPORTER, TYPE, UNIT_TABLE, UNITS, G, World, hex_index, word, world)
+from world import (AI_COMMANDS, AI_COMMANDS_STRIDE, ASTRONEF_UNITS, BOARD_COLS, BOARD_ROWS, CARRIED, FLAGS, FREE, HEX_FLAGS, OWNER, RECORD, SUPER_TANK,
+                   TANK, TRANSPORTER, TYPE, UNIT_TABLE, UNITS, G, PLAYERS, World, hex_index, word, world)
 import struct
 
 SRC, DST = 0x60000, 0x61000
@@ -46,7 +46,10 @@ def init_unit_table(rng, shift):
 @case("reset_game_state", count=40)
 def reset_game_state(rng, shift):
     while True:
-        yield [], _world(rng, shift)
+        pokes = _world(rng, shift)
+        for player in PLAYERS:                           # each command list's first byte nonzero: the reset clears it
+            pokes[AI_COMMANDS + player * AI_COMMANDS_STRIDE] = bytes([rng.randrange(1, 256), rng.randrange(1, 256)])
+        yield [], pokes
 
 
 @case("mark_fire_zone")

@@ -190,7 +190,7 @@ int16_t ai_best_target(const int16_t *cost_map, const int16_t *hexes, int16_t *f
 /* $203D6: the hex's on-board neighbours, HEX_LIST_END-terminated; returns the terminator's address */
 int16_t *neighbour_list(int16_t col, int16_t row, int16_t *out)
 {
-    out = LEGACY_WORD(LEGACY_IMAGE, collect_neighbour_hexes(LEGACY_IMAGE, col, row, NO_HEX, NO_HEX, LEGACY_ADDRESS(out)));
+    out = collect_neighbour_hexes(col, row, NO_HEX, NO_HEX, out);
     *out = HEX_LIST_END;
     return out;
 }
@@ -376,8 +376,8 @@ static uint32_t command_unload(const uint8_t *operand)
         return 0;
     int16_t carrier = *operand++, item = *operand++, col = *operand++, row = *operand++;
     uint8_t *carrier_record = unit_record_at(carrier);
-    unit_neighbour_hexes(LEGACY_IMAGE, LEGACY_ADDRESS(carrier_record), LEGACY_ADDRESS(near_ring_hexes), 1);
-    unit_neighbour_hexes(LEGACY_IMAGE, LEGACY_ADDRESS(carrier_record), LEGACY_ADDRESS(turret_ring_hexes), 0);
+    unit_neighbour_hexes(carrier_record, near_ring_hexes, 1);
+    unit_neighbour_hexes(carrier_record, turret_ring_hexes, 0);
     if (place_item_at(col, row, item, carrier, current_player))
         return 0;
     if (item < ORE_FIRST)

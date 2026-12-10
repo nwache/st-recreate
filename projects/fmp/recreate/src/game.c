@@ -1,4 +1,6 @@
-/* game module helpers, verified against the original by test/test_catalog.py (gen_hex.py). */
+/* The game's set-up, turn bookkeeping and main loop. Native (batch 158): vector_octant through begin_player_turn,
+ * the Timer C handler and the turn marker's blink, verified on target by atari/splice/test_splice.py (gen_hex.py,
+ * gen_players.py and the turn batches); handle_hotkeys onwards still on the image model. */
 #include "machine.h"
 #include "hex.h"
 #include "players.h"
@@ -23,11 +25,56 @@
 #include "ai_script.h"
 #include "ikbd.h"
 #include "regs.h"
+#include "fmp_at.h"
+
+/* per pair of player kinds (0 human, 1-6 a computer), whether they start allied */
+FMP_AT(0x28e7c) const uint8_t kind_alliances[PLAYER_KINDS][PLAYER_KINDS] = {
+    {0, 0, 0, 0, 0, 0, 0},
+    {0, 1, 0, 1, 0, 0, 1},
+    {0, 0, 1, 1, 1, 0, 1},
+    {0, 1, 1, 1, 0, 0, 0},
+    {0, 0, 1, 0, 1, 0, 1},
+    {0, 0, 0, 0, 0, 1, 0},
+    {0, 1, 1, 0, 1, 0, 1},
+};
+/* the info views' button tables at the panel's (0, 0) (find_rect_at's format; the tables tile up to the next) */
+FMP_AT(0x291a4) const int16_t common_view_layout[COMMON_VIEW_ENTRIES][RECT_ENTRY_WORDS] = {
+    {0, 0, 31, 32, 63},
+    {1, 32, 63, 32, 63},
+    {7, 23, 42, 0, 31},
+    {8, 0, 22, 0, 31},
+    {-1, 0, 0, 0, 0},
+};
+FMP_AT(0x291d6) const int16_t layer_view_layout[TRANSPORTER_VIEW_ENTRIES][RECT_ENTRY_WORDS] = {
+    {0, 0, 31, 32, 63},
+    {1, 32, 63, 32, 63},
+    {2, 64, 95, 32, 63},
+    {3, 96, 127, 32, 63},
+    {7, 23, 42, 0, 31},
+    {8, 0, 22, 0, 31},
+    {-1, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0},
+};
+FMP_AT(0x29226) const int16_t barge_view_layout[TRANSPORTER_VIEW_ENTRIES][RECT_ENTRY_WORDS] = {
+    {0, 0, 31, 32, 63},
+    {1, 32, 63, 32, 63},
+    {2, 64, 95, 32, 63},
+    {3, 96, 127, 32, 63},
+    {7, 23, 42, 0, 31},
+    {8, 0, 22, 0, 31},
+    {-1, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0},
+};
+/* ...and where begin_unit_list_view places them */
+FMP_AT(0x2a9f0) int16_t barge_view_buttons[TRANSPORTER_VIEW_ENTRIES][RECT_ENTRY_WORDS];
+FMP_AT(0x2aa40) int16_t layer_view_buttons[TRANSPORTER_VIEW_ENTRIES][RECT_ENTRY_WORDS];
+FMP_AT(0x2ab12) int16_t common_view_buttons[COMMON_VIEW_ENTRIES][RECT_ENTRY_WORDS];
+FMP_AT(0x2a938) uint8_t *blink_saved_back;
+FMP_AT(0x2a93c) int16_t blink_colour;
 
 /* $10214: the hex direction 0..5 of a vector, from its signs alone */
-uint32_t vector_octant(uint8_t *image, int16_t dx, int16_t dy)
+uint32_t vector_octant(int16_t dx, int16_t dy)
 {
-    (void)image;
     if (dy == 0)
         return dx > 0 ? 1 : 4;
     if (dy < 0)
@@ -36,184 +83,180 @@ uint32_t vector_octant(uint8_t *image, int16_t dx, int16_t dy)
 }
 
 /* $1159E: players 0..num_players inclusive, slot 0 too */
-void record_astronef_owners(uint8_t *image)
+void record_astronef_owners(void)
 {
-    int16_t players = (int16_t)be16(image + NUM_PLAYERS);
-    uint32_t table = be32(image + UNIT_TABLE_PTR);
-    for (int16_t player = 0; player <= players; player++) {
-        int16_t astronef = (int16_t)be16(image + PLAYER_ASTRONEF + 2u * (uint32_t)player);
-        uint8_t owner = image[table + ((uint32_t)(int32_t)astronef << UNIT_RECORD_SHIFT) + UNIT_OWNER];
-        wr16(image + ASTRONEF_OWNER_AT_TURN_START + 2u * (uint32_t)player, owner);
-    }
+    int16_t players = num_players;
+    for (int16_t player = 0; player <= players; player++)
+        astronef_owner_at_start[player] = unit_record_at(player_astronef[player])[UNIT_OWNER];
 }
 
 /* $113A6: every combat unit (type <= turret, compared unsigned) gets its shots back */
-void reset_shots(uint8_t *image)
+void reset_shots(void)
 {
-    uint32_t unit = be32(image + UNIT_FIRST_PTR);
+    uint8_t *unit = unit_first;
     for (int16_t n = 1; n < UNIT_COUNT; n++, unit += 1u << UNIT_RECORD_SHIFT)
-        if (image[unit + UNIT_TYPE] <= TURRET)
-            image[unit + UNIT_SHOTS] = SHOTS_PER_TURN;
+        if (unit[UNIT_TYPE] <= TURRET)
+            unit[UNIT_SHOTS] = SHOTS_PER_TURN;
 }
 
 /* $10F6E: player p's bit is 0x10 << (p - 1); the others' bits, hard-coded, are the remaining three */
-void init_player_bits(uint8_t *image)
+void init_player_bits(void)
 {
     static const uint16_t others[] = {0xe0, 0xd0, 0xb0, 0x70};
     for (int player = 1; player <= MAX_PLAYERS; player++)
-        wr16(image + OTHER_PLAYERS_BITS + 2u * (uint32_t)player, others[player - 1]);
+        other_players_bits[player] = (int16_t)others[player - 1];
     for (int player = 1; player <= MAX_PLAYERS; player++)
-        wr16(image + PLAYER_BIT + 2u * (uint32_t)player, (uint16_t)(FIRST_PLAYER_BIT << (player - 1)));
+        player_bit[player] = (uint16_t)(FIRST_PLAYER_BIT << (player - 1));
 }
 
 /* $11518: players p, q (1..num_players) start allied when their kinds' entry in the 7x7 table is set;
  * both halves of the matrix are written */
-void init_alliances(uint8_t *image)
+void init_alliances(void)
 {
-    int16_t players = (int16_t)be16(image + NUM_PLAYERS);
+    int16_t players = num_players;
     for (int16_t p = 1; p <= players; p++)
         for (int16_t q = 1; q <= players; q++) {
-            int16_t kind_p = (int16_t)be16(image + PLAYER_KIND + 2u * (uint32_t)p);
-            int16_t kind_q = (int16_t)be16(image + PLAYER_KIND + 2u * (uint32_t)q);
-            if (!image[KIND_ALLIANCES + (uint32_t)((int32_t)kind_p * PLAYER_KINDS + kind_q)])
+            if (!kind_alliances[player_is_computer[p]][player_is_computer[q]])
                 continue;
-            wr16(image + (ALLIANCE_MATRIX + (uint32_t)(q * ALLIANCE_ROW + p * 2)), 1);
-            wr16(image + (ALLIANCE_MATRIX + (uint32_t)(p * ALLIANCE_ROW + q * 2)), 1);
+            alliance_matrix[q][p] = 1;
+            alliance_matrix[p][q] = 1;
         }
 }
 
-/* $114B8: the turn and view globals into the player's 24-byte record (the last word cleared) */
-void save_player_state(uint8_t *image, int16_t player)
+/* the words a player's view record keeps, in its order (the record's last word is cleared on a save) */
+static int16_t *const view_words[] = {
+    &panel_x, &panel_y, &view_all_kinds, &view_kinds, &minimap_kinds, &view_hex_marks, &minimap_show_zones,
+    &panel_buttons_enabled, &view_players, &view_col, &view_row,
+};
+#define VIEW_WORDS          ((int)(sizeof view_words / sizeof view_words[0]))
+
+/* word `i` of `player`'s view record (a byte array: read and written as the big-endian words it holds) */
+static uint8_t *view_record_word(int16_t player, int i)
 {
-    static const uint32_t saved[] = {PANEL_X, PANEL_Y, VIEW_STATE_A, VIEW_STATE_B, VIEW_STATE_C, VIEW_STATE_D,
-                                     VIEW_STATE_E, PANEL_BUTTONS_ENABLED, VIEW_STATE_F, VIEW_COL, VIEW_ROW};
-    uint32_t record = PLAYER_VIEW_STATE + (uint32_t)((int32_t)player * PLAYER_VIEW_RECORD);
-    for (unsigned i = 0; i < sizeof saved / sizeof saved[0]; i++)
-        wr16(image + record + 2 * i, be16(image + saved[i]));
-    wr16(image + record + 2 * (sizeof saved / sizeof saved[0]), 0);
+    return player_view_state[player] + 2 * i;
+}
+
+/* $114B8: the turn and view globals into the player's 24-byte record (the last word cleared) */
+void save_player_state(int16_t player)
+{
+    for (int i = 0; i < VIEW_WORDS; i++)
+        wr16(view_record_word(player, i), (uint16_t)*view_words[i]);
+    wr16(view_record_word(player, VIEW_WORDS), 0);
 }
 
 /* $1136E: the countdown is time_limit x 12000 timer-C ticks (a minute a unit at 200 Hz, muls.w), the
  * minutes digit starts at the limit, everything else is cleared, and the timer starts */
-void start_turn_timer(uint8_t *image)
+void start_turn_timer(void)
 {
-    static const uint32_t cleared[] = {TIMER_RUNNING, TIMER_TICKS, TIMER_SECONDS};
-    for (unsigned i = 0; i < sizeof cleared / sizeof cleared[0]; i++)
-        wr16(image + cleared[i], 0);
-    int16_t limit = (int16_t)be16(image + TIME_LIMIT);
-    wr16(image + TIMER_MINUTES, (uint16_t)limit);
-    wr16(image + TIMER_TENS, 0);
-    wr16(image + TIMER_UNUSED, 0);
-    wr32(image + TURN_COUNTDOWN, (uint32_t)((int32_t)limit * TICKS_PER_MINUTE));
-    wr16(image + TIMER_EVENT, 0);
-    wr16(image + TIMER_RUNNING, 1);
+    timer_running = 0;
+    second_ticks = 0;
+    timer_seconds = 0;
+    int16_t limit = time_limit;
+    timer_minutes = limit;
+    timer_tens = 0;
+    timer_unused = 0;
+    turn_countdown = (int32_t)limit * TICKS_PER_MINUTE;
+    timer_event = 0;
+    timer_running = 1;
 }
 
 /* one of the clock's digits counted down; below 0 it takes `reload` and 1 is returned (a borrow from the next) */
-static int count_down(uint8_t *image, uint32_t digit, uint16_t reload)
+static int count_down(volatile int16_t *digit, int16_t reload)
 {
-    int16_t value = (int16_t)(be16(image + digit) - 1);
-    wr16(image + digit, (uint16_t)value);
+    int16_t value = (int16_t)(*digit - 1);
+    *digit = value;
     if (value >= 0)
         return 0;
-    wr16(image + digit, reload);
+    *digit = reload;
     return 1;
 }
 
 /* $25956: once a second while the computer plays (timer_c_handler): the turn marker's box on the FRONT screen filled
- * in the current player's colour, or BLINK_OFF_COLOUR on the other phase -- the phase bit (BLINK_PHASE's low byte's
+ * in the current player's colour, or BLINK_OFF_COLOUR on the other phase -- the phase bit (blink_phase's low byte's
  * bit 0) flipped each time. fill_rect draws to the back screen, so the pointer is swapped for it and put back. */
-void blink_turn_marker(uint8_t *image)
+void blink_turn_marker(void)
 {
-    uint16_t colour = be16(image + BLINK_PHASE)
-        ? BLINK_OFF_COLOUR
-        : be16(image + (PLAYER_COLOURS + (uint32_t)((int32_t)(int16_t)be16(image + CURRENT_PLAYER) * 2)));
-    wr16(image + BLINK_COLOUR, colour);
-    image[BLINK_PHASE + 1] ^= 1;
-    wr32(image + BLINK_SAVED_BACK, be32(image + SCREEN_BACK_PTR));
-    wr32(image + SCREEN_BACK_PTR, be32(image + SCREEN_FRONT_PTR));
-    fill_rect(BLINK_BOX_X0, BLINK_BOX_Y0, BLINK_BOX_X1, BLINK_BOX_Y1, (int16_t)be16(image + BLINK_COLOUR));
-    wr32(image + SCREEN_BACK_PTR, be32(image + BLINK_SAVED_BACK));
+    blink_colour = blink_phase ? BLINK_OFF_COLOUR : player_colours[current_player];
+    blink_phase ^= 1;                            /* the original's bchg on the word's low byte */
+    blink_saved_back = screen_back;
+    screen_back = screen_front;
+    fill_rect(BLINK_BOX_X0, BLINK_BOX_Y0, BLINK_BOX_X1, BLINK_BOX_Y1, blink_colour);
+    screen_back = blink_saved_back;
 }
 
-/* $1955C (IRQ, Timer C, 200 Hz): VBL_TICKS counted; while the turn timer runs, a second each TIMER_C_RATE ticks --
- * the marker blinked while the computer's view is up (LAST_KEY on the skip key marks SKIP_REQUESTED; the flag is
+/* $1955C (IRQ, Timer C, 200 Hz): timer_ticks counted; while the turn timer runs, a second each TIMER_C_RATE ticks --
+ * the marker blinked while the computer's view is up (last_key on the skip key marks skip_requested; the flag is
  * dropped around the blink so it is not re-entered), the clock's seconds, tens and minutes counted down (minutes
- * stopping at 0) -- and the turn's countdown, TIMER_EVENT 2 when it runs out. Then the original chains to the vector
+ * stopping at 0) -- and the turn's countdown, timer_event 2 when it runs out. Then the original chains to the vector
  * it replaced (saved_timer_c_vector), whose `rte` ends the interrupt; the C returns. */
-void timer_c_handler(uint8_t *image)
+void timer_c_handler(void)
 {
-    wr32(image + TIMER_C_COUNT, be32(image + TIMER_C_COUNT) + 1);
-    if (!be16(image + TIMER_RUNNING))
+    timer_ticks = timer_ticks + 1;
+    if (!timer_running)
         return;
-    uint16_t ticks = (uint16_t)(be16(image + TIMER_TICKS) + 1);
-    wr16(image + TIMER_TICKS, ticks);
+    uint16_t ticks = (uint16_t)(second_ticks + 1);
+    second_ticks = (int16_t)ticks;
     if (ticks >= TIMER_C_RATE) {
-        wr16(image + TIMER_TICKS, (uint16_t)(ticks - TIMER_C_RATE));
-        if (be16(image + COMPUTER_VIEW_SHOWN)) {
-            if (image[LAST_KEY] == SKIP_KEY)
-                wr16(image + SKIP_REQUESTED, 1);
-            wr16(image + COMPUTER_VIEW_SHOWN, 0);
-            blink_turn_marker(image);
-            wr16(image + COMPUTER_VIEW_SHOWN, 1);
+        second_ticks = (int16_t)(ticks - TIMER_C_RATE);
+        if (computer_view_shown) {
+            if (last_key == SKIP_KEY)
+                skip_requested = 1;
+            computer_view_shown = 0;
+            blink_turn_marker();
+            computer_view_shown = 1;
         }
-        if (count_down(image, TIMER_SECONDS, TIMER_SECONDS_RELOAD) && count_down(image, TIMER_TENS, TIMER_TENS_RELOAD))
-            count_down(image, TIMER_MINUTES, 0);
+        if (count_down(&timer_seconds, TIMER_SECONDS_RELOAD) && count_down(&timer_tens, TIMER_TENS_RELOAD))
+            count_down(&timer_minutes, 0);
     }
-    uint32_t left = be32(image + TURN_COUNTDOWN) - 1;
-    wr32(image + TURN_COUNTDOWN, left);
+    uint32_t left = (uint32_t)turn_countdown - 1;
+    turn_countdown = (int32_t)left;
     if (!left)
-        wr16(image + TIMER_EVENT, TIMER_EVENT_EXPIRED);
+        timer_event = TIMER_EVENT_EXPIRED;
 }
 
 /* $11192: the computer's answer to ask_take_off */
-uint32_t return_zero(uint8_t *image)
+uint32_t return_zero(void)
 {
-    (void)image;
     return 0;
 }
 
 /* $11442: the inverse of save_player_state, then the panel's button rects moved to the panel */
-void load_player_view(uint8_t *image, int16_t player)
+void load_player_view(int16_t player)
 {
-    static const uint32_t restored[] = {PANEL_X, PANEL_Y, VIEW_STATE_A, VIEW_STATE_B, VIEW_STATE_C, VIEW_STATE_D,
-                                        VIEW_STATE_E, PANEL_BUTTONS_ENABLED, VIEW_STATE_F, VIEW_COL, VIEW_ROW};
-    uint32_t record = PLAYER_VIEW_STATE + (uint32_t)((int32_t)player * PLAYER_VIEW_RECORD);
-    for (unsigned i = 0; i < sizeof restored / sizeof restored[0]; i++)
-        wr16(image + restored[i], be16(image + record + 2 * i));
-    translate_rect_table((int16_t)be16(image + PANEL_X), (int16_t)be16(image + PANEL_Y), image + PANEL_BUTTONS, image + PANEL_BUTTONS_TEMPLATE);
+    for (int i = 0; i < VIEW_WORDS; i++)
+        *view_words[i] = (int16_t)be16(view_record_word(player, i));
+    translate_rect_table(panel_x, panel_y, (uint8_t *)panel_buttons, (const uint8_t *)panel_buttons_template);
 }
 
 /* $1096A: a new game -- the board maps, alliances (each player allied with itself) and per-player tallies
  * cleared, the tide normal */
-void reset_game_state(uint8_t *image)
+void reset_game_state(void)
 {
-    wr16(image + GAME_OVER, 0);
-    crt_memset(image + be32(image + UNIT_MAP_PTR), BOARD_HEXES, 0);
-    crt_memset(image + be32(image + HEX_FLAGS_PTR), BOARD_HEXES * HEX_FLAG_BYTES, 0);
-    crt_memset(image + be32(image + PONTOON_MAP_PTR), BOARD_HEXES, 0);
-    crt_memset(image + be32(image + ZONE_OVERLAY_MAP_PTR), BOARD_HEXES, 0);
-    crt_memset(image + ALLIANCE_MATRIX, ALLIANCE_MATRIX_BYTES, 0);
-    crt_memset(image + LANDING_STATE, LANDING_STATE_BYTES, 0);
+    game_over = 0;
+    crt_memset(unit_map, BOARD_HEXES, 0);
+    crt_memset((uint8_t *)hex_flags, BOARD_HEXES * HEX_FLAG_BYTES, 0);
+    crt_memset(pontoon_map, BOARD_HEXES, 0);
+    crt_memset(zone_overlay_map, BOARD_HEXES, 0);
+    crt_memset((uint8_t *)alliance_matrix, ALLIANCE_MATRIX_BYTES, 0);
+    crt_memset((uint8_t *)deploy_by_hand, LANDING_STATE_BYTES, 0);
     for (int16_t player = 1; player <= MAX_PLAYERS; player++) {
-        crt_memset(image + be32(image + AI_HEX_SCORES + 4u * (uint32_t)player), BOARD_HEXES, 0);
-        image[be32(image + AI_COMMANDS + 4u * (uint32_t)player)] = 0;
-        wr16(image + PLAYER_UNITS_ABOARD + 2u * (uint32_t)player, 0);
-        wr16(image + PLAYER_ORE_ABOARD + 2u * (uint32_t)player, 0);
-        wr16(image + ALLIANCE_MATRIX + (uint32_t)(player * ALLIANCE_ROW + player * 2), 1);
+        crt_memset(ai_hex_scores[player], BOARD_HEXES, 0);
+        ai_commands[player][0] = 0;
+        player_units_aboard[player] = 0;
+        player_ore_aboard[player] = 0;
+        alliance_matrix[player][player] = 1;
     }
-    wr16(image + TIDE, 0);
-    wr32(image + MAP_CURRENT_PTR, be32(image + MAP_NORMAL_PTR));
-    wr16(image + GAME_SETTING_A, 0);
-    wr16(image + GAME_SETTING_B, 0);
-    wr16(image + GAME_SETTING_C, 1);
-    wr16(image + GAME_SETTING_D, GAME_SETTING_D_START);
+    tide = 0;
+    map_current = map_normal;
+    ore_tally_only = 0;
+    hex_overlay_on = 0;
+    game_setting_c = 1;
+    game_setting_d = GAME_SETTING_D_START;
 }
 
 /* $1119C: the on-board neighbours of (col, row), except (skip_col, skip_row), as (col, row) word pairs from
  * `out`; returns the end */
-uint32_t collect_neighbour_hexes(uint8_t *image, int16_t col, int16_t row, int16_t skip_col, int16_t skip_row,
-                                 uint32_t out)
+int16_t *collect_neighbour_hexes(int16_t col, int16_t row, int16_t skip_col, int16_t skip_row, int16_t *out)
 {
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
         if (!(uint16_t)hex_step_on_board(col, row, dir))
@@ -222,9 +265,8 @@ uint32_t collect_neighbour_hexes(uint8_t *image, int16_t col, int16_t row, int16
         hex_neighbour(&next_col, &next_row, dir);
         if (next_col == skip_col && next_row == skip_row)
             continue;
-        wr16(image + out, (uint16_t)next_col);
-        wr16(image + out + 2, (uint16_t)next_row);
-        out += 4;
+        *out++ = next_col;
+        *out++ = next_row;
     }
     return out;
 }
@@ -232,113 +274,112 @@ uint32_t collect_neighbour_hexes(uint8_t *image, int16_t col, int16_t row, int16
 /* $11212: the hexes around a unit, HEX_LIST_END-terminated: around each hex of a barge (the other one left
  * out); for a turret or an astronef, around each of the astronef's turrets (intact ones only, unless `all`
  * is 1), the astronef's own hex left out; else around its hex */
-void unit_neighbour_hexes(uint8_t *image, uint32_t unit, uint32_t out, int16_t all)
+void unit_neighbour_hexes(const uint8_t *unit, int16_t *out, int16_t all)
 {
-    int16_t col = (int8_t)image[unit + UNIT_COL], row = (int8_t)image[unit + UNIT_ROW];
-    switch (image[unit + UNIT_TYPE]) {
+    int16_t col = (int8_t)unit[UNIT_COL], row = (int8_t)unit[UNIT_ROW];
+    switch (unit[UNIT_TYPE]) {
     case BARGE: {
-        int16_t col2 = (int8_t)image[unit + UNIT_COL2], row2 = (int8_t)image[unit + UNIT_ROW2];
-        out = collect_neighbour_hexes(image, col, row, col2, row2, out);
-        out = collect_neighbour_hexes(image, col2, row2, col, row, out);
+        int16_t col2 = (int8_t)unit[UNIT_COL2], row2 = (int8_t)unit[UNIT_ROW2];
+        out = collect_neighbour_hexes(col, row, col2, row2, out);
+        out = collect_neighbour_hexes(col2, row2, col, row, out);
         break;
     }
     case TURRET: case ASTRONEF: {
-        uint32_t astronef = unit_record(image, (int16_t)be16(image + PLAYER_ASTRONEF + 2u * image[unit + UNIT_SLOT]));
-        uint8_t slot = image[astronef + UNIT_SLOT];
+        const uint8_t *astronef = unit_record_at(player_astronef[unit[UNIT_SLOT]]);
+        uint8_t slot = astronef[UNIT_SLOT];
         for (int16_t i = 0; i < TURRETS_PER_ASTRONEF; i++) {
-            uint32_t turret_at = PLAYER_TURRETS + (uint32_t)slot * PLAYER_TURRET_STRIDE + 2u * (uint32_t)i;
-            uint32_t turret = unit_record(image, (int16_t)be16(image + turret_at));
-            if ((image[turret + UNIT_FLAGS] & FLAG_DESTROYED) && all != 1)
+            const uint8_t *turret = unit_record_at(player_turrets[slot][i]);
+            if ((turret[UNIT_FLAGS] & FLAG_DESTROYED) && all != 1)
                 continue;
-            out = collect_neighbour_hexes(image, (int8_t)image[turret + UNIT_COL], (int8_t)image[turret + UNIT_ROW],
-                                          (int8_t)image[astronef + UNIT_COL], (int8_t)image[astronef + UNIT_ROW], out);
+            out = collect_neighbour_hexes((int8_t)turret[UNIT_COL], (int8_t)turret[UNIT_ROW], (int8_t)astronef[UNIT_COL],
+                                          (int8_t)astronef[UNIT_ROW], out);
         }
         break;
     }
     default:
-        out = collect_neighbour_hexes(image, col, row, NO_HEX, NO_HEX, out);
+        out = collect_neighbour_hexes(col, row, NO_HEX, NO_HEX, out);
     }
-    wr16(image + out, HEX_LIST_END);
+    *out = HEX_LIST_END;
 }
 
 /* $10E78: each of the player's units not carried, turrets and astronefs aside, gets the flags byte
  * FLAG_STUCK when the tide makes its hex (either hex of a barge) one it may not stand on -- a hex_flags bit
  * of its type or of another player's -- else FLAG_FREE */
-void update_unit_stuck_flags(uint8_t *image, int16_t player)
+void update_unit_stuck_flags(int16_t player)
 {
-    uint32_t unit = be32(image + UNIT_FIRST_PTR);
+    uint8_t *unit = unit_first;
     for (int16_t n = 1; n < UNIT_COUNT; n++, unit += 1u << UNIT_RECORD_SHIFT) {
-        uint8_t type = image[unit + UNIT_TYPE];
-        if (image[unit + UNIT_OWNER] != (uint16_t)player || (image[unit + UNIT_FLAGS] & FLAG_CARRIED))
+        uint8_t type = unit[UNIT_TYPE];
+        if (unit[UNIT_OWNER] != (uint16_t)player || (unit[UNIT_FLAGS] & FLAG_CARRIED))
             continue;
-        int16_t barred = (int16_t)(be16(image + TYPE_BARRED_HEX_FLAGS + 2u * type)
-                                   | be16(image + (OTHER_PLAYERS_BITS + (uint32_t)((int32_t)player * 2))));
+        int16_t barred = (int16_t)(unit_terrain_masks[type] | other_players_bits[player]);
         uint8_t flags = FLAG_FREE;
         if (type == BARGE) {
-            if (!(uint16_t)hex_flags_clear((int8_t)image[unit + UNIT_COL2], (int8_t)image[unit + UNIT_ROW2], barred))
+            if (!(uint16_t)hex_flags_clear((int8_t)unit[UNIT_COL2], (int8_t)unit[UNIT_ROW2], barred))
                 flags = FLAG_STUCK;
         } else if (type == ASTRONEF || type == TURRET) {
             continue;
         }
-        if (!(uint16_t)hex_flags_clear((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW], barred))
+        if (!(uint16_t)hex_flags_clear((int8_t)unit[UNIT_COL], (int8_t)unit[UNIT_ROW], barred))
             flags = FLAG_STUCK;
-        image[unit + UNIT_FLAGS] = flags;
+        unit[UNIT_FLAGS] = flags;
     }
 }
 
 /* $10F32: once per other active player, update_unit_stuck_flags -- of `player` itself every time (the
  * original passes its own argument, not the loop's player) */
-void update_others_stuck_flags(uint8_t *image, int16_t player)
+void update_others_stuck_flags(int16_t player)
 {
-    for (int16_t other = 1; other <= (int16_t)be16(image + NUM_PLAYERS); other++)
-        if (be16(image + (PLAYER_ACTIVE + (uint32_t)((int32_t)other * 2))) && other != player)
-            update_unit_stuck_flags(image, player);
+    for (int16_t other = 1; other <= num_players; other++)
+        if (player_active[other] && other != player)
+            update_unit_stuck_flags(player);
 }
 
 /* $1140A: the 26 turns' tides, random16 % 3 each */
-void randomize_tides(uint8_t *image)
+void randomize_tides(void)
 {
-    for (uint32_t turn = 0; turn < TIDE_SCHEDULE_TURNS; turn++)
-        image[TIDE_SCHEDULE + turn] = (uint8_t)(random16() % TIDES);
+    for (int turn = 0; turn < TIDE_SCHEDULE_TURNS; turn++)
+        tide_schedule[turn] = (uint8_t)(random16() % TIDES);
 }
 
 /* $10006: the panel's button table placed at (dx, dy) (translate_rect_table), the hexes around the unit listed
- * twice -- all turrets (NEAR_RING_HEXES) and intact ones (TURRET_RING_HEXES) -- and the table made the active
+ * twice -- all turrets (near_ring_hexes) and intact ones (turret_ring_hexes) -- and the table made the active
  * one; returns rect_dst */
-uint32_t begin_unit_list_view(uint8_t *image, int16_t dx, int16_t dy, uint32_t unit, uint32_t rect_dst, uint32_t rect_src)
+int16_t *begin_unit_list_view(int16_t dx, int16_t dy, const uint8_t *unit, int16_t *rect_dst, const int16_t *rect_src)
 {
-    translate_rect_table(dx, dy, image + rect_dst, image + rect_src);
-    unit_neighbour_hexes(image, unit, NEAR_RING_HEXES, 1);
-    unit_neighbour_hexes(image, unit, TURRET_RING_HEXES, 0);
-    wr32(image + ACTIVE_BUTTONS_PTR, rect_src);
+    translate_rect_table(dx, dy, (uint8_t *)rect_dst, (const uint8_t *)rect_src);
+    unit_neighbour_hexes(unit, near_ring_hexes, 1);
+    unit_neighbour_hexes(unit, turret_ring_hexes, 0);
+    active_buttons = rect_src;
     return rect_dst;
 }
 
 /* $10058: the info view of a selected unit, by type: a barge's, a layer's (the reserve counted first), an
- * astronef's or turret's (its slot's hold list sorted and counted into PLAYER_HOLD_COUNTS), else the common
+ * astronef's or turret's (its slot's hold list sorted and counted into player_hold_counts), else the common
  * one -- each a button table placed at (dx, dy) by begin_unit_list_view, whose result it passes on (the
  * callers read D0) */
-uint32_t show_unit_info(uint8_t *image, int16_t dx, int16_t dy, uint32_t unit)
+int16_t *show_unit_info(int16_t dx, int16_t dy, const uint8_t *unit)
 {
-    uint32_t dst = COMMON_VIEW_BUTTONS, src = COMMON_VIEW_LAYOUT;
-    switch (image[unit + UNIT_TYPE]) {
+    int16_t *dst = common_view_buttons[0];
+    const int16_t *src = common_view_layout[0];
+    switch (unit[UNIT_TYPE]) {
     case BARGE:
-        dst = BARGE_VIEW_BUTTONS, src = BARGE_VIEW_LAYOUT;
+        dst = barge_view_buttons[0], src = barge_view_layout[0];
         break;
     case LAYER:
         count_reserve_units();
-        dst = LAYER_VIEW_BUTTONS, src = LAYER_VIEW_LAYOUT;
+        dst = layer_view_buttons[0], src = layer_view_layout[0];
         break;
     case TURRET: case ASTRONEF: {
-        uint8_t slot = image[unit + UNIT_SLOT];
-        uint32_t list = be32(image + PLAYER_UNIT_LISTS + 4u * slot);
-        CALL_WITH_REG_WORD(fmp_regs.d5, dy, sort_unit_list(image + list));   /* the original keeps dy in d5 */
-        wr16(image + PLAYER_HOLD_COUNTS + 2u * slot, (uint16_t)count_unit_list(image + list));
-        dst = ASTRONEF_VIEW_BUTTONS, src = ASTRONEF_VIEW_LAYOUT;
+        uint8_t slot = unit[UNIT_SLOT];
+        uint8_t *list = player_unit_lists[slot];
+        CALL_WITH_REG_WORD(fmp_regs.d5, dy, sort_unit_list(list));   /* the original keeps dy in d5 */
+        player_hold_counts[slot] = count_unit_list(list);
+        dst = astronef_view_buttons[0], src = astronef_view_layout[0];
         break;
     }
     }
-    return begin_unit_list_view(image, dx, dy, unit, dst, src);
+    return begin_unit_list_view(dx, dy, unit, dst, src);
 }
 
 /* $11B7E: two seconds, as 100 Vsyncs */
@@ -349,41 +390,40 @@ void wait_2s(void)
 }
 
 /* $10450: once every button and key is up (wait_input_released, its two reads scheduled-write polls), Vsyncs until
- * a mouse button or a key is down, four seconds at most (volatile: the IKBD interrupt writes both bytes) */
-void wait_click_or_4s(uint8_t *image)
+ * a mouse button or a key is down, four seconds at most (the IKBD interrupt writes both bytes) */
+void wait_click_or_4s(void)
 {
-    const volatile uint8_t *buttons = image + MOUSE_BUTTONS, *last_key = image + LAST_KEY;
     if (!input_released_polled())
         return;                                       /* the kit's cap ran out: the case is void */
     for (int16_t frame = 0; frame < CLICK_WAIT_FRAMES; frame++) {
         xbios_vsync();
-        if (*buttons || *last_key)
+        if (mouse_buttons || last_key)
             return;
     }
 }
 
-/* $113D8: any looping sample ended, ACTION_MODE set, and the mode's cursor shape put up */
-void set_action_mode(uint8_t *image, int16_t mode)
+/* $113D8: any looping sample ended, action_mode set, and the mode's cursor shape put up */
+void set_action_mode(int16_t mode)
 {
     stop_looping_sample();
-    wr16(image + ACTION_MODE, (uint16_t)mode);
-    set_mouse_cursor_shape_at(image, CURSOR_SHAPE_CUSTOM, be32(image + (MODE_CURSOR_SHAPES + (uint32_t)((int32_t)mode * 4))));
+    action_mode = mode;
+    set_mouse_cursor_shape(CURSOR_SHAPE_CUSTOM, mode_cursor_shapes[mode]);
 }
 
 /* $10888: `player`'s turn begins -- their view and panel back, a human's four panel rows on the last turn, the
  * spent and bonus points zeroed, the board drawn, their name shown, the turn timer started, every unit's shots
  * back, and the board drawn again */
-void begin_player_turn(uint8_t *image, int16_t player)
+void begin_player_turn(int16_t player)
 {
-    load_player_view(image, player);
-    if ((int16_t)be16(image + TURN_NUMBER) == LAST_TURN && !be16(image + (PLAYER_KIND + (uint32_t)((int32_t)player * 2))))
-        wr16(image + PANEL_BUTTONS_ENABLED, LAST_TURN_PANEL_ROWS);
-    wr16(image + ACTION_POINTS_SPENT, 0);
-    wr16(image + BONUS_ACTION_POINTS, 0);
+    load_player_view(player);
+    if (turn_number == LAST_TURN && !player_is_computer[player])
+        panel_buttons_enabled = LAST_TURN_PANEL_ROWS;
+    action_points_spent = 0;
+    bonus_action_points = 0;
     redraw_board();
     show_player_banner();
-    start_turn_timer(image);
-    reset_shots(image);
+    start_turn_timer();
+    reset_shots();
     redraw_board();
 }
 
@@ -543,7 +583,7 @@ void turn_landing(uint8_t *image)
 static void choose_landing_sites(uint8_t *image)
 {
     show_round_banner();
-    wait_click_or_4s(image);
+    wait_click_or_4s();
     int16_t site = 0;
     for (first_player(image); current_player_listed(image); next_player(image)) {
         int16_t player = (int16_t)be16(image + CURRENT_PLAYER);
@@ -558,7 +598,7 @@ static void choose_landing_sites(uint8_t *image)
             if (!sched_poll16(image, SAMPLE_PLAYING, LANDING_TURN_SAMPLE_WAIT_PC, &playing))
                 return;
         while (playing);
-        begin_player_turn(image, player);
+        begin_player_turn(player);
         int16_t astronef_no = (int16_t)be16(image + PLAYER_ASTRONEF + word);
         uint32_t turrets = PLAYER_TURRETS + (uint32_t)((int32_t)player * TURRETS_PER_ASTRONEF * 2);
         if (!be16(image + PLAYER_KIND + word)) {
@@ -576,7 +616,7 @@ static void choose_landing_sites(uint8_t *image)
         wr16(image + PLAYER_LANDING_SITE + word, (uint16_t)site);
         clear_ore_in_zone(site);
         wr16(image + VIEW_STATE_E, 0);
-        save_player_state(image, player);
+        save_player_state(player);
     }
     wr16(image + BOARD_SCROLL_Y, BOARD_SCROLL_PLAY);
     wr16(image + BOARD_SCROLL_X, BOARD_SCROLL_PLAY);
@@ -593,7 +633,7 @@ static void choose_landing_sites(uint8_t *image)
 void turn_deployment(uint8_t *image)
 {
     show_round_banner();
-    wait_click_or_4s(image);
+    wait_click_or_4s();
     for (first_player(image); current_player_listed(image); next_player(image)) {
         int16_t player = (int16_t)be16(image + CURRENT_PLAYER);
         uint32_t word = (uint32_t)((int32_t)player * 2);
@@ -601,7 +641,7 @@ void turn_deployment(uint8_t *image)
             continue;
         if (!select_released_polled())
             return;
-        begin_player_turn(image, player);
+        begin_player_turn(player);
         int16_t site = (int16_t)be16(image + PLAYER_LANDING_SITE + word);
         clear_zone_overlay(site);
         set_mouse_hidden(0);
@@ -611,10 +651,10 @@ void turn_deployment(uint8_t *image)
             computer_deploy(player, site, 0);
             redraw_board();
             sfx_04();
-            wait_click_or_4s(image);
+            wait_click_or_4s();
         }
-        reset_shots(image);
-        save_player_state(image, player);
+        reset_shots();
+        save_player_state(player);
     }
     wr16(image + CURRENT_PLAYER, (uint16_t)(be16(image + CURRENT_PLAYER) - 1));
     wr16(image + STATUS_PANEL_SHOWN, 0);
@@ -641,10 +681,10 @@ int16_t turn21_take_off_decision(uint8_t *image)
             continue;
         if (!select_released_polled())
             return 0;
-        begin_player_turn(image, player);
+        begin_player_turn(player);
         set_mouse_hidden(0);
         answers[player] = ask_take_off(player);
-        save_player_state(image, player);
+        save_player_state(player);
     }
     for (first_player(image); current_player_listed(image); next_player(image)) {
         int16_t player = (int16_t)be16(image + CURRENT_PLAYER);
@@ -653,7 +693,7 @@ int16_t turn21_take_off_decision(uint8_t *image)
             continue;
         if (!select_released_polled())
             return 0;
-        begin_player_turn(image, player);
+        begin_player_turn(player);
         set_mouse_hidden(0);
         for (int16_t slot = 1; slot <= TAKE_OFF_SLOT_LAST; slot++) {
             uint32_t slot_word = (uint32_t)((int32_t)slot * 2);
@@ -782,7 +822,7 @@ void game_main(uint8_t *image)
     wr16(image + VIEW_ROW, 0);
     wr16(image + VIEW_COL, 0);
     init_dissolve_order();
-    randomize_tides(image);
+    randomize_tides();
     prompt_game_disk();
     load_sprites();
     load_sounds();
@@ -802,7 +842,7 @@ void game_main(uint8_t *image)
     }
     /* the original Supexec's its floppy copy check here ($10BB4..$10BF6) and clears the AI buffers' pointers on a
      * copy: removed, the reconstruction runs from any disk (the tests' original skips it too, oracle_patches.py) */
-    reset_game_state(image);
+    reset_game_state();
     allocate(image, EMBLEM_SPRITES, EMBLEM_BANK_BYTES);
     int loading = be16(image + LOADING_SAVED_GAME) != 0;
     if (loading) {
@@ -823,11 +863,11 @@ void game_main(uint8_t *image)
     } else {
         player_setup_screen();
         prompt_game_disk();
-        init_alliances(image);
+        init_alliances();
     }
-    set_action_mode(image, 0);
+    set_action_mode(0);
     if (loading) {
-        init_player_bits(image);
+        init_player_bits();
         init_hex_flags();
         apply_tide_to_board();
         redraw_board();
@@ -847,7 +887,7 @@ void game_main(uint8_t *image)
     init_unit_table();
     for (int16_t player = 1; player <= (int16_t)be16(image + NUM_PLAYERS); player++)
         fill_player_unit_list(player);
-    init_player_bits(image);
+    init_player_bits();
     init_hex_flags();
     apply_tide_to_board();
     place_initial_ore();

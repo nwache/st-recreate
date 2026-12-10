@@ -320,7 +320,7 @@ void computer_turn(int16_t base_points, int16_t kind)
     set_mouse_hidden(1);
     xbios_vsync();
     skip_requested = 0;
-    update_unit_stuck_flags(LEGACY_IMAGE, current_player);
+    update_unit_stuck_flags(current_player);
     start_turn_points(base_points);
     blink_phase = 0;
     for (int16_t other = 1; other < num_players; other++) {

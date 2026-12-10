@@ -292,8 +292,8 @@ void capture_astronef(uint8_t *astronef, int16_t new_owner, int16_t loser)
     uint8_t *loser_ship = unit_record_at(player_astronef[loser]);
     load_unit_into((int16_t)((int32_t)(astronef - unit_table) / (1 << UNIT_RECORD_SHIFT)), loser_ship);
     apply_tide_to_board();
-    update_unit_stuck_flags(LEGACY_IMAGE, new_owner);
-    update_others_stuck_flags(LEGACY_IMAGE, new_owner);
+    update_unit_stuck_flags(new_owner);
+    update_others_stuck_flags(new_owner);
     action_points = (int16_t)(action_points + CAPTURE_BONUS_POINTS);
     int16_t players = num_players, left = 0;
     for (int16_t player = 1; player <= players; player++) {
@@ -319,14 +319,14 @@ void capture_astronef(uint8_t *astronef, int16_t new_owner, int16_t loser)
         return;                                       /* the original never comes back (halt_reset_computer) */
     }
     sfx_13();
-    record_astronef_owners(LEGACY_IMAGE);
+    record_astronef_owners();
     show_message(CAPTURE_MESSAGE);
     swap_screens();
     if (!player_is_computer[new_owner]) {
         set_mouse_hidden(0);
         xbios_vsync();
     }
-    wait_click_or_4s(LEGACY_IMAGE);
+    wait_click_or_4s();
 }
 
 /* $145F4: "ROBOT ?" over the screen (front copied to back, the bar, the swap), then the key's release and a new press

@@ -402,8 +402,9 @@ int16_t ai_plan_astronef_capture(uint8_t *image, uint32_t plan)
         for (uint32_t k = 0; k < TURRETS_PER_ASTRONEF; k++) {
             uint32_t entry = PLAYER_TURRETS + (uint32_t)slot * PLAYER_TURRET_STRIDE + 2 * k;
             uint32_t turret = unit_record(image, (int16_t)be16(image + entry));
-            end = collect_neighbour_hexes(image, (int8_t)image[turret + UNIT_COL], (int8_t)image[turret + UNIT_ROW],
-                                          (int8_t)image[astronef + UNIT_COL], (int8_t)image[astronef + UNIT_ROW], end);
+            end = LEGACY_ADDRESS(collect_neighbour_hexes((int8_t)image[turret + UNIT_COL], (int8_t)image[turret + UNIT_ROW],
+                                                         (int8_t)image[astronef + UNIT_COL], (int8_t)image[astronef + UNIT_ROW],
+                                                         LEGACY_WORD(image, end)));
         }
         wr16(image + end, HEX_LIST_END);
         for (uint32_t hex = hexes; (int16_t)be16(image + hex) >= 0; hex += HEX_PAIR_BYTES)
@@ -488,7 +489,7 @@ int16_t ai_plan_capture(uint8_t *image, uint32_t target, uint32_t plan)
     uint8_t type = image[target + UNIT_TYPE];
     if (type == TURRET || type == PONTOON || type == ASTRONEF)
         return 0;
-    unit_neighbour_hexes(image, target, hexes, 0);
+    unit_neighbour_hexes(image + target, LEGACY_WORD(image, hexes), 0);
     for (int16_t n = 0; n < (int16_t)be16(image + SHOOTER_COUNT); n++) {
         uint32_t first = be32(image + SHOOTER_UNITS + 4u * (uint32_t)n);
         uint8_t first_own[2];
@@ -993,7 +994,7 @@ int16_t ai_astronefs_load_ore(uint8_t *image)
         if (image[astronef + UNIT_OWNER] != (uint16_t)be16(image + CURRENT_PLAYER))
             continue;
         FRAME_ARRAY(ring, ASTRONEF_RING_BYTES);
-        unit_neighbour_hexes(image, astronef, ring, 1);
+        unit_neighbour_hexes(image + astronef, LEGACY_WORD(image, ring), 1);
         for (uint32_t hex = ring; (int16_t)be16(image + hex) >= 0; hex += HEX_PAIR_BYTES) {
             int16_t col = (int16_t)be16(image + hex), row = (int16_t)be16(image + hex + 2);
             if (image[be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row)] < ORE_FIRST
@@ -1042,7 +1043,7 @@ void ai_free_stranded(uint8_t *image)
         }
     }
     apply_tide_to_board();
-    update_unit_stuck_flags(image, (int16_t)be16(image + CURRENT_PLAYER));
+    update_unit_stuck_flags((int16_t)be16(image + CURRENT_PLAYER));
 }
 
 /* ---- the units gathering at the astronefs before take-off ---- */
@@ -1166,7 +1167,7 @@ void ai_return_to_astronefs(uint8_t *image, int16_t mode)
         uint32_t astronef = unit_record(image, (int16_t)astronef_no);
         if (image[astronef + UNIT_OWNER] != (uint16_t)be16(image + CURRENT_PLAYER))
             continue;
-        unit_neighbour_hexes(image, astronef, ring, 1);   /* each ring written over the last one's terminator */
+        unit_neighbour_hexes(image + astronef, LEGACY_WORD(image, ring), 1);   /* each ring written over the last one's terminator */
         for (; (int16_t)be16(image + ring) >= 0; ring += HEX_PAIR_BYTES, astronef_at += 2)
             wr16(image + astronef_at, astronef_no);
     }
@@ -1494,7 +1495,7 @@ void ai_ore_haul_step(uint8_t *image)
                     replan = 1;
                     break;
                 }
-                unit_neighbour_hexes(image, unit_record(image, astronef_no), hexes, 1);
+                unit_neighbour_hexes(image + unit_record(image, astronef_no), LEGACY_WORD(image, hexes), 1);
             } else {
                 neighbour_list(ore_col, ore_row, LEGACY_WORD(image, hexes));
             }

@@ -33,8 +33,11 @@ extern const uint16_t *const cursor_shapes[CURSOR_SHAPE_COUNT];   /* $2A37C: sha
 extern const uint16_t *cursor_shape;             /* $2A3A0: the current shape */
 #define CURSOR_SHAPE_KEEP   (-1)
 #define CURSOR_SHAPE_CUSTOM 0
-#define MODE_CURSOR_COUNT   6                    /* mode_cursor_shapes: the pinned first six of its nine entries (modes 0..5) */
-extern const uint16_t mode_cursor_shape_data[MODE_CURSOR_COUNT][CURSOR_SHAPE_WORDS];   /* $2988E */
+#define MODE_CURSOR_COUNT   9                    /* mode_cursor_shapes: a custom shape per action mode 0..8 */
+#define MODE_CURSOR_DATA_SHAPES 6                /* ...the first six in mode_cursor_shape_data */
+#define MODE_CURSOR_6_WORDS 34                   /* modes 6 and 7: their shapes up to the next */
+#define MODE_CURSOR_7_WORDS 36
+extern const uint16_t mode_cursor_shape_data[MODE_CURSOR_DATA_SHAPES][CURSOR_SHAPE_WORDS];   /* $2988E */
 extern const uint16_t *const mode_cursor_shapes[MODE_CURSOR_COUNT];   /* $2986A: per action mode, its custom shape */
 #define MODE_CURSOR_SHAPES  FMP_ADDR(0x2986au)   /* ...the same table, for the image-model code */
 #define MOUSE_CLAMP_ON      0xff
@@ -76,6 +79,6 @@ extern const int16_t key_mouse_dy[KEY_MOUSE_STEPS];   /* $26792: ... and down */
 #define LSL_COUNT_MASK      63                   /* a register shift count: mod 64 */
 #define WORD_BITS           16
 void ikbd_vbl(void);                                                                   /* $267B4 */
-void set_action_mode(uint8_t *image, int16_t mode);                                    /* $113D8 */
+void set_action_mode(int16_t mode);                                                     /* $113D8 */
 
 #endif

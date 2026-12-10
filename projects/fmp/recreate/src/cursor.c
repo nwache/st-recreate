@@ -67,8 +67,8 @@ FMP_AT(0x2a37c) const uint16_t *const cursor_shapes[CURSOR_SHAPE_COUNT] = {
 };
 FMP_AT(0x2a3a0) const uint16_t *cursor_shape = cursor_shape_data[0];
 /* per action mode, its custom cursor (the deployment's is mode 2's, MODE_MOVE): 16 data words, then 16 mask words. The
- * original's table has nine pointers; modes 6-8's, at $29882.., point at shapes of other sizes past these, not pinned yet. */
-FMP_AT(0x2988e) const uint16_t mode_cursor_shape_data[MODE_CURSOR_COUNT][CURSOR_SHAPE_WORDS] = {
+ * original's table has nine pointers; modes 6-8's point at the shapes of other sizes below. */
+FMP_AT(0x2988e) const uint16_t mode_cursor_shape_data[MODE_CURSOR_DATA_SHAPES][CURSOR_SHAPE_WORDS] = {
     {0x0000, 0x783c, 0x783c, 0x701c, 0x783c, 0x0440, 0x0280, 0x0000,
      0x0280, 0x0440, 0x783c, 0x701c, 0x783c, 0x783c, 0x0000, 0x0000,
      0xfc7e, 0xfc7e, 0xf83e, 0xf83e, 0xfc7e, 0xcee6, 0x06c0, 0x0000,
@@ -94,9 +94,30 @@ FMP_AT(0x2988e) const uint16_t mode_cursor_shape_data[MODE_CURSOR_COUNT][CURSOR_
      0x0000, 0x0000, 0x0030, 0x0020, 0x0024, 0x007c, 0x00e0, 0x01c0,
      0x0380, 0x0700, 0x0e00, 0x7c00, 0x4800, 0x0800, 0x1800, 0x0000},
 };
+/* modes 6-8's shapes, of other sizes: 6 and 7 the words up to the next shape, 8 a plain 32-word shape */
+FMP_AT(0x29a0e) const uint16_t mode_cursor_shape_6[MODE_CURSOR_6_WORDS] = {
+    0x0000, 0x0000, 0x0000, 0x0000, 0x0ff0, 0x0ff0, 0x0ff0, 0x0ff0,
+    0x0ff0, 0x0ff0, 0x0ff0, 0x0ff0, 0x0ff0, 0x0000, 0x0000, 0x0000,
+    0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x07e0, 0x07e0,
+    0x07e0, 0x07e0, 0x07e0, 0x07e0, 0x07e0, 0x0000, 0x0000, 0x0000,
+    0x0000, 0x0000,
+};
+FMP_AT(0x29a52) const uint16_t mode_cursor_shape_7[MODE_CURSOR_7_WORDS] = {
+    0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x01f0, 0x01f8, 0x1ffc,
+    0x1ffe, 0x1ffc, 0x01f8, 0x01f0, 0x0000, 0x0000, 0x0000, 0x0000,
+    0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x01f0,
+    0x01f8, 0x1ffc, 0x1ffe, 0x1ffc, 0x01f8, 0x01f0, 0x0000, 0x0000,
+    0x0000, 0x0000, 0x0000, 0x0000,
+};
+FMP_AT(0x29a9a) const uint16_t mode_cursor_shape_8[CURSOR_SHAPE_WORDS] = {
+    0x0100, 0x0380, 0x07c0, 0x0fe0, 0x1ff0, 0x3ff8, 0x7ffc, 0x7ffc,
+    0x0380, 0x0380, 0x0380, 0x07c0, 0x0ee0, 0x0ee0, 0x0000, 0x0000,
+    0x0000, 0x0100, 0x0380, 0x07c0, 0x0fe0, 0x1ff0, 0x3ff8, 0x0100,
+    0x0100, 0x0100, 0x0100, 0x0280, 0x0440, 0x0000, 0x0000, 0x0000,
+};
 FMP_AT(0x2986a) const uint16_t *const mode_cursor_shapes[MODE_CURSOR_COUNT] = {
-    mode_cursor_shape_data[0], mode_cursor_shape_data[1], mode_cursor_shape_data[2],
-    mode_cursor_shape_data[3], mode_cursor_shape_data[4], mode_cursor_shape_data[5],
+    mode_cursor_shape_data[0], mode_cursor_shape_data[1], mode_cursor_shape_data[2], mode_cursor_shape_data[3],
+    mode_cursor_shape_data[4], mode_cursor_shape_data[5], mode_cursor_shape_6, mode_cursor_shape_7, mode_cursor_shape_8,
 };
 /* past CURSOR_RIGHT_X, by pixel: the planes' word keeping the cursor's pixels left of the screen's edge */
 FMP_AT(0x2a3a4) const uint16_t cursor_edge_masks[CURSOR_EDGE_PIXELS] = {

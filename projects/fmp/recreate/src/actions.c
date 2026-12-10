@@ -165,7 +165,7 @@ void change_unit_owner(uint8_t *unit, int16_t player, int16_t slot)
             carried[UNIT_OWNER] = (uint8_t)player;
         }
     apply_tide_to_board();
-    update_unit_stuck_flags(LEGACY_IMAGE, player);
+    update_unit_stuck_flags(player);
 }
 
 /* $1B2B6: the hex has HEX_FLAG_HOLDS and holds `item` on the unit map or the pontoon map */
@@ -413,7 +413,7 @@ void deselect_unit(int16_t mode)
 {
     end_unit_action();
     selected_unit = 0;
-    set_action_mode(LEGACY_IMAGE, mode);
+    set_action_mode(mode);
 }
 
 static void spend_one_action_point(void)
@@ -520,7 +520,7 @@ static void transporter_click(int16_t *unit_ref, int16_t *carried_ref, int16_t *
             drag_unit_panel(unit_no, panel_x_ref, panel_y_ref, x, y, 0);
         else if (button == UNIT_BUTTON_CLOSE && !carried) {
             unit_no = 0;
-            set_action_mode(LEGACY_IMAGE, 0);
+            set_action_mode(0);
         }
     } else {
         carried = board_click(unit_no, carried, x, y, rules);
@@ -702,7 +702,7 @@ void handle_barge_click(int16_t *unit_ref, int16_t *carried_ref, int16_t *panel_
         else if (button == UNIT_BUTTON_CLOSE && !carried) {
             unit_no = 0;
             carried_from = 0;
-            set_action_mode(LEGACY_IMAGE, 0);
+            set_action_mode(0);
         }
     } else if (!locked) {
         carried = board_click(unit_no, carried, x, y, &barge);
@@ -805,7 +805,7 @@ void handle_astronef_click(int16_t *unit_ref, int16_t *carried_ref, int16_t *scr
         else if (button == UNIT_BUTTON_CLOSE && !carried) {
             unit_no = 0;
             carried_from = 0;
-            set_action_mode(LEGACY_IMAGE, 0);
+            set_action_mode(0);
         } else if (button == UNIT_BUTTON_TOGGLE)
             ore_tally_only ^= 1;                         /* the original's bchg on the word's low byte */
     } else if (locked) {
@@ -978,5 +978,5 @@ void destroy_item_at(int16_t col, int16_t row, int16_t item)
         destroy_unit(item);
     }
     apply_tide_to_board();
-    update_unit_stuck_flags(LEGACY_IMAGE, current_player);
+    update_unit_stuck_flags(current_player);
 }

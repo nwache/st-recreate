@@ -27,7 +27,7 @@ void center_view_on(int16_t col, int16_t row);                                  
 int16_t hex_distance(int16_t col_a, int16_t row_a, int16_t col_b, int16_t row_b);      /* $16A22 */
 void hex_at_screen(int16_t x, int16_t y, int16_t strip_origin, int16_t *col_out, int16_t *row_out);
 void screen_to_hex(int16_t x, int16_t y, int16_t *col_out, int16_t *row_out, int16_t strip_origin);  /* $16780 */
-uint32_t vector_octant(uint8_t *image, int16_t dx, int16_t dy);                        /* $10214 */
+uint32_t vector_octant(int16_t dx, int16_t dy);                                         /* $10214 */
 #define TERRAIN_VALUES      126                  /* terrain bytes 0..125 (the table ends at $2905C's "\033f") */
 extern const uint8_t terrain_classes[TERRAIN_VALUES];   /* $28FDE: the class of each terrain value (board_setup.c) */
 uint32_t terrain_class(int16_t terrain);                                               /* $1899A */
@@ -61,9 +61,8 @@ static inline void hex_neighbour(int16_t *col, int16_t *row, int16_t dir)
 void hex_step(int16_t *col, int16_t *row, int16_t dir);                                /* $1682A */
 int16_t hex_direction_to(int16_t col, int16_t row, int16_t to_col, int16_t to_row);    /* $169BE */
 uint32_t hex_flags_clear(int16_t col, int16_t row, int16_t mask);                      /* $16AA4 */
-uint32_t collect_neighbour_hexes(uint8_t *image, int16_t col, int16_t row, int16_t skip_col, int16_t skip_row,
-                                 uint32_t out);                                       /* $1119C */
+int16_t *collect_neighbour_hexes(int16_t col, int16_t row, int16_t skip_col, int16_t skip_row, int16_t *out);/* $1119C */
 int16_t *neighbour_list(int16_t col, int16_t row, int16_t *out);                       /* $203D6 */
-void unit_neighbour_hexes(uint8_t *image, uint32_t unit, uint32_t out, int16_t all);   /* $11212 */
+void unit_neighbour_hexes(const uint8_t *unit, int16_t *out, int16_t all);              /* $11212 */
 
 #endif
