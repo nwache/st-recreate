@@ -170,6 +170,8 @@ var 0x0002acb8 game_setting_d
 var 0x00029a0e mode_cursor_shape_6
 var 0x00029a52 mode_cursor_shape_7
 var 0x00029a9a mode_cursor_shape_8
+var 0x00029062 game_palette
+var 0x000295f4 pause_palette
 var 0x0002ae58 fire_col
 var 0x0002ae5a fire_row
 var 0x0002ae5c fire_victim

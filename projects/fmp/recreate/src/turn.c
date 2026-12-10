@@ -1083,7 +1083,7 @@ void human_turn_loop(uint8_t *image, int16_t x, int16_t y)
         set_word(image, LIST_FORCE_SCROLL_UP, 0);
         set_word(image, LIST_FORCE_SCROLL_DOWN, 0);
         int16_t redraw;
-        CALL_WITH_REG_WORD(fmp_regs.d4, t.x, redraw = (int16_t)handle_hotkeys(image));   /* the original's x is in d4 */
+        CALL_WITH_REG_WORD(fmp_regs.d4, t.x, redraw = (int16_t)handle_hotkeys());   /* the original's x is in d4 */
         set_frame_word(&t, TL_REDRAW, redraw);
         enum next next = turn_key(&t, image[LAST_KEY]);
         if (next == NEXT_CLICK) {
@@ -1141,21 +1141,21 @@ static void announce_tide(uint8_t *image, int16_t tide)
                          > (int16_t)be16(image + (TIDE_WATER_LEVEL + (uint32_t)((int32_t)now * 2)));
         set_word(image, TIDE, (uint16_t)tide);
         fmp_regs.d6 = (uint32_t)rising;          /* moveq #1 / #0,d6: play_turn's d6, which the take-off reads */
-        apply_tide(image, rising);
+        apply_tide(rising);
         return;
     }
     switch (now) {
     case TIDE_NORMAL:
-        draw_tide_banner(image, 0, be32(image + MAP_LOW_PTR));
-        draw_tide_banner(image, 1, be32(image + MAP_NORMAL_PTR));
+        draw_tide_banner(0, map_low);
+        draw_tide_banner(1, map_normal);
         break;
     case TIDE_LOW:
-        draw_tide_banner(image, 1, be32(image + MAP_NORMAL_PTR));
-        draw_tide_banner(image, 0, be32(image + MAP_LOW_PTR));
+        draw_tide_banner(1, map_normal);
+        draw_tide_banner(0, map_low);
         break;
     case TIDE_HIGH:
-        draw_tide_banner(image, 0, be32(image + MAP_NORMAL_PTR));
-        draw_tide_banner(image, 1, be32(image + MAP_HIGH_PTR));
+        draw_tide_banner(0, map_normal);
+        draw_tide_banner(1, map_high);
         break;
     }
 }

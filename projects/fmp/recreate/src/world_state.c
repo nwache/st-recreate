@@ -128,6 +128,7 @@ FMP_AT(0x2ab44) volatile uint32_t timer_ticks;
 FMP_AT(0x2abbe) int16_t deploy_by_hand[MAX_PLAYERS + 1];
 FMP_AT(0x2acb6) int16_t game_setting_c;
 FMP_AT(0x2acb8) int16_t game_setting_d;
+FMP_AT(0x2ad52) uint16_t *hex_flags_scratch;
 
 /* the original's words: directions 0..5 go, from an even column, to rows +1 +1 +1 0 -1 0 and columns -1 0 +1 +1 0 -1;
  * an odd column's rows are one less where the column changes */

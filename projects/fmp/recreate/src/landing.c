@@ -272,7 +272,7 @@ static int16_t choose_landing(int16_t astronef_no, const int16_t *turrets)
     draw_terrain(map_current, view_col, view_row, 1);
     for (;;) {
         int16_t x = mouse_x, y = mouse_y;
-        int16_t redraw = (int16_t)handle_hotkeys(LEGACY_IMAGE);
+        int16_t redraw = (int16_t)handle_hotkeys();
         if (redraw)
             set_mouse_hidden(1);
         scroll_rows = 0;
@@ -363,7 +363,7 @@ void human_deploy(int16_t player, int16_t zone)
     for (;;) {
         int16_t x = (int16_t)(mouse_x + board_scroll_x), y = (int16_t)(mouse_y + board_scroll_y);
         int16_t redraw;
-        CALL_WITH_REG_WORD(fmp_regs.d4, x, redraw = (int16_t)handle_hotkeys(LEGACY_IMAGE));   /* the original's x is in d4 */
+        CALL_WITH_REG_WORD(fmp_regs.d4, x, redraw = (int16_t)handle_hotkeys());   /* the original's x is in d4 */
         uint16_t polled;
         if (!select_poll(&polled))
             return;

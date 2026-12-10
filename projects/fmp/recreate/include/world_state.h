@@ -146,6 +146,7 @@ extern int16_t timer_unused;                     /* $2AE2E: cleared with the clo
 extern volatile uint32_t timer_ticks;          /* $2AB44: Timer C interrupts counted (TIMER_C_COUNT) */
 extern int16_t deploy_by_hand[MAX_PLAYERS + 1];  /* $2ABBE: 1 deploys a computer player by hand (DEPLOY_BY_HAND, LANDING_STATE) */
 extern int16_t game_setting_c, game_setting_d;   /* $2ACB6, $2ACB8: the last two GAME_SETTING words (1, 190 at a new game) */
+extern uint16_t *hex_flags_scratch;              /* $2AD52: a copy of hex_flags, a fire zone marked (FIRE_ZONE_FLAGS_PTR) */
 
 /* one step to a neighbour, by direction 0..5 (hex_step's three word tables, one after the other from $29082): the row
  * delta from an even column, the column delta, the row delta from an odd column */

@@ -4298,3 +4298,32 @@ Results: `make test` 525 passed (24:49). Mutation, run directly (baseline 5 s / 
   gen_batch5's case now opens each list with two nonzero bytes; the mutant planted by hand fails, the C passes.
 - vector_octant's `dy < 1`: equivalent (dy 0 returns before).
 - wait_click_or_4s' `buttons && last_key`: unpinned, as batch 14 left it (a press would have to arrive mid-wait).
+
+## Toward the native rewrite, step 35: game.c native (batch 159, 2026-12-10)
+
+The rest of game.c takes no `image`: handle_hotkeys, draw_tide_banner, apply_tide, turn_landing, turn_deployment,
+turn21_take_off_decision, game_main, start_game and main (fmp_main). game.c is native whole. game_main stores each
+block Malloc gives straight into its pinned pointer; the player loops step current_player itself
+(FOR_EACH_LISTED_PLAYER), as the original's; the d4 shadow calls are unchanged.
+
+- **Pinned** (`src/game.c`): `game_palette` ($29062, const), `pause_palette` ($295F4, zero in the program: Setpalette
+  shows it black; writable), `arrow_key_table` ($296CC, const, main makes it key_bit_table), `initial_screen_front`
+  ($2A948). In world_state.c `hex_flags_scratch` ($2AD52, names.txt's name for FIRE_ZONE_FLAGS_PTR). The easter egg's
+  three strings and game_main's "dir.spr" and save-disk prompt are C literals (the Fopen model matches the name's
+  bytes; gprintf and show_message read bytes); the egg's lines hand gprintf a two-word local for its unread arguments.
+- turn21_take_off_decision's slot loop runs to 5, one past the per-player tables: astronef_of_slot / slot_chosen read
+  what the original reads there, deploy_by_hand[0] ($2ABBE) and timer_running ($2AE22).
+- Callers in turn.c, landing.c, menu.c and crt0.c call natively. names.txt: game_palette, pause_palette.
+
+Review (one Sonnet reviewer, the nine against listing.asm and the old C, the pins and literals against FULL.PRG, the
+call sites): no defect. Applied (binary identical): two stale ARROW_KEY_TABLE comments, FIRE_ZONE_FLAGS_PTR's comment.
+
+Results: `make test` 526 passed (26:11). Mutation, run directly (baseline 80 s / 156 s): 31/40 (2 timed out).
+- Equivalent: play_turns' d4 `players + 2` (the overview tests its first redraw flag for truth), `answers[]` one word
+  longer, its initial 1 (read only for players its first loop answered), choose_landing_sites' initial site 1 (set
+  before every use).
+- Unreachable under the harness: start_game's and main's stop tests negated (as crt0's, batch 134: on target
+  sched_stop_at ends the case at the entry before its answer is read); the turn 3 / 4 `>= LAST_TURN` tests as `>`
+  (turn_number is 3 or 4 there; play_turn leaves it so).
+- Unpinned, as batch 81 left it: turn_deployment's computer branch (`computer_deploy(..., 1)`): the cases deploy every
+  player by hand.

@@ -231,7 +231,7 @@ static int16_t menu_key_choice(uint8_t key)
 static void leave_menu(uint8_t *block)
 {
     gemdos_mfree(block);
-    start_game(LEGACY_IMAGE);
+    start_game();
 }
 
 /* $1165A: the main menu, for ever. The keyboard layout guessed, the menu's sprites loaded (icone.PAK) and the menu
@@ -279,7 +279,7 @@ static void main_menu_loop(void)
             gemdos_mfree(block);
             prompt_game_disk();
             play_intro_sequence();
-            start_game(LEGACY_IMAGE);
+            start_game();
             break;
         case MENU_NEW_GAME:
             intro_chosen = 0;

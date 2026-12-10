@@ -63,7 +63,7 @@ extern uint8_t ikbd_packet[IKBD_PACKET_BYTES];   /* $2A1B0: [0] the handler offs
 extern const uint8_t ikbd_packet_lengths[IKBD_PACKET_KINDS];   /* $2A1BA: ikbd_packet_len per header - $f6 */
 #define KEY_BITS_ENTRIES    6                    /* key_bits: five keys and the closing 0 */
 extern const uint16_t key_bits[KEY_BITS_ENTRIES];     /* $2A1C4: (bit << 8 | scancode) per modifier key, 0-ended */
-extern const uint16_t *key_bit_table;            /* $2A18A: the table in use (key_bits; game.c sets ARROW_KEY_TABLE) */
+extern const uint16_t *key_bit_table;            /* $2A18A: the table in use (key_bits; fmp_main sets arrow_key_table) */
 #define KEY_BIT_TABLE       FMP_ADDR(0x2a18au)   /* ...the same pointer, for the image-model code */
 extern volatile uint8_t arrow_key_bits;          /* $2A19A: the modifier / arrow keys held, a bit each */
 #define SCANCODES           128                  /* a scancode, its release bit off */

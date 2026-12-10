@@ -379,7 +379,7 @@ FUNCTIONS = (
     Function("install_timer_c_sv", 0x19600, (), "platform.c", native=True),
     Function("remove_timer_c_sv", 0x19616, (), "platform.c", native=True),
     # batch 46: the turn loop's hotkeys (host only: its key waits go through the scheduled-write model)
-    Function("handle_hotkeys", 0x14cb8, (), "game.c", result="l"),
+    Function("handle_hotkeys", 0x14cb8, (), "game.c", result="l", native=True),
     # batch 47: AmigaDOS Open, the text cursor, the etv_timer shim's vector
     Function("dos_open", 0x28ba8, ("l", "l"), "tos.c", result="l", native=True),
     Function("hide_text_cursor", 0x192d4, (), "platform.c", native=True),
@@ -449,7 +449,7 @@ FUNCTIONS = (
     Function("sfx_13", 0x2592a, (), "sound.c", native=True),
     # batch 61: the first sfx_* callers
     Function("play_move_sound", 0x1b354, ("w", "w", "w"), "actions.c", native=True),
-    Function("draw_tide_banner", 0x1028e, ("w", "l"), "game.c"),
+    Function("draw_tide_banner", 0x1028e, ("w", "l"), "game.c", native=True),
     Function("animate_shot", 0x20c74, ("w", "w"), "panels.c", native=True),
     # batch 62: setting a unit down, loading ore, building a unit into a hold
     Function("can_drop_at", 0x17d2a, ("w", "w", "w"), "units.c", result="w", native=True),
@@ -460,7 +460,7 @@ FUNCTIONS = (
     # batch 64: an item put down at a hex, or into a transporter there
     Function("place_item_at", 0x19b14, ("w", "w", "w", "w", "w"), "actions.c", result="w", native=True),
     # batch 65: the tide applied, the carried item finished with
-    Function("apply_tide", 0x10250, ("w",), "game.c"),
+    Function("apply_tide", 0x10250, ("w",), "game.c", native=True),
     Function("end_unit_action", 0x13c18, (), "actions.c", native=True),
     # batch 66: deselecting, a click while moving a unit
     Function("deselect_unit", 0x13ce8, ("w",), "actions.c", native=True),
@@ -499,13 +499,13 @@ FUNCTIONS = (
     # batch 80: a human player's deployment (host only until its waits became scheduled sites; native at batch 153)
     Function("human_deploy", 0x17246, ("w", "w"), "landing.c", native=True),
     # batch 81: the deployment turn, every player in turn (host only at first, as human_deploy was)
-    Function("turn_deployment", 0x10480, (), "game.c"),
+    Function("turn_deployment", 0x10480, (), "game.c", native=True),
     # batch 82: a human player's landing site (host only at first; native at batch 153)
     Function("human_choose_landing", 0x16ace, ("w", "l"), "landing.c", result="w", native=True),
     # batch 83: the landing turn, every player in turn (host only at first, as human_choose_landing was)
-    Function("turn_landing", 0x102f0, (), "game.c"),
+    Function("turn_landing", 0x102f0, (), "game.c", native=True),
     # batch 84: the turn-21 take-off decision (host only, as ask_take_off)
-    Function("turn21_take_off_decision", 0x10fb6, (), "game.c", result="w"),
+    Function("turn21_take_off_decision", 0x10fb6, (), "game.c", result="w", native=True),
     # batch 85: BIOS Setexc (the kit's new model) and the swap trap / screens around it
     Function("bios_setexc", 0x278ec, ("w", "l"), "tos.c", result="l", native=True),
     Function("install_swap_trap", 0x26a4e, (), "screen.c", native=True),
@@ -620,11 +620,11 @@ FUNCTIONS = (
     Function("play_turn", 0x105e2, ("w",), "turn.c"),
     Function("player_setup_screen", 0x1d81e, (), "setup.c", native=True),
     # batch 122: the game; it never returns (end_of_game halts at 0x25fc4), so a new game stops at its own turn_landing
-    Function("game_main", 0x10a6e, (), "game.c", stop=0x25fc4),
+    Function("game_main", 0x10a6e, (), "game.c", stop=0x25fc4, native=True),
     # batch 123: the game's record, then the game (its cases stop at game_main's entry)
-    Function("start_game", 0x101be, (), "game.c", stop=0x25fc4),
+    Function("start_game", 0x101be, (), "game.c", stop=0x25fc4, native=True),
     # batch 124: the program's main; its cases stop at main_menu's entry. C cannot name a function `main`: fmp_main
-    Function("main", 0x1013a, (), "game.c", stop=0x25fc4, symbol="fmp_main"),
+    Function("main", 0x1013a, (), "game.c", stop=0x25fc4, symbol="fmp_main", native=True),
     # batch 125: the start-up, both stopped at main's entry (a case's own stop); `_start` is a host start-up name
     Function("crt0", 0x28cb8, ("l",), "crt0.c", stop=0x25fc4, native=True),
     Function("_start", 0x10000, ("l",), "crt0.c", stop=0x25fc4, symbol="program_start", native=True),

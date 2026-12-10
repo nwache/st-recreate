@@ -118,20 +118,24 @@ void start_turn_timer(void);                                                    
 #define LAST_TURN           25                   /* the game's last turn */
 #define LAST_TURN_PANEL_ROWS 4                   /* begin_player_turn: a human's panel rows on the last turn */
 void begin_player_turn(int16_t player);                                                 /* $10888 */
-void draw_tide_banner(uint8_t *image, int16_t rising, uint32_t map);                   /* $1028E */
+void draw_tide_banner(int16_t rising, const uint8_t *map);                              /* $1028E */
 /* handle_hotkeys' keys (Atari scancodes) */
 enum hotkey { KEY_SCORES = 0x13, KEY_PAUSE = 0x19, KEY_VIEW_UP = 0x22, KEY_VIEW_LEFT = 0x23, KEY_VIEW_RIGHT = 0x30,
               KEY_VIEW_DOWN = 0x31, KEY_PANEL = 0x38, KEY_OVERLAY = 0x3c, KEY_OVERVIEW = 0x40, KEY_LOOK = 0x44,
               KEY_OVERVIEW_2 = 0x6c, KEY_OVERLAY_2 = 0x6e };
-#define PAUSE_PALETTE       FMP_ADDR(0x295f4u)   /* the paused game's dimmed palette */
-#define GAME_PALETTE        FMP_ADDR(0x29062u)   /* ...and the game's own */
 #define EGG_ODDS            10                   /* the easter egg: a pause whose random16 is a multiple of 10 */
-#define EGG_PAK             FMP_ADDR(0x14e84u)   /* "best.pak", in TEXT */
-#define EGG_LINE_1          FMP_ADDR(0x14e8du)   /* "  PROGRAMMING", in TEXT ... */
-#define EGG_LINE_2          FMP_ADDR(0x14e9bu)   /* "BY ROLAND MORLA" */
+#define EGG_PAK             "best.pak"           /* the original's at $14E84, in TEXT */
+#define EGG_LINE_1          "  PROGRAMMING"      /* ...$14E8D */
+#define EGG_LINE_2          "BY ROLAND MORLA"    /* ...$14E9B */
 #define EGG_LINE_1_Y        16
 #define EGG_LINE_2_Y        24
-int32_t handle_hotkeys(uint8_t *image);                                                /* $14CB8 */
+#define PALETTE_WORDS       16
+extern const uint16_t game_palette[PALETTE_WORDS];   /* $29062: the game's palette */
+extern uint16_t pause_palette[PALETTE_WORDS];    /* $295F4: the paused game's (zero in the program) */
+#define ARROW_KEY_WORDS     5
+extern const uint16_t arrow_key_table[ARROW_KEY_WORDS];   /* $296CC: the arrow keys as joystick bits */
+extern uint8_t *initial_screen_front;            /* $2A948: the screen TOS showed at start (only written) */
+int32_t handle_hotkeys(void);                                                          /* $14CB8 */
 #define TURRET_REBUILD_COST 2                    /* action points a turret's rebuilding costs */
 void ai_rebuild_turrets(void);                                                         /* $20D60 */
 void fill_player_unit_list(int16_t player);                                            /* $1885E */
@@ -272,7 +276,7 @@ void handle_barge_click(int16_t *unit_ref, int16_t *carried_ref, int16_t *panel_
 #define HOLD_LIST_LAST      0x48                 /* ...the list's last entry, as far as the scroll goes */
 void handle_astronef_click(int16_t *unit_ref, int16_t *carried_ref, int16_t *scroll_ref, int16_t *panel_x_ref, int16_t *panel_y_ref,
                            int16_t x, int16_t y, int16_t locked); /* $1AB62 */
-void apply_tide(uint8_t *image, int16_t rising);                                       /* $10250 */
+void apply_tide(int16_t rising);                                                       /* $10250 */
 #define NEAR_RING_HEXES     FMP_ADDR(0x2a94cu)   /* the hexes around the selected unit (unit_neighbour_hexes, all) */
 #define TURRET_RING_HEXES   FMP_ADDR(0x2a99cu)   /* ...with only intact turrets */
 #define ACTIVE_BUTTONS_PTR  FMP_ADDR(0x2a9ecu)   /* pointer to the shown panel's button table */
@@ -304,7 +308,7 @@ void ai_build_move_graphs(uint8_t *image);                                      
 #define CAPTURE_BEST_SCORE  FMP_ADDR(0x2bab0u)   /* word: the best capture score so far (the caller starts it low) */
 int16_t ai_plan_astronef_capture(uint8_t *image, uint32_t plan);                       /* $2374E */
 int16_t ai_plan_capture(uint8_t *image, uint32_t target, uint32_t plan);               /* $22CDE */
-#define FIRE_ZONE_FLAGS_PTR FMP_ADDR(0x2ad52u)   /* pointer: a scratch copy of the hex flags, the target's fire zone marked */
+#define FIRE_ZONE_FLAGS_PTR FMP_ADDR(0x2ad52u)   /* hex_flags_scratch (world_state.h), for the image-model code */
 #define AI_GRAPH_LIST_ENDS_2 FMP_ADDR(0x2b14au)  /* 3 pointers: a second set of move graphs, built on that copy ... */
 #define AI_GRAPH_NEIGHBOURS_2 FMP_ADDR(0x2b270u) /* ... and its neighbour slots */
 #define SHOT_BEST_SCORE     FMP_ADDR(0x2bab2u)   /* word: the best shot score so far (the caller starts it low) */
@@ -446,12 +450,12 @@ int16_t human_choose_landing(int16_t astronef_no, const int16_t *turrets);      
 #define DEPLOY_ICON_OFFSET  15                   /* the carried unit's icon this far up and left of the mouse */
 void human_deploy(int16_t player, int16_t zone);                                       /* $17246 */
 #define DEPLOY_BY_HAND      LANDING_STATE        /* word per player: 1 deploys a computer player by hand (turn_deployment) */
-void turn_deployment(uint8_t *image);                                                  /* $10480 */
-void turn_landing(uint8_t *image);                                                     /* $102F0 */
-int16_t turn21_take_off_decision(uint8_t *image);                                      /* $10FB6 */
-void game_main(uint8_t *image);                                                        /* $10A6E */
-void start_game(uint8_t *image);                                                       /* $101BE */
-void fmp_main(uint8_t *image);                                                         /* $1013A main (a name C reserves) */
+void turn_deployment(void);                                                            /* $10480 */
+void turn_landing(void);                                                               /* $102F0 */
+int16_t turn21_take_off_decision(void);                                                /* $10FB6 */
+void game_main(void);                                                                  /* $10A6E */
+void start_game(void);                                                                 /* $101BE */
+void fmp_main(void);                                                                   /* $1013A main (a name C reserves) */
 #define GAME_DISK_PROMPT    "INSERT FULL METAL PLANETE DISK"   /* the original's at $1D2B0, in TEXT */
 void prompt_insert_disk(const char *text, int16_t prompt_while);                        /* $1D2D0 */
 void prompt_game_disk(void);                                                            /* $1D29E */

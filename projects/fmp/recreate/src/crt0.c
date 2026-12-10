@@ -115,7 +115,7 @@ void crt0(const uint8_t *basepage)
     gemdos_mshrink(basepage, size);
     if (sched_stop_at(MAIN_PC))
         return;
-    fmp_main(LEGACY_IMAGE);
+    fmp_main();
     tos_pterm0(LEGACY_IMAGE);
 }
 
