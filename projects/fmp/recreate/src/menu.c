@@ -80,7 +80,7 @@ void unpack_pak_screen(const char *name)
 void show_pak_screen(const char *name)
 {
     unpack_pak_screen(name);
-    xbios_setpalette(LEGACY_IMAGE, LEGACY_ADDRESS(pak_screen_buffer + PAK_SCREEN_PALETTE));
+    xbios_setpalette(pak_screen_buffer + PAK_SCREEN_PALETTE);
     copy_32000_bytes(pak_screen_buffer + PAK_SCREEN_PIXELS, screen_back);
 }
 
@@ -90,7 +90,7 @@ void flash_menu_button(int16_t button)
 {
     const int16_t *rect = main_menu_buttons[button];
     set_mouse_hidden(1);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
     uint8_t *back = screen_back;
     screen_back = screen_front;
     int16_t x = rect[RECT_X_MIN_WORD], y = rect[RECT_Y_MIN_WORD];
@@ -154,7 +154,7 @@ void play_intro_sequence(void)
 {
     uint8_t *entries[INTRO_ENTRIES];
     set_mouse_hidden(1);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
     intro_picture();
     swap_screens();
     load_music();
@@ -162,7 +162,7 @@ void play_intro_sequence(void)
     uint8_t *title_block = load_pak_resource("pondeuse", entries);
     uint8_t *title = entries[0];
     play_sample(sample, INTRO_SAMPLE_LENGTH, INTRO_SAMPLE_RATE, 1, INTRO_SAMPLE_REPEATS, 1, INTRO_SAMPLE_PITCH_STEP, 0);
-    wait_2s(LEGACY_IMAGE);
+    wait_2s();
     clip_y_max = INTRO_TITLE_CLIP_Y;
     for (int16_t y = INTRO_TITLE_FROM_Y; y >= INTRO_TITLE_TO_Y; y--) {
         intro_picture();
@@ -173,8 +173,8 @@ void play_intro_sequence(void)
     if (!sample_waited_out(INTRO_SAMPLE_WAIT_PC))
         return;
     clip_y_max = INTRO_SCREEN_CLIP_Y;
-    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(title_block));
-    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(sample));
+    gemdos_mfree(title_block);
+    gemdos_mfree(sample);
     start_music(music_steps);
     uint8_t *loop_block = load_pak_resource("generic", entries);
     uint8_t *sprite = entries[0];
@@ -190,12 +190,12 @@ void play_intro_sequence(void)
             break;
         if (--y <= INTRO_LOOP_TO) {
             y = INTRO_LOOP_FROM;
-            wait_2s(LEGACY_IMAGE);
+            wait_2s();
         }
     }
     unload_music();
     clip_y_min = 0;
-    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(loop_block));
+    gemdos_mfree(loop_block);
 }
 
 /* $1192A: the main menu's emblem editor -- the keyboard flag parked for the child (set_trap6_vector), then Pexec(load
@@ -230,7 +230,7 @@ static int16_t menu_key_choice(uint8_t key)
 /* the menu's sprite bank freed, then the game started */
 static void leave_menu(uint8_t *block)
 {
-    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(block));
+    gemdos_mfree(block);
     start_game(LEGACY_IMAGE);
 }
 
@@ -276,7 +276,7 @@ static void main_menu_loop(void)
         switch (choice) {
         case MENU_INTRO_GAME:
             intro_chosen = 1;
-            gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(block));
+            gemdos_mfree(block);
             prompt_game_disk();
             play_intro_sequence();
             start_game(LEGACY_IMAGE);
@@ -304,7 +304,7 @@ static void main_menu_loop(void)
         case MENU_LAYOUT:
             *remap_flag() ^= 1;
             set_mouse_hidden(1);
-            xbios_vsync(LEGACY_IMAGE);
+            xbios_vsync();
             draw_layout_button(screen_front);
             set_mouse_hidden(0);
             if (!input_released_polled())

@@ -43,10 +43,10 @@ int16_t count_weather_layers(int16_t player)
 /* $1D238: 1 when GAME_DISK_FILE opens (closed again at once), else 0 */
 int32_t game_disk_present(void)
 {
-    int16_t handle = (int16_t)gemdos_fopen(LEGACY_IMAGE, LEGACY_ADDRESS(GAME_DISK_FILE), 0);
+    int16_t handle = (int16_t)gemdos_fopen(GAME_DISK_FILE, 0);
     if (handle < 0)
         return 0;
-    gemdos_fclose(LEGACY_IMAGE, handle);
+    gemdos_fclose(handle);
     return 1;
 }
 
@@ -187,7 +187,7 @@ static int16_t press_or_timer(void)
 void tide_forecast_screen(void)
 {
     set_mouse_hidden(1);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
     copy_32000_bytes(screen_front, screen_back);
     copy_32000_bytes(screen_front, pak_screen_buffer);
     int16_t layers = count_weather_layers(current_player);
@@ -260,7 +260,7 @@ static int open_shutter_dialog(const uint16_t **cursor, void (*frame)(int16_t))
 {
     *cursor = set_mouse_cursor_shape(CURSOR_SHAPE_KEEP, NULL);
     set_mouse_hidden(1);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
     copy_32000_bytes(screen_front, screen_back);
     copy_32000_bytes(screen_front, pak_screen_buffer);
     set_mouse_cursor_shape(SHUTTER_CURSOR_SHAPE, NULL);
@@ -301,20 +301,20 @@ void propose_alliance(void)
     if (player < 0)
         return;
     if (player > 0 && player_active[player] && player_is_computer[player]) {
-        alliance_matrix[player][current_player] = (xbios_random(LEGACY_IMAGE) & ALLIANCE_ODDS_MASK) ? 0 : 1;
-        accepted = (xbios_random(LEGACY_IMAGE) & 1) ? player : 0;
+        alliance_matrix[player][current_player] = (xbios_random() & ALLIANCE_ODDS_MASK) ? 0 : 1;
+        accepted = (xbios_random() & 1) ? player : 0;
     }
     if (accepted) {
         uint16_t no_args[GPRINTF_LONG_ARG / 2];
         set_mouse_hidden(1);
-        xbios_vsync(LEGACY_IMAGE);
+        xbios_vsync();
         set_text_colours(ALLIANCE_OK_INK, 0);
         gprintf((int16_t)(((accepted - 1) << 4) + SHUTTER_SLOT_X), ALLIANCE_OK_Y, screen_front, ALLIANCE_OK, no_args);
         set_mouse_hidden(0);
         if (!input_released_polled())
             return;
         for (int16_t vbl = 0; vbl < ALLIANCE_OK_VBLS && !mouse_buttons && !last_key; vbl++)
-            xbios_vsync(LEGACY_IMAGE);
+            xbios_vsync();
     }
     close_shutter_dialog(cursor);
 }
@@ -377,8 +377,8 @@ int16_t astronef_dialog(void)
     int16_t choice = 0, blink = 0, picked = 0, asking = 1, armed;
     const uint16_t *cursor = set_mouse_cursor_shape(CURSOR_SHAPE_KEEP, NULL);
     set_mouse_hidden(1);
-    xbios_vsync(LEGACY_IMAGE);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
+    xbios_vsync();
     copy_32000_bytes(screen_front, screen_back);
     copy_32000_bytes(screen_front, pak_screen_buffer);
     set_mouse_cursor_shape(SHUTTER_CURSOR_SHAPE, NULL);

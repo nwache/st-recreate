@@ -322,7 +322,7 @@ static const int16_t kind5_victim_types[] = {LAYER, SUPER_TANK, BARGE, BOAT, CRA
  * of kind5_victim_types it has sunk. With every pick from Random, the player loop repeats until one is valid. */
 void ai_kind5_sink_human_unit(uint8_t *image)
 {
-    if (xbios_random(image) & KIND5_ONE_TURN_IN)
+    if (xbios_random() & KIND5_ONE_TURN_IN)
         return;
     int16_t humans = 0, player = 0;
     for (int16_t p = 1; p <= (int16_t)be16(image + NUM_PLAYERS); p++)
@@ -330,11 +330,11 @@ void ai_kind5_sink_human_unit(uint8_t *image)
             humans++;
     if (humans) {
         do
-            player = (int16_t)((xbios_random(image) & KIND5_PLAYER_BITS) + 1);
+            player = (int16_t)((xbios_random() & KIND5_PLAYER_BITS) + 1);
         while (!be16(image + PLAYER_ACTIVE + 2u * (uint32_t)player) || be16(image + PLAYER_KIND + 2u * (uint32_t)player)
                || player > (int16_t)be16(image + NUM_PLAYERS));
     }
-    if (!(xbios_random(image) & 1))
+    if (!(xbios_random() & 1))
         wr16(image + SAVED_ACTION_POINTS + 2u * (uint32_t)player, 0);
     for (uint32_t i = 0; i < sizeof kind5_victim_types / sizeof kind5_victim_types[0]; i++) {
         int16_t unit_no = find_unit_of_type(image, player, kind5_victim_types[i]);

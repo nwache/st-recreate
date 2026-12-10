@@ -123,8 +123,8 @@ void compact_player_slots(void)
     for (; to < SETUP_SLOTS; to++)
         player_slot_used[to] = 0;
     for (int16_t shuffle = 0; shuffle < SLOT_SHUFFLES; shuffle++) {
-        int16_t a = (int16_t)(xbios_random(LEGACY_IMAGE) % num_players);
-        int16_t b = (int16_t)(xbios_random(LEGACY_IMAGE) % num_players);
+        int16_t a = (int16_t)(xbios_random() % num_players);
+        int16_t b = (int16_t)(xbios_random() % num_players);
         if (a == b)
             continue;
         crt_memswap((uint8_t *)&player_is_computer[a + 1], (uint8_t *)&player_is_computer[b + 1], sizeof player_is_computer[0]);
@@ -215,7 +215,7 @@ static void take_emblem_file(int16_t slot, int16_t computers)
     use_slot(slot);
     int16_t *kind = &player_is_computer[slot + 1];
     if (computers && !*kind)
-        *kind = (int16_t)(xbios_random(LEGACY_IMAGE) % (PLAYER_KINDS - 1) + 1);
+        *kind = (int16_t)(xbios_random() % (PLAYER_KINDS - 1) + 1);
     crt_memmove(emblem_file_buffer + EMBLEM_FILE_NAME, (uint8_t *)slot_name(slot), PLAYER_NAME_BYTES);
 }
 
@@ -235,7 +235,7 @@ static int edit_slot_name(int16_t slot)
     crt_strcpy(slot_name(slot), name);
     screen_back = back;
     set_mouse_hidden(0);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
     return 1;
 }
 
@@ -265,7 +265,7 @@ void player_setup_screen(void)
     int16_t compact = 1, computers = 0, redraw = 0;
     set_mouse_cursor_shape(SETUP_CURSOR_SHAPE, NULL);
     unpack_pak_screen(SETUP_PAK);
-    emblem_file_buffer = (uint8_t *)(uintptr_t)gemdos_malloc(LEGACY_IMAGE, EMBLEM_FILE_BYTES);
+    emblem_file_buffer = (uint8_t *)(uintptr_t)gemdos_malloc(EMBLEM_FILE_BYTES);
     emblem_choice_sprites = load_file(EMBLEM_CHOICES_FILE, NULL);
     crt_memset(emblem_sprites, EMBLEM_BANK_BYTES, 0);
     for (uint32_t slot = 0; slot < SETUP_SLOTS; slot++)
@@ -275,8 +275,8 @@ void player_setup_screen(void)
     setup_slot = 0;
     time_limit = SETUP_TIME_DEFAULT;
     wr16(pak_screen_buffer + PAK_SCREEN_PALETTE, 0);
-    xbios_setpalette(LEGACY_IMAGE, LEGACY_ADDRESS(pak_screen_buffer + PAK_SCREEN_PALETTE));
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_setpalette(pak_screen_buffer + PAK_SCREEN_PALETTE);
+    xbios_vsync();
     copy_32000_bytes(pak_screen_buffer + PAK_SCREEN_PIXELS, screen_front);
     draw_setup_screen(setup_slot, computers, 0);
     for (int16_t slot = 0; slot < SETUP_SLOTS; slot++) {
@@ -331,7 +331,7 @@ void player_setup_screen(void)
             time_limit = minutes > SETUP_TIME_MAX ? SETUP_TIME_MIN : minutes;
             redraw = 1;
         }
-        xbios_random(LEGACY_IMAGE);
+        xbios_random();
         random16();
         if (redraw == 1) {
             draw_setup_screen(setup_slot, computers, 0);
@@ -350,10 +350,10 @@ void player_setup_screen(void)
             return;
         if ((buttons >> 8) || last_key)
             break;
-        xbios_vsync(LEGACY_IMAGE);
+        xbios_vsync();
     }
-    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(emblem_file_buffer));
-    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(emblem_choice_sprites));
+    gemdos_mfree(emblem_file_buffer);
+    gemdos_mfree(emblem_choice_sprites);
     turn_countdown = (int32_t)time_limit * TICKS_PER_MINUTE;
 }
 
@@ -379,5 +379,5 @@ void draw_setup_screen(int16_t slot, int16_t computer, int16_t all_framed)
     }
     swap_screens();
     set_mouse_hidden(0);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
 }

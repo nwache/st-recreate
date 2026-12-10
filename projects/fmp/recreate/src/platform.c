@@ -165,19 +165,19 @@ void disable_keyclick_sv(void)
  * `ext.l`), so a file of 32 KB or more gets a wrong size. */
 uint8_t *load_file(const char *name, uint8_t *buffer)
 {
-    int16_t handle = (int16_t)gemdos_fopen(LEGACY_IMAGE, LEGACY_ADDRESS(name), 0);
+    int16_t handle = (int16_t)gemdos_fopen(name, 0);
     if (handle < 0)
         return 0;
-    int32_t size = (int16_t)gemdos_fseek(LEGACY_IMAGE, 0, handle, FSEEK_FROM_END);
-    gemdos_fclose(LEGACY_IMAGE, handle);
+    int32_t size = (int16_t)gemdos_fseek(0, handle, FSEEK_FROM_END);
+    gemdos_fclose(handle);
     if (!buffer)
-        buffer = (uint8_t *)(uintptr_t)gemdos_malloc(LEGACY_IMAGE, (uint32_t)size);
-    handle = (int16_t)gemdos_fopen(LEGACY_IMAGE, LEGACY_ADDRESS(name), 0);
+        buffer = (uint8_t *)(uintptr_t)gemdos_malloc((uint32_t)size);
+    handle = (int16_t)gemdos_fopen(name, 0);
     if (handle < 0)
         return 0;
-    if (gemdos_fread(LEGACY_IMAGE, handle, LEGACY_ADDRESS(buffer), (uint32_t)size) < 0)
+    if (gemdos_fread(handle, buffer, (uint32_t)size) < 0)
         return 0;
-    gemdos_fclose(LEGACY_IMAGE, handle);
+    gemdos_fclose(handle);
     return buffer;
 }
 

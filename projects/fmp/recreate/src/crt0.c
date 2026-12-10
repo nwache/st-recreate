@@ -112,7 +112,7 @@ void crt0(const uint8_t *basepage)
 {
     uint32_t size = be32(basepage + BASEPAGE_TEXT_LEN) + be32(basepage + BASEPAGE_DATA_LEN) + be32(basepage + BASEPAGE_BSS_LEN)
                     + CRT0_STACK_BYTES;
-    gemdos_mshrink(LEGACY_IMAGE, LEGACY_ADDRESS(basepage), size);
+    gemdos_mshrink(basepage, size);
     if (sched_stop_at(MAIN_PC))
         return;
     fmp_main(LEGACY_IMAGE);

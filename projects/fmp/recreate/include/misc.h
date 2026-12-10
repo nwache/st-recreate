@@ -152,7 +152,7 @@ void compact_player_slots(void);                                                
 void player_setup_screen(void);                                                        /* $1D81E */
 #define WAIT_2S_FRAMES      100                  /* wait_2s: Vsyncs (50 Hz) */
 #define CLICK_WAIT_FRAMES   200                  /* wait_click_or_4s: Vsyncs at most */
-void wait_2s(uint8_t *image);                                                           /* $11B7E */
+void wait_2s(void);                                                                     /* $11B7E */
 void wait_click_or_4s(uint8_t *image);                                                  /* $10450 */
 #define GAME_DISK_FILE      "toutspr.pak"        /* the original's at $1D268, in TEXT: on the game disk only */
 int32_t game_disk_present(void);                                                        /* $1D238 */

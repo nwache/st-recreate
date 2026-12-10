@@ -368,7 +368,7 @@ void show_message(const char *text)
 static void banner_backdrop(void)
 {
     set_mouse_hidden(1);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
     copy_32000_bytes(screen_front, screen_back);
 }
 
@@ -379,7 +379,7 @@ void show_player_banner(void)
     show_message(player_names[current_player]);
     swap_screens();
     for (int16_t frames = 0; frames < BANNER_FRAMES; frames++) {
-        xbios_vsync(LEGACY_IMAGE);
+        xbios_vsync();
         uint16_t pressed;                             /* select_poll: each poll counted at poll_select_input's site, as a */
         if (!select_poll(&pressed) || pressed)   /* caller's scripted input (human_deploy's) counts the original's */
             return;

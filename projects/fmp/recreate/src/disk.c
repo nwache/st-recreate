@@ -91,14 +91,12 @@ uint8_t *unpack_game_state(void)
 /* transfer_game_file's two function pointers, which its callers only ever set to these bindings */
 static int16_t open_game_file(uint32_t open_fn, const char *name)
 {
-    uint32_t file = LEGACY_ADDRESS(name);
-    return (int16_t)(open_fn == GEMDOS_FCREATE_ENTRY ? gemdos_fcreate(LEGACY_IMAGE, file, 0) : gemdos_fopen(LEGACY_IMAGE, file, 0));
+    return (int16_t)(open_fn == GEMDOS_FCREATE_ENTRY ? gemdos_fcreate(name, 0) : gemdos_fopen(name, 0));
 }
 
 static int32_t move_game_bytes(uint32_t io_fn, int16_t handle, void *buffer, uint32_t count)
 {
-    uint32_t at = LEGACY_ADDRESS(buffer);
-    return io_fn == GEMDOS_FWRITE_ENTRY ? gemdos_fwrite(LEGACY_IMAGE, handle, at, count) : gemdos_fread(LEGACY_IMAGE, handle, at, count);
+    return io_fn == GEMDOS_FWRITE_ENTRY ? gemdos_fwrite(handle, buffer, count) : gemdos_fread(handle, buffer, count);
 }
 
 /* $1D510: one routine for saving and loading: the file opened by `open_fn`, then each part of the game moved by
@@ -120,7 +118,7 @@ int32_t transfer_game_file(const char *name, uint32_t open_fn, uint32_t io_fn)
     for (uint32_t i = 0; i < sizeof parts / sizeof parts[0]; i++)
         if (move_game_bytes(io_fn, handle, parts[i].at, parts[i].bytes) < 0)
             return -1;
-    gemdos_fclose(LEGACY_IMAGE, handle);
+    gemdos_fclose(handle);
     return 0;
 }
 
@@ -134,11 +132,11 @@ int32_t transfer_game_file(const char *name, uint32_t open_fn, uint32_t io_fn)
 static void restore_dialog_screen(void)
 {
     set_mouse_hidden(1);
-    xbios_vsync(LEGACY_IMAGE);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
+    xbios_vsync();
     copy_32000_bytes(screen_back, screen_front);
     set_mouse_hidden(0);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
 }
 
 /* $1D39A: the file selector over *.FUL (in save mode when `saving`), the front screen kept on the back one; the chosen
@@ -160,7 +158,7 @@ int16_t save_or_load_dialog(int16_t saving)
         show_message_wait("READ ERROR");
         result = DIALOG_FAILED;
     }
-    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(names));
+    gemdos_mfree(names);
     restore_dialog_screen();
     return result;
 }
@@ -175,7 +173,7 @@ void save_game_dialog(void)
 {
     timer_running = 0;
     set_mouse_hidden(1);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
     prompt_save_disk();
     const uint16_t *cursor = set_mouse_cursor_shape(CURSOR_SHAPE_KEEP, 0);
     set_mouse_cursor_shape(SAVE_DIALOG_CURSOR_SHAPE, 0);

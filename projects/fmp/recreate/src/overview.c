@@ -388,7 +388,7 @@ static void overview_preview(int16_t choice)
     do {
         swap_screens();
         for (int vbl = 0; vbl < PREVIEW_VBLS; vbl++)
-            xbios_vsync(LEGACY_IMAGE);
+            xbios_vsync();
         if (!select_poll(&pressed))
             return;
     } while (pressed);

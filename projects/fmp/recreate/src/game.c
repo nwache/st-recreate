@@ -342,10 +342,10 @@ uint32_t show_unit_info(uint8_t *image, int16_t dx, int16_t dy, uint32_t unit)
 }
 
 /* $11B7E: two seconds, as 100 Vsyncs */
-void wait_2s(uint8_t *image)
+void wait_2s(void)
 {
     for (int16_t frame = 0; frame < WAIT_2S_FRAMES; frame++)
-        xbios_vsync(image);
+        xbios_vsync();
 }
 
 /* $10450: once every button and key is up (wait_input_released, its two reads scheduled-write polls), Vsyncs until
@@ -356,7 +356,7 @@ void wait_click_or_4s(uint8_t *image)
     if (!input_released_polled())
         return;                                       /* the kit's cap ran out: the case is void */
     for (int16_t frame = 0; frame < CLICK_WAIT_FRAMES; frame++) {
-        xbios_vsync(image);
+        xbios_vsync();
         if (*buttons || *last_key)
             return;
     }
@@ -419,7 +419,7 @@ static void pause_easter_egg(uint8_t *image)
         if (!sched_poll16(image, LAST_KEY, EGG_KEY_DOWN_WAIT_PC, &key))
             return;
     } while (!(key >> 8));                       /* LAST_KEY is the word's high byte */
-    xbios_setpalette(image, PAUSE_PALETTE);
+    xbios_setpalette(image + PAUSE_PALETTE);
     redraw_board();
 }
 
@@ -438,12 +438,12 @@ int32_t handle_hotkeys(uint8_t *image)
         return 1;
     case KEY_PAUSE:
         if (be16(image + TIMER_RUNNING)) {
-            xbios_setpalette(image, PAUSE_PALETTE);
+            xbios_setpalette(image + PAUSE_PALETTE);
             wr16(image + TIMER_RUNNING, 0);
             if ((int16_t)random16() % EGG_ODDS == 0 && (int16_t)game_disk_present())
                 pause_easter_egg(image);
         } else {
-            xbios_setpalette(image, GAME_PALETTE);
+            xbios_setpalette(image + GAME_PALETTE);
             wr16(image + TIMER_RUNNING, 1);
         }
         key_released(image, PAUSE_KEY_UP_WAIT_PC);
@@ -699,7 +699,7 @@ static const uint16_t new_view_record[PLAYER_VIEW_RECORD / 2] = {0xf0, 0, 0, 0xf
 
 static uint32_t allocate(uint8_t *image, uint32_t pointer, uint32_t bytes)
 {
-    wr32(image + pointer, (uint32_t)gemdos_malloc(image, bytes));
+    wr32(image + pointer, (uint32_t)gemdos_malloc(bytes));
     return be32(image + pointer);
 }
 
@@ -808,8 +808,8 @@ void game_main(uint8_t *image)
     if (loading) {
         do {
             set_mouse_hidden(1);
-            xbios_setpalette(image, GAME_PALETTE);
-            xbios_vsync(image);
+            xbios_setpalette(image + GAME_PALETTE);
+            xbios_vsync();
             copy_32000_bytes(screen_front, screen_back);
             show_message((const char *)(image + GAME_SAVE_DISK_PROMPT));
             swap_screens();
@@ -904,7 +904,7 @@ void fmp_main(uint8_t *image)
     install_timer_c();
     init_mouse_cursor();
     fixup_font_glyphs();
-    wr32(image + PAK_SCREEN_BUFFER, (uint32_t)gemdos_malloc(image, PAK_SCREEN_BYTES));
+    wr32(image + PAK_SCREEN_BUFFER, (uint32_t)gemdos_malloc(PAK_SCREEN_BYTES));
     wr16(image + BOARD_SCROLL_Y, 0);
     wr16(image + BOARD_SCROLL_X, 0);
     set_clip_rows(CLIP_TOP_ROW, CLIP_BOTTOM_ROW);

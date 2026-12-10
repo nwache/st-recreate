@@ -289,7 +289,7 @@ static int16_t choose_landing(int16_t astronef_no, const int16_t *turrets)
             stop_looping_sample();
             sfx_12_b();
             for (int16_t n = 0; n < LANDING_TURN_VSYNCS; n++)
-                xbios_vsync(LEGACY_IMAGE);
+                xbios_vsync();
             fmp_regs.d4 = LANDING_TURN_VSYNCS;   /* the count, in d4 from a moveq #0 */
             stop_looping_sample();
             sfx_12();

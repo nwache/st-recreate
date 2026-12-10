@@ -128,7 +128,7 @@ void update_move_graph_around(int16_t col, int16_t row, int16_t block_mask, int1
 /* a word-per-hex map's Malloc'd block */
 static int16_t *malloc_map(uint32_t bytes)
 {
-    return (int16_t *)(uintptr_t)gemdos_malloc(LEGACY_IMAGE, bytes);
+    return (int16_t *)(uintptr_t)gemdos_malloc(bytes);
 }
 
 /* $163BC: Malloc the search maps -- the cost, from and queue maps and two more, a word per hex -- then the six list_end

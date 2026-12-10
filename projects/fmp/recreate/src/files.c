@@ -45,9 +45,9 @@ FMP_AT(0x1e350) const char emblem_pattern[] = "*.EMB";
 char *begin_file_dialog(void)
 {
     set_mouse_hidden(1);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
     copy_32000_bytes(screen_front, screen_back);
-    return (char *)(uintptr_t)gemdos_malloc(LEGACY_IMAGE, SAVE_NAMES_BYTES);
+    return (char *)(uintptr_t)gemdos_malloc(SAVE_NAMES_BYTES);
 }
 
 #define EMBLEM_DIALOG_COL8  0x16                 /* file_selector's window: cell column, row */
@@ -66,10 +66,10 @@ int16_t choose_emblem_file(void)
         show_message_wait("READ ERROR");
         result = EMBLEM_LOAD_FAILED;
     }
-    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(names));
+    gemdos_mfree(names);
     copy_32000_bytes(screen_back, screen_front);
     set_mouse_hidden(0);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
     return result;
 }
 
@@ -202,8 +202,8 @@ int16_t input_text_field(char *buffer, int16_t col, int16_t y, int16_t max_len)
  * count. */
 int16_t list_save_files(int16_t attr, const char *pattern, char *names)
 {
-    const char *dta = (const char *)(uintptr_t)gemdos_fgetdta(LEGACY_IMAGE);
-    int16_t status = (int16_t)gemdos_fsfirst(LEGACY_IMAGE, LEGACY_ADDRESS(pattern), attr);
+    const char *dta = (const char *)(uintptr_t)gemdos_fgetdta();
+    int16_t status = (int16_t)gemdos_fsfirst(pattern, attr);
     for (int16_t n = 0; n < SAVE_NAMES_BYTES; n++)
         names[n] = 0;
     int16_t count = 0;
@@ -214,7 +214,7 @@ int16_t list_save_files(int16_t attr, const char *pattern, char *names)
         while (*from)
             *to++ = *from++;
         *to = 0;
-        status = (int16_t)gemdos_fsnext(LEGACY_IMAGE);
+        status = (int16_t)gemdos_fsnext();
     }
     return count;
 }
@@ -278,7 +278,7 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
     int16_t rects[SELECTOR_RECTS_BYTES / 2];
     int16_t count = list_save_files(attr, pattern, names);
     set_mouse_hidden(1);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
     uint8_t *saved_back = screen_back;
     screen_back = screen_front;
     int16_t x = (int16_t)(col8 << CELL_SHIFT);

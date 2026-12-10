@@ -129,14 +129,14 @@ int32_t computer_deploy(int16_t player, int16_t site, int16_t animate)
     int16_t record[DEPLOY_WORDS];
     int16_t placed[DEPLOY_PLACED_MAX], placed_count = 0, turret = 0;   /* placed: uncleared, as the original's frame */
     uint8_t *list = player_unit_lists[player];
-    int16_t handle = (int16_t)gemdos_fopen(LEGACY_IMAGE, LEGACY_ADDRESS(deploy_file_name), 0);
+    int16_t handle = (int16_t)gemdos_fopen(deploy_file_name, 0);
     for (;;) {
-        gemdos_fread(LEGACY_IMAGE, handle, LEGACY_ADDRESS(&record[DEPLOY_TYPE]), 2);
+        gemdos_fread(handle, &record[DEPLOY_TYPE], 2);
         int16_t type = record[DEPLOY_TYPE];
         if (type == DEPLOY_END)
             break;
         for (int word = DEPLOY_COL; word < DEPLOY_WORDS; word++)
-            gemdos_fread(LEGACY_IMAGE, handle, LEGACY_ADDRESS(&record[word]), 2);
+            gemdos_fread(handle, &record[word], 2);
         int16_t col = record[DEPLOY_COL], row = record[DEPLOY_ROW], col2 = record[DEPLOY_COL2], row2 = record[DEPLOY_ROW2];
         uint8_t flags = (uint8_t)record[DEPLOY_FLAGS];
         int16_t unit_no;
@@ -176,7 +176,7 @@ int32_t computer_deploy(int16_t player, int16_t site, int16_t animate)
             unit[UNIT_FACING] = (uint8_t)hex_direction_to((int8_t)unit[UNIT_COL], (int8_t)unit[UNIT_ROW], (int8_t)unit[UNIT_COL2],
                                                           (int8_t)unit[UNIT_ROW2]);
     }
-    gemdos_fclose(LEGACY_IMAGE, handle);
+    gemdos_fclose(handle);
     uint8_t *astronef = unit_record_at(player_astronef[player]);
     orient_astronef(astronef);
     center_view_on((int8_t)astronef[UNIT_COL], (int8_t)astronef[UNIT_ROW]);
@@ -211,7 +211,7 @@ int16_t computer_choose_landing(void)
 {
     int16_t site;
     do
-        site = (int16_t)lmod_signed((uint32_t)xbios_random(LEGACY_IMAGE), LANDING_SITES);
+        site = (int16_t)lmod_signed((uint32_t)xbios_random(), LANDING_SITES);
     while (!site || site >= LANDING_SITES || (uint16_t)landing_site_taken(site) || (uint16_t)nearby_site_taken(site));
     if ((int16_t)computer_deploy(current_player, site, 1) >= 0)
         return site;
@@ -318,13 +318,13 @@ static int16_t points_kept_back(int16_t points_left)
 void computer_turn(int16_t base_points, int16_t kind)
 {
     set_mouse_hidden(1);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
     skip_requested = 0;
     update_unit_stuck_flags(LEGACY_IMAGE, current_player);
     start_turn_points(base_points);
     blink_phase = 0;
     for (int16_t other = 1; other < num_players; other++) {
-        if (!player_active[other] || player_is_computer[other] || (xbios_random(LEGACY_IMAGE) & ALLIANCE_BREAK_MASK))
+        if (!player_active[other] || player_is_computer[other] || (xbios_random() & ALLIANCE_BREAK_MASK))
             continue;
         int16_t player = current_player;
         alliance_matrix[other][player] = 0;

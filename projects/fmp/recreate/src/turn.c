@@ -1206,7 +1206,7 @@ static void play_round(uint8_t *image, int16_t base_points)
             if (points < 0)
                 points = 0;
             set_mouse_hidden(1);
-            xbios_vsync(image);
+            xbios_vsync();
             copy_32000_bytes(screen_front, screen_back);
             show_message((const char *)(image + PENALTY_TEXT));
             swap_screens();

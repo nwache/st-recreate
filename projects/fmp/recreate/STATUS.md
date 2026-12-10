@@ -4188,3 +4188,28 @@ baseline giving its length:
   `PLAN_SCORE / 3` twice (equivalent: PLAN_SCORE is 0); the leftover split loop's `spent - 2` and `points <= 1`
   (batch 97: the loop's body is unreached, no plan has a mountain bonus); `tries <= AI_HAUL_TRIES` (unpinned: no case
   reaches ten haul steps with points left and no stop).
+
+## Toward the native rewrite, step 31: tos.c native (batch 155, 2026-12-10)
+
+The 47 XBIOS / GEMDOS / BIOS bindings and the three trap stubs take no `image`; game.c's wait_2s (two seconds of
+Vsyncs) with them. Buffers, names, blocks and palettes are pointers; vectors, routine entries and Supexec's routine
+stay addresses. Each body calls the project's tos_* helpers (include/tos.h, unchanged) as `tos_x(LOW_MEMORY,
+LEGACY_ADDRESS(pointer), ...)`: on the ST every address is the real one. About 140 call sites in 20 files: the image
+argument dropped, LEGACY_ADDRESS unwrapped at the native callers, `image + X` at the image-model ones (game.c's
+palettes).
+
+Review (one Sonnet reviewer, every binding and its prototype, every call site, a few bindings against listing.asm): no
+defect. Applied (binary identical): the off-target Supexec table's comment, two prototypes wrapped. Noted: the host
+differential would see `image + X` only if its image were at 0 -- it was retired at batch 128.
+
+Results: `make batch --smoke` -- `make test` 528 passed (25:36), Hatari smoke ok, wait_2s 2/2. Its tos.c mutation did
+not run: `--functions` places a body by a closing brace at column 0, which the one-line bindings lack; tos.c was
+mutated whole instead (every function in it is this batch's): 25/40. Survivors:
+- off target only (9): the Supexec table, its loop and match, the two `os_refused(1)` (`#ifndef FMP_TARGET`);
+- equivalent on the kit's model (5): the trap stubs' Fcreate and Fsfirst attributes and Setscreen's resolution read
+  from the wrong word (batch 101: arguments the model ignores), dos_open's Fopen mode 1 and its -2 for a bad mode
+  (negative either way);
+- unpinned (1): xbios_trap's Supexec routine word (batch 101: no case runs the dispatch).
+
+`make standalone` after extract_data.py: 10 + 501 passed (1 skipped), once test_standalone's floor on the addresses the
+build checks went from 1000 to 500 -- 917 now, falling as the C turns native, as its docstring says.

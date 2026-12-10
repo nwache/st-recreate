@@ -577,7 +577,7 @@ int32_t animate_path(int16_t x, int16_t y, int16_t unit_no, int16_t orientation,
 void show_hex_terrain(int16_t col, int16_t row)
 {
     set_mouse_hidden(1);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
     copy_32000_bytes(screen_front, screen_back);
     int16_t x = (SCREEN_PIXELS - TERRAIN_VIEW_WIDTH) / 2, y = (SCREEN_ROWS - TERRAIN_VIEW_HEIGHT) / 2;
     draw_message_bar(x, y, TERRAIN_VIEW_WIDTH >> CELL_SHIFT);
@@ -781,7 +781,7 @@ void animate_unit_move(int16_t unit_no, int16_t steps, const uint8_t *cols, cons
             if (facing != previous) {
                 unit_move_frame(unit_no, x, y);
                 for (int16_t vbl = 0; vbl < MOVE_TURN_VSYNCS; vbl++)
-                    xbios_vsync(LEGACY_IMAGE);
+                    xbios_vsync();
             }
         } while (facing != towards);
         int16_t dx = unit_step_dx[facing], dy = unit_step_dy[facing], slide_x = 0, slide_y = 0;

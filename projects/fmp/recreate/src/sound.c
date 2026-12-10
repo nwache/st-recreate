@@ -184,7 +184,7 @@ void unload_music(void)
     stop_music();
     if (!sample_waited_out(UNLOAD_MUSIC_WAIT_PC))
         return;
-    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(music_block));
+    gemdos_mfree(music_block);
 }
 
 /* $26012: musique.pak into music_block, then music_steps built from music_order: each step's sample pointer is its

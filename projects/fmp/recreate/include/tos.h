@@ -239,58 +239,58 @@ static inline int32_t tos_xbtimer(uint8_t *image, int16_t timer, int16_t control
 }
 
 /* ---- the original's bindings (src/tos.c) ---- */
-int32_t xbios_physbase(uint8_t *image);                                                 /* $277C6 */
-int32_t bios_setexc(uint8_t *image, int16_t number, uint32_t vector);                   /* $278EC */
-int32_t xbios_logbase(uint8_t *image);                                                  /* $277DA */
-int32_t xbios_getrez(uint8_t *image);                                                   /* $277EE */
-int32_t xbios_setscreen(uint8_t *image, uint32_t log, uint32_t phys, int16_t rez);     /* $27802 */
-int32_t xbios_setpalette(uint8_t *image, uint32_t table);                               /* $27824 */
-int32_t xbios_setcolor(uint8_t *image, int16_t index, int16_t colour);                  /* $2783C */
-int32_t gemdos_malloc_largest(uint8_t *image);                                          /* $27858 */
-int32_t gemdos_malloc(uint8_t *image, uint32_t size);                                   /* $27870 */
-int32_t gemdos_mfree(uint8_t *image, uint32_t block);                                   /* $27888 */
-int32_t gemdos_fgetdta(uint8_t *image);                                                 /* $28C74 */
-int32_t gemdos_fsfirst(uint8_t *image, uint32_t pattern, int16_t attr);                 /* $28C88 */
-int32_t gemdos_fsnext(uint8_t *image);                                                  /* $28CA4 */
-int32_t gemdos_mshrink(uint8_t *image, uint32_t block, uint32_t size);                  /* $278A0 */
-int32_t xbios_vsync(uint8_t *image);                                                    /* $278C0 */
-int32_t gemdos_super(uint8_t *image, uint32_t stack);                                   /* $278D4 */
-int32_t xbios_random(uint8_t *image);                                                   /* $27908 */
-int32_t gemdos_fdelete(uint8_t *image, uint32_t name);                                  /* $2795A */
-int32_t gemdos_fseek(uint8_t *image, uint32_t offset, int16_t handle, int16_t mode);   /* $27972 */
-int32_t gemdos_fcreate(uint8_t *image, uint32_t name, int16_t attr);                    /* $289CA */
-int32_t gemdos_fopen(uint8_t *image, uint32_t name, int16_t mode);                      /* $289E6 */
-int32_t gemdos_fclose(uint8_t *image, int16_t handle);                                  /* $28A02 */
-int32_t gemdos_fread(uint8_t *image, int16_t handle, uint32_t buffer, uint32_t count);  /* $28A1A */
-int32_t gemdos_fwrite(uint8_t *image, int16_t handle, uint32_t buffer, uint32_t count); /* $28A3C */
-int32_t gemdos_fcreate_alt(uint8_t *image, uint32_t name, int16_t attr);                /* $28A5E */
-int32_t gemdos_fopen_alt(uint8_t *image, uint32_t name, int16_t mode);                  /* $28A7A */
-int32_t gemdos_fclose_alt(uint8_t *image, int16_t handle);                              /* $28A96 */
-int32_t gemdos_fread_alt(uint8_t *image, int16_t handle, uint32_t count, uint32_t buffer);   /* $28AAE */
-int32_t gemdos_fwrite_alt(uint8_t *image, int16_t handle, uint32_t count, uint32_t buffer);  /* $28AD0 */
-int32_t gemdos_fdelete_alt(uint8_t *image, uint32_t name);                              /* $28AF2 */
+int32_t xbios_physbase(void);                                                           /* $277C6 */
+int32_t bios_setexc(int16_t number, uint32_t vector);                                   /* $278EC */
+int32_t xbios_logbase(void);                                                            /* $277DA */
+int32_t xbios_getrez(void);                                                             /* $277EE */
+int32_t xbios_setscreen(const void *log, const void *phys, int16_t rez);                /* $27802 */
+int32_t xbios_setpalette(const void *table);                                            /* $27824 */
+int32_t xbios_setcolor(int16_t index, int16_t colour);                                  /* $2783C */
+int32_t gemdos_malloc_largest(void);                                                    /* $27858 */
+int32_t gemdos_malloc(uint32_t size);                                                   /* $27870 */
+int32_t gemdos_mfree(const void *block);                                                /* $27888 */
+int32_t gemdos_fgetdta(void);                                                           /* $28C74 */
+int32_t gemdos_fsfirst(const char *pattern, int16_t attr);                              /* $28C88 */
+int32_t gemdos_fsnext(void);                                                            /* $28CA4 */
+int32_t gemdos_mshrink(const void *block, uint32_t size);                               /* $278A0 */
+int32_t xbios_vsync(void);                                                              /* $278C0 */
+int32_t gemdos_super(const void *stack);                                                /* $278D4 */
+int32_t xbios_random(void);                                                             /* $27908 */
+int32_t gemdos_fdelete(const char *name);                                               /* $2795A */
+int32_t gemdos_fseek(uint32_t offset, int16_t handle, int16_t mode);                    /* $27972 */
+int32_t gemdos_fcreate(const char *name, int16_t attr);                                 /* $289CA */
+int32_t gemdos_fopen(const char *name, int16_t mode);                                   /* $289E6 */
+int32_t gemdos_fclose(int16_t handle);                                                  /* $28A02 */
+int32_t gemdos_fread(int16_t handle, void *buffer, uint32_t count);                     /* $28A1A */
+int32_t gemdos_fwrite(int16_t handle, const void *buffer, uint32_t count);              /* $28A3C */
+int32_t gemdos_fcreate_alt(const char *name, int16_t attr);                             /* $28A5E */
+int32_t gemdos_fopen_alt(const char *name, int16_t mode);                               /* $28A7A */
+int32_t gemdos_fclose_alt(int16_t handle);                                              /* $28A96 */
+int32_t gemdos_fread_alt(int16_t handle, uint32_t count, void *buffer);                 /* $28AAE */
+int32_t gemdos_fwrite_alt(int16_t handle, uint32_t count, const void *buffer);          /* $28AD0 */
+int32_t gemdos_fdelete_alt(const char *name);                                           /* $28AF2 */
 #define DOS_MODE_OLDFILE    1005                 /* AmigaDOS Open modes: an existing file, Fopen ... */
 #define DOS_MODE_NEWFILE    1006                 /* ... or a new one, Fcreate */
-int32_t dos_open(uint8_t *image, uint32_t name, int32_t mode);                          /* $28BA8 */
-int32_t xbios_supexec(uint8_t *image, uint32_t routine);                                /* $2791C */
-int32_t gemdos_fattrib(uint8_t *image, uint32_t name, int16_t wflag, int16_t attrib);    /* $27994 */
-int32_t gemdos_fdup(uint8_t *image, int16_t handle);                                     /* $279B6 */
-int32_t gemdos_fforce(uint8_t *image, int16_t standard, int16_t other);                  /* $279CE */
-int32_t gemdos_frename(uint8_t *image, int16_t zero, uint32_t old_name, int16_t new_name);   /* $279EA */
-int32_t xbios_initmous(uint8_t *image, int16_t type, uint32_t param, uint32_t vector);   /* $277A6 */
-int32_t xbios_xbtimer(uint8_t *image, int16_t timer, int16_t control, int16_t data, uint32_t vector);   /* $27934 */
-int32_t xbios_floprd(uint8_t *image, uint32_t buffer, uint32_t filler, int16_t device, int16_t sector, int16_t track, int16_t side,
+int32_t dos_open(const char *name, int32_t mode);                                       /* $28BA8 */
+int32_t xbios_supexec(uint32_t routine);                                                /* $2791C */
+int32_t gemdos_fattrib(const char *name, int16_t wflag, int16_t attrib);                /* $27994 */
+int32_t gemdos_fdup(int16_t handle);                                                    /* $279B6 */
+int32_t gemdos_fforce(int16_t standard, int16_t other);                                 /* $279CE */
+int32_t gemdos_frename(int16_t zero, const char *old_name, int16_t new_name);           /* $279EA */
+int32_t xbios_initmous(int16_t type, const void *param, uint32_t vector);               /* $277A6 */
+int32_t xbios_xbtimer(int16_t timer, int16_t control, int16_t data, uint32_t vector);   /* $27934 */
+int32_t xbios_floprd(void *buffer, uint32_t filler, int16_t device, int16_t sector, int16_t track, int16_t side,
                      int16_t count);                                                    /* $28B0A */
-int32_t xbios_flopwr(uint8_t *image, uint32_t buffer, uint32_t filler, int16_t device, int16_t sector, int16_t track, int16_t side,
+int32_t xbios_flopwr(const void *buffer, uint32_t filler, int16_t device, int16_t sector, int16_t track, int16_t side,
                      int16_t count);                                                    /* $28B3C */
-int32_t xbios_flopfmt(uint8_t *image, uint32_t buffer, uint32_t filler, int16_t device, int16_t sectors, int16_t track, int16_t side,
-                      int16_t interleave, uint32_t magic, int16_t virgin);              /* $28B6E */
-int32_t gemdos_trap(uint8_t *image, uint16_t function, const uint16_t *args);           /* $27A10 */
-int32_t bios_trap(uint8_t *image, uint16_t function, const uint16_t *args);             /* $27A38 */
-int32_t xbios_trap(uint8_t *image, uint16_t function, const uint16_t *args);            /* $27A60 */
+int32_t xbios_flopfmt(void *buffer, uint32_t filler, int16_t device, int16_t sectors, int16_t track, int16_t side, int16_t interleave,
+                      uint32_t magic, int16_t virgin);                                  /* $28B6E */
+int32_t gemdos_trap(uint16_t function, const uint16_t *args);                           /* $27A10 */
+int32_t bios_trap(uint16_t function, const uint16_t *args);                             /* $27A38 */
+int32_t xbios_trap(uint16_t function, const uint16_t *args);                            /* $27A60 */
 #define TOS_EINVFN          (-32)                /* TOS's answer to a function number it does not know */
-int32_t dos_close(uint8_t *image, uint32_t handle);                                     /* $28C0C */
-int32_t dos_read(uint8_t *image, uint32_t handle, uint32_t count, uint32_t buffer);     /* $28C28 */
-int32_t dos_write(uint8_t *image, uint32_t handle, uint32_t count, uint32_t buffer);    /* $28C4E */
+int32_t dos_close(uint32_t handle);                                                     /* $28C0C */
+int32_t dos_read(uint32_t handle, uint32_t count, void *buffer);                        /* $28C28 */
+int32_t dos_write(uint32_t handle, uint32_t count, const void *buffer);                 /* $28C4E */
 
 #endif

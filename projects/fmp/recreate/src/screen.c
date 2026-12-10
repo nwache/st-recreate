@@ -45,15 +45,15 @@ uint8_t *load_pak_resource(const char *name, uint8_t **entries)
     uint32_t packed_size, unpacked_size;
     crt_strcpy(path, name);
     crt_strcat(path, ".PAK");
-    int16_t handle = (int16_t)gemdos_fopen_alt(LEGACY_IMAGE, LEGACY_ADDRESS(path), 0);
+    int16_t handle = (int16_t)gemdos_fopen_alt(path, 0);
     if (handle < 0)
         return 0;
-    gemdos_fread_alt(LEGACY_IMAGE, handle, sizeof packed_size, LEGACY_ADDRESS(&packed_size));
-    gemdos_fread_alt(LEGACY_IMAGE, handle, sizeof unpacked_size, LEGACY_ADDRESS(&unpacked_size));
-    uint8_t *block = (uint8_t *)(uintptr_t)gemdos_malloc(LEGACY_IMAGE, unpacked_size + PAK_SLACK);
+    gemdos_fread_alt(handle, sizeof packed_size, &packed_size);
+    gemdos_fread_alt(handle, sizeof unpacked_size, &unpacked_size);
+    uint8_t *block = (uint8_t *)(uintptr_t)gemdos_malloc(unpacked_size + PAK_SLACK);
     uint8_t *packed = (uint8_t *)(((uintptr_t)block + unpacked_size + PAK_SLACK - packed_size + 1) & ~(uintptr_t)1);
-    gemdos_fread_alt(LEGACY_IMAGE, handle, packed_size, LEGACY_ADDRESS(packed));
-    gemdos_fclose_alt(LEGACY_IMAGE, handle);
+    gemdos_fread_alt(handle, packed_size, packed);
+    gemdos_fclose_alt(handle);
     decompress_pak_data(packed, block, screen_back);
     int16_t count = (int16_t)be16(block);
     for (int16_t entry = 0; entry < count; entry++)
@@ -115,8 +115,8 @@ void remove_swap_trap(void)
  * whole screen, the swap trap installed, then nop_stub */
 void init_screens(void)
 {
-    screen_front = (uint8_t *)(uintptr_t)xbios_physbase(LEGACY_IMAGE);
-    screen_back_alloc = (uint8_t *)(uintptr_t)gemdos_malloc(LEGACY_IMAGE, SCREEN_BACK_BYTES);
+    screen_front = (uint8_t *)(uintptr_t)xbios_physbase();
+    screen_back_alloc = (uint8_t *)(uintptr_t)gemdos_malloc(SCREEN_BACK_BYTES);
     int32_t page = (int32_t)LEGACY_ADDRESS(screen_back_alloc) >> SCREEN_ALIGN_SHIFT;
     screen_back = (uint8_t *)(uintptr_t)((uint32_t)(page + 1) << SCREEN_ALIGN_SHIFT);
     clip_x_min = 0;
@@ -130,6 +130,6 @@ void init_screens(void)
 /* $2652C: the back screen's block freed, the trap #5 vector put back */
 void free_screens(void)
 {
-    gemdos_mfree(LEGACY_IMAGE, LEGACY_ADDRESS(screen_back_alloc));
+    gemdos_mfree(screen_back_alloc);
     remove_swap_trap();
 }

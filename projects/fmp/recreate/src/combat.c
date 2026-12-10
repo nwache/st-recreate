@@ -310,7 +310,7 @@ void capture_astronef(uint8_t *astronef, int16_t new_owner, int16_t loser)
         }
     }
     set_mouse_hidden(1);
-    xbios_vsync(LEGACY_IMAGE);
+    xbios_vsync();
     copy_32000_bytes(screen_front, screen_back);
     if (left == 1) {
         for (int16_t slot = 1; slot <= players; slot++)
@@ -324,7 +324,7 @@ void capture_astronef(uint8_t *astronef, int16_t new_owner, int16_t loser)
     swap_screens();
     if (!player_is_computer[new_owner]) {
         set_mouse_hidden(0);
-        xbios_vsync(LEGACY_IMAGE);
+        xbios_vsync();
     }
     wait_click_or_4s(LEGACY_IMAGE);
 }
