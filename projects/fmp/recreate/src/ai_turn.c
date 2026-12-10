@@ -148,8 +148,8 @@ int32_t computer_deploy(int16_t player, int16_t site, int16_t animate)
         } else if (animate) {
             continue;
         } else {
-            unit_no = first_unit_of_type_in_list(LEGACY_IMAGE, type, LEGACY_ADDRESS(list));
-            remove_from_unit_list(LEGACY_IMAGE, (uint16_t)unit_no, LEGACY_ADDRESS(list));
+            unit_no = first_unit_of_type_in_list(type, list);
+            remove_from_unit_list((uint16_t)unit_no, list);
         }
         uint8_t *unit = unit_record_at(unit_no);
         if (flags & DEPLOY_ABOARD) {

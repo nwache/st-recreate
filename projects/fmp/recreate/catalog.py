@@ -21,12 +21,12 @@ from recreate_kit.batch.schema import ARG_BYTES, RESULT_MASK, VARARGS, Function 
 
 FUNCTIONS = (
     Function("find_rect_at", 0x171fe, ("w", "w", "l"), "menu.c", result="w", native=True),
-    Function("first_unit_of_type_in_list", 0x1f670, ("w", "l"), "ai_script.c", result="w"),
-    Function("remove_from_unit_list", 0x1f6b8, ("w", "l"), "ai_script.c", result="l", returns_zero=True),
-    Function("find_ai_command", 0x1fe60, ("l", "w"), "ai_script.c", result="l"),
-    Function("append_ai_command", 0x1fe9e, ("l", "w", "rest"), "ai_script.c", result="l"),
-    Function("drop_first_ai_command", 0x1ff1e, ("l",), "ai_script.c"),
-    Function("trace_path", 0x20408, ("l", "l", "w", "l", "l", "w"), "ai_script.c"),
+    Function("first_unit_of_type_in_list", 0x1f670, ("w", "l"), "ai_script.c", result="w", native=True),
+    Function("remove_from_unit_list", 0x1f6b8, ("w", "l"), "ai_script.c", result="l", returns_zero=True, native=True),
+    Function("find_ai_command", 0x1fe60, ("l", "w"), "ai_script.c", result="l", native=True),
+    Function("append_ai_command", 0x1fe9e, ("l", "w", "rest"), "ai_script.c", result="l", native=True),
+    Function("drop_first_ai_command", 0x1ff1e, ("l",), "ai_script.c", native=True),
+    Function("trace_path", 0x20408, ("l", "l", "w", "l", "l", "w"), "ai_script.c", native=True),
     # hex geometry
     Function("hex_screen_x", 0x16932, ("w", "w"), "hex.c", result="w", native=True),
     Function("hex_screen_y", 0x1695c, ("w",), "hex.c", result="w", native=True),
@@ -75,8 +75,8 @@ FUNCTIONS = (
     Function("poll_select_input", 0x194e6, (), "platform.c", result="l", native=True),
     Function("edge_scroll", 0x1937e, ("w", "w"), "platform.c", result="w", native=True),
     Function("wait_select_released", 0x1951e, (), "platform.c", native=True),
-    Function("list_ore_hexes", 0x1ff82, ("l",), "ai_script.c", result="w"),
-    Function("ai_command_done", 0x20ab4, ("l",), "ai_script.c"),
+    Function("list_ore_hexes", 0x1ff82, ("l",), "ai_script.c", result="w", native=True),
+    Function("ai_command_done", 0x20ab4, ("l",), "ai_script.c", native=True),
     Function("hexes_adjacent", 0x16756, ("w", "w", "w", "w"), "hex.c", result="l", native=True),
     Function("nearby_site_taken", 0x1f136, ("w",), "ai_turn.c", result="l", native=True),
     Function("take_unit_from_reserve", 0x1a566, ("w", "l"), "actions.c", result="w"),
@@ -105,8 +105,8 @@ FUNCTIONS = (
     Function("sfx_none", 0x257ea, (), "sound.c", native=True),
     Function("wait_input_released", 0x19546, (), "platform.c", native=True),
     Function("disable_keyclick_sv", 0x192ec, (), "platform.c", native=True),
-    Function("find_own_turret_hex", 0x204b0, ("w", "l", "l"), "ai_script.c", result="l"),
-    Function("ai_best_target", 0x2052e, ("l", "l", "l", "l"), "ai_script.c", result="w"),
+    Function("find_own_turret_hex", 0x204b0, ("w", "l", "l"), "ai_script.c", result="l", native=True),
+    Function("ai_best_target", 0x2052e, ("l", "l", "l", "l"), "ai_script.c", result="w", native=True),
     Function("sort_scores", 0x25b18, ("l",), "scores.c", native=True),
     Function("score_count_units", 0x259ce, ("w",), "scores.c", result="w", native=True),
     Function("ai_unit_value", 0x22762, ("l",), "ai_tactics.c", result="w"),
@@ -142,7 +142,7 @@ FUNCTIONS = (
     Function("unit_neighbour_hexes", 0x11212, ("l", "l", "w"), "game.c"),
     Function("update_unit_stuck_flags", 0x10e78, ("w",), "game.c"),
     Function("update_others_stuck_flags", 0x10f32, ("w",), "game.c"),
-    Function("neighbour_list", 0x203d6, ("w", "w", "l"), "ai_script.c", result="l"),
+    Function("neighbour_list", 0x203d6, ("w", "w", "l"), "ai_script.c", result="l", native=True),
     Function("check_coast_hex", 0x17aee, ("w", "w", "w"), "units.c", result="l", native=True),
     Function("hex_touches_land", 0x18142, ("w", "w"), "units.c", result="l", native=True),
     Function("hex_touches_zone", 0x181e6, ("w", "w", "w"), "units.c", result="l", native=True),
@@ -206,7 +206,7 @@ FUNCTIONS = (
     Function("pack_game_state", 0x1d694, (), "disk.c", result="l", native=True),
     Function("unpack_game_state", 0x1d6a8, (), "disk.c", result="l", native=True),
     Function("decompress_pak_data", 0x27682, ("l", "l", "l"), "pak.c", native=True),
-    Function("ai_plan_ore_run", 0x205e0, ("l",), "ai_script.c", result="l"),
+    Function("ai_plan_ore_run", 0x205e0, ("l",), "ai_script.c", result="l", native=True),
     # batch 13: the TOS bindings, on the kit's trap model (include/tos.h)
     Function("xbios_physbase", 0x277c6, (), "tos.c", result="l", native=True),
     Function("xbios_logbase", 0x277da, (), "tos.c", result="l", native=True),
@@ -474,8 +474,8 @@ FUNCTIONS = (
     # batch 70: a unit's move animated along its path
     Function("animate_unit_move", 0x1c1e4, ("w", "w", "l", "l"), "panels.c", native=True),
     # batch 71: the AI's movers
-    Function("ai_move_barge", 0x200d2, ("l", "w", "w", "w", "l", "l"), "ai_script.c"),
-    Function("ai_move_unit_along", 0x2030e, ("l", "w", "w", "w", "l", "l"), "ai_script.c"),
+    Function("ai_move_barge", 0x200d2, ("l", "w", "w", "w", "l", "l"), "ai_script.c", native=True),
+    Function("ai_move_unit_along", 0x2030e, ("l", "w", "w", "w", "l", "l"), "ai_script.c", native=True),
     # batch 72: the tide forecast (host only: its waits poll poll_select_input's site, which the splice moves)
     Function("tide_forecast_screen", 0x1c538, (), "dialogs.c", native=True),
     # batch 73: an alliance offered (host only, as batch 72)
@@ -531,8 +531,8 @@ FUNCTIONS = (
     Function("blink_turn_marker", 0x25956, (), "game.c"),
     Function("timer_c_handler", 0x1955c, (), "game.c", irq=True),
     # batch 91: the computer's commands carried out (an astronef capture may end the game: diffed at its hang)
-    Function("run_ai_command", 0x1f6e8, ("l",), "ai_script.c", result="l", stop=0x25fc4),
-    Function("ai_run_action", 0x2000c, ("w", "rest"), "ai_script.c", result="w", stop=0x25fc4),
+    Function("run_ai_command", 0x1f6e8, ("l",), "ai_script.c", result="l", stop=0x25fc4, native=True),
+    Function("ai_run_action", 0x2000c, ("w", "rest"), "ai_script.c", result="w", stop=0x25fc4, native=True),
     # batch 92: the plan executors (host only: a second sound in a run waits for the first, the kit's scheduled stores
     # end those waits, and the spliced C's own spin loops never see them)
     Function("ai_move_unit_to", 0x235c8, ("l", "w", "w", "w", "w"), "ai_tactics.c"),

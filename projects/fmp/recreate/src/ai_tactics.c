@@ -783,7 +783,7 @@ static void trace_route(uint8_t *image, int16_t mask, int16_t start, int16_t tar
     build_move_graph(mask, LEGACY_WORD(image, graph), LEGACY_WORD(image, graph + ROUTE_NEIGHBOURS));
     uint32_t cost_map = be32(image + PATH_MAP_3_PTR), from_map = be32(image + PATH_MAP_4_PTR);
     path_search(LEGACY_WORD(image, cost_map), LEGACY_WORD(image, from_map), start, LEGACY_WORD(image, graph), LEGACY_WORD(image, graph + ROUTE_NEIGHBOURS));
-    trace_path(image, cost_map, from_map, target, PATH_COLS, PATH_ROWS, (int16_t)be16(image + ACTION_POINTS));
+    trace_path(LEGACY_WORD(image, cost_map), LEGACY_WORD(image, from_map), target, image + PATH_COLS, image + PATH_ROWS, (int16_t)be16(image + ACTION_POINTS));
 }
 
 static int16_t hex_number(int16_t col, int16_t row)
@@ -815,13 +815,13 @@ static void route_and_move(uint8_t *image, uint32_t unit, uint32_t enemy, int16_
     if (image[unit + UNIT_FLAGS] & FLAG_CARRIED) {
         const uint16_t unload[] = {be16(image + unit + UNIT_TRANSPORTER), (uint16_t)unit_number(image, unit), image[PATH_COLS + 1],
                                    image[PATH_ROWS + 1]};
-        ai_run_action(image, AI_ACT_UNLOAD, unload);
+        ai_run_action(AI_ACT_UNLOAD, unload);
         overlay_fire_zone(image, enemy);
         trace_route(image, mask, hex_number((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW]), hex_number(to_col, to_row));
     }
     const uint16_t move[] = {(uint16_t)unit_number(image, unit), be16(image + PATH_STEPS), (uint16_t)(PATH_COLS >> 16), (uint16_t)PATH_COLS,
                              (uint16_t)(PATH_ROWS >> 16), (uint16_t)PATH_ROWS};
-    ai_run_action(image, AI_ACT_MOVE, move);
+    ai_run_action(AI_ACT_MOVE, move);
 }
 
 /* $235C8 */
@@ -865,7 +865,7 @@ void ai_exec_board_astronef(uint8_t *image, uint32_t plan)
 {
     plan_move(image, plan, PLAN_UNIT, PLAN_HEX, PLAN_FROM_COL);
     const uint16_t load[] = {be16(image + plan + PLAN_TARGET), be16(image + plan + PLAN_HEX), be16(image + plan + PLAN_HEX + 2)};
-    ai_run_action(image, AI_ACT_LOAD, load);
+    ai_run_action(AI_ACT_LOAD, load);
 }
 
 /* $224B6: a shot plan carried out: the first shooter moved into place, the second around the target's fire zone,
@@ -880,7 +880,7 @@ void ai_exec_fire(uint8_t *image, uint32_t plan)
     const uint16_t fire[] = {(uint16_t)(int8_t)image[target + UNIT_COL], (uint16_t)(int8_t)image[target + UNIT_ROW],
                              (uint16_t)unit_number(image, be32(image + plan + PLAN_UNIT)),
                              (uint16_t)unit_number(image, be32(image + plan + PLAN_UNIT2))};
-    ai_run_action(image, AI_ACT_FIRE, fire);
+    ai_run_action(AI_ACT_FIRE, fire);
     spend_plan_points(image, plan);
 }
 
@@ -892,7 +892,7 @@ void ai_exec_capture(uint8_t *image, uint32_t plan)
     plan_move(image, plan, PLAN_UNIT2, PLAN_HEX2, PLAN_FROM2_COL);
     const uint16_t take_over[] = {be16(image + plan + PLAN_TARGET), be16(image + CURRENT_PLAYER),
                                   image[be32(image + plan + PLAN_UNIT) + UNIT_SLOT]};
-    ai_run_action(image, AI_ACT_TAKE_OVER, take_over);
+    ai_run_action(AI_ACT_TAKE_OVER, take_over);
     spend_plan_points(image, plan);
 }
 
@@ -903,7 +903,7 @@ void ai_exec_astronef_capture(uint8_t *image, uint32_t plan)
     plan_move(image, plan, PLAN_UNIT, PLAN_HEX, PLAN_FROM_COL);
     const uint16_t capture[] = {(uint16_t)unit_number(image, be32(image + plan + PLAN_UNIT)), be16(image + CURRENT_PLAYER),
                                 image[unit_record(image, (int16_t)be16(image + plan + PLAN_TARGET)) + UNIT_SLOT]};
-    ai_run_action(image, AI_ACT_CAPTURE_ASTRONEF, capture);
+    ai_run_action(AI_ACT_CAPTURE_ASTRONEF, capture);
 }
 
 /* ---- the AI's single steps: a tank stepping aside off a mountain pair, stranded units walking free, ore loaded ---- */
@@ -919,7 +919,7 @@ static void step_unit_to(uint8_t *image, uint32_t unit, int16_t unit_no, int16_t
     image[PATH_ROWS + 1] = (uint8_t)row;
     const uint16_t move[] = {(uint16_t)unit_no, 1, (uint16_t)(PATH_COLS >> 16), (uint16_t)PATH_COLS, (uint16_t)(PATH_ROWS >> 16),
                              (uint16_t)PATH_ROWS};
-    ai_run_action(image, AI_ACT_MOVE, move);
+    ai_run_action(AI_ACT_MOVE, move);
 }
 
 /* $228CC: the unit steps to its first neighbour (direction 0 up) that is on the board, open to it (its type's barred
@@ -1001,7 +1001,7 @@ int16_t ai_astronefs_load_ore(uint8_t *image)
                 continue;
             loaded = 1;
             const uint16_t load[] = {be16(image + PLAYER_ASTRONEF + 2u * (uint32_t)p), (uint16_t)col, (uint16_t)row};
-            ai_run_action(image, AI_ACT_LOAD, load);
+            ai_run_action(AI_ACT_LOAD, load);
             computer_view_update();
             if (!be16(image + ACTION_POINTS))
                 return 0;
@@ -1137,11 +1137,12 @@ int16_t ai_choose_astronef_move(uint8_t *image, uint32_t plan, uint32_t hexes, u
         chose = 1;
         search_class(image, cost_map, be32(image + PATH_FROM_MAP_PTR),
                      hex_number((int16_t)be16(image + plan + PLAN_FROM_COL), (int16_t)be16(image + plan + PLAN_FROM_ROW)), class);
-        trace_path(image, cost_map, be32(image + PATH_FROM_MAP_PTR),
-                   hex_number((int16_t)be16(image + plan + PLAN_HEX), (int16_t)be16(image + plan + PLAN_HEX + 2)), PATH_COLS, PATH_ROWS, 1);
+        trace_path(LEGACY_WORD(image, cost_map), LEGACY_WORD(image, be32(image + PATH_FROM_MAP_PTR)),
+                   hex_number((int16_t)be16(image + plan + PLAN_HEX), (int16_t)be16(image + plan + PLAN_HEX + 2)),
+                   image + PATH_COLS, image + PATH_ROWS, 1);
         const uint16_t move[] = {(uint16_t)unit_no, 1, (uint16_t)(PATH_COLS >> 16), (uint16_t)PATH_COLS, (uint16_t)(PATH_ROWS >> 16),
                                  (uint16_t)PATH_ROWS};
-        ai_run_action(image, AI_ACT_MOVE, move);
+        ai_run_action(AI_ACT_MOVE, move);
         computer_view_update();
         ai_build_move_graphs(image);
         if ((int16_t)be16(image + ACTION_POINTS) <= 0)
@@ -1207,9 +1208,9 @@ void ai_return_to_astronefs(uint8_t *image, int16_t mode)
 void ai_layer_fetch_and_build(uint8_t *image, int16_t build_type)
 {
     uint32_t list = be32(image + AI_COMMAND_LISTS + 4u * (uint32_t)(int16_t)be16(image + CURRENT_PLAYER));
-    uint32_t entry = find_ai_command(image, list, AI_ORE_RUN);
+    uint32_t entry = LEGACY_ADDRESS(find_ai_command(image + list, AI_ORE_RUN));
     if (!entry) {
-        entry = ai_plan_ore_run(image, list);
+        entry = LEGACY_ADDRESS(ai_plan_ore_run(image + list));
         if (!entry)
             wr16(image + AI_LIST_CHANGED, 1);
     }
@@ -1225,7 +1226,7 @@ void ai_layer_fetch_and_build(uint8_t *image, int16_t build_type)
         || (!loaded && image[be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)ore_col * BOARD_ROWS + ore_row)] < ORE_FIRST)
         || (!loaded && (ore_flags & (be16(image + OTHER_PLAYERS_BITS + 2u * (uint32_t)player) | be16(image + ORE_BLOCKING_FLAGS))))
         || image[layer + UNIT_FLAGS] & FLAG_STUCK) {
-        drop_first_ai_command(image, errand);   /* the errand's own entry: over */
+        drop_first_ai_command(image + errand);   /* the errand's own entry: over */
         return;
     }
     int16_t mask = type_block_mask(image, image[layer + UNIT_TYPE]);
@@ -1233,11 +1234,11 @@ void ai_layer_fetch_and_build(uint8_t *image, int16_t build_type)
         if (loaded) {
             if ((build_type == CRAB && be16(image + RESERVE_HAS_CRAB)) || (build_type == TANK && be16(image + RESERVE_HAS_TANK))) {
                 const uint16_t build[] = {(uint16_t)layer_no, (uint16_t)ore_col, (uint16_t)ore_row, (uint16_t)build_type};
-                ai_run_action(image, AI_ACT_BUILD, build);
-                drop_first_ai_command(image, errand);
+                ai_run_action(AI_ACT_BUILD, build);
+                drop_first_ai_command(image + errand);
                 errand = 0;
             } else {
-                ai_command_done(image, errand);
+                ai_command_done(image + errand);
             }
             continue;
         }
@@ -1248,11 +1249,11 @@ void ai_layer_fetch_and_build(uint8_t *image, int16_t build_type)
                     LEGACY_WORD(image, graph), LEGACY_WORD(image, graph + ROUTE_NEIGHBOURS));
         FRAME_ARRAY(beside, NEIGHBOUR_LIST_BYTES);
         FRAME_ARRAY(best_hex, HEX_PAIR_BYTES);
-        neighbour_list(image, ore_col, ore_row, beside);
+        neighbour_list(ore_col, ore_row, LEGACY_WORD(image, beside));
         int16_t cost = min_cost_hex(LEGACY_WORD(image, cost_map), LEGACY_WORD(image, beside), LEGACY_WORD(image, best_hex));
         if (!cost) {                             /* beside the ore: load it */
             const uint16_t load[] = {(uint16_t)layer_no, (uint16_t)ore_col, (uint16_t)ore_row};
-            if (ai_run_action(image, AI_ACT_LOAD, load)) {
+            if (ai_run_action(AI_ACT_LOAD, load)) {
                 image[errand + ORE_RUN_LOADED] = 1;
                 loaded = 1;
             } else {
@@ -1262,11 +1263,12 @@ void ai_layer_fetch_and_build(uint8_t *image, int16_t build_type)
         }
         int16_t moved = NO_ROUTE;
         if (cost < COST_UNREACHED) {
-            trace_path(image, cost_map, from_map, hex_number((int16_t)be16(image + best_hex), (int16_t)be16(image + best_hex + 2)),
-                       PATH_COLS, PATH_ROWS, (int16_t)be16(image + ACTION_POINTS));
+            trace_path(LEGACY_WORD(image, cost_map), LEGACY_WORD(image, from_map),
+                       hex_number((int16_t)be16(image + best_hex), (int16_t)be16(image + best_hex + 2)),
+                       image + PATH_COLS, image + PATH_ROWS, (int16_t)be16(image + ACTION_POINTS));
             const uint16_t move[] = {(uint16_t)layer_no, be16(image + PATH_STEPS), (uint16_t)(PATH_COLS >> 16), (uint16_t)PATH_COLS,
                                      (uint16_t)(PATH_ROWS >> 16), (uint16_t)PATH_ROWS};
-            moved = ai_run_action(image, AI_ACT_MOVE, move);
+            moved = ai_run_action(AI_ACT_MOVE, move);
         }
         if (!moved) {
             errand = 0;
@@ -1345,7 +1347,7 @@ uint32_t ai_plan_ore_haul(uint8_t *image, uint32_t list)
     FRAME_ARRAY(best_hex, HEX_PAIR_BYTES);
     FRAME_ARRAY(best_hex2, HEX_PAIR_BYTES);
     FRAME_ARRAY(entries_ref, 2);
-    int16_t ore_count = list_ore_hexes(image, ore_hexes), player = word_at(image, CURRENT_PLAYER);
+    int16_t ore_count = list_ore_hexes(LEGACY_WORD(image, ore_hexes)), player = word_at(image, CURRENT_PLAYER);
     int16_t players = word_at(image, NUM_PLAYERS), astronef_no = 0;   /* first a flag (owns one), later the winner's astronef */
     for (int16_t n = 1; n <= players && !astronef_no; n++)
         if (image[unit_record(image, word_at(image, PLAYER_ASTRONEF + 2u * (uint32_t)n))] == (uint16_t)player)
@@ -1386,7 +1388,7 @@ uint32_t ai_plan_ore_haul(uint8_t *image, uint32_t list)
                                 be32(image + AI_GRAPH_NEIGHBOURS));
             uint32_t ore = ore_hexes;
             for (int16_t k = 0; k < ore_count; k++, ore += HEX_PAIR_BYTES) {
-                neighbour_list(image, word_at(image, ore), word_at(image, ore + 2), beside);
+                neighbour_list(word_at(image, ore), word_at(image, ore + 2), LEGACY_WORD(image, beside));
                 uint32_t cost_map, from_map;
                 int16_t cost = carrier_min_cost(image, carrier, beside, best_hex, best_hex2, &cost_map, &from_map);
                 if (put_down && image[carrier + UNIT_TYPE] == BARGE && cost < HAUL_NEAR_COST)
@@ -1405,8 +1407,9 @@ uint32_t ai_plan_ore_haul(uint8_t *image, uint32_t list)
                 int16_t steps = word_at(image, ACTION_POINTS);
                 if (image[carrier + UNIT_TYPE] == BARGE && steps < BARGE_MIN_STEPS)
                     steps = BARGE_MIN_STEPS;
-                trace_path(image, cost_map, from_map, hex_number(word_at(image, best_hex), word_at(image, best_hex + 2)), PATH_COLS, PATH_ROWS,
-                           steps);
+                trace_path(LEGACY_WORD(image, cost_map), LEGACY_WORD(image, from_map),
+                           hex_number(word_at(image, best_hex), word_at(image, best_hex + 2)),
+                           image + PATH_COLS, image + PATH_ROWS, steps);
             }
             if (put_down)
                 restore_unit_pos(image + carrier);
@@ -1421,15 +1424,15 @@ uint32_t ai_plan_ore_haul(uint8_t *image, uint32_t list)
         if (image[carrier + UNIT_TYPE] == BARGE) {
             const uint16_t place[] = {transporter, (uint16_t)carrier_no, image[PATH_COLS + 1], image[PATH_ROWS + 1], image[PATH_COLS + 2],
                                       image[PATH_ROWS + 2]};
-            ai_run_action(image, AI_ACT_PLACE_BARGE, place);
+            ai_run_action(AI_ACT_PLACE_BARGE, place);
         } else {
             const uint16_t unload[] = {transporter, (uint16_t)carrier_no, image[PATH_COLS + 1], image[PATH_ROWS + 1]};
-            ai_run_action(image, AI_ACT_UNLOAD, unload);
+            ai_run_action(AI_ACT_UNLOAD, unload);
         }
     }
     const uint16_t haul[] = {(uint16_t)carrier_no, (uint16_t)astronef_no, (uint16_t)ore_col, (uint16_t)ore_row, (uint16_t)home_col,
                              (uint16_t)home_row, (uint16_t)loaded};
-    return append_ai_command(image, list, AI_ORE_HAUL, haul);
+    return LEGACY_ADDRESS(append_ai_command(image + list, AI_ORE_HAUL, haul));
 }
 
 /* the haul entry no longer holds: its carrier or astronef not the player's; the ore (not yet aboard) gone, in another
@@ -1463,7 +1466,7 @@ void ai_ore_haul_step(uint8_t *image)
     FRAME_ARRAY(best_hex, HEX_PAIR_BYTES);
     FRAME_ARRAY(best_hex2, HEX_PAIR_BYTES);
     int16_t player = word_at(image, CURRENT_PLAYER);
-    uint32_t haul = find_ai_command(image, be32(image + AI_COMMAND_LISTS + 4u * (uint32_t)player), AI_ORE_HAUL);
+    uint32_t haul = LEGACY_ADDRESS(find_ai_command(image + be32(image + AI_COMMAND_LISTS + 4u * (uint32_t)player), AI_ORE_HAUL));
     for (;;) {
         if (!haul) {
             haul = ai_plan_ore_haul(image, be32(image + AI_COMMAND_LISTS + 4u * (uint32_t)word_at(image, CURRENT_PLAYER)));
@@ -1478,7 +1481,7 @@ void ai_ore_haul_step(uint8_t *image)
         int16_t loaded = image[haul + HAUL_LOADED];
         uint32_t carrier = unit_record(image, carrier_no);
         if (haul_broken(image, haul, player)) {
-            drop_first_ai_command(image, haul);
+            drop_first_ai_command(image + haul);
             return;
         }
         int16_t mask = type_block_mask(image, image[carrier + UNIT_TYPE]);
@@ -1493,10 +1496,10 @@ void ai_ore_haul_step(uint8_t *image)
                 }
                 unit_neighbour_hexes(image, unit_record(image, astronef_no), hexes, 1);
             } else {
-                neighbour_list(image, ore_col, ore_row, hexes);
+                neighbour_list(ore_col, ore_row, LEGACY_WORD(image, hexes));
             }
             if (be16(image + hexes) == HEX_LIST_END) {
-                drop_first_ai_command(image, haul);
+                drop_first_ai_command(image + haul);
                 return;
             }
             uint32_t cost_map, from_map;
@@ -1504,13 +1507,13 @@ void ai_ore_haul_step(uint8_t *image)
             if (!cost) {
                 if (loaded) {                                 /* home: the astronef takes the load */
                     const uint16_t load[] = {(uint16_t)astronef_no, be16(image + best_hex), be16(image + best_hex + 2)};
-                    if (ai_run_action(image, AI_ACT_LOAD, load))
-                        drop_first_ai_command(image, haul);
+                    if (ai_run_action(AI_ACT_LOAD, load))
+                        drop_first_ai_command(image + haul);
                     return;
                 }
                 const uint16_t load[] = {(uint16_t)carrier_no, (uint16_t)ore_col, (uint16_t)ore_row};
-                if (!ai_run_action(image, AI_ACT_LOAD, load)) {
-                    drop_first_ai_command(image, haul);
+                if (!ai_run_action(AI_ACT_LOAD, load)) {
+                    drop_first_ai_command(image + haul);
                     return;
                 }
                 image[haul + HAUL_LOADED] = 1;
@@ -1522,7 +1525,7 @@ void ai_ore_haul_step(uint8_t *image)
             if (cost >= COST_UNREACHED) {
                 if (!loaded)
                     target = 0;
-                else if (ai_best_target(image, cost_map, hexes, best_hex, best_hex2)
+                else if (ai_best_target(LEGACY_WORD(image, cost_map), LEGACY_WORD(image, hexes), LEGACY_WORD(image, best_hex), LEGACY_WORD(image, best_hex2))
                          >= hex_distance(word_at(image, best_hex), word_at(image, best_hex + 2), word_at(image, best_hex2),
                                          word_at(image, best_hex2 + 2)))
                     target = 0;
@@ -1530,11 +1533,12 @@ void ai_ore_haul_step(uint8_t *image)
                     target = best_hex2;                       /* the move's verdict is ignored: the haul ends */
             }
             if (target) {
-                trace_path(image, cost_map, from_map, hex_number(word_at(image, target), word_at(image, target + 2)), PATH_COLS, PATH_ROWS,
-                           word_at(image, ACTION_POINTS));
+                trace_path(LEGACY_WORD(image, cost_map), LEGACY_WORD(image, from_map),
+                           hex_number(word_at(image, target), word_at(image, target + 2)),
+                           image + PATH_COLS, image + PATH_ROWS, word_at(image, ACTION_POINTS));
                 const uint16_t move[] = {(uint16_t)carrier_no, be16(image + PATH_STEPS), (uint16_t)(PATH_COLS >> 16), (uint16_t)PATH_COLS,
                                          (uint16_t)(PATH_ROWS >> 16), (uint16_t)PATH_ROWS};
-                int16_t verdict = ai_run_action(image, AI_ACT_MOVE, move);
+                int16_t verdict = ai_run_action(AI_ACT_MOVE, move);
                 if (target == best_hex)
                     moved = verdict;
             }
@@ -1547,7 +1551,7 @@ void ai_ore_haul_step(uint8_t *image)
         } while (word_at(image, ACTION_POINTS) > 0);
         if (!replan)
             return;                                           /* the points ran out */
-        drop_first_ai_command(image, haul);                   /* loaded but no longer full: a new haul */
+        drop_first_ai_command(image + haul);                   /* loaded but no longer full: a new haul */
         computer_view_update();
         haul = 0;
     }

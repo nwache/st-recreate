@@ -63,7 +63,7 @@ int16_t hex_direction_to(int16_t col, int16_t row, int16_t to_col, int16_t to_ro
 uint32_t hex_flags_clear(int16_t col, int16_t row, int16_t mask);                      /* $16AA4 */
 uint32_t collect_neighbour_hexes(uint8_t *image, int16_t col, int16_t row, int16_t skip_col, int16_t skip_row,
                                  uint32_t out);                                       /* $1119C */
-uint32_t neighbour_list(uint8_t *image, int16_t col, int16_t row, uint32_t out);       /* $203D6 */
+int16_t *neighbour_list(int16_t col, int16_t row, int16_t *out);                       /* $203D6 */
 void unit_neighbour_hexes(uint8_t *image, uint32_t unit, uint32_t out, int16_t all);   /* $11212 */
 
 #endif

@@ -62,6 +62,14 @@ def first_unit_of_type_in_list(rng, shift):
     records[LAST_SLOT_UNIT * inputs.UNIT_RECORD_BYTES + inputs.UNIT_TYPE] = LAST_SLOT_TYPE
     pokes[inputs.UNIT_RECORDS] = bytes(records)
     yield [LAST_SLOT_TYPE, inputs.LIST], pokes
+    # ...and no match in the list, the byte past it naming a unit of that type: a walk one slot long finds it
+    pokes = _unit_list_pokes(rng, bytes(inputs.UNIT_LIST_LEN), shift)
+    records = bytearray(pokes[inputs.UNIT_RECORDS])
+    records[inputs.UNIT_TYPE] = 0
+    records[LAST_SLOT_UNIT * inputs.UNIT_RECORD_BYTES + inputs.UNIT_TYPE] = LAST_SLOT_TYPE
+    pokes[inputs.UNIT_RECORDS] = bytes(records)
+    pokes[inputs.LIST] = bytes(inputs.UNIT_LIST_LEN) + bytes([LAST_SLOT_UNIT]) + bytes([7] * 3)   # in place of the first 7
+    yield [LAST_SLOT_TYPE, inputs.LIST], pokes
     while True:
         units = bytes(rng.choice((0, rng.randrange(1, 256), 7)) for _ in range(inputs.UNIT_LIST_LEN))
         yield [rng.choice((rng.randrange(0, 11), NOT_A_BYTE)), inputs.LIST], _unit_list_pokes(rng, units, shift)

@@ -4213,3 +4213,33 @@ mutated whole instead (every function in it is this batch's): 25/40. Survivors:
 
 `make standalone` after extract_data.py: 10 + 501 passed (1 skipped), once test_standalone's floor on the addresses the
 build checks went from 1000 to 500 -- 917 now, falling as the C turns native, as its docstring says.
+
+## Toward the native rewrite, step 32: ai_script.c native (batch 156, 2026-12-10)
+
+The computer's command lists, unit lists and path tracing take no `image`: find_ai_command, append_ai_command,
+drop_first_ai_command, ai_command_done, first_unit_of_type_in_list, remove_from_unit_list, trace_path, list_ore_hexes,
+find_own_turret_hex, ai_best_target, neighbour_list, ai_plan_ore_run, ai_move_unit_along, ai_move_barge, run_ai_command
+(and its command_* helpers), ai_run_action. Lists and path bytes are byte pointers, cost maps and hex lists word
+pointers; the frame buffers are plain locals. The unit rules the commands call stay on the image model (LEGACY_IMAGE,
+records by LEGACY_ADDRESS); ai_tactics.c's ~40 calls hand maps and hex lists through LEGACY_WORD, lists as `image + X`,
+and take entries back with LEGACY_ADDRESS (a NULL still 0).
+
+- **Pinned** (`src/ai_script.c`): `ai_command_sizes` ($29E34, const, 25 words up to ai_kind_unit_values: opcodes 0-2
+  are 1, 8, 5; the words after, which no code names, read 1, 2, 2 at opcodes 13, 14, 17), `path_steps` ($2B1C2).
+  ORE_BLOCKING_FLAGS ($290F0) is read as `unit_terrain_masks[TANK]`, the pinned table's second word (gen_batch12
+  varies it). names.txt: ai_command_sizes.
+
+Review (one Sonnet reviewer, the sixteen and the command helpers against listing.asm and the old C, the pins against
+FULL.PRG, every call site): no defect. Applied (binary identical): the size table's comments (opcodes 13, 14, 17).
+Noted: leave_astronef_hold re-tests the astronef range command_unload has just tested (as the old C).
+
+Results: `make test` 532 passed (1:07:17: the computer_turn items' cases redrawn, the case cache keyed on catalog.py
+and names.txt as every batch). Mutation, run directly (baseline 12 s / 46 s): 32/40 (1 did not compile).
+- first_unit_of_type_in_list's walk one slot long (`<=`): a gap, the byte past the list was always the generator's 7.
+  gen_ai_script now gives a list with no match and a unit of the type in the byte past it; the mutant planted by hand
+  fails, the C passes.
+- Equivalent: ai_plan_ore_run's `cost <= COST_UNREACHED` (cost < best_cost, from 30000, decides), the `neighbours`
+  buffer at 28 words (a neighbour list is 13 at most), animate 2 twice (truthy), ai_best_target's `last = 1` (read only
+  after a hex is scored; a list with none is the original's undefined case, above).
+- Unpinned: command_load's refusal for want of a point (`return 0` -> 1: no case runs a load with no points left) and
+  command_build's `return 1` -> 2 (no case reaches a build's verdict through run_ai_command).

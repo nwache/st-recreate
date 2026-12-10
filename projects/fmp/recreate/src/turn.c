@@ -343,9 +343,9 @@ static void carry_out_path(struct turn_loop *t)
     uint8_t *image = t->image;
     uint32_t unit = unit_record(image, selected(image));
     if (image[unit + UNIT_TYPE] == BARGE)
-        ai_move_barge(image, unit, selected(image), word_at(image, PENDING_MOVE_COST), t->animate, PATH_COLS, PATH_ROWS);
+        ai_move_barge(image + unit, selected(image), word_at(image, PENDING_MOVE_COST), t->animate, image + PATH_COLS, image + PATH_ROWS);
     else
-        ai_move_unit_along(image, unit, selected(image), word_at(image, PENDING_MOVE_COST), t->animate, PATH_COLS, PATH_ROWS);
+        ai_move_unit_along(image + unit, selected(image), word_at(image, PENDING_MOVE_COST), t->animate, image + PATH_COLS, image + PATH_ROWS);
     t->animate = 0;
     set_word(image, ACTION_POINTS, (int16_t)(word_at(image, ACTION_POINTS) - word_at(image, PENDING_MOVE_COST)));
     set_word(image, SELECTED_UNIT, 0);

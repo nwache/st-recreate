@@ -143,6 +143,7 @@ var 0x0002aaae astronef_view_buttons
 var 0x0002988e mode_cursor_shape_data
 var 0x0002986a mode_cursor_shapes
 var 0x00029780 site_conflicts
+var 0x00029e34 ai_command_sizes
 var 0x0002ae58 fire_col
 var 0x0002ae5a fire_row
 var 0x0002ae5c fire_victim
