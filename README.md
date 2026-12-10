@@ -50,3 +50,7 @@ rest.
 
 This repository began on 2026-11-28 from the `atari_reverse` workspace, which keeps the full history and the
 earlier games.
+
+## License
+
+ISC (see `LICENSE`). The games themselves, their binaries and disk images are not covered and not included.
