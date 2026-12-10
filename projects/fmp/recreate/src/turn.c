@@ -1115,9 +1115,9 @@ void human_turn_loop(uint8_t *image, int16_t x, int16_t y)
 void human_turn(uint8_t *image, int16_t base_points, int16_t x, int16_t y)
 {
     update_unit_stuck_flags(image, (int16_t)be16(image + CURRENT_PLAYER));
-    start_turn_points(image, base_points);
+    start_turn_points(base_points);
     human_turn_loop(image, x, y);
-    bank_turn_points(image);
+    bank_turn_points();
 }
 
 /* play_turn's tide: the water level of each tide (a word per TIDE value), the higher one rising */
@@ -1218,7 +1218,7 @@ static void play_round(uint8_t *image, int16_t base_points)
         if (!kind)
             human_turn(image, points, base_points, tide);
         else
-            computer_turn(image, points, kind);
+            computer_turn(points, kind);
         set_word(image, COMPUTER_VIEW_SHOWN, 0);
         if (be16(image + SKIP_REQUESTED)) {
             set_word(image, SKIP_REQUESTED, 0);

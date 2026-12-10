@@ -4149,3 +4149,42 @@ Results: `make batch` -- `make test` 526 passed (29:05), target mutation 30/40 (
 - Unpinned, as batch 80 left them: the astronef panel drawn or dragged at (panel[1], panel[1]) -- the corner is
   (0, 0) until a drag, and no script drags the panel; the two cursor-hiding tests while a unit is carried, which
   batch 80's first pass listed among those its scripts do not reach.
+
+## Toward the native rewrite, step 30: ai_turn.c native (batch 154, 2026-12-10)
+
+The computer's landing, deployment and turn take no `image`: landing_site_taken, nearby_site_taken, orient_astronef,
+ai_rebuild_turrets, computer_deploy, computer_choose_landing, computer_turn, and the helpers start_turn_points /
+bank_turn_points (turn.c's human_turn calls them natively), ai_fight, ai_gather. The AI tactics they call stay on the
+image model: LEGACY_IMAGE, the plans and lists by LEGACY_ADDRESS. The deployment record and the astronef plan are plain
+locals.
+
+- **Pinned** (`src/ai_turn.c`, from FULL.PRG): `site_conflicts` ($29780, up to deploy_path_xs), `deploy_file_name`
+  ($29E26, written: its two digits are the site's), `ai_kind_unit_values` ($29E66, 7 kinds x 11 words: a unit type
+  0..9, then an ore item) and `ai_kind_type_values` ($29F00, 7 x 5), const. In world_state.c: `player_landing_site`,
+  `skip_requested` ($2ABF6, volatile: the Timer C handler sets it), `ai_graph_neighbours_2` ($2B270), `capture_plan` /
+  `shot_plan` ($2BA74 / $2BA92, 15 words each), `ai_unit_values` / `ai_type_values` (the kind's rows), `blink_phase`,
+  `ai_list_changed`, `ai_tanks`, `ai_crabs`, `ai_astronefs`, `ai_haul_stop`. The image-model code keeps the macros.
+- ai_type_values' rows are 5 words; ai_tactics.c reads them by the shooter's type (1..4, the combat types), as the
+  original. A non-shooter's type would read into the next row (and past the table for kind 6): worth a check before
+  the relocatable build. names.txt: site_conflicts; deploy_file_name keeps names.txt's name.
+
+Review (one Sonnet reviewer, the seven and the helpers against listing.asm and the old C, the tables against FULL.PRG,
+the call sites): no defect. Applied (binary identical): the file name renamed to names.txt's, PLAN_SCORE_WORD, the
+header's generator list. Noted: blink_phase and computer_view_shown are touched by the Timer C handler too and are
+not volatile -- only computer_turn writes them here, between calls.
+
+Results: `make batch`'s `make test` passed (batch_check stops at a failure, and it went on); its output was lost when
+the run was stopped, so `make test` was rerun after the nits: 527 passed (12:14). The batch's mutation run, all seven functions in one group, gave no progress or estimate for over 30 minutes (computer_turn's
+cases take ~5 min a pass, and a survivor runs every case) and was stopped. Mutation then by group, each run's
+baseline giving its length:
+- the six without computer_turn: 31/40 (2 did not compile, 11 timed out). Survivors: ai_rebuild_turrets' initial
+  `col = -2` / `row = 1` (equivalent: only `col >= 0` is read, and row is set with it); nearby_site_taken's bit 15
+  (`<=`, equivalent: no conflict word sets it); computer_choose_landing's `animate = 2` (truthy); the TRANSPORTER high
+  byte 1 (unreachable: no DEPLOI*.DEP record has DEPLOY_ABOARD); the animated landing's returns (-1 -> -2, 0 -> 1 twice,
+  and computer_choose_landing's -1), unpinned as batch 76 left that branch (two samples in one run, which the seeded
+  hardware model refuses).
+- computer_turn alone (baseline 313 s / 399 s): 19/20; the survivor set_mouse_hidden(2) (truthy).
+- computer_turn with ai_fight, ai_gather, points_kept_back, start_turn_points, bank_turn_points: 15/20. Survivors:
+  `PLAN_SCORE / 3` twice (equivalent: PLAN_SCORE is 0); the leftover split loop's `spent - 2` and `points <= 1`
+  (batch 97: the loop's body is unreached, no plan has a mountain bonus); `tries <= AI_HAUL_TRIES` (unpinned: no case
+  reaches ten haul steps with points left and no stop).

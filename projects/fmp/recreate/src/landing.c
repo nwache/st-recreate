@@ -303,7 +303,7 @@ static int16_t choose_landing(int16_t astronef_no, const int16_t *turrets)
             hex_at_screen((int16_t)(x + LANDING_HOT_SPOT), (int16_t)(y + LANDING_HOT_SPOT), view_col, &col, &row);
             if (land_or_mountain(col, row)) {
                 zone = landing_zone_map[board_index(col, row)];
-                if (!(uint16_t)landing_site_taken(LEGACY_IMAGE, zone) && turrets_fit(col, row, orientation, (uint8_t)zone)) {
+                if (!(uint16_t)landing_site_taken(zone) && turrets_fit(col, row, orientation, (uint8_t)zone)) {
                     stop_looping_sample();
                     sfx_12_short();
                     place_astronef(astronef_no, turrets, col, row, orientation);

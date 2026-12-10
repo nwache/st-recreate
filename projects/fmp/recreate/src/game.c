@@ -565,7 +565,7 @@ static void choose_landing_sites(uint8_t *image)
             site = human_choose_landing(astronef_no, LEGACY_WORD(image, turrets));
             reg_word(&fmp_regs.d4, site);
         } else {
-            site = computer_choose_landing(image);
+            site = computer_choose_landing();
             reg_word(&fmp_regs.d4, site);
             if (site < 0) {
                 site = human_choose_landing(astronef_no, LEGACY_WORD(image, turrets));
@@ -608,7 +608,7 @@ void turn_deployment(uint8_t *image)
         if (!be16(image + PLAYER_KIND + word) || (int16_t)be16(image + DEPLOY_BY_HAND + word) == 1) {
             human_deploy(player, site);
         } else {
-            computer_deploy(image, player, site, 0);
+            computer_deploy(player, site, 0);
             redraw_board();
             sfx_04();
             wait_click_or_4s(image);

@@ -51,7 +51,7 @@ FUNCTIONS = (
     Function("cargo_slot_of", 0x1af66, ("l", "w"), "actions.c", result="w"),
     Function("hex_in_list", 0x1b27c, ("w", "w", "l"), "actions.c", result="l"),
     Function("rotate_barge", 0x1b238, ("w",), "actions.c"),
-    Function("landing_site_taken", 0x1f104, ("w",), "ai_turn.c", result="l"),
+    Function("landing_site_taken", 0x1f104, ("w",), "ai_turn.c", result="l", native=True),
     Function("transporter_full", 0x248a6, ("l",), "ai_plan.c", result="l", native=True),
     Function("clear_ore_in_zone", 0x171c2, ("w",), "landing.c", native=True),
     Function("init_hex_flags", 0x18ab8, (), "board_setup.c", native=True),
@@ -78,7 +78,7 @@ FUNCTIONS = (
     Function("list_ore_hexes", 0x1ff82, ("l",), "ai_script.c", result="w"),
     Function("ai_command_done", 0x20ab4, ("l",), "ai_script.c"),
     Function("hexes_adjacent", 0x16756, ("w", "w", "w", "w"), "hex.c", result="l", native=True),
-    Function("nearby_site_taken", 0x1f136, ("w",), "ai_turn.c", result="l"),
+    Function("nearby_site_taken", 0x1f136, ("w",), "ai_turn.c", result="l", native=True),
     Function("take_unit_from_reserve", 0x1a566, ("w", "l"), "actions.c", result="w"),
     Function("score_count_ore", 0x25a4e, ("w",), "scores.c", result="w", native=True),
     Function("score_less", 0x25aac, ("l", "l"), "scores.c", result="l", native=True),
@@ -152,7 +152,7 @@ FUNCTIONS = (
     Function("has_adjacent_mountain_tank", 0x22a3c, ("w", "w", "w"), "ai_tactics.c", result="w"),
     Function("check_mountain_tanks", 0x22afa, ("w", "w"), "ai_tactics.c", result="w"),
     Function("sum_take_off_cost", 0x20f1a, (), "ai_tactics.c", result="w"),
-    Function("orient_astronef", 0x1f17a, ("l",), "ai_turn.c"),
+    Function("orient_astronef", 0x1f17a, ("l",), "ai_turn.c", native=True),
     Function("find_capturable_astronef", 0x13a70, ("w", "w"), "combat.c", result="w", native=True),
     Function("change_unit_owner", 0x1a7a2, ("l", "w", "w"), "actions.c"),
     # batch 7: the move graph and its search, pontoon chains, taking an item off a hex
@@ -348,7 +348,7 @@ FUNCTIONS = (
     # batch 39: more of swap_screens' callers
     Function("begin_player_turn", 0x10888, ("w",), "game.c"),
     Function("draw_scores", 0x25c04, (), "scores.c", native=True),
-    Function("ai_rebuild_turrets", 0x20d60, (), "ai_turn.c"),
+    Function("ai_rebuild_turrets", 0x20d60, (), "ai_turn.c", native=True),
     Function("show_message_wait", 0x1ec4e, ("l",), "text.c", native=True),   # its waits' sites move, spliced
     Function("draw_main_menu", 0x11828, (), "menu.c", native=True),
     Function("animate_shutter_players", 0x1cbb6, ("w",), "dialogs.c", native=True),
@@ -487,13 +487,13 @@ FUNCTIONS = (
     Function("ask_take_off", 0x1116e, ("w",), "dialogs.c", result="w", native=True),
     # batch 76: a computer player's deployment from its .dep file (cases do not animate: the landing's two sample
     # starts in one run are beyond the hardware model)
-    Function("computer_deploy", 0x1f1f6, ("w", "w", "w"), "ai_turn.c", result="l"),
+    Function("computer_deploy", 0x1f1f6, ("w", "w", "w"), "ai_turn.c", result="l", native=True),
     # batch 77: an astronef takes off (host only: its sample wait polls a site the splice moves, and the original
     # hands animate_path a register it never sets)
     Function("astronef_take_off", 0x13d04, ("l",), "actions.c"),
     # batch 78: a computer player's landing site drawn, its deployment animated (host only: its sample waits poll
     # sites the splice moves)
-    Function("computer_choose_landing", 0x1f096, (), "ai_turn.c", result="w"),
+    Function("computer_choose_landing", 0x1f096, (), "ai_turn.c", result="w", native=True),
     # batch 79: every astronef of the computer player's taking off (host only, as astronef_take_off)
     Function("computer_take_off", 0x21498, (), "actions.c"),
     # batch 80: a human player's deployment (host only until its waits became scheduled sites; native at batch 153)
@@ -555,7 +555,7 @@ FUNCTIONS = (
     Function("ai_plan_ore_haul", 0x23cb0, ("l",), "ai_tactics.c", result="l"),
     Function("ai_ore_haul_step", 0x2416e, (), "ai_tactics.c"),
     # batch 97: a computer player's whole turn (host only, as its callees)
-    Function("computer_turn", 0x1ecf4, ("w", "w"), "ai_turn.c"),
+    Function("computer_turn", 0x1ecf4, ("w", "w"), "ai_turn.c", native=True),
     # batch 98: the hidden "ROBOT ?" question (host only: its key waits poll sites the splice moves)
     Function("ask_robot_takeover", 0x145f4, (), "combat.c", result="l", native=True),
     # batch 99: the intro (host only: its waits poll sites the splice moves)

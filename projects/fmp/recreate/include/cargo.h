@@ -56,10 +56,10 @@ void place_initial_ore(void);                                                   
 void init_hex_flags(void);                                                             /* $18AB8 */
 int16_t cargo_slot_of(uint8_t *image, uint32_t unit, int16_t item);                    /* $1AF66 */
 uint32_t hex_in_list(uint8_t *image, int16_t col, int16_t row, uint32_t list);         /* $1B27C */
-uint32_t landing_site_taken(uint8_t *image, int16_t site);                             /* $1F104 */
-#define SITE_CONFLICTS      FMP_ADDR(0x29780u)   /* word per site: the sites too close to land beside it */
+uint32_t landing_site_taken(int16_t site);                                             /* $1F104 */
 #define LANDING_SITES       15
-uint32_t nearby_site_taken(uint8_t *image, int16_t site);                              /* $1F136 */
+extern const uint16_t site_conflicts[LANDING_SITES];   /* $29780: per site, the sites too close to land beside it */
+uint32_t nearby_site_taken(int16_t site);                                              /* $1F136 */
 uint32_t transporter_full(const uint8_t *unit);                                         /* $248A6 */
 
 #endif

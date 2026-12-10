@@ -134,7 +134,7 @@ enum hotkey { KEY_SCORES = 0x13, KEY_PAUSE = 0x19, KEY_VIEW_UP = 0x22, KEY_VIEW_
 #define EGG_LINE_2_Y        24
 int32_t handle_hotkeys(uint8_t *image);                                                /* $14CB8 */
 #define TURRET_REBUILD_COST 2                    /* action points a turret's rebuilding costs */
-void ai_rebuild_turrets(uint8_t *image);                                               /* $20D60 */
+void ai_rebuild_turrets(void);                                                         /* $20D60 */
 void fill_player_unit_list(int16_t player);                                            /* $1885E */
 uint32_t hex_in_fire_range(int16_t unit_no, int16_t col, int16_t row);                 /* $18E8E */
 void ai_count_units_by_type(uint8_t *image, int16_t player);                           /* $20E06 */
@@ -217,9 +217,9 @@ void build_zone_overlay(void);                                                  
 int16_t count_adjacent_combat_units(int16_t player, int16_t col, int16_t row, int16_t *slot_out);       /* $18F22 */
 int16_t has_adjacent_mountain_tank(uint8_t *image, int16_t col, int16_t row, int16_t player);  /* $22A3C */
 int16_t check_mountain_tanks(uint8_t *image, int16_t player, int16_t apply);           /* $22AFA */
-void orient_astronef(uint8_t *image, uint32_t astronef);                               /* $1F17A */
+void orient_astronef(uint8_t *astronef);                                               /* $1F17A */
 /* ---- computer_deploy: the deployment file deploiNN.dep, records of six words (deploy_word in ai_turn.c) ---- */
-#define DEPLOY_NAME         FMP_ADDR(0x29e26u)   /* "deploi00.dep" */
+extern char deploy_file_name[];                       /* $29E26: "deploi00.dep" */
 #define DEPLOY_NAME_TENS    6                    /* ...its site number's two digits */
 #define DEPLOY_END          (-1)                 /* a record's type word: the file's end */
 #define DEPLOY_ABOARD       0x04                 /* flags: the unit goes aboard the unit at its hex */
@@ -229,15 +229,16 @@ void orient_astronef(uint8_t *image, uint32_t astronef);                        
 extern const int16_t deploy_path_xs[DEPLOY_PATH_WORDS];   /* $2979E: the landing marker's path steps (animate_path) */
 extern const int16_t deploy_path_ys[DEPLOY_PATH_WORDS];   /* $297CE */
 #define DEPLOY_PATH_Y       0x28                 /* ...from (0, this) */
-int32_t computer_deploy(uint8_t *image, int16_t player, int16_t site, int16_t animate);/* $1F1F6 */
-int16_t computer_choose_landing(uint8_t *image);                                       /* $1F096 */
-void computer_turn(uint8_t *image, int16_t base_points, int16_t kind);                 /* $1ECF4 */
+int32_t computer_deploy(int16_t player, int16_t site, int16_t animate);                /* $1F1F6 */
+int16_t computer_choose_landing(void);                                                 /* $1F096 */
+void computer_turn(int16_t base_points, int16_t kind);                                 /* $1ECF4 */
 #define POINTS_PER_ASTRONEF 5                    /* computer_turn: action points for each astronef owned past the first */
 #define ALLIANCE_BREAK_MASK 7                    /* ...an alliance with a human breaks when Random & 7 is 0 */
-#define AI_KIND_UNIT_VALUES FMP_ADDR(0x29e66u)   /* a computer kind's AI_UNIT_VALUES_PTR table, ... */
-#define AI_KIND_UNIT_VALUES_BYTES 0x16           /* ...this many bytes per kind */
-#define AI_KIND_TYPE_VALUES FMP_ADDR(0x29f00u)   /* a computer kind's AI_TYPE_VALUES_PTR table, ... */
-#define AI_KIND_TYPE_VALUES_BYTES 10             /* ...this many bytes per kind */
+#define AI_KINDS            7                    /* the value tables' rows: kinds 0 (unused) .. 6 */
+#define AI_KIND_UNIT_VALUE_WORDS 11              /* a unit type 0..9, then an ore item */
+#define AI_KIND_TYPE_VALUE_WORDS 5
+extern const int16_t ai_kind_unit_values[AI_KINDS][AI_KIND_UNIT_VALUE_WORDS];   /* $29E66: per computer kind */
+extern const int16_t ai_kind_type_values[AI_KINDS][AI_KIND_TYPE_VALUE_WORDS];   /* $29F00 */
 #define AI_KIND_SINKER      5                    /* the kind that may sink a human's unit each turn */
 #define AI_ASTRONEF_PLAN_BYTES 32                /* ai_plan_astronef_capture's plan, in computer_turn's frame */
 #define AI_RETURN_TURN      23                   /* from this turn the computer's units close in on the astronefs */
@@ -246,8 +247,8 @@ void computer_turn(uint8_t *image, int16_t base_points, int16_t kind);          
 #define AI_HAUL_TRIES       10                   /* ai_ore_haul_step calls at most per turn */
 #define BANKED_POINTS_STEP  5                    /* points carried to the next turn: a multiple of this ... */
 #define BANKED_POINTS_MAX   10                   /* ... at most this */
-void start_turn_points(uint8_t *image, int16_t base_points);                           /* in $1ECF4 / $108DC */
-void bank_turn_points(uint8_t *image);                                                 /* in $1ECF4 / $108DC */
+void start_turn_points(int16_t base_points);                                           /* in $1ECF4 / $108DC */
+void bank_turn_points(void);                                                           /* in $1ECF4 / $108DC */
 int16_t sum_take_off_cost(uint8_t *image);                                             /* $20F1A */
 int16_t astronef_take_off_cost(uint8_t *image, int16_t player);
 uint32_t hex_holds(uint8_t *image, int16_t col, int16_t row, int16_t item);            /* $1B2B6 */
@@ -294,6 +295,7 @@ void ai_build_move_graphs(uint8_t *image);                                      
 #define SHOOTER_TOTAL       FMP_ADDR(0x2baecu)   /* word: ...and the shooters it found */
 /* an AI plan, as the ai_plan_* planners fill it */
 #define PLAN_SCORE          0                    /* word: its cost (astronef capture) or its score (capture) */
+#define PLAN_SCORE_WORD     (PLAN_SCORE / 2)     /* ...as an index into capture_plan / shot_plan */
 #define PLAN_TARGET         2                    /* word: the unit it is against */
 #define PLAN_BONUS          4                    /* word: capture's mountain bonus (each costs a point) */
 #define PLAN_UNIT           6                    /* long: the record of the unit that carries it out */

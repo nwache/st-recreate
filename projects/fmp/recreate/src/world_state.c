@@ -101,6 +101,19 @@ FMP_AT(0x2aee2) int16_t *unit_panel_rects;
 FMP_AT(0x2a9ec) const int16_t *active_buttons;
 FMP_AT(0x2ae66) int16_t list_force_scroll_down;
 FMP_AT(0x2ae64) int16_t list_force_scroll_up;
+FMP_AT(0x2abc8) int16_t player_landing_site[MAX_PLAYERS + 1];
+FMP_AT(0x2abf6) volatile int16_t skip_requested;
+FMP_AT(0x2b270) uint8_t *ai_graph_neighbours_2[AI_MOVE_CLASSES];
+FMP_AT(0x2ba74) int16_t capture_plan[AI_PLAN_WORDS];
+FMP_AT(0x2ba92) int16_t shot_plan[AI_PLAN_WORDS];
+FMP_AT(0x2babc) const int16_t *ai_unit_values;
+FMP_AT(0x2bac0) const int16_t *ai_type_values;
+FMP_AT(0x2bac4) int16_t blink_phase;
+FMP_AT(0x2baf0) int16_t ai_list_changed;
+FMP_AT(0x2baf2) int16_t ai_tanks;
+FMP_AT(0x2baf4) int16_t ai_crabs;
+FMP_AT(0x2bafe) int16_t ai_astronefs;
+FMP_AT(0x2bb00) int16_t ai_haul_stop;
 
 /* the original's words: directions 0..5 go, from an even column, to rows +1 +1 +1 0 -1 0 and columns -1 0 +1 +1 0 -1;
  * an odd column's rows are one less where the column changes */

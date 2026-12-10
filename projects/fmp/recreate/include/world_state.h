@@ -117,6 +117,20 @@ extern int16_t *unit_panel_rects;                /* $2AEE2: the selected unit's 
 extern const int16_t *active_buttons;            /* $2A9EC: ...and their template at (0, 0) (ACTIVE_BUTTONS_PTR) */
 extern int16_t list_force_scroll_down;           /* $2AE66: forces handle_unit_panel_click's scroll down (LIST_FORCE_SCROLL_DOWN) */
 extern int16_t list_force_scroll_up;             /* $2AE64: ...and up (LIST_FORCE_SCROLL_UP) */
+extern int16_t player_landing_site[MAX_PLAYERS + 1];   /* $2ABC8: the site each player landed on (PLAYER_LANDING_SITE) */
+extern volatile int16_t skip_requested;          /* $2ABF6: game.c's Timer C handler sets it when SKIP_KEY is down */
+extern uint8_t *ai_graph_neighbours_2[AI_MOVE_CLASSES];   /* $2B270: the second move graphs' neighbour slots */
+#define AI_PLAN_WORDS       15                   /* capture_plan / shot_plan: 30 bytes, PLAN_* offsets (players.h) */
+extern int16_t capture_plan[AI_PLAN_WORDS];      /* $2BA74: ai_try_capture's plan (CAPTURE_PLAN) */
+extern int16_t shot_plan[AI_PLAN_WORDS];         /* $2BA92: ai_try_attack's plan (SHOT_PLAN) */
+extern const int16_t *ai_unit_values;            /* $2BABC: the computer kind's row of ai_kind_unit_values */
+extern const int16_t *ai_type_values;            /* $2BAC0: ...and of ai_kind_type_values */
+extern int16_t blink_phase;                      /* $2BAC4: blink_turn_marker's phase (BLINK_PHASE) */
+/* the AI's counts for the turn: ai_count_units_by_type's, of the current player's units by type */
+extern int16_t ai_list_changed;                  /* $2BAF0: a command list changed this turn (AI_LIST_CHANGED) */
+extern int16_t ai_tanks, ai_crabs;               /* $2BAF2, $2BAF4 (AI_TANKS, AI_CRABS) */
+extern int16_t ai_astronefs;                     /* $2BAFE (AI_ASTRONEFS) */
+extern int16_t ai_haul_stop;                     /* $2BB00: no ore haul can go on this turn (AI_HAUL_STOP) */
 
 /* one step to a neighbour, by direction 0..5 (hex_step's three word tables, one after the other from $29082): the row
  * delta from an even column, the column delta, the row delta from an odd column */
