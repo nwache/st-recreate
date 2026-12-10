@@ -4327,3 +4327,45 @@ Results: `make test` 526 passed (26:11). Mutation, run directly (baseline 80 s /
   (turn_number is 3 or 4 there; play_turn leaves it so).
 - Unpinned, as batch 81 left it: turn_deployment's computer branch (`computer_deploy(..., 1)`): the cases deploy every
   player by hand.
+
+## Toward the native rewrite, step 36: ai_tactics.c's first part native (batch 160, 2026-12-10)
+
+ai_tactics.c's first sixteen functions take no `image`: unit_carries_ore, count_ore_aboard, unit_empty,
+find_unit_of_type, spend_action_point, ai_count_units_by_type, astronef_take_off_cost (static now), sum_take_off_cost,
+ai_take_off_cost, in_shot_range, hexes_within_3, ai_unit_value, sink_unit, has_adjacent_mountain_tank,
+check_mountain_tanks (with hex_has_mountain) and ai_build_move_graphs, with ai_kind5_sink_human_unit over them. The
+rest of the file (21 functions) stays on the image model and calls these natively (`image + record`,
+`LEGACY_WORD(image, hexes)` for hexes_within_3's list).
+
+- **Pinned** (`src/world_state.c`): `ai_layers` ($2BAF6), `ai_boats` ($2BAF8), `ai_super_tanks` ($2BAFA), `ai_barges`
+  ($2BAFC), between the already pinned ai_tanks / ai_crabs and ai_astronefs; ai_count_units_by_type clears them in the
+  original's order (boats, layers, crabs, tanks, astronefs, barges, super tanks) through a type -> counter table.
+- Callers in ai_plan.c, ai_turn.c, combat.c and turn.c call natively; astronef_take_off_cost's prototype leaves
+  players.h (no caller outside the file).
+
+Review (one Sonnet reviewer, the sixteen against listing.asm and the old C, the pins, every call site): no defect.
+Applied (binary identical): the unused AI_* offset macros removed (players.h) with world_state.h's mentions, stale
+"still on the image model" comment in ai_plan.c, combat.c's shot_in_range passthrough dropped (in_fire_range calls
+in_shot_range), the file header naming its generators.
+
+**The Hatari smoke caught three alignment faults from batch 156 (ai_script.c native).** The computer's first move
+stopped on address errors: GCC 16 joins adjacent byte accesses into word or long ones even at odd addresses, with
+`-mcpu=68000` (and `-mstrict-align`). Its store merging made ai_run_action's AI_ACT_MOVE path-pointer bytes (at
+command + 3) one word store each, its load merging made bytes_to_pointer's four reads one long read (the batch 91 fix,
+safe while the bytes came through the image model), and command_place_barge's four hex bytes one long read. The three
+now go through `volatile uint8_t` pointers, byte for byte as the original copies them; Hatari smoke ok after. The
+test's Musashi does not emulate address errors, so `make test` passed with all three. A scan of every source's
+object for word/long accesses at an odd displacement finds no other (a heuristic: an odd base register is not seen);
+`-fno-store-merging -fno-expensive-optimizations` would close the class for the whole build (Deferred, with address
+errors in the oracle's Musashi).
+`test_standalone.py`'s reference floor drops to 300 (490 held now).
+
+Results: `make test` 525 passed (25:17, after the fixes; 528 before), Hatari smoke ok (after the fixes), standalone
+500 passed. Mutation, run directly (baseline 4 s / 10 s): 36/40.
+- Pinned: ai_kind5_sink_human_unit's human count `p <= num_players` as `<` survived: with the harness's one Random
+  value the victim is player 1, so a lone human was never the last player. gen_batch28 now seeds three one-player
+  worlds (player 1 the human); the planted mutant fails.
+- Equivalent: `sizeof kind5_victim_types[1]` for `[0]` (one element size); check_mountain_tanks' row loop to
+  `<= BOARD_ROWS` (row 24 is the next column's row 0, visited again: the test and FLAG_STUCK are idempotent; the last
+  column's row 24 reads one byte past unit_map, which no world fills with a tank); count_ore_aboard's slot loop one long reads the next
+  record's owner byte (0..4, never >= ORE_FIRST).

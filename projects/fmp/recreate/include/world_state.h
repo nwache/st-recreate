@@ -128,8 +128,10 @@ extern const int16_t *ai_type_values;            /* $2BAC0: ...and of ai_kind_ty
 extern int16_t blink_phase;                      /* $2BAC4: blink_turn_marker's phase (BLINK_PHASE) */
 /* the AI's counts for the turn: ai_count_units_by_type's, of the current player's units by type */
 extern int16_t ai_list_changed;                  /* $2BAF0: a command list changed this turn (AI_LIST_CHANGED) */
-extern int16_t ai_tanks, ai_crabs;               /* $2BAF2, $2BAF4 (AI_TANKS, AI_CRABS) */
-extern int16_t ai_astronefs;                     /* $2BAFE (AI_ASTRONEFS) */
+extern int16_t ai_tanks, ai_crabs;               /* $2BAF2, $2BAF4 */
+extern int16_t ai_layers, ai_boats;              /* $2BAF6, $2BAF8 */
+extern int16_t ai_super_tanks, ai_barges;        /* $2BAFA, $2BAFC */
+extern int16_t ai_astronefs;                     /* $2BAFE */
 extern int16_t ai_haul_stop;                     /* $2BB00: no ore haul can go on this turn (AI_HAUL_STOP) */
 /* the selection and what it carries in move mode */
 extern int16_t selected_unit;                    /* $2AE50: the unit whose action this is (SELECTED_UNIT) */

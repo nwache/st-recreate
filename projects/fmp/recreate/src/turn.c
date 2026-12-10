@@ -1184,7 +1184,7 @@ static void play_round(uint8_t *image, int16_t base_points)
     set_mouse_hidden(0);
     FOR_EACH_PLAYER(image) {
         int16_t player = (int16_t)be16(image + CURRENT_PLAYER);
-        check_mountain_tanks(image, player, 1);
+        check_mountain_tanks(player, 1);
         int16_t left = count_turrets_left(player);
         set_word(image, TURRETS_LEFT + (uint32_t)((int32_t)(int16_t)be16(image + CURRENT_PLAYER) * 2), (uint16_t)left);
     }
@@ -1193,7 +1193,7 @@ static void play_round(uint8_t *image, int16_t base_points)
     FOR_EACH_PLAYER(image)
         update_unit_stuck_flags((int16_t)be16(image + CURRENT_PLAYER));
     FOR_EACH_PLAYER(image)
-        check_mountain_tanks(image, (int16_t)be16(image + CURRENT_PLAYER), 1);
+        check_mountain_tanks((int16_t)be16(image + CURRENT_PLAYER), 1);
     FOR_EACH_PLAYER(image) {
         uint32_t slot = 2u * (uint32_t)(int32_t)(int16_t)be16(image + CURRENT_PLAYER);
         if (!be16(image + (PLAYER_ACTIVE + slot)))
@@ -1202,7 +1202,7 @@ static void play_round(uint8_t *image, int16_t base_points)
         begin_player_turn((int16_t)be16(image + CURRENT_PLAYER));
         apply_tide_to_board();
         int16_t points = base_points;
-        if (check_mountain_tanks(image, (int16_t)be16(image + CURRENT_PLAYER), 0)) {
+        if (check_mountain_tanks((int16_t)be16(image + CURRENT_PLAYER), 0)) {
             points = (int16_t)(points - PENALTY_POINTS);
             if (points < 0)
                 points = 0;
@@ -1228,7 +1228,7 @@ static void play_round(uint8_t *image, int16_t base_points)
             prompt_game_disk();
         }
         reset_shots();
-        check_mountain_tanks(image, (int16_t)be16(image + CURRENT_PLAYER), 1);
+        check_mountain_tanks((int16_t)be16(image + CURRENT_PLAYER), 1);
         save_player_state((int16_t)be16(image + CURRENT_PLAYER));
     }
     set_word(image, CURRENT_PLAYER, (uint16_t)(be16(image + CURRENT_PLAYER) - 1));

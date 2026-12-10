@@ -42,6 +42,9 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
 - **Alignment.** On a real 68000 a word or long access at an odd address raises an address error. The host and
   Musashi do not fault, so only the Hatari smoke run shows it: FMP's `run_ai_command` read a path pointer with
   `be32` at an odd offset, and the first computer move crashed. Assemble such a value byte by byte.
+  The compiler can undo that: GCC 16 joins adjacent byte loads or stores into one word or long access even at an odd
+  address, with `-mcpu=68000` and `-mstrict-align` (FMP batch 160: three sites in ai_script.c once it went native).
+  Read and write such bytes through a `volatile uint8_t *`, and check the disassembly.
 - **An address is a 32-bit number.** `image + BASE + (uint32_t)((int32_t)i * 2)` with `i = -1` adds 4 GB on a
   64-bit host. Sum first: `image + (BASE + ...)` (the catalog suite's lint refuses the split form).
 - An array the original keeps in its frame and passes down by address is a `FRAME_ARRAY` (FMP's

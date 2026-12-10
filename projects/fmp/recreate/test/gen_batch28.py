@@ -1,7 +1,7 @@
 """Case generators for batch 28: the dissolve transition, the kind-5 computer's sinking of a human unit."""
 import harness
 from recreate_kit.batch.cases import case
-from world import long, word, world
+from world import G, long, word, world
 
 TO, FROM, SCREEN_BACK = 0x80000, 0x88000, 0x2ab70
 ORDER_X, ORDER_Y = 0x2af08, 0x2b008
@@ -25,6 +25,14 @@ def dissolve_screen(rng, shift):
 
 @case("ai_kind5_sink_human_unit", count=60, max_insns=8_000_000)
 def ai_kind5_sink_human_unit(rng, shift):
+    # one player, a human: the human count must include the last player (a loop one short finds none, picks player 0)
+    for _ in range(3):
+        state, pokes = world(rng, shift)
+        pokes[harness.OS_RANDOM_VALUE] = long(rng.randrange(1 << 24) & ~3)
+        pokes[G["num_players"] + shift] = word(1)
+        pokes[PLAYER_ACTIVE + shift] = b"".join(word(v) for v in (0, 1, 0, 0, 0))
+        pokes[PLAYER_KIND + shift] = bytes(10)
+        yield [], pokes
     while True:
         state, pokes = world(rng, shift)
         value = rng.randrange(1 << 24) & ~3 if rng.random() < 0.8 else rng.randrange(1 << 24) | 1

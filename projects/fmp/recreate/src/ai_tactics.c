@@ -1,4 +1,7 @@
-/* ai_tactics module helpers, verified against the original by test/test_catalog.py (gen_units.py). */
+/* The computer's tactics. Native (batch 160): the counting and value helpers, the shot range, the hexes within 3, the
+ * sinking, the mountain-tank rule, the move graphs and the sinker's turn, verified on target by
+ * atari/splice/test_splice.py (gen_units.py, gen_batch3/4/6/8/28/94 and the AI batches); the shooters and the planners below still on the
+ * image model. */
 #include "machine.h"
 #include "units.h"
 #include "cargo.h"
@@ -16,157 +19,153 @@
 #include "cargo.h"
 
 /* $20EAA */
-uint32_t unit_carries_ore(uint8_t *image, uint32_t unit)
+uint32_t unit_carries_ore(const uint8_t *unit)
 {
     for (int slot = 0; slot < CARGO_SLOTS; slot++)
-        if (image[unit + UNIT_CARGO + (uint32_t)slot] >= ORE_FIRST)
+        if (unit[UNIT_CARGO + slot] >= ORE_FIRST)
             return 1;
     return 0;
 }
 
 /* $20F72 */
-int16_t count_ore_aboard(uint8_t *image, uint32_t unit)
+int16_t count_ore_aboard(const uint8_t *unit)
 {
     int16_t ore = 0;
     for (int slot = 0; slot < CARGO_SLOTS; slot++)
-        if (image[unit + UNIT_CARGO + (uint32_t)slot] >= ORE_FIRST)
+        if (unit[UNIT_CARGO + slot] >= ORE_FIRST)
             ore++;
     return ore;
 }
 
 /* $23B5A: the first unit (1..84) of that owner and type, 0 if none */
-int16_t find_unit_of_type(uint8_t *image, int16_t player, int16_t type)
+int16_t find_unit_of_type(int16_t player, int16_t type)
 {
-    uint32_t unit = be32(image + UNIT_FIRST_PTR);
+    const uint8_t *unit = unit_first;
     for (int16_t n = 1; n < UNIT_COUNT; n++, unit += 1u << UNIT_RECORD_SHIFT)
-        if (image[unit + UNIT_OWNER] == (uint16_t)player && image[unit + UNIT_TYPE] == (uint16_t)type)
+        if (unit[UNIT_OWNER] == (uint16_t)player && unit[UNIT_TYPE] == (uint16_t)type)
             return n;
     return 0;
 }
 
 /* $22808 */
-void spend_action_point(uint8_t *image)
+void spend_action_point(void)
 {
-    wr16(image + ACTION_POINTS, (uint16_t)(be16(image + ACTION_POINTS) - 1));
-    wr16(image + ACTION_POINTS_SPENT, (uint16_t)(be16(image + ACTION_POINTS_SPENT) + 1));
+    action_points = (int16_t)(action_points - 1);
+    action_points_spent = (int16_t)(action_points_spent + 1);
 }
 
 /* $20E06: the counters are cleared, then each of the player's units counts by type (types 0, 4, 8 and
  * anything from 10 up are not counted) */
-void ai_count_units_by_type(uint8_t *image, int16_t player)
+void ai_count_units_by_type(int16_t player)
 {
-    static const uint32_t counter[] = {0, AI_TANKS, AI_SUPER_TANKS, AI_BOATS, 0, AI_CRABS, AI_BARGES, AI_LAYERS, 0,
-                                       AI_ASTRONEFS};
-    static const uint32_t cleared[] = {AI_BOATS, AI_LAYERS, AI_CRABS, AI_TANKS, AI_ASTRONEFS, AI_BARGES, AI_SUPER_TANKS};
+    static int16_t *const counter[] = {0, &ai_tanks, &ai_super_tanks, &ai_boats, 0, &ai_crabs, &ai_barges, &ai_layers, 0,
+                                       &ai_astronefs};
+    static int16_t *const cleared[] = {&ai_boats, &ai_layers, &ai_crabs, &ai_tanks, &ai_astronefs, &ai_barges, &ai_super_tanks};
     for (unsigned i = 0; i < sizeof cleared / sizeof cleared[0]; i++)
-        wr16(image + cleared[i], 0);
-    uint32_t unit = be32(image + UNIT_FIRST_PTR);
+        *cleared[i] = 0;
+    const uint8_t *unit = unit_first;
     for (int16_t n = 1; n < UNIT_COUNT; n++, unit += 1u << UNIT_RECORD_SHIFT) {
-        uint8_t type = image[unit + UNIT_TYPE];
-        if (image[unit + UNIT_OWNER] != (uint16_t)player || type >= sizeof counter / sizeof counter[0] || !counter[type])
+        uint8_t type = unit[UNIT_TYPE];
+        if (unit[UNIT_OWNER] != (uint16_t)player || type >= sizeof counter / sizeof counter[0] || !counter[type])
             continue;
-        wr16(image + counter[type], (uint16_t)(be16(image + counter[type]) + 1));
+        *counter[type] = (int16_t)(*counter[type] + 1);
     }
 }
 
 /* the take-off cost of player `player`'s astronef when the current player holds it, 4 - its turrets left
  * (TURRETS_PER_ASTRONEF + 1 - count_turrets_left); else 0 */
-int16_t astronef_take_off_cost(uint8_t *image, int16_t player)
+static int16_t astronef_take_off_cost(int16_t player)
 {
-    uint32_t record = unit_record(image, (int16_t)be16(image + (PLAYER_ASTRONEF + (uint32_t)((int32_t)player * 2))));
-    if (image[record + UNIT_OWNER] != be16(image + CURRENT_PLAYER))
+    const uint8_t *record = unit_record_at(player_astronef[player]);
+    if (record[UNIT_OWNER] != (uint16_t)current_player)
         return 0;
-    return (int16_t)(TURRETS_PER_ASTRONEF + 1 - count_turrets_left(image[record + UNIT_SLOT]));
+    return (int16_t)(TURRETS_PER_ASTRONEF + 1 - count_turrets_left(record[UNIT_SLOT]));
 }
 
 /* $20F1A: astronef_take_off_cost summed over players 1 .. num_players - 1 (one short of ai_take_off_cost's
  * loop); unreferenced in the original */
-int16_t sum_take_off_cost(uint8_t *image)
+int16_t sum_take_off_cost(void)
 {
     int16_t sum = 0;
-    for (int16_t player = 1; player < (int16_t)be16(image + NUM_PLAYERS); player++)
-        sum = (int16_t)(sum + astronef_take_off_cost(image, player));
+    for (int16_t player = 1; player < num_players; player++)
+        sum = (int16_t)(sum + astronef_take_off_cost(player));
     return sum;
 }
 
 /* $215D4: turn 25 -- the take-off cost of the astronefs the current player holds, 4 - turrets left each */
-void ai_take_off_cost(uint8_t *image)
+void ai_take_off_cost(void)
 {
-    wr16(image + ACTION_POINTS_SPENT, 0);
-    int16_t players = (int16_t)be16(image + NUM_PLAYERS);
+    action_points_spent = 0;
+    int16_t players = num_players;
     for (int16_t player = 1; player <= players; player++) {
-        int16_t cost = astronef_take_off_cost(image, player);
-        wr16(image + ACTION_POINTS_SPENT, (uint16_t)(be16(image + ACTION_POINTS_SPENT) + cost));
+        int16_t cost = astronef_take_off_cost(player);
+        action_points_spent = (int16_t)(action_points_spent + cost);
     }
 }
 
 /* $22228: hex_in_fire_range with the shooter at (col, row): range 2, 3 for a super tank or a tank on a
  * mountain (hex flag 4); the target's own hex is not in range */
-uint32_t in_shot_range(uint8_t *image, uint32_t shooter, int16_t col, int16_t row, int16_t target_col, int16_t target_row)
+uint32_t in_shot_range(const uint8_t *shooter, int16_t col, int16_t row, int16_t target_col, int16_t target_row)
 {
-    int16_t range = fire_range(image, shooter, col, row);
+    int16_t range = unit_fire_range(shooter, col, row);
     int16_t distance = hex_distance(target_col, target_row, col, row);
     return distance != 0 && distance <= range;
 }
 
 /* $20EE4: the four cargo bytes add up to 0 */
-uint32_t unit_empty(uint8_t *image, uint32_t unit)
+uint32_t unit_empty(const uint8_t *unit)
 {
     uint16_t sum = 0;
     for (int slot = 0; slot < CARGO_SLOTS; slot++)
-        sum = (uint16_t)(sum + image[unit + UNIT_CARGO + (uint32_t)slot]);
+        sum = (uint16_t)(sum + unit[UNIT_CARGO + slot]);
     return sum == 0;
 }
 
 /* $2219E: the on-board hexes of the 37-entry ring table around (col, row), the centre left out; the list
  * ends with a -1 column word */
-void hexes_within_3(uint8_t *image, int16_t col, int16_t row, uint32_t out)
+void hexes_within_3(int16_t col, int16_t row, int16_t *out)
 {
-    uint32_t rows = (col & 1) ? RING_ROW_DELTAS_ODD : RING_ROW_DELTAS_EVEN;
+    const int8_t *rows = (col & 1) ? ring_row_deltas_odd : ring_row_deltas_even;
     for (int16_t i = 0; i < RING_ENTRIES; i++) {
-        int16_t hex_col = (int16_t)(col + (int8_t)image[RING_COL_DELTAS + (uint32_t)i]);
-        int16_t hex_row = (int16_t)(row + (int8_t)image[rows + (uint32_t)i]);
+        int16_t hex_col = (int16_t)(col + ring_col_deltas[i]), hex_row = (int16_t)(row + rows[i]);
         if ((hex_col == col && hex_row == row) || !(uint16_t)hex_on_board(hex_col, hex_row))
             continue;
-        wr16(image + out, (uint16_t)hex_col);
-        wr16(image + out + 2, (uint16_t)hex_row);
-        out += 4;
+        *out++ = hex_col;
+        *out++ = hex_row;
     }
-    wr16(image + out, 0xffff);
+    *out = HEX_LIST_END;
 }
 
 /* $22762: the unit's worth as a target -- its type's value; a crab, barge or layer adds its cargo (5 per
  * ore item, the type value of a carried unit); a turret that is its astronef's last is worth 3000 */
-int16_t ai_unit_value(uint8_t *image, uint32_t unit)
+int16_t ai_unit_value(const uint8_t *unit)
 {
-    uint32_t values = be32(image + AI_UNIT_VALUES_PTR), table = be32(image + UNIT_TABLE_PTR);
-    uint8_t type = image[unit + UNIT_TYPE];
-    int16_t value = (int16_t)be16(image + values + 2u * type);
+    const int16_t *values = ai_unit_values;
+    uint8_t type = unit[UNIT_TYPE];
+    int16_t value = values[type];
     if (type == LAYER || type == BARGE || type == CRAB) {
         for (int slot = 0; slot < CARGO_SLOTS; slot++) {
-            int16_t item = image[unit + UNIT_CARGO + (uint32_t)slot];
+            int16_t item = unit[UNIT_CARGO + slot];
             if (!item)
                 continue;
             if (item >= ORE_FIRST)
                 value = (int16_t)(value + ORE_VALUE);
             else
-                value = (int16_t)(value + be16(image + values + 2u * image[table + ((uint32_t)item << UNIT_RECORD_SHIFT)
-                                                                              + UNIT_TYPE]));
+                value = (int16_t)(value + values[unit_record_at(item)[UNIT_TYPE]]);
         }
-    } else if (type == TURRET && count_turrets_left(image[unit + UNIT_SLOT]) == 1) {
+    } else if (type == TURRET && count_turrets_left(unit[UNIT_SLOT]) == 1) {
         value = LAST_TURRET_VALUE;
     }
     return value;
 }
 
 /* $23B9A: unless it is carried, the unit's hex is cleared and it is destroyed */
-void sink_unit(uint8_t *image, int16_t unit_no)
+void sink_unit(int16_t unit_no)
 {
-    uint32_t unit = unit_record(image, unit_no);
-    if (image[unit + UNIT_FLAGS] & FLAG_CARRIED)
+    const uint8_t *unit = unit_record_at(unit_no);
+    if (unit[UNIT_FLAGS] & FLAG_CARRIED)
         return;
-    int32_t hex = (int32_t)(int8_t)image[unit + UNIT_COL] * BOARD_ROWS + (int8_t)image[unit + UNIT_ROW];
-    image[be32(image + UNIT_MAP_PTR) + (uint32_t)hex] = 0;
+    unit_map[board_index((int8_t)unit[UNIT_COL], (int8_t)unit[UNIT_ROW])] = 0;
     destroy_unit(unit_no);
 }
 
@@ -256,27 +255,27 @@ int16_t ai_find_shooters(uint8_t *image, int16_t player, uint32_t out_count, int
     return shooters;
 }
 
-static uint32_t hex_has_mountain(const uint8_t *image, int16_t col, int16_t row)
+/* the hex has HEX_MOUNTAIN (the original's btst on its flags word's low byte) */
+static uint32_t hex_has_mountain(int16_t col, int16_t row)
 {
-    uint32_t flags = be32(image + HEX_FLAGS_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row) * HEX_FLAG_BYTES;
-    return image[flags + 1] & HEX_MOUNTAIN;
+    return hex_flags[board_index(col, row)] & HEX_MOUNTAIN;
 }
 
 /* $22A3C: the unit number of a tank of the player on a mountain next to (col, row), else 0 */
-int16_t has_adjacent_mountain_tank(uint8_t *image, int16_t col, int16_t row, int16_t player)
+int16_t has_adjacent_mountain_tank(int16_t col, int16_t row, int16_t player)
 {
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
         if (!(uint16_t)hex_step_on_board(col, row, dir))
             continue;
         int16_t next_col = col, next_row = row;
         hex_neighbour(&next_col, &next_row, dir);
-        if (!hex_has_mountain(image, next_col, next_row))
+        if (!hex_has_mountain(next_col, next_row))
             continue;
-        int16_t occupant = image[be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)next_col * BOARD_ROWS + next_row)];
+        int16_t occupant = unit_map[board_index(next_col, next_row)];
         if (occupant == 0 || occupant >= ORE_FIRST)
             continue;
-        uint32_t unit = unit_record(image, occupant);
-        if (image[unit + UNIT_OWNER] == (uint16_t)player && image[unit + UNIT_TYPE] == TANK)
+        const uint8_t *unit = unit_record_at(occupant);
+        if (unit[UNIT_OWNER] == (uint16_t)player && unit[UNIT_TYPE] == TANK)
             return occupant;
     }
     return 0;
@@ -284,20 +283,20 @@ int16_t has_adjacent_mountain_tank(uint8_t *image, int16_t col, int16_t row, int
 
 /* $22AFA: the PENALTY rule -- every tank of the player on a mountain next to another such tank; with
  * `apply` its flags byte becomes FLAG_STUCK. Returns 1 when there was one. */
-int16_t check_mountain_tanks(uint8_t *image, int16_t player, int16_t apply)
+int16_t check_mountain_tanks(int16_t player, int16_t apply)
 {
     int16_t found = 0;
     for (int16_t col = 0; col < BOARD_COLS; col++)
         for (int16_t row = 0; row < BOARD_ROWS; row++) {
-            int16_t occupant = image[be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row)];
+            int16_t occupant = unit_map[board_index(col, row)];
             if (occupant == 0 || occupant >= ORE_FIRST)
                 continue;
-            uint32_t unit = unit_record(image, occupant);
-            if (image[unit + UNIT_TYPE] != TANK || image[unit + UNIT_OWNER] != (uint16_t)player
-                || !hex_has_mountain(image, col, row) || !has_adjacent_mountain_tank(image, col, row, player))
+            uint8_t *unit = unit_record_at(occupant);
+            if (unit[UNIT_TYPE] != TANK || unit[UNIT_OWNER] != (uint16_t)player || !hex_has_mountain(col, row)
+                || !has_adjacent_mountain_tank(col, row, player))
                 continue;
             if (apply)
-                image[unit + UNIT_FLAGS] = FLAG_STUCK;
+                unit[UNIT_FLAGS] = FLAG_STUCK;
             found = 1;
         }
     return found;
@@ -305,13 +304,12 @@ int16_t check_mountain_tanks(uint8_t *image, int16_t player, int16_t apply)
 
 /* $2162E: the move graph for each of the three movement classes (unit types 1..3's barred flags, the other
  * players' bits, HEX_OFF_BOARD | HEX_OCCUPIED) into the AI's graph pairs */
-void ai_build_move_graphs(uint8_t *image)
+void ai_build_move_graphs(void)
 {
-    uint16_t others = be16(image + (OTHER_PLAYERS_BITS + (uint32_t)((int32_t)(int16_t)be16(image + CURRENT_PLAYER) * 2)));
-    for (uint32_t class = 0; class < AI_MOVE_CLASSES; class++) {
-        int16_t mask = (int16_t)(be16(image + TYPE_BARRED_HEX_FLAGS + 2u * (class + 1)) | others | HEX_OFF_BOARD | HEX_OCCUPIED);
-        build_move_graph(mask, LEGACY_WORD(image, be32(image + AI_GRAPH_LIST_ENDS + 4u * class)),
-                         LEGACY_WORD(image, be32(image + AI_GRAPH_NEIGHBOURS + 4u * class)));
+    uint16_t others = (uint16_t)other_players_bits[current_player];
+    for (int class = 0; class < AI_MOVE_CLASSES; class++) {
+        int16_t mask = (int16_t)(unit_terrain_masks[class + 1] | others | HEX_OFF_BOARD | HEX_OCCUPIED);
+        build_move_graph(mask, ai_graph_list_ends[class], (int16_t *)ai_graph_neighbours[class]);
     }
 }
 
@@ -320,26 +318,25 @@ static const int16_t kind5_victim_types[] = {LAYER, SUPER_TANK, BARGE, BOAT, CRA
 /* $23A2C: one turn in four (Random & 3 == 0): an active human player picked at random (player 0 when there is
  * none), half the time (Random bit 0 clear) its saved action points wiped, and its first unit of the first type
  * of kind5_victim_types it has sunk. With every pick from Random, the player loop repeats until one is valid. */
-void ai_kind5_sink_human_unit(uint8_t *image)
+void ai_kind5_sink_human_unit(void)
 {
     if (xbios_random() & KIND5_ONE_TURN_IN)
         return;
     int16_t humans = 0, player = 0;
-    for (int16_t p = 1; p <= (int16_t)be16(image + NUM_PLAYERS); p++)
-        if (!be16(image + PLAYER_KIND + 2u * (uint32_t)p) && be16(image + PLAYER_ACTIVE + 2u * (uint32_t)p))
+    for (int16_t p = 1; p <= num_players; p++)
+        if (!player_is_computer[p] && player_active[p])
             humans++;
     if (humans) {
         do
             player = (int16_t)((xbios_random() & KIND5_PLAYER_BITS) + 1);
-        while (!be16(image + PLAYER_ACTIVE + 2u * (uint32_t)player) || be16(image + PLAYER_KIND + 2u * (uint32_t)player)
-               || player > (int16_t)be16(image + NUM_PLAYERS));
+        while (!player_active[player] || player_is_computer[player] || player > num_players);
     }
     if (!(xbios_random() & 1))
-        wr16(image + SAVED_ACTION_POINTS + 2u * (uint32_t)player, 0);
-    for (uint32_t i = 0; i < sizeof kind5_victim_types / sizeof kind5_victim_types[0]; i++) {
-        int16_t unit_no = find_unit_of_type(image, player, kind5_victim_types[i]);
+        saved_action_points[player] = 0;
+    for (unsigned i = 0; i < sizeof kind5_victim_types / sizeof kind5_victim_types[0]; i++) {
+        int16_t unit_no = find_unit_of_type(player, kind5_victim_types[i]);
         if (unit_no) {
-            sink_unit(image, unit_no);
+            sink_unit(unit_no);
             return;
         }
     }
@@ -398,7 +395,7 @@ int16_t ai_plan_astronef_capture(uint8_t *image, uint32_t plan)
         if (shooters < 1)
             return 0;
         uint32_t cost_map = be32(image + PATH_COST_MAP_PTR), end = hexes;
-        ai_build_move_graphs(image);
+        ai_build_move_graphs();
         for (uint32_t k = 0; k < TURRETS_PER_ASTRONEF; k++) {
             uint32_t entry = PLAYER_TURRETS + (uint32_t)slot * PLAYER_TURRET_STRIDE + 2 * k;
             uint32_t turret = unit_record(image, (int16_t)be16(image + entry));
@@ -470,7 +467,7 @@ static int16_t unit_number(const uint8_t *image, uint32_t unit)
 
 static int tank_on_mountain(const uint8_t *image, uint32_t unit)
 {
-    return image[unit + UNIT_TYPE] == TANK && hex_has_mountain(image, (int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW]);
+    return image[unit + UNIT_TYPE] == TANK && hex_has_mountain((int8_t)image[unit + UNIT_COL], (int8_t)image[unit + UNIT_ROW]);
 }
 
 /* $22CDE: a capture of `target` by two shooter candidates (each tried from its candidate hex) on two of its
@@ -484,7 +481,7 @@ static int tank_on_mountain(const uint8_t *image, uint32_t unit)
 int16_t ai_plan_capture(uint8_t *image, uint32_t target, uint32_t plan)
 {
     FRAME_ARRAY(hexes, CAPTURE_HEXES_BYTES);
-    int16_t found = 0, worth = (int16_t)(ai_unit_value(image, target) << 1);
+    int16_t found = 0, worth = (int16_t)(ai_unit_value(image + target) << 1);
     int target_on_mountain = tank_on_mountain(image, target);
     uint8_t type = image[target + UNIT_TYPE];
     if (type == TURRET || type == PONTOON || type == ASTRONEF)
@@ -599,7 +596,7 @@ static int32_t shot_cost(const uint8_t *image, uint32_t unit, uint32_t costs, ui
 int16_t ai_plan_shot_at(uint8_t *image, uint32_t target, uint32_t plan)
 {
     FRAME_ARRAY(hexes, SHOT_HEXES_BYTES);
-    int16_t found = 0, worth = ai_unit_value(image, target);
+    int16_t found = 0, worth = ai_unit_value(image + target);
     uint32_t own_flags = be32(image + HEX_FLAGS_PTR), ends = AI_GRAPH_LIST_ENDS, neighbours = AI_GRAPH_NEIGHBOURS;
     uint8_t type = image[target + UNIT_TYPE];
     if (type == PONTOON || type == ASTRONEF)
@@ -616,7 +613,7 @@ int16_t ai_plan_shot_at(uint8_t *image, uint32_t target, uint32_t plan)
         wr32(image + HEX_FLAGS_PTR, own_flags);
     }
     int16_t target_col = (int8_t)image[target + UNIT_COL], target_row = (int8_t)image[target + UNIT_ROW];
-    hexes_within_3(image, target_col, target_row, hexes);
+    hexes_within_3(target_col, target_row, LEGACY_WORD(image, hexes));
     for (int16_t n = 0; n < (int16_t)be16(image + SHOOTER_COUNT); n++) {
         uint32_t first = be32(image + SHOOTER_UNITS + 4u * (uint32_t)n);
         if (!image[first + UNIT_SHOTS])
@@ -632,7 +629,7 @@ int16_t ai_plan_shot_at(uint8_t *image, uint32_t target, uint32_t plan)
             if (cost1 == NOT_FROM_HERE || (!cost1 && first_moved) || cost1 > (int16_t)(be16(image + ACTION_POINTS) - 2))
                 continue;
             int16_t col1 = (int16_t)be16(image + hex1), row1 = (int16_t)be16(image + hex1 + 2);
-            if (!(int16_t)in_shot_range(image, first, col1, row1, target_col, target_row))
+            if (!(int16_t)in_shot_range(image + first, col1, row1, target_col, target_row))
                 continue;
             if (fire_zone)
                 wr32(image + HEX_FLAGS_PTR, be32(image + FIRE_ZONE_FLAGS_PTR));
@@ -667,7 +664,7 @@ int16_t ai_plan_shot_at(uint8_t *image, uint32_t target, uint32_t plan)
                     if (cost2 == NOT_FROM_HERE || (!cost2 && second_moved))
                         continue;
                     int16_t moves = (int16_t)(cost1 + cost2), col2 = (int16_t)be16(image + hex2), row2 = (int16_t)be16(image + hex2 + 2);
-                    if (moves > (int16_t)(be16(image + ACTION_POINTS) - 2) || !(int16_t)in_shot_range(image, second, col2, row2, target_col, target_row))
+                    if (moves > (int16_t)(be16(image + ACTION_POINTS) - 2) || !(int16_t)in_shot_range(image + second, col2, row2, target_col, target_row))
                         continue;
                     int16_t bonus = 0, score = (int16_t)(worth + first_worth + second_worth - moves - SHOT_SCORE_OFFSET);
                     if (score < (int16_t)be16(image + SHOT_BEST_SCORE))
@@ -729,7 +726,7 @@ int16_t ai_try_attack(uint8_t *image)
     wr16(image + SHOOTER_TOTAL, (uint16_t)ai_find_shooters(image, player, SHOOTER_COUNT, 1));
     if ((int16_t)be16(image + SHOOTER_TOTAL) < 2 || (int16_t)be16(image + ACTION_POINTS) < SHOT_ACTION_POINTS)
         return 0;
-    ai_build_move_graphs(image);
+    ai_build_move_graphs();
     wr16(image + SHOT_BEST_SCORE, PLAN_SCORE_LOW);
     wr16(image + SHOT_PLAN + PLAN_BONUS, 0);
     uint32_t unit = be32(image + UNIT_FIRST_PTR);
@@ -752,7 +749,7 @@ int16_t ai_try_capture(uint8_t *image)
     wr16(image + SHOOTER_TOTAL, (uint16_t)ai_find_shooters(image, player, SHOOTER_COUNT, 0));
     if ((int16_t)be16(image + SHOOTER_TOTAL) < 2)
         return 0;
-    ai_build_move_graphs(image);
+    ai_build_move_graphs();
     wr16(image + CAPTURE_BEST_SCORE, PLAN_SCORE_LOW);
     wr16(image + CAPTURE_PLAN + PLAN_BONUS, 0);
     int16_t others = (int16_t)be16(image + (OTHER_PLAYERS_BITS + (uint32_t)((int32_t)player * 2)));
@@ -857,7 +854,7 @@ static void spend_plan_points(uint8_t *image, uint32_t plan)
         wr16(image + plan + PLAN_BONUS, (uint16_t)(left - 1));
         if (!left)
             return;
-        spend_action_point(image);
+        spend_action_point();
     }
 }
 
@@ -942,8 +939,8 @@ int16_t ai_step_aside(uint8_t *image, uint32_t unit)
         uint8_t *own = image + be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)col * BOARD_ROWS + row);
         uint8_t occupant = *own;
         *own = 0;
-        int lands_by_mountain_tank = hex_has_mountain(image, to_col, to_row)
-            && has_adjacent_mountain_tank(image, to_col, to_row, (int16_t)be16(image + CURRENT_PLAYER));
+        int lands_by_mountain_tank = hex_has_mountain(to_col, to_row)
+            && has_adjacent_mountain_tank(to_col, to_row, (int16_t)be16(image + CURRENT_PLAYER));
         *own = occupant;
         if (lands_by_mountain_tank)
             continue;
@@ -969,9 +966,9 @@ restart:
         if (image[unit + UNIT_OWNER] != (uint16_t)player || image[unit + UNIT_TYPE] != TANK)
             continue;
         int16_t col = (int8_t)image[unit + UNIT_COL], row = (int8_t)image[unit + UNIT_ROW];
-        if (!hex_has_mountain(image, col, row))
+        if (!hex_has_mountain(col, row))
             continue;
-        int16_t neighbour = has_adjacent_mountain_tank(image, col, row, player);
+        int16_t neighbour = has_adjacent_mountain_tank(col, row, player);
         if (!neighbour)
             continue;
         if (ai_step_aside(image, unit_record(image, neighbour)) || ai_step_aside(image, unit))
@@ -1110,12 +1107,12 @@ int16_t ai_choose_astronef_move(uint8_t *image, uint32_t plan, uint32_t hexes, u
             if (!mode) {
                 chose = 1;
                 if (ORE_CARRIERS(type))
-                    score = (int16_t)(score + (int16_t)(count_ore_aboard(image, unit) * 2));
-            } else if (type == TANK && hex_has_mountain(image, col, row)) {
+                    score = (int16_t)(score + (int16_t)(count_ore_aboard(image + unit) * 2));
+            } else if (type == TANK && hex_has_mountain(col, row)) {
                 uint8_t *from = image + be32(image + UNIT_MAP_PTR) + (uint32_t)((int32_t)from_col * BOARD_ROWS + from_row);
                 uint8_t occupant = *from;
                 *from = 0;
-                if (has_adjacent_mountain_tank(image, col, row, image[unit + UNIT_OWNER]))
+                if (has_adjacent_mountain_tank(col, row, image[unit + UNIT_OWNER]))
                     score = PLAN_SCORE_LOW;
                 else
                     open = 1;
@@ -1145,7 +1142,7 @@ int16_t ai_choose_astronef_move(uint8_t *image, uint32_t plan, uint32_t hexes, u
                                  (uint16_t)PATH_ROWS};
         ai_run_action(AI_ACT_MOVE, move);
         computer_view_update();
-        ai_build_move_graphs(image);
+        ai_build_move_graphs();
         if ((int16_t)be16(image + ACTION_POINTS) <= 0)
             return 0;
     }
@@ -1176,7 +1173,7 @@ void ai_return_to_astronefs(uint8_t *image, int16_t mode)
     int16_t found = 1;
     if (!mode) {
         while ((int16_t)be16(image + ACTION_POINTS) > 0 && found) {
-            ai_build_move_graphs(image);
+            ai_build_move_graphs();
             found = ai_choose_astronef_move(image, plan, hexes, astronef_of_hex, 0);
             if (found)
                 ai_exec_board_astronef(image, plan);
@@ -1184,11 +1181,11 @@ void ai_return_to_astronefs(uint8_t *image, int16_t mode)
         }
         return;
     }
-    ai_build_move_graphs(image);
+    ai_build_move_graphs();
     while ((int16_t)be16(image + ACTION_POINTS) > 0 && found) {
         found = ai_choose_astronef_move(image, plan, hexes, astronef_of_hex, 1);
         computer_view_update();
-        ai_build_move_graphs(image);
+        ai_build_move_graphs();
     }
 }
 

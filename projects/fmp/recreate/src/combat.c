@@ -71,22 +71,16 @@ uint32_t unit_at_screen(int16_t x, int16_t y, int16_t *col_out, int16_t *row_out
     return unit_at(*col_out, *row_out);
 }
 
-/* in_shot_range (still on the image model) for the shooter's record */
-static uint16_t shot_in_range(const uint8_t *shooter, int16_t col, int16_t row, int16_t target_col, int16_t target_row)
-{
-    return (uint16_t)in_shot_range(LEGACY_IMAGE, LEGACY_ADDRESS(shooter), col, row, target_col, target_row);
-}
-
 /* $13FD2: in_shot_range from (col, row) to the target hex -- for a barge (units 0x31..0x34), to either of
  * its two hexes instead */
 uint32_t in_fire_range(const uint8_t *shooter, int16_t col, int16_t row, int16_t target_no, int16_t target_col, int16_t target_row)
 {
     if (target_no >= BARGE_FIRST && target_no < BARGE_END) {
         const uint8_t *barge = unit_record_at(target_no);
-        return shot_in_range(shooter, col, row, (int8_t)barge[UNIT_COL], (int8_t)barge[UNIT_ROW])
-            || shot_in_range(shooter, col, row, (int8_t)barge[UNIT_COL2], (int8_t)barge[UNIT_ROW2]);
+        return in_shot_range(shooter, col, row, (int8_t)barge[UNIT_COL], (int8_t)barge[UNIT_ROW])
+            || in_shot_range(shooter, col, row, (int8_t)barge[UNIT_COL2], (int8_t)barge[UNIT_ROW2]);
     }
-    return shot_in_range(shooter, col, row, target_col, target_row) != 0;
+    return in_shot_range(shooter, col, row, target_col, target_row) != 0;
 }
 
 /* $13E74: can the shooter fire at the target (a unit, or >= 0xf0 a hex item at (col, row))? It needs

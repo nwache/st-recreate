@@ -72,8 +72,7 @@ void restore_unit_pos(uint8_t *unit)
 
 /* $24674: the player's crabs and barges that are empty or carry ore, into the candidate lists, as ai_find_shooters does
  * for shooters (an astronef passenger once per intact turret of its slot, no cap). *out_count = the entries; returns
- * the carriers. (unit_empty, unit_carries_ore and the two candidate helpers are ai_tactics.c's, still on the image
- * model.) */
+ * the carriers. (The two candidate helpers are ai_tactics.c's, still on the image model.) */
 int16_t ai_find_carriers(int16_t player, int16_t *out_count)
 {
     uint8_t *unit = unit_first;
@@ -83,7 +82,7 @@ int16_t ai_find_carriers(int16_t player, int16_t *out_count)
         if (unit[UNIT_OWNER] != (uint16_t)player || (type != BARGE && type != CRAB))
             continue;
         uint32_t record = LEGACY_ADDRESS(unit);
-        if (!(uint16_t)unit_empty(LEGACY_IMAGE, record) && !(uint16_t)unit_carries_ore(LEGACY_IMAGE, record))
+        if (!(uint16_t)unit_empty(unit) && !(uint16_t)unit_carries_ore(unit))
             continue;
         int added = candidate_unless_aboard(LEGACY_IMAGE, record, &entries);
         if (added != CANDIDATE_ABOARD) {

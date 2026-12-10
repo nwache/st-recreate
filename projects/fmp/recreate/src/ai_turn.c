@@ -339,23 +339,23 @@ void computer_turn(int16_t base_points, int16_t kind)
     carve_graph_slots(ai_graph_neighbours_2, pak_screen_buffer);
     computer_view_update();
     if (kind == AI_KIND_SINKER)
-        ai_kind5_sink_human_unit(LEGACY_IMAGE);
+        ai_kind5_sink_human_unit();
     ai_free_stranded(LEGACY_IMAGE);
     if (turn_number == LAST_TURN) {
-        ai_take_off_cost(LEGACY_IMAGE);
+        ai_take_off_cost();
         action_points = (int16_t)(action_points - action_points_spent);
         ai_return_to_astronefs(LEGACY_IMAGE, 0);
         computer_view_shown = 0;
         action_points = (int16_t)(action_points + action_points_spent);
         computer_take_off();
     } else {
-        if (check_mountain_tanks(LEGACY_IMAGE, current_player, 0))
+        if (check_mountain_tanks(current_player, 0))
             ai_split_mountain_tanks(LEGACY_IMAGE);
         ai_fight();
         bonus_action_points = points_kept_back(action_points);
         if (turn_number < AI_RETURN_TURN) {
             count_reserve_units();
-            ai_count_units_by_type(LEGACY_IMAGE, current_player);
+            ai_count_units_by_type(current_player);
             action_points = (int16_t)(action_points - bonus_action_points);
             ai_list_changed = 0;
             ai_gather();

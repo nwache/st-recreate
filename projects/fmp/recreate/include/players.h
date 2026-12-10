@@ -98,13 +98,6 @@ extern int16_t blink_colour;                     /* $2A93C: the colour it fills 
 void blink_turn_marker(void);                                                           /* $25956 */
 void timer_c_handler(void);                                                             /* $1955C (IRQ) */
 #define TICKS_PER_MINUTE    12000                /* 200 Hz */
-#define AI_TANKS            FMP_ADDR(0x2baf2u)
-#define AI_CRABS            FMP_ADDR(0x2baf4u)
-#define AI_LAYERS           FMP_ADDR(0x2baf6u)
-#define AI_BOATS            FMP_ADDR(0x2baf8u)
-#define AI_SUPER_TANKS      FMP_ADDR(0x2bafau)
-#define AI_BARGES           FMP_ADDR(0x2bafcu)
-#define AI_ASTRONEFS        FMP_ADDR(0x2bafeu)
 
 int16_t count_turrets_left(int16_t player);                                            /* $13B06 */
 int16_t ready_shooter(int16_t unit_no, int16_t shots);                                 /* $13F78 */
@@ -140,20 +133,19 @@ int32_t handle_hotkeys(void);                                                   
 void ai_rebuild_turrets(void);                                                         /* $20D60 */
 void fill_player_unit_list(int16_t player);                                            /* $1885E */
 uint32_t hex_in_fire_range(int16_t unit_no, int16_t col, int16_t row);                 /* $18E8E */
-void ai_count_units_by_type(uint8_t *image, int16_t player);                           /* $20E06 */
-void ai_take_off_cost(uint8_t *image);                                                 /* $215D4 */
-uint32_t in_shot_range(uint8_t *image, uint32_t shooter, int16_t col, int16_t row, int16_t target_col,
-                       int16_t target_row);                                            /* $22228 */
-uint32_t unit_empty(uint8_t *image, uint32_t unit);                                    /* $20EE4 */
-void hexes_within_3(uint8_t *image, int16_t col, int16_t row, uint32_t out);           /* $2219E */
+void ai_count_units_by_type(int16_t player);                                            /* $20E06 */
+void ai_take_off_cost(void);                                                            /* $215D4 */
+uint32_t in_shot_range(const uint8_t *shooter, int16_t col, int16_t row, int16_t target_col, int16_t target_row);/* $22228 */
+uint32_t unit_empty(const uint8_t *unit);                                               /* $20EE4 */
+void hexes_within_3(int16_t col, int16_t row, int16_t *out);                            /* $2219E */
 #define AI_UNIT_VALUES_PTR  FMP_ADDR(0x2babcu)   /* pointer to a word per unit type: the computer kind's values */
 #define ORE_VALUE           5
 #define LAST_TURRET_VALUE   3000
-int16_t ai_unit_value(uint8_t *image, uint32_t unit);                                  /* $22762 */
+int16_t ai_unit_value(const uint8_t *unit);                                             /* $22762 */
 #define KIND5_ONE_TURN_IN   3                    /* ai_kind5_sink_human_unit: Random & 3 must be 0 */
 #define KIND5_PLAYER_BITS   3                    /* ...a player picked as Random & 3, + 1 */
-void ai_kind5_sink_human_unit(uint8_t *image);                                         /* $23A2C */
-void sink_unit(uint8_t *image, int16_t unit_no);                                       /* $23B9A */
+void ai_kind5_sink_human_unit(void);                                                    /* $23A2C */
+void sink_unit(int16_t unit_no);                                                        /* $23B9A */
 #define UNIT_TABLE_CLEARED  100                  /* init_unit_table clears this many records from unit 1 */
 void init_unit_table(void);                                                            /* $18686 */
 #define ZONE_OVERLAY_MAP_PTR FMP_ADDR(0x2ac22u)
@@ -216,8 +208,8 @@ uint32_t hex_touches_zone(int16_t col, int16_t row, int16_t player);            
 void clear_zone_overlay(int16_t player);                                              /* $1825E, native */
 void build_zone_overlay(void);                                                        /* $182D6, native */
 int16_t count_adjacent_combat_units(int16_t player, int16_t col, int16_t row, int16_t *slot_out);       /* $18F22 */
-int16_t has_adjacent_mountain_tank(uint8_t *image, int16_t col, int16_t row, int16_t player);  /* $22A3C */
-int16_t check_mountain_tanks(uint8_t *image, int16_t player, int16_t apply);           /* $22AFA */
+int16_t has_adjacent_mountain_tank(int16_t col, int16_t row, int16_t player);           /* $22A3C */
+int16_t check_mountain_tanks(int16_t player, int16_t apply);                            /* $22AFA */
 void orient_astronef(uint8_t *astronef);                                               /* $1F17A */
 /* ---- computer_deploy: the deployment file deploiNN.dep, records of six words (deploy_word in ai_turn.c) ---- */
 extern char deploy_file_name[];                       /* $29E26: "deploi00.dep" */
@@ -250,8 +242,7 @@ extern const int16_t ai_kind_type_values[AI_KINDS][AI_KIND_TYPE_VALUE_WORDS];   
 #define BANKED_POINTS_MAX   10                   /* ... at most this */
 void start_turn_points(int16_t base_points);                                           /* in $1ECF4 / $108DC */
 void bank_turn_points(void);                                                           /* in $1ECF4 / $108DC */
-int16_t sum_take_off_cost(uint8_t *image);                                             /* $20F1A */
-int16_t astronef_take_off_cost(uint8_t *image, int16_t player);
+int16_t sum_take_off_cost(void);                                                        /* $20F1A */
 uint32_t hex_holds(int16_t col, int16_t row, int16_t item);                             /* $1B2B6 */
 #define HEX_FLAG_HOLDS      0x02                 /* hex_flags low byte: hex_holds' test (meaning not yet known) */
 void play_move_sound(int16_t col, int16_t row, int16_t item);                           /* $1B354 */
@@ -286,7 +277,7 @@ extern const uint8_t carry_table[CARRY_TABLE_TYPES][CARRY_TABLE_ROW];   /* $292D
 #define SHOT_ACTION_POINTS  2                    /* a shot's cost; a step before it costs one more */
 #define AI_GRAPH_LIST_ENDS  FMP_ADDR(0x2b13eu)   /* 3 pointers: each class's move-graph list ends */
 #define AI_GRAPH_NEIGHBOURS FMP_ADDR(0x2b264u)   /* 3 pointers: ...and neighbour slots */
-void ai_build_move_graphs(uint8_t *image);                                             /* $2162E */
+void ai_build_move_graphs(void);                                                        /* $2162E */
 #define SHOOTER_COUNT       FMP_ADDR(0x2baeeu)   /* word: the planners' ai_find_shooters candidate count */
 #define SHOOTER_TOTAL       FMP_ADDR(0x2baecu)   /* word: ...and the shooters it found */
 /* an AI plan, as the ai_plan_* planners fill it */
