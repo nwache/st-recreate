@@ -8,8 +8,6 @@
 #include "world_state.h"
 #include "menu.h"
 
-#define PLAYER_TURRETS      FMP_ADDR(0x2ab96u)   /* 3 words per player (stride 6): the astronef's turret units */
-#define PLAYER_TURRET_STRIDE (TURRETS_PER_ASTRONEF * 2)
 #define PLAYER_ASTRONEF     FMP_ADDR(0x2abb4u)   /* word per player: the astronef's unit number */
 #define SETUP_SLOTS         4
 #define ASTRONEF_OWNER_AT_TURN_START FMP_ADDR(0x2ae42u)   /* word per player 0..num_players */
@@ -161,9 +159,6 @@ void init_unit_table(void);                                                     
 #define GAME_SETTING_D_START 0xbe
 #define ALLIANCE_MATRIX_BYTES 0x50
 void reset_game_state(void);                                                            /* $1096A */
-#define SHOOTER_UNITS       FMP_ADDR(0x2b27cu)   /* long per candidate: the unit record */
-#define CANDIDATE_COLS      FMP_ADDR(0x2b678u)   /* word per candidate: the hex it acts from (-1: its own) */
-#define CANDIDATE_ROWS      FMP_ADDR(0x2b876u)
 #define OWN_HEX             0xffff
 /* the unit numbers by type, as init_unit_table lays them out: tanks 1..0x20, then each type from its _FIRST */
 #define CRAB_FIRST          0x21
@@ -176,11 +171,10 @@ void reset_game_state(void);                                                    
 #define SHOOTERS_PER_TURRET_GROUP 2              /* units of one type and slot that may fire from an astronef */
 #define SHOOTER_GROUP_ROW   10                   /* the local counter array: [type][slot] words */
 #define SHOOTER_GROUP_BYTES 0x32
-void add_candidate(uint8_t *image, int16_t index, uint32_t unit, int16_t col, int16_t row, int with_hex);
 #define CANDIDATE_ABOARD    (-1)                 /* candidate_unless_aboard: an astronef passenger */
-int candidate_unless_aboard(uint8_t *image, uint32_t unit, int16_t *entries);
-int turret_candidates(uint8_t *image, uint32_t unit, int16_t *entries);
-int16_t ai_find_shooters(uint8_t *image, int16_t player, uint32_t out_count, int16_t with_turrets);   /* $2229C */
+int candidate_unless_aboard(uint8_t *unit, int16_t *entries);
+int turret_candidates(uint8_t *unit, int16_t *entries);
+int16_t ai_find_shooters(int16_t player, int16_t *out_count, int16_t with_turrets);    /* $2229C */
 int16_t ai_find_carriers(int16_t player, int16_t *out_count);                          /* $24674 */
 #define SCORE_IN_RANGE      2                    /* the ai_hex_scores value mark_fire_zone looks for */
 void mark_fire_zone(const uint8_t *unit);                                              /* $19188 */
@@ -233,7 +227,6 @@ void computer_turn(int16_t base_points, int16_t kind);                          
 extern const int16_t ai_kind_unit_values[AI_KINDS][AI_KIND_UNIT_VALUE_WORDS];   /* $29E66: per computer kind */
 extern const int16_t ai_kind_type_values[AI_KINDS][AI_KIND_TYPE_VALUE_WORDS];   /* $29F00 */
 #define AI_KIND_SINKER      5                    /* the kind that may sink a human's unit each turn */
-#define AI_ASTRONEF_PLAN_BYTES 32                /* ai_plan_astronef_capture's plan, in computer_turn's frame */
 #define AI_RETURN_TURN      23                   /* from this turn the computer's units close in on the astronefs */
 #define AI_TANKS_PER_ASTRONEF 4                  /* below this many tanks per astronef, a layer builds a tank */
 #define AI_CRABS_WANTED     2                    /* ...and below this many crabs, a crab */
@@ -275,60 +268,39 @@ void apply_tide(int16_t rising);                                                
 #define CARRY_TABLE_TYPES   10                   /* carry_table: a row per carrier type 0..9 */
 extern const uint8_t carry_table[CARRY_TABLE_TYPES][CARRY_TABLE_ROW];   /* $292DA */
 #define SHOT_ACTION_POINTS  2                    /* a shot's cost; a step before it costs one more */
-#define AI_GRAPH_LIST_ENDS  FMP_ADDR(0x2b13eu)   /* 3 pointers: each class's move-graph list ends */
-#define AI_GRAPH_NEIGHBOURS FMP_ADDR(0x2b264u)   /* 3 pointers: ...and neighbour slots */
 void ai_build_move_graphs(void);                                                        /* $2162E */
-#define SHOOTER_COUNT       FMP_ADDR(0x2baeeu)   /* word: the planners' ai_find_shooters candidate count */
-#define SHOOTER_TOTAL       FMP_ADDR(0x2baecu)   /* word: ...and the shooters it found */
-/* an AI plan, as the ai_plan_* planners fill it */
-#define PLAN_SCORE          0                    /* word: its cost (astronef capture) or its score (capture) */
-#define PLAN_SCORE_WORD     (PLAN_SCORE / 2)     /* ...as an index into capture_plan / shot_plan */
-#define PLAN_TARGET         2                    /* word: the unit it is against */
-#define PLAN_BONUS          4                    /* word: capture's mountain bonus (each costs a point) */
-#define PLAN_UNIT           6                    /* long: the record of the unit that carries it out */
-#define PLAN_UNIT2          0xa                  /* long: capture's second unit */
-#define PLAN_HEX            0xe                  /* col, row words: where the (first) unit goes */
-#define PLAN_HEX2           0x12                 /* col, row words: where the second goes */
-#define PLAN_FROM_COL       0x16                 /* words: the hex the (first) unit sets out from */
-#define PLAN_FROM_ROW       0x18
-#define PLAN_FROM2_COL      0x1a                 /* words: ...and the second */
-#define PLAN_FROM2_ROW      0x1c
+extern int16_t shooter_count;                    /* $2BAEE: the planners' ai_find_shooters candidate count */
+extern int16_t shooter_total;                    /* $2BAEC: ...and the shooters it found */
 #define TURRET_HEXES_BYTES  80                   /* ai_plan_astronef_capture's frame list: hexes by the turrets */
 #define CAPTURE_HEXES_BYTES 96                   /* ai_plan_capture's frame list: the target's neighbours */
-#define AI_TYPE_VALUES_PTR  FMP_ADDR(0x2bac0u)   /* pointer: a word per unit type, its worth to the AI */
-#define CAPTURE_BEST_SCORE  FMP_ADDR(0x2bab0u)   /* word: the best capture score so far (the caller starts it low) */
-int16_t ai_plan_astronef_capture(uint8_t *image, uint32_t plan);                       /* $2374E */
-int16_t ai_plan_capture(uint8_t *image, uint32_t target, uint32_t plan);               /* $22CDE */
-#define FIRE_ZONE_FLAGS_PTR FMP_ADDR(0x2ad52u)   /* hex_flags_scratch (world_state.h), for the image-model code */
-#define AI_GRAPH_LIST_ENDS_2 FMP_ADDR(0x2b14au)  /* 3 pointers: a second set of move graphs, built on that copy ... */
-#define AI_GRAPH_NEIGHBOURS_2 FMP_ADDR(0x2b270u) /* ... and its neighbour slots */
-#define SHOT_BEST_SCORE     FMP_ADDR(0x2bab2u)   /* word: the best shot score so far (the caller starts it low) */
+extern int16_t capture_best_score;               /* $2BAB0: the best capture score so far (the caller starts it low) */
+int16_t ai_plan_astronef_capture(struct ai_plan *plan);                                 /* $2374E */
+int16_t ai_plan_capture(uint8_t *target, struct ai_plan *plan);                         /* $22CDE */
+extern int16_t shot_best_score;                  /* $2BAB2: the best shot score so far (the caller starts it low) */
 #define SHOT_HEXES_BYTES    180                  /* ai_plan_shot_at's frame list: the hexes within 3 of the target */
 #define SHOT_SCORE_OFFSET   5                    /* a shot scores 5 below a capture of the same units and moves */
-int16_t ai_plan_shot_at(uint8_t *image, uint32_t target, uint32_t plan);               /* $2176C */
+int16_t ai_plan_shot_at(uint8_t *target, struct ai_plan *plan);                         /* $2176C */
 /* the plan executors (src/ai_tactics.c): a unit routed and moved, then the planned action */
-void ai_move_unit_to(uint8_t *image, uint32_t unit, int16_t from_col, int16_t from_row, int16_t to_col, int16_t to_row);  /* $235C8 */
-void ai_move_avoiding_fire(uint8_t *image, uint32_t unit, uint32_t enemy, int16_t from_col, int16_t from_row, int16_t to_col,
+void ai_move_unit_to(uint8_t *unit, int16_t from_col, int16_t from_row, int16_t to_col, int16_t to_row);   /* $235C8 */
+void ai_move_avoiding_fire(uint8_t *unit, const uint8_t *enemy, int16_t from_col, int16_t from_row, int16_t to_col,
                            int16_t to_row);                                           /* $22566 */
-void ai_exec_board_astronef(uint8_t *image, uint32_t plan);                            /* $21454 */
-void ai_exec_fire(uint8_t *image, uint32_t plan);                                      /* $224B6 */
-void ai_exec_capture(uint8_t *image, uint32_t plan);                                   /* $23550 */
-void ai_exec_astronef_capture(uint8_t *image, uint32_t plan);                          /* $239C8 */
-int16_t ai_step_aside(uint8_t *image, uint32_t unit);                                  /* $228CC */
-void ai_split_mountain_tanks(uint8_t *image);                                          /* $22818 */
-int16_t ai_astronefs_load_ore(uint8_t *image);                                         /* $214F6 */
-void ai_free_stranded(uint8_t *image);                                                 /* $20ACC */
-int16_t ai_choose_astronef_move(uint8_t *image, uint32_t plan, uint32_t hexes, uint32_t astronefs, int16_t mode);  /* $210A4 */
-void ai_return_to_astronefs(uint8_t *image, int16_t mode);                             /* $20FAC */
-void ai_layer_fetch_and_build(uint8_t *image, int16_t build_type);                     /* $207B6 */
-uint32_t ai_plan_ore_haul(uint8_t *image, uint32_t list);                              /* $23CB0 */
-void ai_ore_haul_step(uint8_t *image);                                                 /* $2416E */
-#define AI_HAUL_STOP        FMP_ADDR(0x2bb00u)   /* word: set when no ore haul can go on this turn (its caller stops trying) */
+void ai_exec_board_astronef(struct ai_plan *plan);                                      /* $21454 */
+void ai_exec_fire(struct ai_plan *plan);                                                /* $224B6 */
+void ai_exec_capture(struct ai_plan *plan);                                             /* $23550 */
+void ai_exec_astronef_capture(struct ai_plan *plan);                                    /* $239C8 */
+int16_t ai_step_aside(uint8_t *unit);                                                   /* $228CC */
+void ai_split_mountain_tanks(void);                                                     /* $22818 */
+int16_t ai_astronefs_load_ore(void);                                                    /* $214F6 */
+void ai_free_stranded(void);                                                            /* $20ACC */
+extern const int16_t move_class_of_type[UNIT_TYPE_COUNT];   /* $29E4A: each unit type's movement class (its AI graph) */
+int16_t ai_choose_astronef_move(struct ai_plan *plan, const int16_t *hexes, const int16_t *astronefs, int16_t mode);   /* $210A4 */
+void ai_return_to_astronefs(int16_t mode);                                              /* $20FAC */
+void ai_layer_fetch_and_build(int16_t build_type);                                      /* $207B6 */
+uint8_t *ai_plan_ore_haul(uint8_t *list);                                               /* $23CB0 */
+void ai_ore_haul_step(void);                                                            /* $2416E */
 #define PLAN_SCORE_LOW      0x8300               /* the best-score start ai_try_attack and ai_try_capture set */
-#define SHOT_PLAN           FMP_ADDR(0x2ba92u)   /* ai_try_attack's plan */
-#define CAPTURE_PLAN        FMP_ADDR(0x2ba74u)   /* ai_try_capture's plan */
-int16_t ai_try_attack(uint8_t *image);                                                 /* $21696 */
-int16_t ai_try_capture(uint8_t *image);                                                /* $22BAC */
+int16_t ai_try_attack(void);                                                            /* $21696 */
+int16_t ai_try_capture(void);                                                           /* $22BAC */
 int16_t count_combat_units_next_to_pair(int16_t player, int16_t col, int16_t row, int16_t col2, int16_t row2,
                                         int16_t *slot_out);                            /* $18FEC */
 int16_t check_fire_single(int16_t target_no, int16_t unused, int16_t shooter_no, int16_t x, int16_t y, int16_t target_col,

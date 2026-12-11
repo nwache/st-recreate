@@ -120,19 +120,33 @@ extern int16_t list_force_scroll_up;             /* $2AE64: ...and up (LIST_FORC
 extern int16_t player_landing_site[MAX_PLAYERS + 1];   /* $2ABC8: the site each player landed on (PLAYER_LANDING_SITE) */
 extern volatile int16_t skip_requested;          /* $2ABF6: game.c's Timer C handler sets it when SKIP_KEY is down */
 extern uint8_t *ai_graph_neighbours_2[AI_MOVE_CLASSES];   /* $2B270: the second move graphs' neighbour slots */
-#define AI_PLAN_WORDS       15                   /* capture_plan / shot_plan: 30 bytes, PLAN_* offsets (players.h) */
-extern int16_t capture_plan[AI_PLAN_WORDS];      /* $2BA74: ai_try_capture's plan (CAPTURE_PLAN) */
-extern int16_t shot_plan[AI_PLAN_WORDS];         /* $2BA92: ai_try_attack's plan (SHOT_PLAN) */
+/* an AI plan, as the ai_plan_* planners fill it (30 bytes; the 68000's two-byte alignment packs it as the original) */
+struct ai_plan {
+    int16_t score;                               /* +0: its cost (astronef capture, astronef move) or its score */
+    int16_t target;                              /* +2: the unit it is against (or the astronef to board) */
+    int16_t bonus;                               /* +4: the mountain bonus points (each costs a point) */
+    uint8_t *unit;                               /* +6: the unit that carries it out */
+    uint8_t *unit2;                              /* +0xa: a capture's or shot's second unit */
+    int16_t col, row;                            /* +0xe: where the (first) unit goes */
+    int16_t col2, row2;                          /* +0x12: ...and the second */
+    int16_t from_col, from_row;                  /* +0x16: the hex the (first) unit sets out from */
+    int16_t from2_col, from2_row;                /* +0x1a: ...and the second */
+};
+#ifdef FMP_TARGET                                /* the host library (kit harness) has 8-byte pointers */
+_Static_assert(sizeof(struct ai_plan) == 30, "struct ai_plan: the original's 30-byte plan");
+#endif
+extern struct ai_plan capture_plan;              /* $2BA74: ai_try_capture's plan */
+extern struct ai_plan shot_plan;                 /* $2BA92: ai_try_attack's plan */
 extern const int16_t *ai_unit_values;            /* $2BABC: the computer kind's row of ai_kind_unit_values */
 extern const int16_t *ai_type_values;            /* $2BAC0: ...and of ai_kind_type_values */
 extern int16_t blink_phase;                      /* $2BAC4: blink_turn_marker's phase (BLINK_PHASE) */
 /* the AI's counts for the turn: ai_count_units_by_type's, of the current player's units by type */
-extern int16_t ai_list_changed;                  /* $2BAF0: a command list changed this turn (AI_LIST_CHANGED) */
+extern int16_t ai_list_changed;                  /* $2BAF0: a command list changed this turn */
 extern int16_t ai_tanks, ai_crabs;               /* $2BAF2, $2BAF4 */
 extern int16_t ai_layers, ai_boats;              /* $2BAF6, $2BAF8 */
 extern int16_t ai_super_tanks, ai_barges;        /* $2BAFA, $2BAFC */
 extern int16_t ai_astronefs;                     /* $2BAFE */
-extern int16_t ai_haul_stop;                     /* $2BB00: no ore haul can go on this turn (AI_HAUL_STOP) */
+extern int16_t ai_haul_stop;                     /* $2BB00: no ore haul can go on this turn */
 /* the selection and what it carries in move mode */
 extern int16_t selected_unit;                    /* $2AE50: the unit whose action this is (SELECTED_UNIT) */
 extern int16_t carried_item;                     /* $2AE52: the item (unit or ore) carried, 0 for none (CARRIED_ITEM) */
@@ -148,7 +162,7 @@ extern int16_t timer_unused;                     /* $2AE2E: cleared with the clo
 extern volatile uint32_t timer_ticks;          /* $2AB44: Timer C interrupts counted (TIMER_C_COUNT) */
 extern int16_t deploy_by_hand[MAX_PLAYERS + 1];  /* $2ABBE: 1 deploys a computer player by hand (DEPLOY_BY_HAND, LANDING_STATE) */
 extern int16_t game_setting_c, game_setting_d;   /* $2ACB6, $2ACB8: the last two GAME_SETTING words (1, 190 at a new game) */
-extern uint16_t *hex_flags_scratch;              /* $2AD52: a copy of hex_flags, a fire zone marked (FIRE_ZONE_FLAGS_PTR) */
+extern uint16_t *hex_flags_scratch;              /* $2AD52: a copy of hex_flags, a fire zone marked */
 
 /* one step to a neighbour, by direction 0..5 (hex_step's three word tables, one after the other from $29082): the row
  * delta from an even column, the column delta, the row delta from an odd column */

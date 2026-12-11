@@ -9,9 +9,9 @@
 
 /* A command list: entries {opcode byte, operand bytes}, each ai_command_sizes[opcode] bytes long (the
  * opcode included), ended by a 0 opcode. Opcode 1 is an ore haul (8 bytes), 2 a weather layer's errand
- * (5); 0 is 1 byte; most others have size 0 (13, 14 and 17 do not, ai_script.c), and a list holding one cannot be
- * walked. */
-#define AI_COMMAND_SIZE_WORDS 25         /* ai_command_sizes: up to ai_kind_unit_values */
+ * (5); 0 is 1 byte; 3..10 have size 0, and a list holding one cannot be walked. The original's table has no bound:
+ * an opcode past 10 reads the words after it, move_class_of_type ($29E4A, players.h). */
+#define AI_COMMAND_SIZE_WORDS 11         /* ai_command_sizes: up to move_class_of_type */
 extern const int16_t ai_command_sizes[AI_COMMAND_SIZE_WORDS];   /* $29E34: per opcode, a signed word */
 #define AI_COMMAND_END      0
 #define AI_COMMAND_ROOM     0xfa         /* append refuses past 250 bytes of entries */
@@ -21,11 +21,8 @@ extern const int16_t ai_command_sizes[AI_COMMAND_SIZE_WORDS];   /* $29E34: per o
 
 /* trace_path's maps: one signed word per hex, hex = col * BOARD_ROWS + row (fmp.h). */
 extern int16_t path_steps;                       /* $2B1C2: the traced path's length */
-#define PATH_STEPS          FMP_ADDR(0x2b1c2u)    /* ...the same word, for the image-model code */
 
-#define ORE_BLOCKING_FLAGS  FMP_ADDR(0x290f0u)   /* unit_terrain_masks[TANK], read as the bits that keep ore out of reach */
 
-#define AI_LIST_CHANGED     FMP_ADDR(0x2baf0u)   /* word: set when a command list changed this turn */
 
 /* ai_command_done $20AB4: drops the command just carried out and flags the change. */
 void ai_command_done(uint8_t *list);
@@ -46,7 +43,11 @@ int16_t list_ore_hexes(int16_t *out);
 /* ai_plan_ore_run $205E0: command 2 {layer, ore col, ore row} for the current player's weather layer with the
  * cheapest path to a hex next to reachable ore; 0 when none can reach any. */
 uint8_t *ai_plan_ore_run(uint8_t *list);
-#define AI_ORE_RUN          2            /* the weather layer's errand opcode */
+#define AI_ORE_RUN          2            /* the weather layer's errand opcode {layer, ore col, ore row, loaded} */
+#define ORE_RUN_LAYER       1            /* ...its bytes, after the opcode */
+#define ORE_RUN_COL         2
+#define ORE_RUN_ROW         3
+#define ORE_RUN_LOADED      4            /* 1 once the ore is aboard */
 #define AI_ORE_HAUL         1            /* a carrier's ore haul opcode {carrier, astronef, ore col, ore row, home col, home row, loaded} */
 #define ORE_HEXES_MAX       100          /* list_ore_hexes' room in its caller's frame: {col, row} word pairs */
 #define HEX_PAIR_BYTES      4

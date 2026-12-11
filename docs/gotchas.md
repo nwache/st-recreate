@@ -114,7 +114,7 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
 - **A refused action inside a planning loop hangs the whole run.** FMP's computer_turn replans the same capture for ever
   when its take-over finds a sound still playing. A settle loop that adds one clear per spinning wait never gets its
   settling run back; give every sound wait a repeating store instead (`"every": True, "store": True`, batch 97).
-- **A pointer the game sets outside the routine** (at start-up) is the case's to set. FMP's AI_GRAPH_LIST_ENDS_2 left
+- **A pointer the game sets outside the routine** (at start-up) is the case's to set. FMP's ai_graph_list_ends_2 ($2B14A) left
   at the scene's value made the original write a move graph over the trap vectors; the symptom was a garbage PC in
   the next trap, far from the cause. Read the stack at the cap (`m68k_get_reg` is exported by liboracle) to find it.
 - Sound: a case that starts two samples hangs the original unless the first one's end is scheduled.
@@ -153,6 +153,13 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
 - **A pinned native table is checked against the original's bytes at build time** (`FMP_AT`, splice.pinned_problems):
   copy its initializer from the program, not from memory or a decompile's reading. FMP batch 128's tide terrain table
   had one word wrong in its low-tide row; the splice refused to build, naming the byte, before any case ran.
+- **A pinned table's extent is a claim about its neighbours.** Words after a table that no code names yet may be the
+  next table, read by code still on the image model: FMP batch 156 pinned ai_command_sizes over 25 words "up to the
+  next named table", and batch 161's move_class_of_type ($29E4A, read at $2110E) sat inside it -- the link refused the
+  overlap. Size a table by its own index range, and list its overrun in a comment instead of pinning it.
+- **A mutant that survives on a rare branch: probe the branch first.** Plant a mutant that drops the branch outright;
+  if it passes too, no case reaches it, and seeding more of the same world rarely helps when a cheaper plan always
+  wins (FMP batch 161's tank-pair shot bonus): craft the one scene where the branch is the only outcome.
 - **A scene can poke the same address twice under different keys.** FMP's board scenes poke VIEW_ROW as a long (the
   row, then the column) over an earlier layer's VIEW_COL word, and the long wins in the image. A generator that reads
   the stale VIEW_COL key places its units outside the real view (gen_batch118's `_view` reads the long).

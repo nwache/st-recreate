@@ -220,10 +220,14 @@ def _ore_target(rng, pokes, shift, carrier, reach, open_only=False):
 
 
 def _home(rng, pokes, shift, carrier, astronef):
-    """a full crab put down on a free hex a step or two from its astronef's ring"""
+    """a full crab put down on a free hex a step or two from its astronef's ring -- or, half the time, on the ring
+    itself, where the astronef takes the load at once (its hex in the AI_ACT_LOAD)"""
     ring = [hx for hx in _ring(pokes, shift, astronef) if 0 <= hx < HEXES]
     near = {nb for hx in ring for nb in neighbours_of(*divmod(hx, BOARD_ROWS))} | set(ring)
     free = [hx for hx in sorted(near) if not pokes[UNIT_MAP][hx]]
+    on_ring = [hx for hx in ring if not pokes[UNIT_MAP][hx] and hx // BOARD_ROWS != hx % BOARD_ROWS]
+    if on_ring and rng.random() < 0.5:
+        free = on_ring
     if free and _record(pokes, carrier, TYPE) == CRAB:
         _place(pokes, shift, carrier, rng.choice(free))
         _set(pokes, carrier, OWNER, [_player(pokes, shift)])

@@ -39,7 +39,8 @@ void destroy_unit(int16_t unit_no);                                             
 extern int16_t saved_col, saved_row;             /* $2BB06, $2BB08: move_unit_temp's saved position (sign-extended) */
 extern int16_t saved_col2, saved_row2;           /* $2BB0A, $2BB0C: ...a barge's second hex */
 #define CANDIDATES          255                  /* the candidate lists' words, up to capture_plan at $2BA74 */
-extern int16_t shooter_cols[CANDIDATES];         /* $2B678: per candidate, the hex it acts from (CANDIDATE_COLS) */
+extern uint8_t *shooter_units[CANDIDATES];      /* $2B27C: per candidate, the unit record (ai_tactics.c) */
+extern int16_t shooter_cols[CANDIDATES];         /* $2B678: per candidate, the hex it acts from (-1: its own) */
 extern int16_t shooter_rows[CANDIDATES];         /* $2B876 */
 void move_unit_temp(uint8_t *unit, int16_t index);                                     /* $247EE */
 void restore_unit_pos(uint8_t *unit);                                                   /* $24876 */

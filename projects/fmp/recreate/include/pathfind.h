@@ -28,8 +28,8 @@ extern int16_t *path_map_3, *path_map_4;         /* $2B136, $2B13A: two more wor
 #define PATH_MAP_4_PTR      FMP_ADDR(0x2b13au)
 #define PATH_MAP_BYTES      (BOARD_HEXES * 2)    /* a word per hex */
 #define LIST_END_MAP_BYTES  (BOARD_HEXES * 2 + 2)
-extern int16_t *ai_graph_list_ends[AI_MOVE_CLASSES];         /* $2B13E: each move class's list ends (AI_GRAPH_LIST_ENDS) */
-extern int16_t *ai_graph_list_ends_2[AI_MOVE_CLASSES];         /* $2B14A: a second set (AI_GRAPH_LIST_ENDS_2, read at $21810) */
+extern int16_t *ai_graph_list_ends[AI_MOVE_CLASSES];         /* $2B13E: each move class's list ends */
+extern int16_t *ai_graph_list_ends_2[AI_MOVE_CLASSES];         /* $2B14A: a second set (read at $21810) */
 void alloc_path_maps(void);                                                            /* $163BC */
 
 void path_search(int16_t *cost_map, int16_t *from_map, int16_t start, int16_t *list_end, int16_t *neighbours);  /* $16474 */

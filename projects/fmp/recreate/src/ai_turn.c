@@ -1,6 +1,6 @@
 /* The computer's landing, deployment and turn, native (batch 154): landing_site_taken, nearby_site_taken,
- * orient_astronef, computer_deploy, computer_choose_landing, ai_rebuild_turrets, computer_turn. The AI's tactics it
- * calls are still on the image model (LEGACY_IMAGE, plans and lists by address). Verified on target by
+ * orient_astronef, computer_deploy, computer_choose_landing, ai_rebuild_turrets, computer_turn; the AI's tactics it
+ * calls native since batch 161 (plans as struct ai_plan). Verified on target by
  * atari/splice/test_splice.py (gen_misc.py, gen_batch6, 39, 76, 78, 97 and 120). */
 #include "machine.h"
 #include "cargo.h"
@@ -243,29 +243,29 @@ void bank_turn_points(void)
  * (their mountain bonus) given back, and a mountain tank split for each while points last */
 static void ai_fight(void)
 {
-    uint8_t astronef_plan[AI_ASTRONEF_PLAN_BYTES];
+    struct ai_plan astronef_plan;
     for (;;) {
-        capture_plan[PLAN_SCORE_WORD] = 0;
-        shot_plan[PLAN_SCORE_WORD] = 0;
+        capture_plan.score = 0;
+        shot_plan.score = 0;
         computer_view_update();
-        if (ai_plan_astronef_capture(LEGACY_IMAGE, LEGACY_ADDRESS(astronef_plan))) {
-            ai_exec_astronef_capture(LEGACY_IMAGE, LEGACY_ADDRESS(astronef_plan));
+        if (ai_plan_astronef_capture(&astronef_plan)) {
+            ai_exec_astronef_capture(&astronef_plan);
             ai_rebuild_turrets();
             continue;
         }
         computer_view_update();
         ai_rebuild_turrets();
         computer_view_update();
-        int16_t captured = ai_try_capture(LEGACY_IMAGE);
-        int16_t attacked = ai_try_attack(LEGACY_IMAGE);
+        int16_t captured = ai_try_capture();
+        int16_t attacked = ai_try_attack();
         if (!attacked) {
             if (!captured)
                 break;
-            ai_exec_capture(LEGACY_IMAGE, LEGACY_ADDRESS(capture_plan));
-        } else if (captured && capture_plan[PLAN_SCORE_WORD] >= shot_plan[PLAN_SCORE_WORD]) {
-            ai_exec_capture(LEGACY_IMAGE, LEGACY_ADDRESS(capture_plan));
+            ai_exec_capture(&capture_plan);
+        } else if (captured && capture_plan.score >= shot_plan.score) {
+            ai_exec_capture(&capture_plan);
         } else {
-            ai_exec_fire(LEGACY_IMAGE, LEGACY_ADDRESS(shot_plan));
+            ai_exec_fire(&shot_plan);
         }
     }
     computer_view_update();
@@ -275,7 +275,7 @@ static void ai_fight(void)
         action_points_spent = (int16_t)(spent - 1);
         if (!spent || action_points <= 0)
             break;
-        ai_split_mountain_tanks(LEGACY_IMAGE);
+        ai_split_mountain_tanks();
     }
     action_points_spent = 0;
     computer_view_update();
@@ -287,17 +287,17 @@ static void ai_fight(void)
 static void ai_gather(void)
 {
     if (!ai_crabs && reserve_has_crab)
-        ai_layer_fetch_and_build(LEGACY_IMAGE, CRAB);
+        ai_layer_fetch_and_build(CRAB);
     else if (ai_tanks < (int16_t)(ai_astronefs * AI_TANKS_PER_ASTRONEF) && reserve_has_tank)
-        ai_layer_fetch_and_build(LEGACY_IMAGE, TANK);
+        ai_layer_fetch_and_build(TANK);
     else if (ai_crabs < AI_CRABS_WANTED && reserve_has_crab)
-        ai_layer_fetch_and_build(LEGACY_IMAGE, CRAB);
+        ai_layer_fetch_and_build(CRAB);
     computer_view_update();
-    while (action_points > 0 && ai_astronefs_load_ore(LEGACY_IMAGE))
+    while (action_points > 0 && ai_astronefs_load_ore())
         ;
     ai_haul_stop = 0;
     for (int16_t tries = 0; !ai_haul_stop && action_points > 0 && tries < AI_HAUL_TRIES; tries++) {
-        ai_ore_haul_step(LEGACY_IMAGE);
+        ai_ore_haul_step();
         computer_view_update();
     }
 }
@@ -340,17 +340,17 @@ void computer_turn(int16_t base_points, int16_t kind)
     computer_view_update();
     if (kind == AI_KIND_SINKER)
         ai_kind5_sink_human_unit();
-    ai_free_stranded(LEGACY_IMAGE);
+    ai_free_stranded();
     if (turn_number == LAST_TURN) {
         ai_take_off_cost();
         action_points = (int16_t)(action_points - action_points_spent);
-        ai_return_to_astronefs(LEGACY_IMAGE, 0);
+        ai_return_to_astronefs(0);
         computer_view_shown = 0;
         action_points = (int16_t)(action_points + action_points_spent);
         computer_take_off();
     } else {
         if (check_mountain_tanks(current_player, 0))
-            ai_split_mountain_tanks(LEGACY_IMAGE);
+            ai_split_mountain_tanks();
         ai_fight();
         bonus_action_points = points_kept_back(action_points);
         if (turn_number < AI_RETURN_TURN) {
@@ -361,7 +361,7 @@ void computer_turn(int16_t base_points, int16_t kind)
             ai_gather();
         } else {
             action_points = (int16_t)(action_points - bonus_action_points);
-            ai_return_to_astronefs(LEGACY_IMAGE, 1);
+            ai_return_to_astronefs(1);
         }
         action_points = (int16_t)(action_points + bonus_action_points);
     }

@@ -15,11 +15,10 @@
 #include "scores.h"
 #include "fmp_at.h"
 
-/* per opcode, its entry's size: 1, 8 (an ore haul), 5 (a layer's errand); the 22 words after them up to
- * ai_kind_unit_values, which no code names (opcodes 13, 14 and 17 read 1, 2, 2 there, the rest 0), are kept for an
- * opcode byte read past the three. A byte past the 25 reads the tables beyond, as the original's. */
+/* per opcode, its entry's size: 1, 8 (an ore haul), 5 (a layer's errand), then 0 for 3..10; an opcode byte past 10
+ * reads the tables beyond (move_class_of_type first: 1, 2, 2 at opcodes 13, 14, 17), as the original's. */
 FMP_AT(0x29e34) const int16_t ai_command_sizes[AI_COMMAND_SIZE_WORDS] = {
-    1, 8, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0,
+    1, 8, 5, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 FMP_AT(0x2b1c2) int16_t path_steps;
 

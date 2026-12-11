@@ -144,6 +144,8 @@ var 0x0002988e mode_cursor_shape_data
 var 0x0002986a mode_cursor_shapes
 var 0x00029780 site_conflicts
 var 0x00029e34 ai_command_sizes
+var 0x00029e4a move_class_of_type
+cmt 0x00029e4a Word per unit type: its movement class, the AI move graph ai_choose_astronef_move searches (tank-like 0, super tank 1, boat and barge 2). An AI command opcode past 10 reads these words as ai_command_sizes overrun.
 var 0x000292da carry_table
 var 0x000297fe take_off_path_xs
 var 0x00029834 take_off_path_ys

@@ -74,6 +74,10 @@ def ai_layer_fetch_and_build(rng, shift):
         errand = bytes([AI_ORE_RUN, layer, col, row, loaded])
         if rng.random() < 0.15:                   # no errand: ai_plan_ore_run plans one, or finds none
             errand = b""
+            if rng.random() < 0.5:                # ...none: the player has no layer left (ai_list_changed set)
+                for unit in _on_board(pokes, (LAYER,)) + [layer]:
+                    if _record(pokes, unit, OWNER) == player:
+                        _set(pokes, unit, OWNER, [player % 4 + 1])
         pokes[_list_address(pokes, shift, player)] = errand + bytes(4)
         pokes[G["action_points"] + shift] = word(rng.choice((0, 1, 2, 3, 5, 8)))
         _settle(rng, shift, pokes, "ai_layer_fetch_and_build", [build_type])

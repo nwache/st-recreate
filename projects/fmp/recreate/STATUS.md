@@ -4394,3 +4394,65 @@ address error: Deferred, the guard against an odd base register.
 Results: `make test` 535 passed (8:00), Hatari smoke ok (the computer's turn and back to a human), standalone
 10 + 508 passed (1 skipped). Review (my-code-review, high: three reviewers): the flag pair necessary and sufficient
 for the byte merges, no CFLAGS consumer disturbed; applied: the guard tests, the README's rationale, stale comments.
+
+## Toward the native rewrite, step 37: ai_tactics.c native (batch 161, 2026-12-11)
+
+ai_tactics.c's other 21 functions take no `image`, and the file is native whole: ai_find_shooters (with
+candidate_unless_aboard and turret_candidates, which ai_plan.c's ai_find_carriers shares), the planners
+ai_plan_astronef_capture, ai_plan_capture, ai_plan_shot_at and their drivers ai_try_attack / ai_try_capture, the
+executors ai_move_unit_to, ai_move_avoiding_fire, ai_exec_board_astronef / fire / capture / astronef_capture, the
+single steps ai_step_aside, ai_split_mountain_tanks, ai_astronefs_load_ore, ai_free_stranded, the gathering
+ai_choose_astronef_move / ai_return_to_astronefs, the layer's errand ai_layer_fetch_and_build and the ore hauls
+ai_plan_ore_haul / ai_ore_haul_step. 473 of 476 native; turn.c's three (human_turn_loop, human_turn, play_turn) are left.
+
+- **Plans as `struct ai_plan`** (world_state.h, 30 bytes, its size asserted on target): score, target, bonus, unit,
+  unit2, col/row, col2/row2, from_col/row, from2_col/row, the PLAN_* offsets' layout (the 68000's two-byte alignment
+  packs it as the original). `capture_plan` and `shot_plan` are pinned as such; computer_turn's astronef plan is one
+  on its stack (30 bytes; the original's frame kept 32). The PLAN_* macros are gone.
+- **Pinned** (`src/ai_tactics.c`): `shooter_units` ($2B27C, 255 pointers beside ai_plan.c's shooter_cols / rows),
+  `shooter_total` ($2BAEC), `shooter_count` ($2BAEE), `capture_best_score` ($2BAB0), `shot_best_score` ($2BAB2), and the
+  const `move_class_of_type` ($29E4A, a word per unit type: 0, 0, 1, 2, 0, 0, 2, 0, 0, 0, 0; names.txt).
+- **ai_command_sizes shrinks to 11 words.** Batch 156 pinned it at 25, up to ai_kind_unit_values, taking the words
+  after opcode 10 for unnamed padding; they are move_class_of_type, which ai_choose_astronef_move reads at $2110E
+  (the link refused the overlap). An opcode byte past 10 still reads the same bytes in the pinned build (the original
+  has no bound; ai_script.h says so).
+- The duplicated blocks became helpers: trial_move_to / trial_move_undo (the planners' first unit put on its hex for
+  real and put back, in the original's store order, which matters when the trial hex is its own), record_pair_plan,
+  overlay_fire_zone (its guard, overlay_if_it_shoots, evaluated at each overlay as the original), move_along_path
+  (AI_ACT_MOVE with the path pointers), search_on_back_screen, open_step (the first open neighbour; ai_step_aside's
+  mountain-tank test as a callback). ai_ore_haul_step calls ai_best_target before the hex_distance that reads what it
+  wrote, in sequence now (the old C left the order to the compiler; the asm calls it first).
+- ai_return_to_astronefs with no astronef owned reads its never-written list's first word, as the original does (the
+  frame's garbage decides); kept and commented.
+- With their last users gone: ORE_BLOCKING_FLAGS (unit_terrain_masks[TANK]), PATH_STEPS, AI_LIST_CHANGED, AI_HAUL_STOP,
+  the AI_GRAPH_*, SHOOTER_*, CANDIDATE_*, SHOT_* / CAPTURE_* and FIRE_ZONE_FLAGS_PTR macros, PLAYER_TURRETS; the
+  AI_ORE_RUN entry's byte offsets move to ai_script.h.
+
+Review (one Sonnet reviewer, the 21 against the old C and the pins, every refactor's store order): no behavioural
+defect. Applied (binary identical, checked with cmp): stale macro names in comments (world_state.h, cargo.h,
+pathfind.h, docs/gotchas.md, docs/generators.md), the dead PATH_STEPS / AI_LIST_CHANGED, the ORE_RUN_* offsets into
+ai_script.h. Not applied: haul_broken's `unit_map[hex_number(...)]` (equivalent to board_index; left as it compiles).
+
+Mutation, run directly over the 21 (baseline 116 s / 150 s): 33/40 (4 did not compile). Four survivors pinned, each
+planted mutant now failing its function's cases:
+- ai_layer_fetch_and_build's `ai_list_changed = 2` (no errand and none to plan was never drawn): gen_batch95's
+  no-errand cases give the player's layers away half the time.
+- ai_ore_haul_step's home load naming (row, row) (a full crab was never already on its astronef's ring): gen_batch96's
+  _home puts it on a free ring hex (col != row) half the time.
+- ai_return_to_astronefs' ring loop `>= 1` (no ring reached column 0, and with one astronef the cut-short list of
+  astronefs is unread in mode 1): gen_batch94's _to_left_edge moves an owned astronef and its turrets an even number
+  of columns left until a turret stands in column 1 or 2, with two astronefs owned so a second ring follows (60% of
+  the cases).
+- ai_plan_shot_at's tank-pair bonus reading hex2 as (row, row): the bonus was never taken (a mutant dropping it
+  passed), the pair always outscored by one without it. gen_batch34's shot cases now thicken mountains about the
+  target (tanks with shots) and, now and then (_mountain_pair), set two tanks on adjacent mountains in range, walled in
+  by water, 3 points, the other shooters without shots: the bonus pair is the only plan.
+Equivalent or unreachable:
+- ai_plan_ore_haul's `ore_row = 1` start: written before any use (best >= 0 assigns it).
+- ai_ore_haul_step's empty-list test on `hexes[1]`: differs only for an empty list, and neither list can be empty (the
+  ore's neighbours; the ring around an astronef's turrets).
+- ai_return_to_astronefs mode 0's `if (!found)`: mode 0 runs only with no points (gen_batch94: a refused load makes the
+  original loop for ever), so its loop body is unreached.
+
+Results: `make test` 534 passed (28:52) on the reconstruction, 529 passed (24:50) after the generator pins (the items
+packed afresh). No smoke run (the next is due at batch 165).

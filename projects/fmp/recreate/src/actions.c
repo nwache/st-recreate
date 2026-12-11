@@ -237,7 +237,7 @@ void end_unit_action(void)
 }
 
 /* $19B14: `item` (a unit, or ore) put down at (col, row), which must be in turret_ring_hexes: ore on a hex clear of
- * the tank's barred bits (ORE_BLOCKING_FLAGS) and the other players' bits, else into a unit of `player`'s there; a
+ * the tank's barred bits (unit_terrain_masks[TANK]) and the other players' bits, else into a unit of `player`'s there; a
  * unit on an empty hex clear of its type's barred bits (a crab carrying unit 2 takes the super tank's), a barge also
  * needing its second hex ahead (its facing) on the board and clear, a pontoon going on the pontoon map; else into a
  * unit of `player`'s there. 0 when put down, else `item` back. `carrier` is read by nothing. */

@@ -92,8 +92,9 @@ callers read the answers there). A settling generator whose whole scene runs the
   case number (FMP batch 96: plain, load, refused, each way a haul breaks, no haul) puts every branch in a known
   case.
 - **When a scenario stops reaching its branch, trace it.** FMP batch 96's "refused" cases never reached the
-  refusal: the ore they placed beside a barge landed on sea, which the game's ORE_BLOCKING_FLAGS mark untakeable,
-  so the entry was dropped before the load. Print the state the function sees at the branch's inputs.
+  refusal: the ore they placed beside a barge landed on sea, which the game's ore-blocking bits (a tank's barred
+  bits, unit_terrain_masks[TANK]) mark untakeable, so the entry was dropped before the load. Print the state the
+  function sees at the branch's inputs.
 
 ## The poison pass
 

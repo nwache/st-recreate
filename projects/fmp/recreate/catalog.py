@@ -129,7 +129,7 @@ FUNCTIONS = (
     Function("compute_scores", 0x25b7c, (), "scores.c", native=True),
     Function("pack_bytes", 0x1d644, ("l", "l", "w"), "disk.c", result="l", native=True),
     Function("unpack_bytes", 0x1d66c, ("l", "l", "w"), "disk.c", result="l", native=True),
-    Function("ai_find_shooters", 0x2229c, ("w", "l", "w"), "ai_tactics.c", result="w"),
+    Function("ai_find_shooters", 0x2229c, ("w", "l", "w"), "ai_tactics.c", result="w", native=True),
     Function("ai_find_carriers", 0x24674, ("w", "l"), "ai_plan.c", result="w", native=True),
     Function("pick_up_at", 0x17c2e, ("w", "w", "w"), "units.c", result="w", native=True),
     # batch 6: hex_step / random16 / hex_flags_clear and the neighbour scans built on them
@@ -328,13 +328,13 @@ FUNCTIONS = (
     Function("draw_terrain", 0x1480a, ("l", "w", "w", "w"), "panels.c", native=True),
     Function("render_view_to_buffer", 0x1c1a0, (), "panels.c", native=True),
     # batch 34: the AI planners
-    Function("ai_plan_astronef_capture", 0x2374e, ("l",), "ai_tactics.c", result="w"),
-    Function("ai_plan_capture", 0x22cde, ("l", "l"), "ai_tactics.c", result="w"),
+    Function("ai_plan_astronef_capture", 0x2374e, ("l",), "ai_tactics.c", result="w", native=True),
+    Function("ai_plan_capture", 0x22cde, ("l", "l"), "ai_tactics.c", result="w", native=True),
     # batch 35
-    Function("ai_plan_shot_at", 0x2176c, ("l", "l"), "ai_tactics.c", result="w"),
+    Function("ai_plan_shot_at", 0x2176c, ("l", "l"), "ai_tactics.c", result="w", native=True),
     # batch 36: the planners' drivers
-    Function("ai_try_attack", 0x21696, (), "ai_tactics.c", result="w"),
-    Function("ai_try_capture", 0x22bac, (), "ai_tactics.c", result="w"),
+    Function("ai_try_attack", 0x21696, (), "ai_tactics.c", result="w", native=True),
+    Function("ai_try_capture", 0x22bac, (), "ai_tactics.c", result="w", native=True),
     # batch 37: the input waits, on the kit's scheduled writes (host only: the splice moves their wait sites)
     Function("wait_for_press", 0x1952e, (), "platform.c", native=True),
     Function("input_text_field", 0x1eaae, ("l", "w", "w", "w"), "files.c", result="w", native=True),
@@ -535,25 +535,25 @@ FUNCTIONS = (
     Function("ai_run_action", 0x2000c, ("w", "rest"), "ai_script.c", result="w", stop=0x25fc4, native=True),
     # batch 92: the plan executors (host only: a second sound in a run waits for the first, the kit's scheduled stores
     # end those waits, and the spliced C's own spin loops never see them)
-    Function("ai_move_unit_to", 0x235c8, ("l", "w", "w", "w", "w"), "ai_tactics.c"),
-    Function("ai_move_avoiding_fire", 0x22566, ("l", "l", "w", "w", "w", "w"), "ai_tactics.c"),
-    Function("ai_exec_board_astronef", 0x21454, ("l",), "ai_tactics.c"),
-    Function("ai_exec_fire", 0x224b6, ("l",), "ai_tactics.c"),
-    Function("ai_exec_capture", 0x23550, ("l",), "ai_tactics.c"),
-    Function("ai_exec_astronef_capture", 0x239c8, ("l",), "ai_tactics.c", stop=0x25fc4),
+    Function("ai_move_unit_to", 0x235c8, ("l", "w", "w", "w", "w"), "ai_tactics.c", native=True),
+    Function("ai_move_avoiding_fire", 0x22566, ("l", "l", "w", "w", "w", "w"), "ai_tactics.c", native=True),
+    Function("ai_exec_board_astronef", 0x21454, ("l",), "ai_tactics.c", native=True),
+    Function("ai_exec_fire", 0x224b6, ("l",), "ai_tactics.c", native=True),
+    Function("ai_exec_capture", 0x23550, ("l",), "ai_tactics.c", native=True),
+    Function("ai_exec_astronef_capture", 0x239c8, ("l",), "ai_tactics.c", stop=0x25fc4, native=True),
     # batch 93: the AI's single steps (host only where a run makes several, each with its sound: see batch 92)
-    Function("ai_step_aside", 0x228cc, ("l",), "ai_tactics.c", result="w"),
-    Function("ai_split_mountain_tanks", 0x22818, (), "ai_tactics.c"),
-    Function("ai_astronefs_load_ore", 0x214f6, (), "ai_tactics.c", result="w"),
-    Function("ai_free_stranded", 0x20acc, (), "ai_tactics.c"),
+    Function("ai_step_aside", 0x228cc, ("l",), "ai_tactics.c", result="w", native=True),
+    Function("ai_split_mountain_tanks", 0x22818, (), "ai_tactics.c", native=True),
+    Function("ai_astronefs_load_ore", 0x214f6, (), "ai_tactics.c", result="w", native=True),
+    Function("ai_free_stranded", 0x20acc, (), "ai_tactics.c", native=True),
     # batch 94: the units gathering at the astronefs (the runs that move are host only: their sounds' waits)
-    Function("ai_choose_astronef_move", 0x210a4, ("l", "l", "l", "w"), "ai_tactics.c", result="w"),
-    Function("ai_return_to_astronefs", 0x20fac, ("w",), "ai_tactics.c"),
+    Function("ai_choose_astronef_move", 0x210a4, ("l", "l", "l", "w"), "ai_tactics.c", result="w", native=True),
+    Function("ai_return_to_astronefs", 0x20fac, ("w",), "ai_tactics.c", native=True),
     # batch 95: a weather layer's ore errand (host only: its move, load and build sounds wait for each other)
-    Function("ai_layer_fetch_and_build", 0x207b6, ("w",), "ai_tactics.c"),
+    Function("ai_layer_fetch_and_build", 0x207b6, ("w",), "ai_tactics.c", native=True),
     # batch 96: the carriers' ore hauls (host only: a put-down or a move, each with its sound)
-    Function("ai_plan_ore_haul", 0x23cb0, ("l",), "ai_tactics.c", result="l"),
-    Function("ai_ore_haul_step", 0x2416e, (), "ai_tactics.c"),
+    Function("ai_plan_ore_haul", 0x23cb0, ("l",), "ai_tactics.c", result="l", native=True),
+    Function("ai_ore_haul_step", 0x2416e, (), "ai_tactics.c", native=True),
     # batch 97: a computer player's whole turn (host only, as its callees)
     Function("computer_turn", 0x1ecf4, ("w", "w"), "ai_turn.c", native=True),
     # batch 98: the hidden "ROBOT ?" question (host only: its key waits poll sites the splice moves)
