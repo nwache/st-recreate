@@ -4590,9 +4590,24 @@ before any is written, and the PSG through psg_port_write. That is so the C can 
 behind a platform layer. The 68000 build is unchanged by the branches. Nothing compiles the portable branches yet: the
 rest of the C does not build for a host (the layout asserts, the hardware and TOS calls, the other inline asm).
 
+**The runtime's multiply and divide** (atari/splice/runtime.c, the helpers GCC calls for every `*`, `/`, `%` on longs)
+were shift-and-add loops, a bit at a time. They are now built on mulu / divu, as the original's lmul32 and udivmod32:
+three mulu for a product; two divu for a divisor that fits a word, else 16 restoring steps (the quotient then fits a
+word). The profile after it, against before:
+
+| | before | after |
+|---|---|---|
+| median function, C / original cycles | 2.04 | 1.85 |
+| functions above 3 times | 126 | 54 |
+| human_turn | 5.72 | 2.01 |
+| computer_take_off | 7.40 | 1.73 |
+| emit_decimal_digit | 9.07 | 2.24 |
+
+The arith.c cases (gen_batch48: 421 each, the edges 0, 1, 0xffff, 0x10000, the signed extremes) reach both divide
+paths through udiv32 / umod32 / ldiv_signed / lmod_signed and the multiply through lmul32. The file is the 68000's
+alone (a host compiler brings its own helpers), so it needs no portable branch.
+
 Still slower than the original, the larger causes first:
-- atari/splice/runtime.c's 32-bit multiply and divide (shift-and-add, a bit at a time): udivmod32 11 times,
-  lmul32 6 times, and so every `*`, `/`, `%` on longs (emit_decimal_digit 9 times);
 - the drawing primitives (draw_sprite and blit_sprite_clipped about 4 times, draw_line 5.7 times), the cursor's
   save and restore (7 times, every VBL), and save/restore_mfp_state;
 - the IRQ stub's own cycles.
