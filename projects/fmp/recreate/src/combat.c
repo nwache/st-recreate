@@ -333,7 +333,7 @@ uint32_t ask_robot_takeover(void)
     copy_32000_bytes(screen_front, screen_back);
     show_message(ROBOT_PROMPT);
     swap_screens();
-    if (!sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&last_key), 0, ROBOT_KEY_UP_WAIT_PC))
+    if (!key_released_polled(ROBOT_KEY_UP_WAIT_PC))
         return 0;
     uint16_t key;
     do

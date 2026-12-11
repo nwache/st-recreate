@@ -615,9 +615,9 @@ FUNCTIONS = (
     Function("main_menu", 0x1165a, (), "menu.c", native=True),
     # batch 118: the human player's turn on the board. x / y are the original's d4 / d5, kept across passes (a first
     # pass that skips the click reads them as play_turn left them). Spliced through register stubs
-    Function("human_turn_loop", 0x11c72, ("w", "w"), "turn.c", regs=("d4", "d5")),
-    Function("human_turn", 0x108dc, ("w", "w", "w"), "turn.c", regs=(None, "d4", "d5")),
-    Function("play_turn", 0x105e2, ("w",), "turn.c"),
+    Function("human_turn_loop", 0x11c72, ("w", "w"), "turn.c", regs=("d4", "d5"), native=True),
+    Function("human_turn", 0x108dc, ("w", "w", "w"), "turn.c", regs=(None, "d4", "d5"), native=True),
+    Function("play_turn", 0x105e2, ("w",), "turn.c", native=True),
     Function("player_setup_screen", 0x1d81e, (), "setup.c", native=True),
     # batch 122: the game; it never returns (end_of_game halts at 0x25fc4), so a new game stops at its own turn_landing
     Function("game_main", 0x10a6e, (), "game.c", stop=0x25fc4, native=True),

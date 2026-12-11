@@ -110,6 +110,12 @@ int select_poll(uint16_t *pressed)
     return 1;
 }
 
+/* the key byte (last_key) re-read at `site` until it is 0, the key released; 0 when the kit's cap ran out */
+int key_released_polled(uint32_t site)
+{
+    return sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&last_key), 0, site);
+}
+
 /* wait_select_released as scheduled-write polls: poll_select_input, each poll counted at its site, until nothing is
  * down; 0 when the kit's cap ran out (the case is void) */
 int select_released_polled(void)

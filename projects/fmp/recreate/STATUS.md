@@ -4456,3 +4456,35 @@ Equivalent or unreachable:
 
 Results: `make test` 534 passed (28:52) on the reconstruction, 529 passed (24:50) after the generator pins (the items
 packed afresh). No smoke run (the next is due at batch 165).
+
+## Toward the native rewrite, step 38: turn.c native (batch 162, 2026-12-11)
+
+turn.c takes no `image`: human_turn_loop, human_turn and play_turn with their helpers. Every catalog function is native
+now (476 of 476); what is left of the image model is glue (the TOS bindings' `image`, the kit waits' `LOW_MEMORY` +
+`LEGACY_ADDRESS`, FMP_ADDR macros into data.S) for the release step.
+
+- **The loop's frame block** (TL_* offsets, carved with FRAME_ARRAY and read through frame_word / LEGACY_WORD) is
+  fields of struct turn_loop, whose addresses the callees take (screen_to_hex, unit_at_screen, the handle_*_click
+  panel refs, check_fire_*'s redraw, count_*_combat_units' slot, hex_step).
+- **Pinned**: `click_refused` ($2AEE0, BSS), `fire_mark_dy` ($28EF6: 12, 8, 3), `tide_water_level` ($296C6: 0, -1, 1)
+  and the TEXT strings `time_out_text` ($13806) and `penalty_text` ($10880); names.txt: penalty_text,
+  tide_water_level. The cursor shapes as mode_cursor_shapes[1] / [3] (SHOOTER_CURSOR_MODE, TARGET_CURSOR_MODE), the
+  grid toggle as `hex_overlay_on ^= 1`, the turn's sounds through sound.c's sample_waited_out.
+- **key_released_polled** (platform.c): the last_key release wait game.c and combat.c each had, now shared with
+  turn.c's key-up sites.
+- Old sections' TL_REDRAW / TL_PANEL_* / TIDE_WATER_LEVEL are history: the turn_loop fields and tide_water_level now.
+
+Review (one Sonnet reviewer, the three against the old C, every global's mapping, the pins against the program's
+bytes): no behavioural defect. Its suggestion to read count_turrets_left into a local before the store changed the
+code and was not taken (the callee leaves current_player alone; commented).
+
+Mutation, run directly over the three (baseline 476 s / 750 s): 24/28.
+- Pinned: the Q / W transporter click as `locked` (a crab or layer then ignores it). batch 118's move_qw pin leaves
+  the pointer on the transporter's own hex, where the unlocked click changes nothing either; gen_batch118's new
+  move_qw_ore pin puts ore beside the picked transporter and the pointer on it before Q / W (the unlocked click takes
+  the ore up), and its load story does likewise now and then. The planted mutant fails.
+- Equivalent: human_turn_loop's panel_y / panel_x / scroll starting at 1 for 0 -- each is read only with a unit
+  selected in the information or load mode, which open_unit_panel zeroes first (drag_status_panel's frame draws no
+  unit panel without a unit).
+
+Results: `make test` 527 passed (26:30) on the reconstruction, 531 passed (9:11) after the pin.

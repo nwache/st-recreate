@@ -1284,6 +1284,9 @@ var 0x0002ae56 fire_step
 var 0x0002aee0 click_refused
 var 0x00028ef6 fire_mark_dy
 var 0x00013806 time_out_text
+var 0x00010880 penalty_text
+var 0x000296c6 tide_water_level
+cmt 0x000296c6 Word per tide (normal, low, high): its water level, 0 / -1 / 1; play_turn compares two to tell a rising tide.
 cmt 0x0001116e (player): a human answers in astronef_dialog; a computer never takes off early (return_zero).
 cmt 0x00011192 Always 0: the computer's answer to ask_take_off.
 cmt 0x0001136e Turn timer: clears the elapsed counters and sets the countdown to time_limit * 12000 timer-C ticks (one minute a unit at 200 Hz); 0x2ae22 = 1 starts it. timer_c_handler counts it down -- "TIME OUT" ends the turn.

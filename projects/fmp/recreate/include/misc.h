@@ -67,6 +67,7 @@ int select_poll(uint16_t *pressed);   /* poll_select_input as a scheduled-write 
 #define INPUT_KEY_WAIT_PC   0x19550u
 void wait_input_released(void);                                                         /* $19546 */
 int select_released_polled(void);   /* wait_select_released as scheduled-write polls */
+int key_released_polled(uint32_t site);   /* last_key re-read at `site` until the key is released */
 int input_released_polled(void);   /* ...as scheduled-write polls of its two reads */
 void disable_keyclick_sv(void);                                                         /* $192EC */
 #define DISABLE_KEYCLICK_SV FMP_ADDR(0x192ecu)   /* its entry, as main hands it to Supexec */

@@ -446,12 +446,6 @@ void begin_player_turn(int16_t player)
 #define EGG_KEY_DOWN_WAIT_PC    0x14da0u
 #define PAUSE_KEY_UP_WAIT_PC    0x14dccu
 
-/* the key's release waited for at `site`; 0 once the kit's cap is spent (the case is void) */
-static int key_released(uint32_t site)
-{
-    return sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&last_key), 0, site);
-}
-
 /* the pause key's easter egg: best.pak and the credit over it until the key is released and another pressed,
  * then the dimmed palette back and the board redrawn */
 static void pause_easter_egg(void)
@@ -461,7 +455,7 @@ static void pause_easter_egg(void)
     gprintf(0, EGG_LINE_1_Y, screen_back, EGG_LINE_1, no_args);
     gprintf(0, EGG_LINE_2_Y, screen_back, EGG_LINE_2, no_args);
     swap_screens();
-    if (!key_released(EGG_KEY_UP_WAIT_PC))
+    if (!key_released_polled(EGG_KEY_UP_WAIT_PC))
         return;
     uint16_t key;
     do {
@@ -483,7 +477,7 @@ int32_t handle_hotkeys(void)
     switch (last_key) {
     case KEY_SCORES:
         draw_scores();
-        key_released(SCORES_KEY_UP_WAIT_PC);
+        key_released_polled(SCORES_KEY_UP_WAIT_PC);
         return 1;
     case KEY_PAUSE:
         if (timer_running) {
@@ -495,7 +489,7 @@ int32_t handle_hotkeys(void)
             xbios_setpalette(game_palette);
             timer_running = 1;
         }
-        key_released(PAUSE_KEY_UP_WAIT_PC);
+        key_released_polled(PAUSE_KEY_UP_WAIT_PC);
         return 0;
     case KEY_VIEW_UP:
         if (view_row > 0)
@@ -515,23 +509,23 @@ int32_t handle_hotkeys(void)
         return 1;
     case KEY_PANEL:
         status_panel_shown ^= 1;                 /* the original's bchg on the word's low byte */
-        key_released(PANEL_KEY_UP_WAIT_PC);
+        key_released_polled(PANEL_KEY_UP_WAIT_PC);
         return 0;
     case KEY_OVERLAY:
     case KEY_OVERLAY_2:
         hex_overlay_on ^= 1;
-        key_released(OVERLAY_KEY_UP_WAIT_PC);
+        key_released_polled(OVERLAY_KEY_UP_WAIT_PC);
         return 1;
     case KEY_OVERVIEW:
     case KEY_OVERVIEW_2:
         set_mouse_hidden(0);
         overview_screen();
-        key_released(OVERVIEW_KEY_UP_WAIT_PC);
+        key_released_polled(OVERVIEW_KEY_UP_WAIT_PC);
         return 1;
     case KEY_LOOK:
         if (look_at_board())
             timer_event = 1;
-        key_released(LOOK_KEY_UP_WAIT_PC);
+        key_released_polled(LOOK_KEY_UP_WAIT_PC);
         return 0;
     }
     return 0;
@@ -787,7 +781,7 @@ static void play_turns_from(int16_t from)
         turn_number = 3;
         if (sched_stop_at(PLAY_TURN_PC))
             return;
-        play_turn(LEGACY_IMAGE, TURN_3_POINTS);
+        play_turn(TURN_3_POINTS);
         if (turn_number >= LAST_TURN)
             break;
         /* falls through */
@@ -795,7 +789,7 @@ static void play_turns_from(int16_t from)
         turn_number = 4;
         if (sched_stop_at(PLAY_TURN_PC))
             return;
-        play_turn(LEGACY_IMAGE, TURN_4_POINTS);
+        play_turn(TURN_4_POINTS);
         if (turn_number >= LAST_TURN)
             break;
         turn_number = FIRST_PLAY_TURN;
@@ -810,7 +804,7 @@ static void play_turns_from(int16_t from)
             }
             if (sched_stop_at(PLAY_TURN_PC))
                 return;
-            play_turn(LEGACY_IMAGE, TURN_POINTS);
+            play_turn(TURN_POINTS);
             turn_number = (int16_t)(turn_number + 1);
         } while (turn_number <= LAST_TURN);
     }

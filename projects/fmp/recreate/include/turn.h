@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #include "fmp.h"
-#include "cursor.h"                              /* MODE_CURSOR_SHAPES */
+#include "cursor.h"                              /* mode_cursor_shapes */
 #include "panels.h"                              /* MODE_INFORMATION, MODE_MOVE */
 
 /* ACTION_MODE beyond panels.h's MODE_INFORMATION (1) and MODE_MOVE (2, load / unload) */
@@ -71,13 +71,15 @@
 #define PANEL_ROWS_MASK     3                    /* the rows cycle 0-3 ... */
 #define PANEL_ROWS_LAST_TURN 4                   /* ... and 0-4 on the last turn */
 
-#define CLICK_REFUSED       FMP_ADDR(0x2aee0u)   /* word: a board click the loop refused, beeped at the next pass */
-#define SHOOTER_CURSOR      (MODE_CURSOR_SHAPES + 4u)    /* mode 1's shape: a shooter picked */
-#define TARGET_CURSOR       (MODE_CURSOR_SHAPES + 0xcu)  /* mode 3's: a target picked */
-#define FIRE_MARK_DY        FMP_ADDR(0x28ef6u)   /* word per frame: the target marks' bob */
+extern int16_t click_refused;                    /* $2AEE0: a board click the loop refused, beeped at the next pass */
+#define SHOOTER_CURSOR_MODE 1                    /* mode_cursor_shapes[1]: a shooter picked */
+#define TARGET_CURSOR_MODE  3                    /* ...[3]: a target picked */
 #define FIRE_MARK_LAST_FRAME 2
+extern const int16_t fire_mark_dy[FIRE_MARK_LAST_FRAME + 1];   /* $28EF6: per frame, the target marks' bob */
 #define FIRE_VICTIM_FRAMES  5                    /* the shot's victim is drawn under the flash's first frames */
-#define TIME_OUT_TEXT       FMP_ADDR(0x13806u)   /* "TIME OUT", in TEXT */
+extern const char time_out_text[];               /* $13806: "TIME OUT", in TEXT */
+extern const int16_t tide_water_level[TIDES];    /* $296C6: per tide, its water level */
+extern const char penalty_text[];                /* $10880: "PENALTY", in TEXT */
 #define UNIT_RECORD_BYTES   (1u << UNIT_RECORD_SHIFT)
 #define HEX_CENTRE          15                   /* a hex's centre from its corner, pixels */
 #define HEX_ROW_SHIFT       5                    /* a view row is 32 pixels across ... */
@@ -86,8 +88,8 @@
 #define PATH_POINTER_DY     4
 #define VIEW_COLS_AHEAD     8                    /* the view's last column, from its first */
 
-void human_turn_loop(uint8_t *image, int16_t x, int16_t y);                           /* $11C72 */
-void human_turn(uint8_t *image, int16_t base_points, int16_t x, int16_t y);           /* $108DC */
-void play_turn(uint8_t *image, int16_t base_points);                                  /* $105E2 */
+void human_turn_loop(int16_t x, int16_t y);                                           /* $11C72 */
+void human_turn(int16_t base_points, int16_t x, int16_t y);                           /* $108DC */
+void play_turn(int16_t base_points);                                                  /* $105E2 */
 
 #endif

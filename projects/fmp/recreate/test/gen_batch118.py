@@ -37,7 +37,7 @@ from gen_batch62 import _set
 from gen_batch91 import _record
 from gen_misc import LAST_KEY, MOUSE_BUTTONS
 from world import (ASTRONEF, ASTRONEF_UNITS, BARGE, BOARD_COLS, BOARD_ROWS, CARGO, CARRIED, COL, COL2, CRAB, DESTROYED, FLAGS, FREE, G,
-                   HEX_FLAGS, LAYER, OWNER, PONTOON, PONTOON_MAP, REBUILDABLE, MAP_NORMAL, ROW, ROW2, SHOTS, SLOT, SUPER_TANK, TANK, TURRET, TYPE, UNIT_MAP,
+                   HEX_FLAGS, LAYER, ORE_FIRST, OWNER, PONTOON, PONTOON_MAP, REBUILDABLE, MAP_NORMAL, ROW, ROW2, SHOTS, SLOT, SUPER_TANK, TANK, TURRET, TYPE, UNIT_MAP,
                    long, word)
 
 MOUSE_X = 0x2a1ac                                     # then MOUSE_Y: one long store moves the pointer
@@ -90,7 +90,7 @@ RETURN, ESC_KEY = 0x1c, 0x01
 LOOK_BUTTON, TAKE_OFF_BUTTON, LAST_TURN_PANEL_ROWS = 12, 11, 4
 TAKE_OFF_BASE_COST, CAPTURE_COST = 4, 1
 PINS = ("robot", "look", "takeoff_exact", "takeoff_short", "takeoff_button", "fire_hold", "fire_pontoon", "fire_row",
-        "info_hold", "move_qw",
+        "info_hold", "move_qw", "move_qw_ore",
         "qw_bare", "capture_set", "capture_barge", "crab_super")
 PIN_CASES = 6                                         # cases per pinned story
 # the sprite banks the turn's drawing reads that batch 92's scene leaves unset (a sprite drawn from address 0 shows
@@ -283,6 +283,20 @@ def _gather(rng, pokes, shift, player):
     _retide(pokes, shift)
 
 
+def _ore_beside(rng, script, pokes, scratch, unit):
+    """ore put on a free hex next to the unit and the pointer moved onto that hex; False when none is free"""
+    col, row = _record(pokes, unit, COL), _record(pokes, unit, ROW)
+    units = bytearray(pokes[UNIT_MAP])
+    free = [hx for hx in neighbours_of(col, row) if not units[hx]]
+    if not free:
+        return False
+    hx = rng.choice(free)
+    units[hx] = ORE_FIRST
+    pokes[UNIT_MAP] = bytes(units)
+    script.point(*_hex_point(rng, scratch, *divmod(hx, BOARD_ROWS)))
+    return True
+
+
 def _story(rng, script, pokes, shift, scratch, player):
     """one key and the clicks it leads to"""
     mine = _units(pokes, shift, lambda u: _record(pokes, u, OWNER) == player)
@@ -326,9 +340,14 @@ def _story(rng, script, pokes, shift, scratch, player):
     elif kind == "load":
         mode_key("load")
         carriers = [u for u in mine if _record(pokes, u, TYPE) in (CRAB, BARGE, ASTRONEF, TURRET, 7)]
-        script.click(*pick(carriers or anyone))
+        carrier = rng.choice(carriers) if carriers else None
+        script.click(*(_unit_point(rng, pokes, shift, scratch, carrier) if carrier else pick(anyone)))
         for _ in range(rng.choice((0, 1, 2))):
-            script.click(rng.randrange(0, 320), rng.randrange(0, 200), rng.choice((RIGHT, LEFT)))
+            if carrier and rng.random() < 0.3:    # Q / W: the transporter's click unlocked, at the pointer -- on a
+                _ore_beside(rng, script, pokes, scratch, carrier)   # neighbour holding ore, which it takes
+                script.named(rng.choice(("q", "w")))
+            else:
+                script.click(rng.randrange(0, 320), rng.randrange(0, 200), rng.choice((RIGHT, LEFT)))
     elif kind == "fire":
         mode_key("fire")
         shooters = [u for u in mine if _record(pokes, u, TYPE) <= TURRET]
@@ -583,6 +602,18 @@ def _pin(rng, script, pokes, shift, scratch, player, kind):
         script.click(*at(rng.choice(units)))
         for _ in range(rng.choice((1, 2))):
             script.named(rng.choice(("q", "w")))
+    elif kind == "move_qw_ore":                       # Q / W with the pointer on ore next to the transporter: the
+        units = [u for u in mine if _record(pokes, u, TYPE) in (CRAB, LAYER, BARGE)   # unlocked click at the pointer
+                 and not _record(pokes, u, FLAGS) & (STUCK | CARRIED)]                # takes the ore up
+        if not units:
+            return False
+        unit = rng.choice(units)
+        script.named(rng.choice(MODE_KEYS["load"]))
+        script.click(*at(unit))
+        if not _ore_beside(rng, script, pokes, _scratch(pokes, shift), unit):
+            return False
+        script.idle(1)
+        script.named(rng.choice(("q", "w")))
     elif kind == "qw_bare":                           # Q / W in the information or load mode with nothing picked
         script.named(rng.choice(MODE_KEYS[rng.choice(("info", "load"))]))
         for _ in range(rng.choice((1, 2))):
