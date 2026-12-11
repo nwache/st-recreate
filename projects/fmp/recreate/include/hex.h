@@ -28,7 +28,7 @@ int16_t hex_distance(int16_t col_a, int16_t row_a, int16_t col_b, int16_t row_b)
 void hex_at_screen(int16_t x, int16_t y, int16_t strip_origin, int16_t *col_out, int16_t *row_out);
 void screen_to_hex(int16_t x, int16_t y, int16_t *col_out, int16_t *row_out, int16_t strip_origin);  /* $16780 */
 uint32_t vector_octant(int16_t dx, int16_t dy);                                         /* $10214 */
-#define TERRAIN_VALUES      126                  /* terrain bytes 0..125 (the table ends at $2905C's "\033f") */
+#define TERRAIN_VALUES      126                  /* terrain bytes 0..125 (the table ends at cursor_off_sequence, $2905C) */
 extern const uint8_t terrain_classes[TERRAIN_VALUES];   /* $28FDE: the class of each terrain value (board_setup.c) */
 uint32_t terrain_class(int16_t terrain);                                               /* $1899A */
 uint32_t hex_on_board(int16_t col, int16_t row);                                       /* $18C9E */

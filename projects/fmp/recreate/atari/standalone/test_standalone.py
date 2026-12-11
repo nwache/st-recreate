@@ -125,11 +125,11 @@ def test_check_references_accepts_what_the_window_has():
 def test_the_build_checks_thousands_of_references():
     """the check is not vacuous: the real link hands it every address the C and the data hold. The count falls as the
     C turns native and holds fewer of the original's addresses (2000+ at batch 126, 1717 at batch 140, 917 at batch 155,
-    490 at batch 160): a floor, not a figure"""
+    490 at batch 160, 66 at batch 162): a floor, not a figure"""
     _need(STANDALONE_PRG)
     _, _, relocations, _ = splice.read_elf(standalone.BUILD / "standalone.elf", standalone.SECTION)
     held = [r for r in relocations if r[1] == splice.R_68K_32 and r[2] == splice.ADDRESS_BASE_SYMBOL]
-    assert len(held) > 300
+    assert len(held) > 50
 
 
 # Run in a fresh interpreter: an audit hook that refuses to open any of the paths given, then the script as its main

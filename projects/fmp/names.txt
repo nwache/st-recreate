@@ -1137,6 +1137,7 @@ var 0x0002ab50 board_scroll_y
 var 0x0002ab52 board_scroll_x
 var 0x000162bc settings_defaults
 var 0x0002905c cursor_off_sequence
+var 0x000290a6 hex_step_spare
 var 0x00029060 edge_scroll_delay
 var 0x0002aee6 scroll_cols
 var 0x0002aee8 scroll_rows

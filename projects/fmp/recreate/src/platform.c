@@ -202,10 +202,13 @@ void remove_timer_c_sv(void)
     wr32(LOW_MEMORY + TIMER_C_VECTOR, saved_timer_c_vector);
 }
 
-/* $192D4: the VT52 "cursor off" sequence (ESC f, the original's at $2905C) to the console (Cconws) */
+/* the VT52 "cursor off" sequence, ESC f (padded to a word; terrain_classes' out-of-range values read it too) */
+FMP_AT(0x2905c) const char cursor_off_sequence[CURSOR_OFF_BYTES] = "\033f";
+
+/* $192D4: the VT52 "cursor off" sequence to the console (Cconws) */
 void hide_text_cursor(void)
 {
-    tos_cconws(LEGACY_IMAGE, LEGACY_ADDRESS("\033f"));
+    tos_cconws(LEGACY_IMAGE, LEGACY_ADDRESS(cursor_off_sequence));
 }
 
 /* $2648C (supervisor): the Timer C vector saved in saved_timer_c_etv and the etv_timer shim put in its place */

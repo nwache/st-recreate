@@ -168,6 +168,7 @@ extern uint16_t *hex_flags_scratch;              /* $2AD52: a copy of hex_flags,
  * delta from an even column, the column delta, the row delta from an odd column */
 enum { HEX_STEP_ROW_EVEN, HEX_STEP_COL, HEX_STEP_ROW_ODD, HEX_STEP_TABLES };
 extern const int16_t hex_step_table[HEX_STEP_TABLES][HEX_DIRECTIONS];  /* $29082 */
+extern const int16_t hex_step_spare[HEX_DIRECTIONS];   /* $290A6: the words after it, read only out of range */
 
 /* a hex's index in the byte- and word-per-hex maps: column-major, BOARD_ROWS rows a column */
 static inline int32_t board_index(int16_t col, int16_t row)

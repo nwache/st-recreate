@@ -51,6 +51,8 @@ void remove_timer_c(void);                                                      
 #define TIMER_C_ETV_SHIM    FMP_ADDR(0x2649eu)   /* timer_c_etv_shim: calls etv_timer as TOS's own Timer C does (asm) */
 extern uint32_t saved_timer_c_etv;               /* $2A156: the vector it replaced */
 #define MFP_GPIP            0xfffa01u            /* the MFP's general-purpose inputs (ikbd.h: GPIP_ACIA_IRQ) */
+#define CURSOR_OFF_BYTES    4                    /* cursor_off_sequence: ESC f, its NUL and a pad byte */
+extern const char cursor_off_sequence[CURSOR_OFF_BYTES];   /* $2905C (platform.c) */
 void hide_text_cursor(void);                                                            /* $192D4 */
 void install_timer_c_etv_sv(void);                                                      /* $2648C */
 void timer_c_etv_shim(void);                                                            /* $2649E (IRQ) */

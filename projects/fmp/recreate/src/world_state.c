@@ -142,6 +142,10 @@ FMP_AT(0x29082) const int16_t hex_step_table[HEX_STEP_TABLES][HEX_DIRECTIONS] = 
     [HEX_STEP_ROW_ODD] = {0, 1, 0, -1, -1, -1},
 };
 
+/* the six words after the odd rows: no routine names them (they read as a column's deltas again); only a stray
+ * direction or terrain value reads them, as the original's out-of-range index does */
+FMP_AT(0x290a6) const int16_t hex_step_spare[HEX_DIRECTIONS] = {-1, 0, 1, 1, 0, -1};
+
 /* per tide (normal, low, high), the hex_flags apply_tide_to_board gives each terrain class 0-4: the original's words
  * (names.txt, tide_terrain_table) -- class 1 always water, class 2 a mountain's, classes 3 and 4 change with the tide */
 FMP_AT(0x290b2) const int16_t tide_terrain_table[TIDES * TERRAIN_CLASS_COUNT] = {

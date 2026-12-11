@@ -4488,3 +4488,15 @@ Mutation, run directly over the three (baseline 476 s / 750 s): 24/28.
   unit panel without a unit).
 
 Results: `make test` 527 passed (26:30) on the reconstruction, 531 passed (9:11) after the pin.
+
+## Smoke and standalone after batch 162 (2026-12-11)
+
+`data.S` regenerated (217 lines: the 8x8 font, the trap save and mask block at $2A60A, and ten small gap blocks).
+`make standalone` first failed on terrain_class (an out-of-range value, 207) and hex_step (a stray direction): their
+cases read past the tables into two blocks no code names any more, which the regenerated data.S left out as fill. Both
+are pinned now: `hex_step_spare` ($290A6, six words after hex_step_table's odd rows: -1 0 1 1 0 -1, read by no
+routine) and `cursor_off_sequence` ($2905C, "\033f" and its pad, which hide_text_cursor now prints instead of its own
+literal). test_standalone's reference floor drops to 50 (66 held).
+
+Results: `make test` 527 passed (7:02), standalone 10 + 503 passed (1 skipped), Hatari smoke ok on the original, the
+spliced and the standalone program (a computer turn and back to a human).
