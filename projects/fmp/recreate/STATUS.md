@@ -4556,3 +4556,43 @@ code there).
 Results: `make test` 529 passed (14:15) before the review's fixes, 528 passed (7:06) after them, test_release
 included; standalone 10 + 502 passed (1 skipped) and the Hatari smoke ok on the original, the spliced, the standalone
 and the release program, after them.
+
+## Speed on the ST (2026-12-11)
+
+The release FULL.PRG ran the intro too slowly in Hatari: the title rose at a fraction of the original's speed, and the
+music then played slow. Every function is verified for what it does, never for how long it takes, and GCC's -Os C
+takes more cycles than the original's hand-written asm. A profile of every function's cases on Musashi (the cycles
+of each `emu.run`, original against spliced C) put the median function at 2.04 times the original, 126 of 492 above
+3 times. Two of them broke the intro:
+
+| routine | original | C before | C now |
+|---|---|---|---|
+| copy_32000_bytes (a whole screen) | 152,794 | 1,674,138 | 173,380 |
+| a sample IRQ's tick (music_irq, sample_irq_once / _repeat) | 302 | 980 | 434 |
+
+- **copy_160_byte_blocks** copied each 40-byte chunk with two memcpy calls (to a buffer and back). On the 68000 it is
+  now the original's movem pair (inline asm: C cannot express movem). A screen copied per step of the title's rise had
+  cost ten frames instead of one.
+- **The sample IRQs** called psg_port_write per (register, value) pair. The intro music runs Timer A at 15,360 Hz
+  (rate 0x28, /4): about 520 cycles a tick, which the C's 980 overran, so ticks were lost and the music slowed. On the
+  68000, sample_out now writes the ports itself, inlined and unrolled. 434 + the interrupt's 44 fits the tick, but it
+  leaves the main program less time than the original's 302 did. The rest is the stub (movem, jsr) around the C
+  handler.
+
+What the cases pin: the copy's bytes (gen_batch9: 30 cases, 1 to 199 blocks, plus copy_32000_bytes' 200), the sample
+IRQs' PSG ledger (register, value and order; the oracle masks addresses to 24 bits, so $FFFF8800 is $FF8800) over
+gen_batch89 and gen_batch100. Not pinned: an overlapping copy and a 0-block copy (65,536 blocks). No caller makes
+either (copy_32000_bytes' 200 rows, the intro band's INTRO_BAND_BLOCKS, between distinct buffers). The reviewer read
+both against the asm: ten longs read before any is written, and the 0-block count kept in a long.
+
+Both keep a portable branch (`#ifdef __m68k__`, which GCC and Clang define for the target): the chunk as ten longs read
+before any is written, and the PSG through psg_port_write. That is so the C can later build for a host (Linux, BSD)
+behind a platform layer. The 68000 build is unchanged by the branches. Nothing compiles the portable branches yet: the
+rest of the C does not build for a host (the layout asserts, the hardware and TOS calls, the other inline asm).
+
+Still slower than the original, the larger causes first:
+- atari/splice/runtime.c's 32-bit multiply and divide (shift-and-add, a bit at a time): udivmod32 11 times,
+  lmul32 6 times, and so every `*`, `/`, `%` on longs (emit_decimal_digit 9 times);
+- the drawing primitives (draw_sprite and blit_sprite_clipped about 4 times, draw_line 5.7 times), the cursor's
+  save and restore (7 times, every VBL), and save/restore_mfp_state;
+- the IRQ stub's own cycles.

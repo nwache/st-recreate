@@ -122,7 +122,8 @@ static int16_t place_deploy_barge(int16_t carried, uint8_t *unit, int16_t col, i
 }
 
 /* the carried unit set down at (col, row) during the deployment; the carried unit after (0 once set down). In the
- * free mode (`free_mode`, the Ctrl toggle) anywhere can_drop_at allows (a barge needs its hex ahead on the board);
+ * free mode (`free_mode`, the Ctrl toggle) anywhere can_drop_at allows -- a barge wherever its hex ahead is on the
+ * board, its two hexes taken occupied or not;
  * else on `zone`'s own hexes clear of the type's barred bits (a crab carrying unit 2 takes the super tank's): a pontoon
  * or a boat only on the coast (check_coast_hex) -- a pontoon then marks its hex `zone`'s and falls on to the general
  * test -- a barge on two clear hexes free of units and pontoons, with the step sound. */

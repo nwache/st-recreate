@@ -538,16 +538,31 @@ void sfx_3_plus(int16_t n)
 /* ---- the sample player's Timer A handlers (each an interrupt: entered by the IRQ, left by `rte`) ---- */
 
 /* the three YM2149 (register, value) pairs sample_ym_table holds for a sample byte -- the original's movep.l and
- * movep.w to $ff8800, which land on the select / data ports and their mirrors */
-static void sample_out(uint8_t sample)
+ * movep.w to $ff8800, which land on the select / data ports and their mirrors. On the 68000 written to the ports
+ * directly (psg.h: a build for the ST writes the ports itself): the handlers run 15,360 times a second under the music,
+ * about 520 cycles apart, and a call per pair made them three times the original's cycles, so the music lost ticks and
+ * slowed (STATUS.md, "Speed on the ST"); the oracle sees the same bus writes either way. Elsewhere through
+ * psg_port_write, the kit's door to whatever stands in for the chip. */
+#ifdef __m68k__
+#define PSG_SELECT_PORT     ((volatile uint8_t *)0xffff8800u)   /* short absolute: the 68000 sign-extends $8800 */
+#define PSG_DATA_PORT       ((volatile uint8_t *)0xffff8802u)
+#endif
+static inline __attribute__((always_inline)) void sample_out(uint8_t sample)
 {
     const uint8_t *entry = sample_ym_table[sample];
-    for (unsigned pair = 0; pair < SAMPLE_YM_PAIRS; pair++)
+#pragma GCC unroll 3
+    for (unsigned pair = 0; pair < SAMPLE_YM_PAIRS; pair++) {
+#ifdef __m68k__
+        *PSG_SELECT_PORT = entry[2 * pair];
+        *PSG_DATA_PORT = entry[2 * pair + 1];
+#else
         psg_port_write(entry[2 * pair], entry[2 * pair + 1]);
+#endif
+    }
 }
 
 /* the next sample byte, the read pointer past it; 1 when that ran beyond sample_end_ptr (a signed compare, as cmpa.l) */
-static int sample_step(uint8_t *sample)
+static inline __attribute__((always_inline)) int sample_step(uint8_t *sample)
 {
     const uint8_t *at = sample_read_ptr;
     *sample = *at;

@@ -3,6 +3,35 @@
 The goal: readable C that rebuilds the same game, compiled for a 520 ST/STE (68000, 512 KB).
 Names come from `../names.txt`; each function's comment gives the original address it rebuilds.
 
+## Build the game
+
+**You need:**
+- Python 3.11 or later, and `make`.
+- The 68000 cross compiler `m68k-linux-gnu-gcc` with its binutils. On Fedora, that's
+  `dnf install gcc-m68k-linux-gnu binutils-m68k-linux-gnu`; on Debian or Ubuntu, `apt install gcc-m68k-linux-gnu`.
+- The original game's files in `../bin/`, copied from your own disk (they are not in the repository).
+
+Ghidra is not needed.
+
+```bash
+cd projects/fmp/recreate
+make venv                                          # once: the Python environment
+.venv/bin/python atari/release/release.py --extract  # once: writes atari/release/data.S (the font) from ../bin/FULL.PRG
+make release                                       # builds build/release/FULL.PRG
+```
+
+**The output:** `build/release/FULL.PRG`, an ordinary relocatable GEMDOS program of about 125 KB. It replaces the
+original `FULL.PRG`.
+
+**Running it:**
+1. Put the game's files at the root of a disk; a double-sided 720 KB disk, since they total about 640 KB.
+2. Put the new `FULL.PRG` in `\AUTO\`.
+3. Boot.
+
+The smoke run checks it booting from `AUTO\` on Hatari's GEMDOS drive under EmuTOS with 1 MB:
+`python3 atari/splice/smoke.py --side release`. A real floppy, an Atari TOS ROM and a 512 KB machine are still untested
+(see "On target" below).
+
 ## How a function is verified
 
 The shared differential harness (`tools/recreate_kit`, documented in its README) loads `../bin/FULL.PRG` into a flat 1 MB image at `0x10000`
@@ -88,8 +117,8 @@ applied by `test/harness.py` and `atari/splice/test_splice.py`), so game_main is
 
 ## On target (Hatari)
 
-**The spliced FULL.PRG** ([`atari/splice/`](atari/splice/README.md), `make splice`) is the ST build
-today: the original program with every verified function replaced by its C, cross-compiled with
+**The spliced FULL.PRG** ([`atari/splice/`](atari/splice/README.md), `make splice`) is the verified build:
+the original program with every verified function replaced by its C, cross-compiled with
 `m68k-linux-gnu-gcc -mcpu=68000`, and a drop-in for the original file. It is checked twice: against the
 original on the Musashi core (`atari/splice/test_splice.py`), and in Hatari (`atari/splice/smoke.py`),
 where it boots from `AUTO\` with no floppy in the drive, loads a game and plays computer turns

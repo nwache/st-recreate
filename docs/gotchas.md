@@ -194,3 +194,13 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   a signed compare where the asm branches unsigned, a byte operation written as a word one.
 - A mutant that survives is not always a hole: `replan = 2` where the value is only tested for truth is
   equivalent. Say so in STATUS.md, with the reason, rather than leaving it unexplained.
+
+## Speed
+
+- **Green is not fast.** The differential checks what a function does, never its cycles, so a correct C can still be
+  too slow on the ST. FMP's intro music lost Timer A ticks, and its title scroll crawled, with every case green
+  (`projects/fmp/recreate/STATUS.md`, "Speed on the ST"). An interrupt handler has a hard budget: its rate's period
+  in cycles (8 MHz / the timer's rate), less the 44 cycles the exception itself takes.
+- **Measure on Musashi.** `emu.run` reports the cycles of each run (`regs["cycles"]`). test_splice runs every case on the
+  original and then on the spliced C, so wrapping `emu.run` from a pytest plugin gives the cycles of both, per
+  function, for the whole catalog in one `make test`-length run.

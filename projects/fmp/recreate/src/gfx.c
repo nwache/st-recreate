@@ -119,14 +119,34 @@ void set_clip_rows(int16_t top, int16_t bottom)
 
 /* $28636 (asm): `blocks` * 160 bytes from src to dst, front to back, 40 bytes at a time read before written (the
  * original's movem pair: an overlapping copy behaves the same); a dbf-counted word, so 0 blocks copies 65536 */
+#ifndef __m68k__
+typedef uint32_t __attribute__((may_alias)) screen_long;   /* the screens are bytes, copied as longs */
+#endif
+
 void copy_160_byte_blocks(const uint8_t *src, uint8_t *dst, uint16_t blocks)
 {
-    uint32_t bytes = (blocks ? blocks : 0x10000u) * SCREEN_BLOCK_BYTES;
-    for (uint32_t at = 0; at < bytes; at += MOVEM_CHUNK_BYTES) {
-        uint32_t chunk[MOVEM_CHUNK_BYTES / sizeof(uint32_t)];   /* longs: even, so memcpy copies longs on the ST */
-        __builtin_memcpy(chunk, src + at, MOVEM_CHUNK_BYTES);
-        __builtin_memcpy(dst + at, chunk, MOVEM_CHUNK_BYTES);
+    /* The copy is the game's hottest loop (a whole screen per step of the intro's scroll; a memcpy to a buffer and back
+     * made it eleven times the original's cycles, STATUS.md "Speed on the ST"). Either way the chunk's ten longs are all
+     * read before any is written, so an overlapping copy behaves as the original's. */
+    uint32_t chunks = (blocks ? blocks : 0x10000u) * (SCREEN_BLOCK_BYTES / MOVEM_CHUNK_BYTES);
+#ifdef __m68k__
+    /* the 68000: the original's movem pair, which C cannot express (ten longs one move at a time are 1.8 times it) */
+    for (; chunks; chunks--, dst += MOVEM_CHUNK_BYTES)
+        __asm__ volatile("movem.l (%0)+,%%d0-%%d7/%%a2-%%a3\n\tmovem.l %%d0-%%d7/%%a2-%%a3,(%1)"
+                         : "+a"(src) : "a"(dst)
+                         : "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "a2", "a3", "memory");
+#else
+    /* elsewhere: portable C, the same order of reads and writes */
+    _Static_assert(MOVEM_CHUNK_BYTES == 10 * sizeof(screen_long), "a chunk is ten longs");
+    const screen_long *from = (const screen_long *)src;
+    screen_long *to = (screen_long *)dst;
+    for (; chunks; chunks--, from += 10, to += 10) {
+        uint32_t l0 = from[0], l1 = from[1], l2 = from[2], l3 = from[3], l4 = from[4];
+        uint32_t l5 = from[5], l6 = from[6], l7 = from[7], l8 = from[8], l9 = from[9];
+        to[0] = l0, to[1] = l1, to[2] = l2, to[3] = l3, to[4] = l4;
+        to[5] = l5, to[6] = l6, to[7] = l7, to[8] = l8, to[9] = l9;
     }
+#endif
 }
 
 /* $28620 (asm): one screen, 200 blocks of 160 bytes (it enters copy_160_byte_blocks' loop) */
