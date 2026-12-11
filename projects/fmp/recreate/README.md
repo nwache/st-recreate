@@ -35,7 +35,7 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
 
 ### Adding a function
 
-1. Write the C in `src/<module>.c` (prototype in `include/`), addresses through `FMP_ADDR`.
+1. Write the C in `src/<module>.c` (prototype in `include/`), its data pinned with `FMP_AT` (below).
 2. Add a `Function(...)` line to `catalog.py`: entry, the original's stack layout (`w`/`l`/`rest`),
    result width, source file.
 3. Add a generator (a batch's go in `test/gen_batchNN.py`) with `@case("name")` from
@@ -48,36 +48,32 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
    (`make status`), `make test`, and a mutation test of those functions' bodies (`make mutate`: each mutant
    built as a splice and judged by `test_splice.py`, project.toml `[batch.target]`); add `--smoke` for the Hatari run.
 
-### Writing a core for the harness
+### Writing the C
 
-- A core takes `uint8_t *image` and reaches every original address through `machine.h`
-  (`be16`/`be32`/`wr16`/`wr32`). On the ST the image base is 0, so the same code runs on real memory.
-- Addresses and struct offsets are named in `include/` (`fmp.h`, `addrs.h`) — no bare hex — and every
-  address inside the program goes through `FMP_ADDR` (the spliced ST build relocates them).
-- An address is a 32-bit number: sum it before it meets the pointer, `image + (base + offset)`. With
-  `image + base + (uint32_t)(signed)` a negative offset lands 4 GB past the image on a 64-bit host
-  (the catalog suite's `test_no_signed_offset_added_to_the_pointer_separately` refuses the form).
-- An array the original keeps in its frame and passes down by address (`pea -418(a5)`) is a
-  `FRAME_ARRAY` (`include/frame.h`): a real stack array on the ST, and on the host a slice of the image's
-  own stack band (given back when the block ends), which the differential leaves out as it does the
-  original's frame. What the callees make of it is compared; the array's bytes are not.
-- The original's small-model data base is `a4 = 0x30e6e` (`FMP_A4`); `project.toml`'s `[batch]
-  entry_regs` starts every catalog case with it.
-- C stack arguments for the oracle go at `emu.STACK_TOP + 4` onwards (the return address is at
-  `STACK_TOP`); a routine's slice runs from any address to `stop_pc`.
-- `project.toml` moves the Malloc arena to `0x58000`: TEXT+DATA end at `0x2a8d4`, the globals the
-  header's 4-byte BSS leaves out reach about `0x2bb50`, and the spliced program, loaded `0x4000` higher
-  by the splice test, grows past the old `0x40000` and `0x4c000`.
+- The C is native: real pointers, and the program's data as C definitions next to the code that uses them. Each is
+  PINNED at its original address with `FMP_AT(0x...)` (`include/fmp_at.h`): the splice links it there and checks its
+  initial bytes against the original's, so the original's code and the C share every global while the tests run.
+  Words and pointers are the 68000's, big endian; `machine.h`'s `be16`/`be32`/`wr16`/`wr32` read the odd ones.
+- No address of the original in the C: offsets and sizes are named in `include/` (`fmp.h` and the module headers),
+  and what the program hands out by address goes through `include/addrs.h` -- a routine's entry (`FMP_ENTRY`, its
+  splice stub in the release build), a compared token (`FMP_TOKEN`), the font (`FMP_DATA`). `FMP_ADDR` exists only in
+  the pinned build, so the release build refuses any other use.
+- Low memory (the vectors, the TOS variables) is read from `LOW_MEMORY` (`tos.h`), TOS through `tos.c`'s typed
+  bindings, a pointer as the 32-bit address TOS takes with `ADDRESS_OF` (`world_state.h`).
+- A wait on a byte an interrupt writes goes through the kit's scheduled-write waits (`sched.h`) with the original's
+  wait site, so `test_splice.py` can schedule the interrupt's store; `sched_target.c` spins on the real byte on the ST.
+- GCC must not join byte accesses at odd addresses into word or long ones (an address error on a 68000): the build's
+  ALIGNMENT_FLAGS (`atari/splice/README.md`).
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `src/`, `include/` | cores, compiled into the candidate `build/libfmp.so` the harness drives |
-| `atari/` | TARGET-ONLY code (hardware, Supexec); the ST build's, never in the candidate |
+| `src/`, `include/` | the C, compiled for the 68000 only (the kit's host library, `build/libfmp.so`, holds the kit's sources alone) |
+| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`) |
 | `atari/standalone/` | the standalone FULL.PRG, from the C and the program's data alone: build (`standalone.py`), the data (`data.S`, not committed: written by `extract_data.py` from `bin/`), checks against the splice (`test_standalone.py`) |
 | `atari/splice/` | the spliced FULL.PRG: build (`splice.py`), the inherited-register analysis (`inherited.py`), the proof no original code runs (`reach.py`), Musashi check (`test_splice.py`), Hatari smoke (`smoke.py`) |
-| `test/test_*.py` | differential batteries; `test/test_*_switch.c` are host tests of `atari/` |
+| `test/test_*.py` | the catalog's and the oracle patch's checks |
 | `catalog.py` | every reconstructed function: entry, the original's stack layout, result width, source (rows: the kit's `batch/schema.py`). `splice.py`, the catalog suite and `atari/splice/test_splice.py` all read it |
 | `test/gen_*.py`, `test/world.py` | a case generator per catalog function (`@case`), and a random but consistent game state to build cases from |
 | `project.toml`, `test/conftest.py`, `test/harness.py` | the binding to the kit (`[batch]`: the catalog suite's facts) |
@@ -109,6 +105,13 @@ same program built without the original: the same compiled C and stubs, linked w
 `bin/` once) and nothing of the original's code (its place is filled with ILLEGAL). Building it then needs only the
 cross toolchain. It is checked against the splice byte for byte, against the
 original on Musashi by the same `test_splice.py`, and in Hatari by the same smoke (`--side standalone`).
+
+**The release FULL.PRG** ([`atari/release/release.py`](atari/release/release.py), `make release`) is the program
+these builds verified, linked as an ordinary GEMDOS program: the same C, stubs and target files compiled without
+`-DFMP_PINNED`, so no definition sits at an original address and the C holds no address of the original
+(`include/addrs.h`); only the font comes from the original (`atari/release/data.S`, not committed, written once by
+`release.py --extract`). It loads and runs wherever TOS puts it, and is checked in Hatari by the same smoke
+(`--side release`).
 
 The smoke's run of the original (`--side original`, part of the default `both`) still needs the original
 disk for the original's own check: the `.stx` in the folder that holds `st-recreate/`. Under EmuTOS a 512 KB

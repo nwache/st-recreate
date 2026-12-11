@@ -8,15 +8,7 @@
 #include "world_state.h"
 #include "menu.h"
 
-#define DIGIT_SPRITES       FMP_ADDR(0x2b122u)   /* pointer to the digit sprite bank, 0..9 */
-#define CADRE_SPRITES       FMP_ADDR(0x2b126u)   /* pointer to cadre.pak's bank: the message bar's pieces */
 #define DIGIT_PIXELS        8                    /* one digit sprite across */
-#define TIMER_MINUTES       FMP_ADDR(0x2ae2au)   /* word: the turn's time left, as three digits */
-#define TIMER_TENS          FMP_ADDR(0x2ae2cu)
-#define TIMER_SECONDS       FMP_ADDR(0x2ae26u)
-#define PENDING_MOVE_COST   FMP_ADDR(0x2ae62u)   /* word: the action points the selected move would cost */
-#define BONUS_ACTION_POINTS FMP_ADDR(0x2abfcu)   /* word: added to the points shown */
-#define ACTION_POINTS_SPENT FMP_ADDR(0x2abfau)
 #define BAR_LEFT            0                    /* cadre.pak sprites: the bar's left end, right end, middle */
 #define BAR_RIGHT           1
 #define BAR_MIDDLE          2
@@ -24,12 +16,6 @@
 #define BAR_ENDS            3                    /* draw_message_bar: the width less the two ends and one more */
 
 /* ---- the unit info panels: a frame, then what the unit carries or can still fire ---- */
-#define PANEL_FRAME_SPRITES FMP_ADDR(0x2b118u)   /* pointer to the bank holding the panel frame */
-#define SHOT_SPRITES        FMP_ADDR(0x2b114u)   /* pointer to the bank holding the shot icon */
-#define ORE_SPRITES         FMP_ADDR(0x2b108u)   /* pointer to the ore items' bank (item - ORE_FIRST) */
-#define UNIT_SPRITES        FMP_ADDR(0x2b10cu)   /* pointer to the units' bank */
-#define UNIT_SPRITE_DY      FMP_ADDR(0x296d6u)   /* word per unit sprite: its vertical offset in a panel */
-#define PLAYER_COLOURS      FMP_ADDR(0x29478u)   /* word per player: the palette index of its colour */
 #define PANEL_FRAME         5                    /* sprites: the frame (PANEL_FRAME_SPRITES), a shot (SHOT_SPRITES) */
 #define PANEL_SHOT          6
 #define SWATCH_X0           30                   /* the owner's colour swatch, from the frame's corner */
@@ -63,7 +49,6 @@ void draw_barge_panel(int16_t x, int16_t y, const uint8_t *unit);            /* 
 #define OVERLAY_TOP         (-8)
 #define HEX_PIXELS_DOWN     24                   /* a column's hexes from the next column's */
 #define HEX_PIXELS_ALONG    32
-#define ACTION_MODE         FMP_ADDR(0x2ae36u)   /* word: the turn loop's mode (1 information) */
 #define MODE_INFORMATION    1
 #define MODE_MOVE           2                    /* ACTION_MODE: moving units (end_unit_action) */
 #define ASTRONEF_BAR_X0     0x50                 /* draw_astronef_panel: the status bar, from the frame's corner */
@@ -86,7 +71,6 @@ void draw_hex_outline(int16_t x, int16_t y, int16_t colour);            /* $15F6
 void draw_astronef_panel(int16_t x, int16_t y, const uint8_t *unit, int16_t first);   /* $15804 */
 /* ---- draw_status_panel ---- */
 #define STATUS_FRAME        0                    /* PANEL_FRAME_SPRITES: the panel, then a line sprite per line */
-#define PANEL_BUTTONS_ENABLED FMP_ADDR(0x2abf8u) /* word: the button rows that respond, one sprite each */
 #define STATUS_LINE_Y       0x2b                 /* ...from here, 24 px apart */
 #define STATUS_LINE_STEP    24
 #define STATUS_EMBLEM_DX    8                    /* the player's emblem */
@@ -136,12 +120,9 @@ void draw_unit_icon(int16_t unit_no, int16_t x, int16_t y, uint8_t *screen);   /
 #define BARGE_LAST          (BARGE_FIRST + MAX_PLAYERS - 1)
 #define ASTRONEF_LAST       (ASTRONEF_FIRST + MAX_PLAYERS - 1)
 void draw_board_units(int16_t first_col, int16_t first_row);           /* $1490E */
-#define HEX_OVERLAY_BANK    FMP_ADDR(0x2ab56u)   /* hex_overlay_bank (world_state.h), for the image-model code */
 void draw_terrain(const uint8_t *map, int16_t first_col, int16_t first_row, int16_t to_buffer);   /* $1480A */
-#define STATUS_PANEL_SHOWN  FMP_ADDR(0x2abd6u)   /* status_panel_shown (world_state.h), for the image-model code */
 void redraw_board(void);                                                     /* $14FB8 */
 extern int16_t shot_animating;                   /* $2B1AA: 1 while animate_shot runs */
-#define SHOT_ANIMATING      FMP_ADDR(0x2b1aau)   /* ...for the image-model code */
 #define SHOT_TARGET_FRAMES  5                    /* animate_shot: the target (record 0) drawn under these first frames,
                                                     then record 0 cleared */
 void animate_shot(int16_t x, int16_t y);                                /* $20C74 */
@@ -164,9 +145,6 @@ int32_t animate_path(int16_t x, int16_t y, int16_t unit_no, int16_t orientation,
 void show_hex_terrain(int16_t col, int16_t row);                       /* $15DCE */
 int16_t look_at_board(void);                                                 /* $14EAC */
 #define PANEL_X_SNAP        0xfff0               /* a dragged panel's x, snapped to 16 pixels */
-#define UNIT_PANEL_RECTS_PTR FMP_ADDR(0x2aee2u)  /* unit_panel_rects (world_state.h), for the image-model code */
-#define LIST_FORCE_SCROLL_DOWN FMP_ADDR(0x2ae66u) /* list_force_scroll_down / _up (world_state.h), likewise */
-#define LIST_FORCE_SCROLL_UP FMP_ADDR(0x2ae64u)
 #define UNIT_LIST_SCROLL_MAX 72
 enum layer_panel_button { LAYER_BUTTON_ORE, LAYER_BUTTON_TANK, LAYER_BUTTON_PONTOON, LAYER_BUTTON_CRAB, LAYER_SLOT_BUTTONS };
 enum unit_panel_button { UNIT_BUTTON_SCROLL_DOWN = 5, UNIT_BUTTON_SCROLL_UP, UNIT_BUTTON_DRAG, UNIT_BUTTON_CLOSE, UNIT_BUTTON_TOGGLE };

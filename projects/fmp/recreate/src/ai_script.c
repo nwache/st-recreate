@@ -1,7 +1,6 @@
 /* The computer player's command lists, unit lists and path tracing, native (batch 156); verified on target by
  * atari/splice/test_splice.py (gen_ai_script.py, gen_batch12 and the AI batches). Word arithmetic stays 16-bit where
- * the original's does (the list sizes, the step counter), so a wrap lands where the original's would. The actions
- * run_ai_command carries out call the unit rules still on the image model (LEGACY_IMAGE, records by address). */
+ * the original's does (the list sizes, the step counter), so a wrap lands where the original's would. */
 #include "machine.h"
 #include "ai_script.h"
 #include "crt0.h"
@@ -512,8 +511,6 @@ static uint32_t command_capture_astronef(const uint8_t *operand)
     action_points = (int16_t)(action_points - 1);
     int16_t astronef = *operand++, new_owner = *operand++;
     capture_astronef(unit_record_at(astronef), new_owner, *operand);
-    if (game_halted())                     /* the original hangs in end_of_game (host only) */
-        return 1;
     apply_tide_to_board();
     return 1;
 }
@@ -543,7 +540,6 @@ static uint32_t command_place_barge(const volatile uint8_t *operand)
  * done; 0 when the points do not cover it, the move is refused, or for the opcodes that report 0 regardless */
 uint32_t run_ai_command(const uint8_t *command)
 {
-    clear_game_halted();
     computer_view_shown = 0;
     const uint8_t *operands = command + 1;
     switch (*command) {
@@ -588,8 +584,6 @@ int16_t ai_run_action(int16_t opcode, const uint16_t *operands)
             *at++ = (uint8_t)operands[count + word];
         }
     int16_t verdict = (int16_t)run_ai_command(command);
-    if (game_halted())
-        return verdict;
     redraw_board();
     return verdict;
 }

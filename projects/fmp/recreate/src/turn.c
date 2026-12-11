@@ -644,11 +644,11 @@ static int click_take_off(struct turn_loop *t)
         return 0;
     uint16_t buttons, key;                       /* each byte the high one of the word read (tst.b) */
     do {
-        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), TAKE_OFF_BUTTONS_PC, &buttons))
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), TAKE_OFF_BUTTONS_PC, &buttons))
             return 0;
         if (buttons >> 8)
             break;
-        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&last_key), TAKE_OFF_KEY_PC, &key))
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&last_key), TAKE_OFF_KEY_PC, &key))
             return 0;
     } while (!(key >> 8));
     return 1;

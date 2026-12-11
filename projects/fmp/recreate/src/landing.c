@@ -226,7 +226,7 @@ static int landing_sound_ends(uint32_t site)
 {
     for (;;) {
         uint16_t playing, pressed;
-        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&sample_playing), site, &playing))
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&sample_playing), site, &playing))
             return -1;
         if (!playing)
             return 1;
@@ -371,7 +371,7 @@ void human_deploy(int16_t player, int16_t zone)
         switch (last_key) {
         case DEPLOY_KEY_FREE_MODE:
             free_mode ^= 1;
-            if (!sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&last_key), 0, DEPLOY_CTRL_UP_WAIT_PC))
+            if (!sched_wait8(LOW_MEMORY, ADDRESS_OF(&last_key), 0, DEPLOY_CTRL_UP_WAIT_PC))
                 return;
             break;
         case DEPLOY_KEY_SCROLL_DOWN: input = UNIT_BUTTON_SCROLL_DOWN, dispatch = 1; break;

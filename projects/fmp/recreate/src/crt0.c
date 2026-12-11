@@ -18,7 +18,7 @@ void crt_memmove(const uint8_t *src, uint8_t *dst, uint16_t count)
 {
     if (src == dst)
         return;
-    if (LEGACY_ADDRESS(dst) <= LEGACY_ADDRESS(src)) {
+    if (ADDRESS_OF(dst) <= ADDRESS_OF(src)) {
         for (uint32_t i = 0; i < count; i++)
             dst[i] = src[i];
     } else {
@@ -95,7 +95,11 @@ void crt_memswap(uint8_t *a, uint8_t *b, uint16_t count)
 void crt0_set_a4(uint32_t a4, uint32_t *a4_out)
 {
     (void)a4;
+#ifdef FMP_PINNED
     *a4_out = FMP_ADDR(FMP_A4);
+#else
+    *a4_out = 0;                                 /* the release build has no original data: nothing reads a4 */
+#endif
 }
 
 /* ---- the start-up: _start ($10000) and crt0 ($28CB8) ---- */
@@ -103,7 +107,7 @@ void crt0_set_a4(uint32_t a4, uint32_t *a4_out)
 #define BASEPAGE_DATA_LEN   0x14
 #define BASEPAGE_BSS_LEN    0x1c
 #define CRT0_STACK_BYTES    0x2100               /* kept past the BSS: the stack, and the basepage itself */
-#define MAIN_PC             FMP_ADDR(0x1013au)   /* the cases stop at main's entry */
+#define MAIN_PC             0x1013au             /* the cases stop at main's entry */
 
 /* $28CB8: the program's own size -- its text, data and BSS from the basepage TOS hands it, and CRT0_STACK_BYTES --
  * the stack moved to the basepage plus that (even), the TPA shrunk to it (Mshrink), a4 set (crt0_set_a4: the C's
@@ -116,10 +120,10 @@ void crt0(const uint8_t *basepage)
     if (sched_stop_at(MAIN_PC))
         return;
     fmp_main();
-    tos_pterm0(LEGACY_IMAGE);
+    tos_pterm0();
 }
 
-/* $10000 _start (program_start: a name the host's start-up files take): the header's branch, a jmp to crt0 */
+/* $10000 _start (program_start: `_start` is the toolchain's start-up name): the header's branch, a jmp to crt0 */
 void program_start(const uint8_t *basepage)
 {
     crt0(basepage);

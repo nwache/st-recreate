@@ -244,7 +244,7 @@ static int edit_slot_name(int16_t slot)
 static int input_up(uint32_t site)
 {
     uint16_t buttons;
-    while (sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), site, &buttons))
+    while (sched_poll16(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), site, &buttons))
         if (!(buttons >> 8) && !last_key)
             return 1;
     return 0;
@@ -285,7 +285,7 @@ void player_setup_screen(void)
     }
     for (int choosing = 1; choosing;) {
         uint16_t buttons;
-        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), SETUP_INPUT_PC, &buttons))
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), SETUP_INPUT_PC, &buttons))
             return;
         int16_t button;
         if ((buttons >> 8) == SELECT_RIGHT) {
@@ -342,11 +342,11 @@ void player_setup_screen(void)
     draw_setup_screen(setup_slot, computers, 1);
     uint16_t buttons;
     do
-        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), SETUP_LEFT_PC, &buttons))
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), SETUP_LEFT_PC, &buttons))
             return;
     while (buttons >> 8);
     for (int16_t frame = 0; frame < SETUP_LEAVE_FRAMES; frame++) {
-        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), SETUP_LEAVE_PC, &buttons))
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), SETUP_LEAVE_PC, &buttons))
             return;
         if ((buttons >> 8) || last_key)
             break;

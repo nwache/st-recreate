@@ -434,7 +434,7 @@ void overview_screen(void)
         } else {
             if (last_key == OVERVIEW_TIDE_KEY) {
                 cycle_minimap_tide();
-                if (!sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&last_key), 0, TIDE_KEY_UP_WAIT_PC))
+                if (!sched_wait8(LOW_MEMORY, ADDRESS_OF(&last_key), 0, TIDE_KEY_UP_WAIT_PC))
                     return;
                 redraw = 1;
             }

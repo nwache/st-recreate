@@ -246,7 +246,7 @@ void reset_game_state(void)
     crt_memset(pontoon_map, BOARD_HEXES, 0);
     crt_memset(zone_overlay_map, BOARD_HEXES, 0);
     crt_memset((uint8_t *)alliance_matrix, ALLIANCE_MATRIX_BYTES, 0);
-    crt_memset((uint8_t *)deploy_by_hand, LANDING_STATE_BYTES, 0);
+    crt_memset((uint8_t *)deploy_by_hand, sizeof deploy_by_hand, 0);
     for (int16_t player = 1; player <= MAX_PLAYERS; player++) {
         crt_memset(ai_hex_scores[player], BOARD_HEXES, 0);
         ai_commands[player][0] = 0;
@@ -459,7 +459,7 @@ static void pause_easter_egg(void)
         return;
     uint16_t key;
     do {
-        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&last_key), EGG_KEY_DOWN_WAIT_PC, &key))
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&last_key), EGG_KEY_DOWN_WAIT_PC, &key))
             return;
     } while (!(key >> 8));                       /* last_key is the word's high byte */
     xbios_setpalette(pause_palette);
@@ -592,7 +592,7 @@ static void choose_landing_sites(void)
             return;
         uint16_t playing;
         do
-            if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&sample_playing), LANDING_TURN_SAMPLE_WAIT_PC, &playing))
+            if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&sample_playing), LANDING_TURN_SAMPLE_WAIT_PC, &playing))
                 return;
         while (playing);
         begin_player_turn(player);
@@ -725,11 +725,11 @@ int16_t turn21_take_off_decision(void)
 /* ---- start_game ($101BE) and game_main ($10A6E): the game, from its buffers to end_of_game ---- */
 #define GAME_DIR_SPR_NAME     "dir.spr"            /* game_main's own copy, at $10E5A in TEXT */
 #define GAME_SAVE_DISK_PROMPT "INSERT SAVE GAME DISK"   /* ...and its prompt's, at $10E62 */
-#define TURN_LANDING_PC       FMP_ADDR(0x102f0u)   /* the entries a case may stop at (sched_stop_at) */
-#define TURN_DEPLOYMENT_PC    FMP_ADDR(0x10480u)
-#define PLAY_TURN_PC          FMP_ADDR(0x105e2u)
-#define TAKE_OFF_DECISION_PC  FMP_ADDR(0x10fb6u)
-#define END_OF_GAME_PC        FMP_ADDR(0x25e88u)
+#define TURN_LANDING_PC       0x102f0u   /* the entries a case may stop at (sched_stop_at) */
+#define TURN_DEPLOYMENT_PC    0x10480u
+#define PLAY_TURN_PC          0x105e2u
+#define TAKE_OFF_DECISION_PC  0x10fb6u
+#define END_OF_GAME_PC        0x25e88u
 #define HEX_MAP_BYTES         BOARD_HEXES          /* a byte per hex: the unit, pontoon and AI score maps */
 #define HEX_FLAGS_BYTES       (BOARD_HEXES * HEX_FLAG_BYTES)
 #define TURN_3_POINTS         5                    /* play_turn's base points: turn 3, turn 4, then every turn */
@@ -752,7 +752,7 @@ static void play_turns_from(int16_t from);
 
 /* the turns from `from` (1 landing, 2 deployment, 3 and 4 the first rounds, any other value the loop at the
  * saved turn_number), 21's take-off decision ending the game when nobody stays, then end_of_game. A case's own
- * stop at a turn's entry, or at end_of_game's (game_over already set), returns before it (host only). game_main's d4
+ * stop at a turn's entry, or at end_of_game's (game_over already set), rings there (sched_stop_at). game_main's d4
  * is then the end of its last player loop (`moveq #1,d4` up to num_players: a new game's fill_player_unit_list, a
  * loaded one's count_unit_list), which turn_landing hands to the first landing overview (include/regs.h) */
 static void play_turns(int16_t from)
@@ -908,7 +908,7 @@ void game_main(void)
 #define OVERLAY_SIZE          0x20
 #define OVERLAY_TILE_AT       6                    /* the tile itself, drawn by init_settings_record */
 #define OVERLAY_TILE_COLOUR   10
-#define GAME_MAIN_PC          FMP_ADDR(0x10a6eu)   /* main_menu's cases stop at game_main's entry */
+#define GAME_MAIN_PC          0x10a6eu   /* main_menu's cases stop at game_main's entry */
 
 /* $101BE: hex_overlay_bank allocated and made a one-tile bank -- the long 4, the bytes 1 and 0x20, then the tile
  * init_settings_record draws (colour 10), the hex outline draw_terrain lays over the board while the overlay is on --
@@ -929,7 +929,7 @@ void start_game(void)
 #define PAK_SCREEN_BYTES      0x7e5e               /* main's full-screen buffer: a picture and its pak header */
 #define CLIP_TOP_ROW          0
 #define CLIP_BOTTOM_ROW       199
-#define MAIN_MENU_PC          FMP_ADDR(0x1165au)   /* main's cases stop at the menu's entry */
+#define MAIN_MENU_PC          0x1165au   /* main's cases stop at the menu's entry */
 
 /* $1013A main (fmp_main: C reserves the name): the text cursor hidden, the key click off (Supexec), the timer count
  * cleared and the arrow keys made the IKBD's bit table, the screens (TOS's front one kept), the IKBD driver in mode
@@ -938,7 +938,7 @@ void start_game(void)
 void fmp_main(void)
 {
     hide_text_cursor();
-    SUPEXEC_NATIVE(DISABLE_KEYCLICK_SV, disable_keyclick_sv);
+    SUPEXEC(DISABLE_KEYCLICK_SV, disable_keyclick_sv);
     timer_ticks = 0;
     key_bit_table = arrow_key_table;
     init_screens();

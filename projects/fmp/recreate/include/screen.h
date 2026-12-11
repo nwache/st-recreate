@@ -21,11 +21,6 @@ uint32_t random16(void);                                                     /* 
 #define PAK_COUNT_BYTES     2                    /* the container: a word count, then a long offset per entry */
 #define PAK_ENTRY_BYTES     4                    /* a container entry: one long offset from the block */
 uint8_t *load_pak_resource(const char *name, uint8_t **entries);                       /* $2657E */
-/* ...for callers still on the image model: the name and the entry array as addresses, the block returned as one */
-static inline uint32_t load_pak_resource_at(uint8_t *image, uint32_t name, uint32_t entries)
-{
-    return LEGACY_ADDRESS(load_pak_resource((const char *)(image + name), (uint8_t **)(image + entries)));
-}
 
 /* swap_screens: `trap #5`, whose handler (install_swap_trap) flips the screens and waits for the next VBL */
 #define V_BAS_AD            0x44eu               /* TOS system variable: the logical screen (LOW_MEMORY) */
@@ -42,7 +37,9 @@ extern uint16_t swap_wait_polls;                 /* $2A25E: the handler's VBL-wa
 void swap_screens(void);                                                               /* $26A4A */
 void swap_screens_trap5(void);                                                         /* $26A7E (trap #5) */
 #define SWAP_TRAP_VECTOR    0x25                 /* trap #5's exception vector number (Setexc) */
-#define SWAP_TRAP_HANDLER   FMP_ADDR(0x26a7eu)   /* swap_screens_trap5's entry: the original's, its splice stub on target */
+/* the stubs FMP_ENTRY names in the release build (include/addrs.h) */
+FMP_ENTRY_DECLARE(swap_screens_trap5);
+#define SWAP_TRAP_HANDLER   FMP_ENTRY(0x26a7eu, swap_screens_trap5)   /* swap_screens_trap5's entry (addrs.h) */
 extern uint32_t saved_trap5_vector;              /* $2A260: the vector install_swap_trap replaced */
 void install_swap_trap(void);                                                          /* $26A4E */
 void remove_swap_trap(void);                                                           /* $26A68 */

@@ -9,7 +9,6 @@
 #include "world_state.h"
 #include "menu.h"
 
-#define TIDE                FMP_ADDR(0x2ab5au)   /* 0 normal, 1 low, 2 high */
 #define TIDE_NORMAL         0
 #define TIDE_LOW            1                    /* (most readers take any other value as high) */
 #define TIDE_HIGH           2                    /* (play_turn switches on exactly 0, 1, 2) */
@@ -19,17 +18,11 @@ extern const uint16_t settings_defaults[SETTINGS_ENTRIES][SETTINGS_ENTRY_WORDS];
 #define SETTINGS_FIELDS_PER_ENTRY 4             /* one word per flag bit 0..3 */
 #define SPRITE_EXTRA_WORDS  2                    /* copy_sprite copies width x height x 4 words and 2 more */
 
-#define MOUSE_BUTTONS       FMP_ADDR(0x2a19cu)   /* byte */
-#define LAST_KEY            FMP_ADDR(0x2a198u)   /* byte: the last scancode */
 #define SCANCODE_RETURN     0x1c
 #define SCANCODE_ENTER      0x72
 #define SCANCODE_TAB        0x0f
 extern int16_t board_scroll_x, board_scroll_y;   /* $2AB52, $2AB50: the board view's screen origin */
-#define BOARD_SCROLL_X      FMP_ADDR(0x2ab52u)   /* ...the same words, for the image-model code */
-#define BOARD_SCROLL_Y      FMP_ADDR(0x2ab50u)
 extern int16_t scroll_rows, scroll_cols;         /* $2AEE8, $2AEE6: -1 / 0 / +1, the view scroll edge_scroll asks for */
-#define SCROLL_ROWS         FMP_ADDR(0x2aee8u)   /* ...the same words, for the image-model code */
-#define SCROLL_COLS         FMP_ADDR(0x2aee6u)
 extern int16_t edge_scroll_delay;                /* $29060: polls the mouse has spent at an edge */
 #define EDGE_SCROLL_WAIT    4                    /* scrolling starts after this many polls */
 #define EDGE_RIGHT          0x13d                /* x past this (relative to the board) is the right edge */
@@ -40,15 +33,27 @@ uint32_t poll_select_input(void);                                               
 void wait_select_released(void);                                                        /* $1951E */
 void wait_for_press(void);                                                              /* $1952E */
 #define TIMER_C_VECTOR      0x114u               /* the MFP Timer C interrupt's vector (absolute) */
-#define TIMER_C_HANDLER     FMP_ADDR(0x1955cu)   /* the game's Timer C routine (asm) */
+/* the stubs FMP_ENTRY names in the release build (include/addrs.h) */
+FMP_ENTRY_DECLARE(timer_c_handler);
+FMP_ENTRY_DECLARE(install_timer_c_sv);
+FMP_ENTRY_DECLARE(remove_timer_c_sv);
+FMP_ENTRY_DECLARE(timer_c_etv_shim);
+FMP_ENTRY_DECLARE(disable_keyclick_sv);
+FMP_ENTRY_DECLARE(pack_bytes);
+FMP_ENTRY_DECLARE(unpack_bytes);
+FMP_ENTRY_DECLARE(gemdos_fcreate);
+FMP_ENTRY_DECLARE(gemdos_fopen);
+FMP_ENTRY_DECLARE(gemdos_fread);
+FMP_ENTRY_DECLARE(gemdos_fwrite);
+#define TIMER_C_HANDLER     FMP_ENTRY(0x1955cu, timer_c_handler)   /* the game's Timer C routine (asm) */
 extern uint32_t saved_timer_c_vector;            /* $2B1A2: the vector it replaced */
 void install_timer_c_sv(void);                                                          /* $19600 */
 void remove_timer_c_sv(void);                                                           /* $19616 */
-#define INSTALL_TIMER_C_SV  FMP_ADDR(0x19600u)   /* the two routines' entries, for Supexec */
-#define REMOVE_TIMER_C_SV   FMP_ADDR(0x19616u)
+#define INSTALL_TIMER_C_SV  FMP_ENTRY(0x19600u, install_timer_c_sv)   /* the two routines' entries, for Supexec */
+#define REMOVE_TIMER_C_SV   FMP_ENTRY(0x19616u, remove_timer_c_sv)
 void install_timer_c(void);                                                             /* $194BE */
 void remove_timer_c(void);                                                              /* $194D2 */
-#define TIMER_C_ETV_SHIM    FMP_ADDR(0x2649eu)   /* timer_c_etv_shim: calls etv_timer as TOS's own Timer C does (asm) */
+#define TIMER_C_ETV_SHIM    FMP_ENTRY(0x2649eu, timer_c_etv_shim)   /* timer_c_etv_shim: calls etv_timer as TOS's own Timer C does (asm) */
 extern uint32_t saved_timer_c_etv;               /* $2A156: the vector it replaced */
 #define MFP_GPIP            0xfffa01u            /* the MFP's general-purpose inputs (ikbd.h: GPIP_ACIA_IRQ) */
 #define CURSOR_OFF_BYTES    4                    /* cursor_off_sequence: ESC f, its NUL and a pad byte */
@@ -60,7 +65,6 @@ void timer_c_etv_shim(void);                                                    
 #define TIMR_MS             0x442u               /* TOS's _timr_ms: the Timer C period in ms, its argument (absolute) */
 #define MFP_ISRB            0xfffa11u            /* the MFP's in-service register B ... */
 #define ISRB_TIMER_C        5                    /* ... Timer C's bit, cleared to end the interrupt */
-#define ETV_STAND_IN        FMP_ADDR(0x26c3cu)   /* set_mouse_hidden: a routine with C, taking a word, for etv_timer */
 void remove_timer_c_etv_sv(void);                                                       /* $264BA */
 int select_poll(uint16_t *pressed);   /* poll_select_input as a scheduled-write wait's iteration */
 #define CONTERM             0x484u               /* TOS system variable (absolute, outside the program) */
@@ -72,10 +76,9 @@ int select_released_polled(void);   /* wait_select_released as scheduled-write p
 int key_released_polled(uint32_t site);   /* last_key re-read at `site` until the key is released */
 int input_released_polled(void);   /* ...as scheduled-write polls of its two reads */
 void disable_keyclick_sv(void);                                                         /* $192EC */
-#define DISABLE_KEYCLICK_SV FMP_ADDR(0x192ecu)   /* its entry, as main hands it to Supexec */
+#define DISABLE_KEYCLICK_SV FMP_ENTRY(0x192ecu, disable_keyclick_sv)   /* its entry, as main hands it to Supexec */
 int16_t edge_scroll(int16_t x, int16_t y);                                             /* $1937E */
 void tide_colours(void);                                                                /* $1B90E */
-#define COMPUTER_VIEW_SHOWN FMP_ADDR(0x2abf4u)   /* word: the overview stands in for the board while the computer plays */
 #define AI_GRAPH_SLOTS_BYTES 0x29a0              /* computer_view_update: each class's neighbour slots, from the back screen */
 void computer_view_update(void);                                                        /* $1ECA4 */
 void carve_graph_slots(uint8_t **pointers, uint8_t *slots);                             /* in $1ECA4 and $1ECF4 */
@@ -83,22 +86,17 @@ uint8_t *pack_bytes(const uint8_t *var, uint8_t *cursor, int16_t size);         
 uint8_t *unpack_bytes(uint8_t *var, uint8_t *cursor, int16_t size);                    /* $1D66C */
 
 /* ---- the saved game: walk_game_state's variables, in its order ---- */
-#define SAVE_BUFFER         FMP_ADDR(0x2ad4eu)   /* pointer: where a saved game's state is packed */
-#define PACK_BYTES_ENTRY    FMP_ADDR(0x1d644u)   /* walk_game_state's two movers, as their callers pass them */
-#define UNPACK_BYTES_ENTRY  FMP_ADDR(0x1d66cu)
-#define SAVED_ACTION_POINTS FMP_ADDR(0x2ac08u)   /* word per player: points carried to its next turn */
-#define OWNED_ASTRONEF_SLOTS FMP_ADDR(0x2ad5au)  /* 5 words per player: the player number of each astronef it holds, its own first */
+#define PACK_BYTES_ENTRY    FMP_ENTRY(0x1d644u, pack_bytes)   /* walk_game_state's two movers, as their callers pass them */
+#define UNPACK_BYTES_ENTRY  FMP_ENTRY(0x1d66cu, unpack_bytes)
 #define OWNED_SLOTS_STRIDE  10
 #define UNIT_TABLE_SAVE_BYTES 0x640              /* 100 records: the table as allocated, past its 85 */
 #define AI_COMMANDS_BYTES   0x100                /* each player's command list buffer */
-#define GEMDOS_FCREATE_ENTRY FMP_ADDR(0x289cau)  /* transfer_game_file's open and transfer functions, as */
-#define GEMDOS_FOPEN_ENTRY  FMP_ADDR(0x289e6u)   /* save_game_file and load_game_file pass them */
-#define GEMDOS_FREAD_ENTRY  FMP_ADDR(0x28a1au)
-#define GEMDOS_FWRITE_ENTRY FMP_ADDR(0x28a3cu)
+#define GEMDOS_FCREATE_ENTRY FMP_ENTRY(0x289cau, gemdos_fcreate)  /* transfer_game_file's open and transfer functions, as */
+#define GEMDOS_FOPEN_ENTRY  FMP_ENTRY(0x289e6u, gemdos_fopen)   /* save_game_file and load_game_file pass them */
+#define GEMDOS_FREAD_ENTRY  FMP_ENTRY(0x28a1au, gemdos_fread)
+#define GEMDOS_FWRITE_ENTRY FMP_ENTRY(0x28a3cu, gemdos_fwrite)
 #define EMBLEM_BANK_BYTES   0x820                /* the slots' emblem bank, saved with the game */
 #define SAVE_BUFFER_BYTES   0x1400               /* pack_game_state's output */
-#define DIR_SPRITES         FMP_ADDR(0x2ad4au)   /* long: dir.spr's bank (game_main loads it); sprite 0 is the window */
-#define TURN_NUMBER         FMP_ADDR(0x2abd8u)   /* word */
 int32_t transfer_game_file(const char *name, uint32_t open_fn, uint32_t io_fn);         /* $1D510 */
 int16_t save_or_load_dialog(int16_t saving);                                           /* $1D39A */
 int16_t save_game_file(const char *name);                                              /* $1D4BA */
@@ -107,16 +105,10 @@ uint8_t *walk_game_state(uint8_t *cursor, uint32_t mover);                      
 uint8_t *pack_game_state(void);                                                        /* $1D694 */
 uint8_t *unpack_game_state(void);                                                      /* $1D6A8 */
 uint8_t *pak_entry(uint8_t *container, int16_t index);                                 /* $1D7F8 */
-/* ...for callers still on the image model: the container and the entry as addresses */
-static inline uint32_t pak_entry_at(uint8_t *image, uint32_t container, int16_t index)
-{
-    return LEGACY_ADDRESS(pak_entry(image + container, index));
-}
 void init_settings_record(int16_t *record, int16_t flags);                              /* $19304 */
 void copy_sprite(const uint8_t *src, uint8_t *dst);                                    /* $1E07A */
 
 extern uint8_t *emblem_choice_sprites;           /* $2BAE4: emblemes.spr's bank, the choosable emblems */
-#define EMBLEM_SPRITES      FMP_ADDR(0x2ad56u)   /* pointer to the player slots' emblem bank */
 #define EMBLEM_CHOICES      6
 extern const int16_t emblem_choice_x[EMBLEM_CHOICES], emblem_choice_y[EMBLEM_CHOICES];   /* $29C6A, $29C76: where each is drawn */
 #define SETUP_SLOTS         4
@@ -144,7 +136,6 @@ extern const int16_t setup_buttons[SETUP_BUTTON_ENTRIES][RECT_ENTRY_WORDS];   /*
 void draw_setup_screen(int16_t slot, int16_t computer, int16_t all_framed);            /* $1DDB8 */
 #define COMPUTER_NAME_COUNT 12                   /* computer_names: one per emblemes.spr emblem */
 extern const char *const computer_names[COMPUTER_NAME_COUNT];   /* $2963C: each computer opponent's name, in TEXT */
-#define PLAYER_NAMES        FMP_ADDR(0x29104u)   /* 32 bytes per player, from player 1 at +32 */
 void draw_setup_icons(int16_t first);                                                  /* $1DF78 */
 void draw_chosen_emblems(void);                                                        /* $1DFCE */
 void pick_computer_opponent(int16_t kind, int16_t slot);                               /* $1E024 */
@@ -160,12 +151,6 @@ void wait_click_or_4s(void);                                                    
 #define GAME_DISK_FILE      "toutspr.pak"        /* the original's at $1D268, in TEXT: on the game disk only */
 int32_t game_disk_present(void);                                                        /* $1D238 */
 uint8_t *load_file(const char *name, uint8_t *buffer);                                 /* $19414 */
-/* ...for callers still on the image model: the name and the buffer as addresses (0: Malloc one), the buffer returned
- * as one */
-static inline int32_t load_file_at(uint8_t *image, uint32_t name, uint32_t buffer)
-{
-    return (int32_t)LEGACY_ADDRESS(load_file((const char *)(image + name), buffer ? image + buffer : 0));
-}
 #define SAVE_NAMES_BYTES    3000                 /* list_save_files: the name slots' area, cleared first */
 #define SAVE_NAME_SLOT      13                   /* ...a name per 13 bytes (8.3 and its NUL) */
 #define DTA_NAME            0x1e                 /* the found file's name in a GEMDOS DTA */
@@ -283,13 +268,11 @@ extern const int16_t overview_legend_rects[OVERVIEW_LEGEND_ENTRIES][RECT_ENTRY_W
 void overview_screen(void);                                                             /* $1B952 */
 uint32_t return_zero(void);                                                             /* $11192 */
 
-/* a supervisor routine's `move #$2700,sr`: interrupts masked (IPL 7) on target, nothing a host case can see; Supexec,
- * which runs such routines, restores the caller's SR */
+/* a supervisor routine's `move #$2700,sr`: interrupts masked (IPL 7); Supexec, which runs such routines, restores the
+ * caller's SR */
 static inline void mask_interrupts(void)
 {
-#ifdef FMP_TARGET
     __asm__ volatile("move.w #0x2700,%%sr" ::: "cc", "memory");
-#endif
 }
 
 #endif

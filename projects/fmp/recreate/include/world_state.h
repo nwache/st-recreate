@@ -1,8 +1,7 @@
 /* The game's world state as native C data (the native rewrite, STATUS.md "step 4"): the board maps, the unit table and
  * the per-player words the native modules read. Each is defined once, in src/world_state.c, pinned at its original
- * address (include/fmp_at.h): the splice links it there, where the code still on the image model reads the same bytes
- * through FMP_ADDR, and checks its initial bytes against the original's. Words and pointers are the 68000's own, big
- * endian, as the image model reads them with be16 / be32. */
+ * address in the pinned build (include/fmp_at.h), where the splice checks its initial bytes against the original's.
+ * Words and pointers are the 68000's own, big endian. */
 #ifndef FMP_WORLD_STATE_H
 #define FMP_WORLD_STATE_H
 
@@ -132,9 +131,7 @@ struct ai_plan {
     int16_t from_col, from_row;                  /* +0x16: the hex the (first) unit sets out from */
     int16_t from2_col, from2_row;                /* +0x1a: ...and the second */
 };
-#ifdef FMP_TARGET                                /* the host library (kit harness) has 8-byte pointers */
 _Static_assert(sizeof(struct ai_plan) == 30, "struct ai_plan: the original's 30-byte plan");
-#endif
 extern struct ai_plan capture_plan;              /* $2BA74: ai_try_capture's plan */
 extern struct ai_plan shot_plan;                 /* $2BA92: ai_try_attack's plan */
 extern const int16_t *ai_unit_values;            /* $2BABC: the computer kind's row of ai_kind_unit_values */
@@ -160,7 +157,7 @@ extern int16_t turret_ring_hexes[RING_HEX_WORDS];   /* $2A99C: ...with only inta
 extern volatile int16_t second_ticks;             /* $2AE24: Timer C ticks into the current second (TIMER_TICKS) */
 extern int16_t timer_unused;                     /* $2AE2E: cleared with the clock, read by nothing (TIMER_UNUSED) */
 extern volatile uint32_t timer_ticks;          /* $2AB44: Timer C interrupts counted (TIMER_C_COUNT) */
-extern int16_t deploy_by_hand[MAX_PLAYERS + 1];  /* $2ABBE: 1 deploys a computer player by hand (DEPLOY_BY_HAND, LANDING_STATE) */
+extern int16_t deploy_by_hand[MAX_PLAYERS + 1];  /* $2ABBE: 1 deploys a computer player by hand */
 extern int16_t game_setting_c, game_setting_d;   /* $2ACB6, $2ACB8: the last two GAME_SETTING words (1, 190 at a new game) */
 extern uint16_t *hex_flags_scratch;              /* $2AD52: a copy of hex_flags, a fire zone marked */
 
@@ -191,13 +188,7 @@ static inline uint8_t *zero_base(void)
     return base;
 }
 
-/* THE TRANSITION: native code calling a function still on the image model passes LEGACY_IMAGE. On the ST every
- * address is real and the image model's `image` is 0, so this is the same call the image-model callers make; it goes
- * once its callee turns native. */
-#define LEGACY_IMAGE        zero_base()
-/* ...and code still on the image model hands a native callee the word at `address` as a real pointer */
-#define LEGACY_WORD(image, address) ((int16_t *)((image) + (address)))
-/* ...and passes its own data to an image-model callee as the address that callee takes */
-#define LEGACY_ADDRESS(pointer) ((uint32_t)(uintptr_t)(pointer))
+/* a pointer as the 32-bit address TOS, a vector or the kit's waits take (the 68000's pointers are 32 bits) */
+#define ADDRESS_OF(pointer) ((uint32_t)(uintptr_t)(pointer))
 
 #endif

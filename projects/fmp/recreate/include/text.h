@@ -8,7 +8,6 @@
 #include "world_state.h"
 #include "gfx.h"
 
-#define TEXT_OPAQUE         FMP_ADDR(0x2a608u)   /* text_opaque, for the image-model code */
 #define TEXT_OPAQUE_ON      0xffff               /* ...as the original sets it */
 #define TEXT_SHIFT_ENTRIES  8                    /* text_shifts: one per x & 7 */
 extern int16_t text_opaque;                      /* $2A608: nonzero paints the paper colour behind the glyph too */
@@ -41,8 +40,6 @@ void set_text_colours(int16_t ink, int16_t paper);                              
 #define HEX_NUMBER_X_MIN    (-12)
 #define HEX_NUMBERS_X_MAX   296                  /* ...two while it is in -16 .. 295 */
 #define HEX_NUMBERS_X_MIN   (-16)
-#define PATH_COLS           FMP_ADDR(0x2ae68u)   /* path_cols / path_rows, for the image-model code */
-#define PATH_ROWS           FMP_ADDR(0x2aea4u)
 #define PATH_NUMBER_INK     1
 #define PATH_NUMBER_PAPER   13
 void draw_path_numbers(int16_t last);                                                 /* $146EE */
@@ -122,7 +119,6 @@ void show_message_wait(const char *text);                                       
 #define SCORE_EMBLEM_X      0x1b                 /* the player's emblem (sprite player - 1), 9 px down */
 #define SCORE_ICON_DY       9
 #define SCORE_ASTRONEF_X    0x74                 /* SCORE_ASTRONEF_SPRITES' first sprite */
-#define SCORE_ASTRONEF_SPRITES FMP_ADDR(0x2b1b8u)   /* score_astronef_sprites, for the image-model code */
 #define SCORE_COUNTS_X      0x3e                 /* the ore item and a tank (sprite 1) left of the counts */
 #define SCORE_TANK_SPRITE   1
 #define SCORE_TANK_DY       16

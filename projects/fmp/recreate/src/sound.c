@@ -11,9 +11,7 @@
 #include "psg.h"
 #include "sched.h"
 
-#ifdef FMP_TARGET
 _Static_assert(sizeof(struct music_step) == 10, "a music step is the original's 10 bytes");
-#endif
 
 FMP_AT(0x255a4) const uint8_t *volatile sample_end_ptr;
 FMP_AT(0x255a8) const uint8_t *volatile sample_read_ptr;
@@ -269,23 +267,17 @@ void set_timer_a_vector(uint32_t handler)
     wr32(LOW_MEMORY + TIMER_A_VECTOR, handler);
 }
 
-/* the caller's SR kept and interrupts masked (IPL 7) while the sample player rewires Timer A; host: nothing */
+/* the caller's SR kept and interrupts masked (IPL 7) while the sample player rewires Timer A */
 static uint16_t mask_interrupts_saving_sr(void)
 {
     uint16_t sr = 0;
-#ifdef FMP_TARGET
     __asm__ volatile("move.w %%sr,%0\n\tmove.w #0x2700,%%sr" : "=d"(sr) :: "cc", "memory");
-#endif
     return sr;
 }
 
 static void restore_interrupts(uint16_t sr)
 {
-#ifdef FMP_TARGET
     __asm__ volatile("move.w %0,%%sr" :: "d"(sr) : "cc", "memory");
-#else
-    (void)sr;
-#endif
 }
 
 /* the two starts' common tail: Timer A enabled, the YM silenced, `handler` on the vector, sample_playing set */
@@ -339,7 +331,7 @@ int sample_waited_out(uint32_t site)
 {
     uint16_t playing;
     do {
-        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&sample_playing), site, &playing))
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&sample_playing), site, &playing))
             return 0;
     } while (playing);
     return 1;
@@ -398,7 +390,7 @@ void play_sample(const uint8_t *data, uint32_t length, int16_t rate, int16_t mod
         break;
     }
     note_sample(sfx_id, repeats);
-    SUPEXEC_NATIVE(START_SAMPLE_SV, start_sample_sv);
+    SUPEXEC(START_SAMPLE_SV, start_sample_sv);
 }
 
 /* $25FDE: the music from `sequence` (music_steps' layout), music_mode set, started by Supexec (start_music_sv) */
@@ -406,7 +398,7 @@ void start_music(const struct music_step *sequence)
 {
     music_sequence = sequence;
     music_mode = MUSIC_LOOPING;
-    SUPEXEC_NATIVE(START_MUSIC_SV, start_music_sv);
+    SUPEXEC(START_MUSIC_SV, start_music_sv);
 }
 
 /* ---- the sound effects: sonful.pak entry `id` (sound_samples, sound_lengths) by play_sample, cutting whatever
@@ -560,7 +552,7 @@ static int sample_step(uint8_t *sample)
     const uint8_t *at = sample_read_ptr;
     *sample = *at;
     sample_read_ptr = at + 1;
-    return (int32_t)LEGACY_ADDRESS(at + 1) > (int32_t)LEGACY_ADDRESS(sample_end_ptr);
+    return (int32_t)ADDRESS_OF(at + 1) > (int32_t)ADDRESS_OF(sample_end_ptr);
 }
 
 /* the sample over: the idle handler on Timer A, the MFP as it was, sample_playing cleared */

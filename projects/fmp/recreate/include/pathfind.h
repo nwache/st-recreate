@@ -22,10 +22,6 @@ extern int16_t *path_queue;                      /* $2B12A: path_search's queue,
 #define FROM_UNREACHED      0x8300               /* path_search's from_map: no hex led here (negative) */
 extern int16_t *path_cost_map, *path_from_map;   /* $2B12E, $2B132: the AI's path_search maps */
 extern int16_t *path_map_3, *path_map_4;         /* $2B136, $2B13A: two more word-per-hex maps (not yet named) */
-#define PATH_COST_MAP_PTR   FMP_ADDR(0x2b12eu)   /* ...the same pointers, for the image-model code */
-#define PATH_FROM_MAP_PTR   FMP_ADDR(0x2b132u)
-#define PATH_MAP_3_PTR      FMP_ADDR(0x2b136u)
-#define PATH_MAP_4_PTR      FMP_ADDR(0x2b13au)
 #define PATH_MAP_BYTES      (BOARD_HEXES * 2)    /* a word per hex */
 #define LIST_END_MAP_BYTES  (BOARD_HEXES * 2 + 2)
 extern int16_t *ai_graph_list_ends[AI_MOVE_CLASSES];         /* $2B13E: each move class's list ends */

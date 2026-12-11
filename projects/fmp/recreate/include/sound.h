@@ -15,13 +15,12 @@ extern const uint8_t *volatile sample_start;     /* $2BB12: the current sample's
 extern const uint8_t *sample_end;                /* $2BB0E: ...and end */
 extern volatile uint16_t sample_repeats;         /* $2BB1C: passes left; SAMPLE_LOOPING plays until stopped */
 extern volatile uint16_t sample_playing;         /* $2AB8A: the IRQ clears it at the end */
-#define SAMPLE_PLAYING      FMP_ADDR(0x2ab8au)   /* ...the same word, for the image-model code */
 #define SAMPLE_LOOPING      0xff
 extern volatile uint8_t music_mode;              /* $2BABA: 0 off, MUSIC_LOOPING, else one pass; stop_music clears it */
 #define MUSIC_LOOPING       1                    /* music_mode's mode that goes back to the first step (start_music's) */
 
 /* a busy-wait on SAMPLE_PLAYING (the sample IRQ clears it) at the original's wait `site`: until it reads 0; 0 when
- * the kit's wait cap ran out (the case is void). On target the IRQ really clears it. */
+ * the kit's wait cap ran out (the case is void: test_splice's run). On the ST the IRQ clears it. */
 int sample_waited_out(uint32_t site);
 void stop_sample(void);                                                                /* $24A24 */
 void rewind_sample(void);                                                              /* $24A0E */
@@ -85,17 +84,23 @@ extern volatile uint16_t sample_rate;            /* $2BB18: Timer A's rate (set_
 extern uint16_t sample_mode;                     /* $2BB1A: play_sample's mode; nonzero = sample_irq_repeat */
 extern const struct music_step *volatile music_sequence;   /* $2BAB6: the music's first step */
 extern const struct music_step *volatile music_seq_ptr;   /* $255AC, in TEXT: the step music_irq plays next */
-#define TIMER_A_IDLE_IRQ    FMP_ADDR(0x24b00u)   /* the sample player's Timer A handlers' entries: a bare rte, */
-#define SAMPLE_IRQ_ONCE     FMP_ADDR(0x24b02u)   /* ...one pass, */
-#define SAMPLE_IRQ_REPEAT   FMP_ADDR(0x24b5au)   /* ...sample_repeats passes, */
-#define MUSIC_IRQ           FMP_ADDR(0x24bd6u)   /* ...the music's steps */
+/* the stubs FMP_ENTRY names in the release build (include/addrs.h) */
+FMP_ENTRY_DECLARE(timer_a_idle_irq);
+FMP_ENTRY_DECLARE(sample_irq_once);
+FMP_ENTRY_DECLARE(sample_irq_repeat);
+FMP_ENTRY_DECLARE(music_irq);
+FMP_ENTRY_DECLARE(start_sample_sv);
+FMP_ENTRY_DECLARE(start_music_sv);
+#define TIMER_A_IDLE_IRQ    FMP_ENTRY(0x24b00u, timer_a_idle_irq)   /* the sample player's Timer A handlers' entries: a bare rte, */
+#define SAMPLE_IRQ_ONCE     FMP_ENTRY(0x24b02u, sample_irq_once)   /* ...one pass, */
+#define SAMPLE_IRQ_REPEAT   FMP_ENTRY(0x24b5au, sample_irq_repeat)   /* ...sample_repeats passes, */
+#define MUSIC_IRQ           FMP_ENTRY(0x24bd6u, music_irq)   /* ...the music's steps */
 void start_sample_sv(void);                                                            /* $24A38 */
 void start_music_sv(void);                                                             /* $24A9E */
-#define START_SAMPLE_SV     FMP_ADDR(0x24a38u)   /* the two starts' entries, for Supexec */
-#define START_MUSIC_SV      FMP_ADDR(0x24a9eu)
+#define START_SAMPLE_SV     FMP_ENTRY(0x24a38u, start_sample_sv)   /* the two starts' entries, for Supexec */
+#define START_MUSIC_SV      FMP_ENTRY(0x24a9eu, start_music_sv)
 extern volatile uint16_t sample_pitch_step;      /* $2BB1E: added to sample_rate at each repeat (when nonzero) */
 extern int16_t sample_current_id;                /* $2BACE: the sfx id play_sample started last */
-#define SAMPLE_CURRENT_ID   FMP_ADDR(0x2baceu)   /* ...the same word, for the image-model code */
 #define SFX_ID_STEP         1                    /* play_move_sound: the sfx id it lets finish */
 extern uint16_t sample_started;                  /* $2BB16: play_sample sets it 1; nothing in the program reads it */
 enum sample_wait {                               /* play_sample's wait_mode, when a sample is already playing: */

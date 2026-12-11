@@ -20,11 +20,6 @@ enum { RECT_ID_WORD, RECT_X_MIN_WORD, RECT_X_MAX_WORD, RECT_Y_MIN_WORD, RECT_Y_M
 
 /* find_rect_at $171FE: the id of the first entry of `table` containing (x, y), or RECT_NONE. */
 int16_t find_rect_at(int16_t x, int16_t y, const int16_t *table);
-/* ...for callers still on the image model: the table as an address */
-static inline int16_t find_rect_at_at(uint8_t *image, int16_t x, int16_t y, uint32_t table)
-{
-    return find_rect_at(x, y, (const int16_t *)(image + table));
-}
 #define MENU_FLASH_WIDTH    31                   /* flash_menu_button: the outline from the button's top left */
 #define MENU_FLASH_HEIGHT   30
 #define MENU_FLASH_COLOUR   11
@@ -33,7 +28,6 @@ void flash_menu_button(int16_t button);                                         
 /* fixup_font_glyphs $115E0: clears bit 4 of every row of the A-Z and 0-9 glyphs of the 8x8 font (T loses row 1,
  * Z and 1 row 5, I nothing instead). */
 extern uint8_t *text_font;                       /* $2A604: the 8x8 font (text.c; TEXT_FONT_PTR) */
-#define TEXT_FONT_PTR       FMP_ADDR(0x2a604u)
 #define FONT_FIRST_CHAR     0x20
 #define GLYPH_ROWS          8
 #define GLYPH_SHIFT         3                    /* 8 bytes (rows) per glyph */
@@ -43,7 +37,6 @@ extern uint8_t *text_font;                       /* $2A604: the 8x8 font (text.c
 #define GLYPH_BIT           0x10
 void fixup_font_glyphs(void);
 
-#define PAK_SCREEN_BUFFER   FMP_ADDR(0x2ab4cu)   /* pointer: where a full-screen .PAK is unpacked */
 #define PAK_SCREEN_LOAD     2000                 /* show_pak_screen: the file read this far into the back screen */
 #define PAK_FILE_HEADER     8                    /* ...past its packed / unpacked sizes */
 #define PAK_SCREEN_PALETTE  8                    /* the DEGAS PI1's palette, past the container's 6-byte header */
@@ -68,8 +61,6 @@ int32_t run_emblemes(void);                                                     
 #define MENU_PAK_ENTRIES    10                   /* main_menu's table load_pak_resource fills: ten entry pointers */
 extern int16_t intro_chosen;                     /* $2AB54: 1 when the game was started through the intro; only written */
 extern int16_t loading_saved_game;               /* $295F2: 1 when the game starts from a saved game (choice 4) */
-#define INTRO_CHOSEN        FMP_ADDR(0x2ab54u)   /* ...the same words, for the image-model code */
-#define LOADING_SAVED_GAME  FMP_ADDR(0x295f2u)
 #define MENU_INTRO_GAME     0                    /* the main menu's six choices: the buttons' ids, F1-F6, keypad 1-6 */
 #define MENU_NEW_GAME       1
 #define MENU_CREDITS        2

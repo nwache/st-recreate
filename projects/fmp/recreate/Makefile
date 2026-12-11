@@ -9,6 +9,10 @@ KIT  := ../../../tools/recreate_kit
 GAME := fmp
 TARGET_TEST := splice
 include $(KIT)/kit.mk
+# The host library the kit's harness loads holds the kit's own sources alone: the reconstruction is target-only C
+# (pinned globals, real pointers), compiled by atari/splice/splice.py, and no test calls it through the host library.
+override SRC := $(wildcard $(KIT)/src/*.c)
+$(CAND): $(SRC)
 
 # ---- the spliced ST program (atari/splice/README.md) -------------------------------------------
 # build/splice/FULL.PRG: the original with its verified functions replaced by the C, cross-compiled
@@ -16,7 +20,7 @@ include $(KIT)/kit.mk
 # function's cases (the unspliced ones through their stubs), the bare-address lint, and the pinned-definition check.
 # This is `make test` (TARGET_TEST above), with test_build_tools.py (the stubs' register paths, splice.py's variant
 # build, oracle_call's shifted loads) and test/'s checks (catalog, names.txt, STATUS table; the oracle's patch).
-# $(CAND) only because the kit's harness still loads the host library.
+# $(CAND): the kit's harness loads a host library (the kit's sources alone, above).
 # `make progress` in another terminal shows the run (the kit's batch/progress.py): each item's cases done, an estimate.
 # Work stealing: a worker that runs out takes queued items from the others, so uneven items still fill every core
 # (--dist load, measured 2026-12-07: 21 min against 10, the items queued behind a long case left waiting);
@@ -29,7 +33,7 @@ splice_suite = rm -rf $(PROGRESS_DIR)/items && $(1) $(PROGRESS_ENV) $(PY) -m pyt
 splice: $(CAND) $(ORACLE)
 	$(PY) atari/splice/splice.py
 	$(call splice_suite,,atari/splice/test_splice.py atari/splice/test_pinned.py atari/splice/test_build_tools.py \
-	                    test/test_catalog.py test/test_oracle_patches.py)
+	                    atari/release/test_release.py test/test_catalog.py test/test_oracle_patches.py)
 
 calibrate: $(CAND) $(ORACLE)
 	$(PY) atari/splice/splice.py
@@ -45,3 +49,11 @@ standalone: $(CAND) $(ORACLE)
 	$(PY) atari/standalone/standalone.py
 	$(PY) -m pytest -q atari/standalone/test_standalone.py
 	$(call splice_suite,FMP_SPLICE_PROGRAM=standalone,atari/splice/test_splice.py)
+
+# ---- the release ST program (atari/release/release.py) ------------------------------------------
+# build/release/FULL.PRG: the same C linked as an ordinary program, no address of the original in it, so it loads and
+# runs anywhere (atari/release/data.S, the font, written once by `release.py --extract` from bin/FULL.PRG). Checked by
+# the Hatari smoke run: python3 atari/splice/smoke.py --side release
+.PHONY: release
+release:
+	$(PY) atari/release/release.py

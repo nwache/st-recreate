@@ -13,8 +13,7 @@
  * register sets the shadow at the same point (reg_word for a .w write, a whole store for moveq / .l) and puts the
  * caller's back when it returns, as the original's movem does. On the ST the start stub loads the shadows from the
  * CPU's registers (atari/splice/splice.py), so TOS's values reach the C; so does the stub of every function that can
- * reach a read, which also puts the C's shadows back on return. Off target the harness enters the original with
- * these registers 0, and the shadows start 0. */
+ * reach a read, which also puts the C's shadows back on return. */
 #ifndef FMP_REGS_H
 #define FMP_REGS_H
 

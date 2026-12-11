@@ -13,15 +13,9 @@ extern uint8_t dissolve_x[DISSOLVE_STEPS];       /* $2AF08: per step, the pixel'
 extern uint8_t dissolve_y[DISSOLVE_STEPS];       /* $2B008: ...and its row */
 #define DISSOLVE_SWAPS      2000                 /* random transpositions shuffling the order */
 
-#define MOUSE_X             FMP_ADDR(0x2a1acu)   /* word: the pointer, in screen pixels */
-#define MOUSE_Y             FMP_ADDR(0x2a1aeu)
 #define HEX_POINTER_OFFSET  15                   /* hex_screen_x/y + this = the hex's centre */
 extern int16_t minimap_frame_x, minimap_frame_y;   /* $2BAD0, $2BAD2: the minimap's view frame, its corner */
 extern int16_t minimap_frame_w, minimap_frame_h;   /* $2BAD4, $2BAD6: ...and its size */
-#define MINIMAP_FRAME_X     FMP_ADDR(0x2bad0u)   /* ...the same words, for the image-model code */
-#define MINIMAP_FRAME_Y     FMP_ADDR(0x2bad2u)
-#define MINIMAP_FRAME_W     FMP_ADDR(0x2bad4u)
-#define MINIMAP_FRAME_H     FMP_ADDR(0x2bad6u)
 #define MINIMAP_TOP         8                    /* the grid's first row, pixels */
 #define MINIMAP_ROW_PIXELS  5
 #define MINIMAP_MAX_ROW     28

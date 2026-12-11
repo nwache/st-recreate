@@ -8,25 +8,16 @@
 #include "world_state.h"
 #include "menu.h"
 
-#define PLAYER_ASTRONEF     FMP_ADDR(0x2abb4u)   /* word per player: the astronef's unit number */
 #define SETUP_SLOTS         4
-#define ASTRONEF_OWNER_AT_TURN_START FMP_ADDR(0x2ae42u)   /* word per player 0..num_players */
-#define ACTION_POINTS_SPENT FMP_ADDR(0x2abfau)
 #define SHOTS_PER_TURN      2
 
-#define OTHER_PLAYERS_BITS  FMP_ADDR(0x2ae04u)   /* other_players_bits, for the image-model code */
-#define PLAYER_BIT          FMP_ADDR(0x2ae0eu)   /* word per player: its own hex_flags bit, 0x10 << (p - 1) */
 #define FIRST_PLAYER_BIT    0x10
-#define RESERVE_HAS_TANK    FMP_ADDR(0x2b11cu)
-#define RESERVE_HAS_PONTOON FMP_ADDR(0x2b11eu)
-#define RESERVE_HAS_CRAB    FMP_ADDR(0x2b120u)
 #define TRIM_RESERVE_KIND   3                    /* trim_reserve works for this kind only */
 #define RESERVE_MAX_TANKS   12
 #define RESERVE_MAX_CRABS   3
 #define RESERVE_MAX_PONTOONS 6
 #define TYPE_REMOVED        0xff                 /* a trimmed reserve unit's type */
 
-#define PLAYER_UNIT_LISTS   FMP_ADDR(0x2aa90u)   /* long per player: its 73-byte hold list */
 #define FLAGS_ABOARD        (FLAG_CARRIED | FLAG_STUCK)  /* 5: what the game writes for a unit going aboard */
 #ifndef NEUTRAL_OWNER
 #define NEUTRAL_OWNER       5                    /* a pontoon taken from the reserve belongs to no player */
@@ -46,31 +37,6 @@ static inline int16_t unit_fire_range(const uint8_t *unit, int16_t col, int16_t 
         return FIRE_RANGE_FAR;
     return FIRE_RANGE;
 }
-/* ...for callers still on the image model: the unit's record by address */
-static inline int16_t fire_range(const uint8_t *image, uint32_t unit, int16_t col, int16_t row)
-{
-    return unit_fire_range(image + unit, col, row);
-}
-#define PLAYER_VIEW_STATE   FMP_ADDR(0x2ad8cu)   /* 24-byte record per player: panel, view, selection */
-#define PANEL_X             FMP_ADDR(0x2ad48u)
-#define PANEL_Y             FMP_ADDR(0x2ad46u)
-#define VIEW_STATE_A        FMP_ADDR(0x2ae38u)   /* the selection state words a player's view keeps */
-#define VIEW_STATE_B        FMP_ADDR(0x2ae3au)
-#define VIEW_STATE_C        FMP_ADDR(0x2ae3cu)
-#define VIEW_STATE_D        FMP_ADDR(0x2ae3eu)
-#define VIEW_STATE_E        FMP_ADDR(0x2abd2u)
-#define VIEW_STATE_F        FMP_ADDR(0x2ae40u)
-#define PANEL_BUTTONS_ENABLED FMP_ADDR(0x2abf8u)
-#define PANEL_BUTTONS       FMP_ADDR(0x2acbau)   /* the unit panel's rect table, at the panel */
-#define PANEL_BUTTONS_TEMPLATE FMP_ADDR(0x2955au) /* ...and its template at (0, 0) */
-#define TIMER_RUNNING       FMP_ADDR(0x2ae22u)
-#define TIMER_TICKS         FMP_ADDR(0x2ae24u)
-#define TIMER_SECONDS       FMP_ADDR(0x2ae26u)
-#define TIME_LIMIT          FMP_ADDR(0x2ae28u)   /* minutes per turn */
-#define TIMER_MINUTES       FMP_ADDR(0x2ae2au)
-#define TIMER_TENS          FMP_ADDR(0x2ae2cu)
-#define TURN_COUNTDOWN      FMP_ADDR(0x2ae30u)   /* turn_countdown, for the image-model code */
-#define TIMER_EVENT         FMP_ADDR(0x2ae34u)   /* nonzero once the countdown ran out (2), or a look ended the deployment (1) */
 #define TIMER_EVENT_EXPIRED 2                    /* ...the countdown's value */
 uint32_t ask_robot_takeover(void);                                                     /* $145F4 */
 #define ROBOT_PROMPT        "ROBOT ?"            /* the original's at $14654, in TEXT */
@@ -79,13 +45,10 @@ uint32_t ask_robot_takeover(void);                                              
 #define ROBOT_TIMER_EVENT   1                    /* timer_event's value that ends the human's turn */
 #define ROBOT_KEY_UP_WAIT_PC   0x1461au          /* the release, waited for at the original's re-read of last_key ... */
 #define ROBOT_KEY_DOWN_WAIT_PC 0x14622u          /* ... and the new press */
-#define TIMER_C_COUNT       FMP_ADDR(0x2ab44u)   /* long: Timer C interrupts counted (timer_c_handler) */
 #define TIMER_C_RATE        200                  /* Timer C runs at 200 Hz: a second of the turn clock */
 #define TIMER_SECONDS_RELOAD 9                   /* the clock's digits: seconds 9..0, tens 5..0, minutes down to 0 */
 #define TIMER_TENS_RELOAD   5
 #define SKIP_KEY            0x1f                 /* scancode S: during the computer's turn, asks for it to skip on */
-#define SKIP_REQUESTED      FMP_ADDR(0x2abf6u)   /* word: set by timer_c_handler when SKIP_KEY was down */
-#define BLINK_PHASE         FMP_ADDR(0x2bac4u)   /* word: blink_turn_marker's phase (its low byte's bit 0 flips) */
 extern uint8_t *blink_saved_back;                /* $2A938: the back screen pointer blink_turn_marker puts aside */
 extern int16_t blink_colour;                     /* $2A93C: the colour it fills with */
 #define BLINK_OFF_COLOUR    4
@@ -136,7 +99,6 @@ void ai_take_off_cost(void);                                                    
 uint32_t in_shot_range(const uint8_t *shooter, int16_t col, int16_t row, int16_t target_col, int16_t target_row);/* $22228 */
 uint32_t unit_empty(const uint8_t *unit);                                               /* $20EE4 */
 void hexes_within_3(int16_t col, int16_t row, int16_t *out);                            /* $2219E */
-#define AI_UNIT_VALUES_PTR  FMP_ADDR(0x2babcu)   /* pointer to a word per unit type: the computer kind's values */
 #define ORE_VALUE           5
 #define LAST_TURRET_VALUE   3000
 int16_t ai_unit_value(const uint8_t *unit);                                             /* $22762 */
@@ -146,16 +108,6 @@ void ai_kind5_sink_human_unit(void);                                            
 void sink_unit(int16_t unit_no);                                                        /* $23B9A */
 #define UNIT_TABLE_CLEARED  100                  /* init_unit_table clears this many records from unit 1 */
 void init_unit_table(void);                                                            /* $18686 */
-#define ZONE_OVERLAY_MAP_PTR FMP_ADDR(0x2ac22u)
-#define AI_HEX_SCORES       FMP_ADDR(0x2ac76u)   /* long per player: an 888-byte map */
-#define AI_COMMANDS         FMP_ADDR(0x2ac8au)   /* long per player: its command list */
-#define PLAYER_UNITS_ABOARD FMP_ADDR(0x2ac9eu)   /* word per player: units already lifted off */
-#define PLAYER_ORE_ABOARD   FMP_ADDR(0x2aca8u)   /* word per player: ore already lifted off */
-#define LANDING_STATE       FMP_ADDR(0x2abbeu)   /* 10 bytes reset_game_state clears */
-#define LANDING_STATE_BYTES 10
-#define MAP_CURRENT_PTR     FMP_ADDR(0x2ab60u)
-#define GAME_SETTING_A      FMP_ADDR(0x2acb2u)   /* four words reset_game_state sets: 0, 0, 1, 190 */
-#define GAME_SETTING_B      FMP_ADDR(0x2acb4u)
 #define GAME_SETTING_D_START 0xbe
 #define ALLIANCE_MATRIX_BYTES 0x50
 void reset_game_state(void);                                                            /* $1096A */
@@ -179,18 +131,14 @@ int16_t ai_find_carriers(int16_t player, int16_t *out_count);                   
 #define SCORE_IN_RANGE      2                    /* the ai_hex_scores value mark_fire_zone looks for */
 void mark_fire_zone(const uint8_t *unit);                                              /* $19188 */
 #define NEAR_ENTRIES        19
-#define TIDE_TERRAIN_FLAGS  FMP_ADDR(0x290b2u)   /* word [tide * 5 + terrain class]: the hex_flags for it */
 #define TIDE_ROW_BYTES      10
 #define HEX_OCCUPIED        0x0008
 #define HEX_FLAGS_LAND      1                    /* a pontoon makes a water hex this */
 #define HEX_FLAGS_WATER     2                    /* tide_terrain_table: water (names.txt: "other bits water kinds") */
-#define PLAYER_ACTIVE       FMP_ADDR(0x2ab80u)
 #define COVERED             2                    /* hexes a player covers at least twice get its bit */
 void build_fire_coverage_map(int16_t player, uint8_t *map);                            /* $18B0A */
 void apply_tide_to_board(void);                                                        /* $189B2 */
 
-#define TYPE_BARRED_HEX_FLAGS FMP_ADDR(0x290eeu) /* unit_terrain_masks, for the image-model code */
-#define TIDE_SCHEDULE       FMP_ADDR(0x2abdau)   /* byte per turn: its tide */
 #define TIDES               3                    /* normal, low, high */
 #define ASTRONEF_FACING     1                    /* orient_astronef: unless a turret stands in direction 0 */
 void update_unit_stuck_flags(int16_t player);                                           /* $10E78 */
@@ -246,8 +194,6 @@ int16_t load_unit_into(int16_t unit_no, uint8_t *transporter);                  
                                                     (the original compares the cargo's unit number, not its type) */
 int16_t place_item_at(int16_t col, int16_t row, int16_t item, int16_t carrier, int16_t player);   /* $19B14 */
 /* the item the selected unit is carrying in move mode (handle_crab_click takes it, end_unit_action finishes it): */
-#define SELECTED_UNIT       FMP_ADDR(0x2ae50u)   /* word: the unit whose action this is */
-#define CARRIED_ITEM        FMP_ADDR(0x2ae52u)   /* word: the item (unit or ore) being carried, 0 for none */
 #define DISCARD_UNIT_FIRST  0x2d                 /* end_unit_action: selected units 0x2D..0x30 destroy a unit they would */
 #define DISCARD_UNIT_LAST   0x30                 /* load back and keep ore instead (their role not yet traced) */
 void end_unit_action(void);                                                             /* $13C18 */
@@ -261,9 +207,6 @@ void handle_barge_click(int16_t *unit_ref, int16_t *carried_ref, int16_t *panel_
 void handle_astronef_click(int16_t *unit_ref, int16_t *carried_ref, int16_t *scroll_ref, int16_t *panel_x_ref, int16_t *panel_y_ref,
                            int16_t x, int16_t y, int16_t locked); /* $1AB62 */
 void apply_tide(int16_t rising);                                                       /* $10250 */
-#define NEAR_RING_HEXES     FMP_ADDR(0x2a94cu)   /* the hexes around the selected unit (unit_neighbour_hexes, all) */
-#define TURRET_RING_HEXES   FMP_ADDR(0x2a99cu)   /* ...with only intact turrets */
-#define ACTIVE_BUTTONS_PTR  FMP_ADDR(0x2a9ecu)   /* pointer to the shown panel's button table */
 #define CARRY_TABLE_ROW     11
 #define CARRY_TABLE_TYPES   10                   /* carry_table: a row per carrier type 0..9 */
 extern const uint8_t carry_table[CARRY_TABLE_TYPES][CARRY_TABLE_ROW];   /* $292DA */
@@ -309,12 +252,9 @@ int16_t check_fire_pair(int16_t target_no, int16_t target2_no, int16_t unused, i
                         int16_t target_col, int16_t target_row, int16_t target2_col, int16_t target2_row,
                         int16_t *moved_out);                                           /* $14254 */
 int16_t take_from_hex(int16_t col, int16_t row, int16_t mover_no, int16_t player);      /* $1995E */
-#define PLAYER_HOLD_COUNTS  FMP_ADDR(0x2aaa4u)   /* word per slot: the units in its hold list */
 #define ASTRONEF_VIEW_ENTRIES 10                 /* the astronef panel's nine buttons and the RECT_NONE entry */
 extern const int16_t astronef_view_layout[ASTRONEF_VIEW_ENTRIES][RECT_ENTRY_WORDS];   /* $29276: at (0, 0) */
 extern int16_t astronef_view_buttons[ASTRONEF_VIEW_ENTRIES][RECT_ENTRY_WORDS];        /* $2AAAE: at the panel */
-#define ASTRONEF_VIEW_LAYOUT FMP_ADDR(0x29276u)  /* ...the same tables, for the image-model code */
-#define ASTRONEF_VIEW_BUTTONS FMP_ADDR(0x2aaaeu)
 #define COMMON_VIEW_ENTRIES 5                    /* the common info view's four buttons and the RECT_NONE entry */
 #define TRANSPORTER_VIEW_ENTRIES 8               /* the barge's and the layer's six and RECT_NONE, padded up to the next */
 extern const int16_t common_view_layout[COMMON_VIEW_ENTRIES][RECT_ENTRY_WORDS];          /* $291A4 */
@@ -329,9 +269,6 @@ int16_t find_capturable_astronef(int16_t col, int16_t row);                     
 void change_unit_owner(uint8_t *unit, int16_t player, int16_t slot);                    /* $1A7A2 */
 int16_t hexes_in_range(int16_t col, int16_t row, int16_t skip_col, int16_t skip_row, int16_t skip2_col, int16_t skip2_row,
                        int16_t player);                                                /* $18CE2 */
-#define RING_COL_DELTAS     FMP_ADDR(0x29378u)   /* 37 signed bytes: the hexes within 3, column deltas */
-#define RING_ROW_DELTAS_ODD FMP_ADDR(0x293b0u)   /* ...row deltas from an odd column */
-#define RING_ROW_DELTAS_EVEN FMP_ADDR(0x293d5u)  /* ...from an even column */
 #define RING_ENTRIES        37
 extern const int8_t ring_facings[RING_ENTRIES];  /* $28EFC: per ring entry, the facing it lies in */
 /* the rings as native data (board_setup.c, pinned; the original's seven tables in a row from $29353): each entry's
@@ -354,7 +291,6 @@ extern const int8_t near_row_deltas_even[NEAR_ENTRIES];                         
 void draw_computer_player_slots(void);                                                  /* $1CC22 */
 void remove_item_at(const uint8_t *unit);                                               /* $17E00 */
 void destroy_item_at(int16_t col, int16_t row, int16_t item);                           /* $1A5D4 */
-#define ASTRONEF_CHOSEN     FMP_ADDR(0x2ae18u)   /* astronef_chosen, for the image-model code */
 #define SLOT_MARK_FORMAT    "OK"                 /* the original's at $1D00E, in TEXT */
 #define SLOT_MARK_Y         0x68
 #define SLOT_MARK_INK       2
@@ -412,7 +348,6 @@ int16_t human_choose_landing(int16_t astronef_no, const int16_t *turrets);      
 #define DEPLOY_KEY_LOOK     0x01
 #define DEPLOY_ICON_OFFSET  15                   /* the carried unit's icon this far up and left of the mouse */
 void human_deploy(int16_t player, int16_t zone);                                       /* $17246 */
-#define DEPLOY_BY_HAND      LANDING_STATE        /* word per player: 1 deploys a computer player by hand (turn_deployment) */
 void turn_deployment(void);                                                            /* $10480 */
 void turn_landing(void);                                                               /* $102F0 */
 int16_t turn21_take_off_decision(void);                                                /* $10FB6 */
@@ -443,23 +378,13 @@ void save_game_dialog(void);                                                    
 #define TIDE_HIGH_VALUE     1
 #define TIDE_FLOOD_VALUE    2
 void draw_tide_forecast(int16_t turns, int16_t from);                                   /* $1C746 */
-#define PLAYER_KIND         FMP_ADDR(0x2ab8cu)   /* word per player: 0 human, 1-6 a computer kind */
 #define PLAYER_KINDS        7
 extern const uint8_t kind_alliances[PLAYER_KINDS][PLAYER_KINDS];   /* $28E7C: kind pairs that start allied */
-#define ALLIANCE_MATRIX     FMP_ADDR(0x2ac26u)   /* word [p * 16 + q * 2]: p and q allied */
 #define ALLIANCE_ROW_BYTES  16
 #define ALLIANCE_ROW        16
 
 int16_t ring_direction(int16_t from_col, int16_t from_row, int16_t to_col, int16_t to_row);   /* $13BA2 */
-/* fire_at_target's shot state (world_state.h), and the same words for the image-model code: */
-#define FIRE_ACTIVE         FMP_ADDR(0x2ae54u)
-#define FIRE_STEP           FMP_ADDR(0x2ae56u)
-#define FIRE_COL            FMP_ADDR(0x2ae58u)
-#define FIRE_ROW            FMP_ADDR(0x2ae5au)
-#define FIRE_TIMER          FMP_ADDR(0x2aef2u)
-#define FIRE_VICTIM         FMP_ADDR(0x2ae5cu)
-#define FIRE_VICTIM_ROW     FMP_ADDR(0x2ae5eu)
-#define FIRE_VICTIM_COL     FMP_ADDR(0x2ae60u)
+/* fire_at_target's shot (its state in world_state.h): */
 #define FIRE_STEP_START     (-6)
 #define FIRE_TIMER_START    12
 #define FIRE_COST           2                    /* action points */

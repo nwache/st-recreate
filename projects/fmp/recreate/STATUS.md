@@ -4500,3 +4500,59 @@ literal). test_standalone's reference floor drops to 50 (66 held).
 
 Results: `make test` 527 passed (7:02), standalone 10 + 503 passed (1 skipped), Hatari smoke ok on the original, the
 spliced and the standalone program (a computer turn and back to a human).
+
+## The release step: no glue, a relocatable FULL.PRG (2026-12-11)
+
+Every function native (batch 162), what was left of the image model goes, and the C is linked a third way: as an
+ordinary GEMDOS program with no address of the original in it (`atari/release/release.py`, `make release`).
+
+**The glue removed**
+- The kit's host library (`build/libfmp.so`, which the harness still loads) holds the kit's sources alone (Makefile):
+  the FMP sources are target-only, so every `FMP_TARGET` conditional is resolved to its target side, the host branches
+  dropped (tos.h's model calls, frame.h / frame.c, sr.h's, sound.c's, scores.h's `game_halted`, platform.c's etv
+  table, ikbd.c's, tos.c's Supexec table).
+- The TOS bindings (`tos_*`) take no `image`; `SUPEXEC` replaces `SUPEXEC` / `SUPEXEC_NATIVE`.
+- `LEGACY_IMAGE`, `LEGACY_WORD` gone; `LEGACY_ADDRESS` is `ADDRESS_OF` (a pointer as the address TOS or a vector
+  takes). The image-model adapters (`set_mouse_cursor_shape_at`, `find_rect_at_at`, `draw_back_sprite`,
+  `pak_entry_at`, `load_file_at`, `load_pak_resource_at`, `unit_record`, `fire_range`) gone with their last callers.
+- 159 address macros no code used any more deleted (of 203); the comments that still named them, or the host, reworded.
+- `game_halted()` / `clear_game_halted()` (a constant 0 on the 68000, a host artefact) and their checks removed.
+
+**What the C still hands out by address** goes through include/addrs.h, whose `FMP_ADDR` now exists only in the pinned
+build (the splice and the standalone program):
+- `FMP_ENTRY(address, name)`: a routine's entry put in a vector, a VBL slot or Supexec, or a mover compared
+  (walk_game_state's, transfer_game_file's) -- pinned, the original's entry; in the release build the routine's splice
+  stub, `fmp_splice_<name>` (it keeps the registers, ends an interrupt with rte). 26 of them; timer_a_idle_irq's,
+  a bare rte in the original, is `atari/release/entry.S`'s.
+- `FMP_TOKEN(address, name)`: the four IKBD packet handlers' addresses, compared only -- a byte of the C's own.
+- `FMP_DATA(address, name)`: the 8x8 font, the only original data the C points at without defining it.
+- The harness's stop PCs (game.c, crt0.c, scores.c's HALT_PC) are plain Ghidra numbers now, relocated in
+  sched_target.c as the wait sites already were; the release build rings no doorbell.
+- The `_start` stub sets no small-data base in the release build (splice.py `release=True`), crt0_set_a4 answers 0;
+  timer_c_handler's stub chains through `saved_timer_c_vector` by symbol.
+
+**The release FULL.PRG** (125,048 B: TEXT $1CCE4, DATA $70E, BSS $13D6; 5,186 fixups): the same C sources, target files
+and stubs compiled without -DFMP_PINNED, plus entry.S (the first instruction, a jump to the start stub, and the idle
+rte) and `atari/release/data.S` (the font, written once by `release.py --extract` from bin/FULL.PRG; not committed, as
+atari/standalone/data.S is not -- the font is in DATA: fixup_font_glyphs rewrites glyphs). One output section, the
+TEXT / DATA / BSS split marked by the link; the build refuses any reference to fmp_ghidra_zero (and the link would not
+resolve one). smoke.py gains `--side release` (the release ELF's symbols for the globals it pokes, no entry or gone-code
+checks); `--side all` runs the four.
+
+Harness: test_splice's bare-address lint accepts the three macros; reach.py's self-test takes mouse_cursor_vbl (the C
+hands its entry to the VBL queue) as its victim, since main_menu's entry is no longer an address the C holds.
+`atari/release/test_release.py` (in `make test`): every FMP_ENTRY names the catalog function whose entry it gives; the
+release program builds from the C without -DFMP_PINNED (so a C naming an original address fails `make test`), holds no
+fmp_ghidra_zero, is a well-formed GEMDOS program (segments, fixups, the entry's jmp first), and has the globals the
+smoke pokes. project.toml's `halt_flag` (g_game_halted, read only by the retired host suite) gone; splice.py's
+stubs lose their dead `image = 0` paths (every row native) and the compile its unread -DFMP_TARGET.
+
+Review (my-code-review, high: three reviewers): no correctness defect. Applied: the release test, the dangling
+halt_flag, stale docs (atari/splice/README.md, atari/standalone/README.md, splice.py's docstring, test_splice.py's
+comments, tos_trap.S, crt0.c, sched_target.c), the FMP_ENTRY_DECLARE lines grouped. Noted, not changed: draw_char reads
+past the extracted font for a character above $99, which no string the game draws holds (the original read its own
+code there).
+
+Results: `make test` 529 passed (14:15) before the review's fixes, 528 passed (7:06) after them, test_release
+included; standalone 10 + 502 passed (1 skipped) and the Hatari smoke ok on the original, the spliced, the standalone
+and the release program, after them.

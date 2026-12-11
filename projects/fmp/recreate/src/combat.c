@@ -337,7 +337,7 @@ uint32_t ask_robot_takeover(void)
         return 0;
     uint16_t key;
     do
-        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&last_key), ROBOT_KEY_DOWN_WAIT_PC, &key))
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&last_key), ROBOT_KEY_DOWN_WAIT_PC, &key))
             return 0;
     while (!(key >> 8));                         /* last_key is the word's high byte */
     if ((key >> 8) != ROBOT_KEY)

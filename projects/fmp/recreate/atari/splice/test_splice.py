@@ -2,7 +2,7 @@
 
     make test          # = make splice: builds build/splice/FULL.PRG, then runs this file (and its neighbours)
 
-This is FMP's verification (the host differential, `make host`, compares the C as a host library instead). It
+This is FMP's verification (the host differential, which compared the C as a host library, retired at batch 128). It
 compares the two PROGRAMS: each is loaded and relocated by the kit's loader, and each case enters the spliced one at
 the ORIGINAL address, so what runs is the patched `jmp`, the generated stub and GCC's 68000 code, fixups and all -- or,
 for a row that is not spliced, at its stub, which nothing in the program jumps to. The original runs the original
@@ -81,7 +81,7 @@ INHERITED = {entry: {r for r in registers if r in KEPT} for entry, registers in 
 # the spliced side's instruction cap, over the generator's: GCC's -Os code takes more instructions than the original's
 # (computer_turn's heaviest case: 1.48 times, 1.63 times the cycles), and a cap is no part of the comparison
 SPLICED_INSNS_FACTOR = 2
-# per function: every case, as the host differential ran them -- or the first RECREATE_MAX_CASES (the kit's mutants' fast
+# per function: every case -- or the first RECREATE_MAX_CASES (the kit's mutants' fast
 # first pass; 0 or unset: all)
 CASE_CAP = int(os.environ.get(cases.CASE_CAP_VARIABLE, "0"))
 GENERATORS = cases.load_all()
@@ -230,7 +230,7 @@ def _run_both(images, shift, function, args, pokes, label):
 
 @pytest.mark.parametrize("function, numbers", SPLICE_PARAMS)
 def test_spliced_function(images, request, function, numbers):
-    """the function's catalog cases (the stream the host differential drew: its seed), drawn at SHIFT; a generator
+    """the function's catalog cases (its stream: its seed), drawn at SHIFT; a generator
     that yields none there (it settles its scenes on the original at the Ghidra addresses) is drawn and run at shift 0
     instead. The stubs, the GCC code and the doorbell are verified the same; a program address the C spells without
     FMP_ADDR is not (it holds the right value at 0: the lint below reads the source for those)"""
@@ -272,7 +272,8 @@ def test_no_bare_program_addresses():
             for match in PROGRAM_LITERAL.finditer(code):
                 before = code[:match.start()]
                 named_pc = re.match(r"\s*#define\s+\w+_PC\s", code)
-                if before.rstrip().endswith(("FMP_ADDR(", "FMP_AT(")) or named_pc:   # FMP_AT: where a definition is pinned
+                # FMP_AT: where a definition is pinned; FMP_ENTRY / FMP_TOKEN / FMP_DATA: FMP_ADDR's in the pinned build
+                if before.rstrip().endswith(("FMP_ADDR(", "FMP_AT(", "FMP_ENTRY(", "FMP_TOKEN(", "FMP_DATA(")) or named_pc:
                     continue
                 if (f"src/{path.name}" if path.parent.name == "src" else f"include/{path.name}", match.group()) in NOT_ADDRESSES:
                     continue
@@ -292,6 +293,6 @@ def test_reach_reports_an_unspliced_function():
     roots = {splice.GHIDRA_TEXT} | reach.roots_in_code(relocations, blob, base, set(ENDS))
     spliced = {f.entry for f in splice.SPLICES}
     assert reach.reached(roots, spliced)[0] == {}, "the build's own proof: nothing reached"
-    victim = catalog.BY_NAME["main_menu"].entry          # reached from main, from the program's entry
+    victim = catalog.BY_NAME["mouse_cursor_vbl"].entry   # a root: the C puts its entry in the VBL queue (FMP_ENTRY)
     seen, _ = reach.reached(roots, spliced - {victim})
-    assert victim in seen, "reach.py did not report main_menu once its entry was no longer patched"
+    assert victim in seen, "reach.py did not report mouse_cursor_vbl once its entry was no longer patched"

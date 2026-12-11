@@ -58,13 +58,20 @@ from hatari_headless import HATARI, HeadlessSession, action_file, locate_by_sign
 import splice                                                       # noqa: E402
 sys.path.insert(0, str(HERE.parent / "standalone"))
 import standalone                                                   # noqa: E402
+sys.path.insert(0, str(HERE.parent / "release"))
+import release                                                      # noqa: E402
 
 ORIGINAL_PRG = PROJECT / "bin" / "FULL.PRG"
 SPLICED_PRG = RECREATE / "build" / "splice" / "FULL.PRG"
 STANDALONE_PRG = standalone.BUILD / "FULL.PRG"
-# {side: (program, its ELF, the ELF's section)} for the two built from the C
+RELEASE_PRG = release.BUILD / "FULL.PRG"
+# {side: (program, its ELF, the ELF's section)} for the three built from the C
 BUILT = {"spliced": (SPLICED_PRG, SPLICED_PRG.with_name("splice.elf"), ".splice"),
-         "standalone": (STANDALONE_PRG, standalone.BUILD / "standalone.elf", standalone.SECTION)}
+         "standalone": (STANDALONE_PRG, standalone.BUILD / "standalone.elf", standalone.SECTION),
+         "release": (RELEASE_PRG, release.BUILD / "release.elf", release.SECTION)}
+# the release program keeps none of the original's addresses: the globals below are its symbols there, and it has no
+# entries holding a jmp nor any gone code to read (atari/release/)
+RELOCATED = {"release"}
 # in the standalone program the original's code is gone: these bytes, just past the first function's jmp, are fill
 # (begin_unit_list_view's body; anything below the original's DATA that the window keeps is no function body)
 GONE_CODE_AT, GONE_CODE_BYTES = min(f.entry for f in splice.SPLICES if f.entry > splice.GHIDRA_TEXT) + splice.JMP_BYTES, 16
@@ -80,13 +87,15 @@ GHIDRA_TEXT = splice.GHIDRA_TEXT
 
 # scancodes
 F2, F5, RETURN = 0x3c, 0x3f, 0x1c
-# globals the script pokes or watches (names.txt)
+# globals the script pokes or watches (names.txt): GLOBALS names them for the release program's symbols
 AI_HEX_SCORES, AI_COMMANDS = 0x2ac76, 0x2ac8a     # the computer players' buffer pointers, players 1..4
 PLAYERS = range(1, 5)
 POINTER_BYTES = 4
 TURN_COUNTDOWN = 0x2ae30
 MOUSE_BUTTONS, MOUSE_X, MOUSE_Y = 0x2a19c, 0x2a1ac, 0x2a1ae
 LEFT_BUTTON = 2                       # the value file_selector tests (mouse_buttons == 2)
+GLOBALS = {AI_HEX_SCORES: "ai_hex_scores", AI_COMMANDS: "ai_commands", TURN_COUNTDOWN: "turn_countdown",
+           MOUSE_BUTTONS: "mouse_buttons", MOUSE_X: "mouse_x", MOUSE_Y: "mouse_y"}
 COMPUTER_TURN, HUMAN_TURN_LOOP = 0x1ecf4, 0x11c72
 MAIN_MENU_LOOP, FILE_SELECTOR = 0x1168e, 0x1e55e    # main_menu's key poll, re-entered every pass: a marker armed
                                                    # late still fires (main_menu's own entry runs only once)
@@ -133,6 +142,11 @@ def runtime(base, ghidra):
     return base + ghidra - GHIDRA_TEXT
 
 
+def global_at(base, ghidra, symbols=None):
+    """a global's runtime address: the original's, or (symbols: the release program's) its symbol's"""
+    return runtime(base, symbols[GLOBALS[ghidra]] if symbols else ghidra)
+
+
 # THE MARKERS IN THE SPLICED RUN. Every function the program reaches is C calling C, so no original entry (nor its
 # stub, which only original callers jump to) runs: a marker there would never fire. The spliced run's markers sit on
 # the C functions themselves, at their link addresses (Ghidra addresses, relocated with the program like the rest).
@@ -164,10 +178,10 @@ def wait_for_load(session, prg):
     return None
 
 
-def player_pointers(session, base):
+def player_pointers(session, base, symbols=None):
     """players 1..4's two buffer pointers, as the program holds them"""
     def array(ghidra):
-        raw = session.savebin(f"ptr_{ghidra:x}.bin", runtime(base, ghidra), (max(PLAYERS) + 1) * POINTER_BYTES)
+        raw = session.savebin(f"ptr_{ghidra:x}.bin", global_at(base, ghidra, symbols), (max(PLAYERS) + 1) * POINTER_BYTES)
         return [struct.unpack_from(">I", raw, p * POINTER_BYTES)[0] for p in PLAYERS]
     return array(AI_HEX_SCORES) + array(AI_COMMANDS)
 
@@ -240,17 +254,17 @@ def press_until(session, scancode, markers, doing):
     return False
 
 
-def click_nothing(session, base, marker):
+def click_nothing(session, base, marker, symbols=None):
     """A left click at the top-left corner, where the file selector has no button, repeated until `marker`
     (find_rect_at's) exists or the step's deadline passes: one poked click can fall between the selector's
     polls. True when the marker arrived."""
     deadline = time.monotonic() + STEP_DEADLINE_SECONDS
     while time.monotonic() < deadline:
-        session.poke(runtime(base, MOUSE_X), 0, 0)
-        session.poke(runtime(base, MOUSE_Y), 0, 0)
-        session.poke(runtime(base, MOUSE_BUTTONS), LEFT_BUTTON)
+        session.poke(global_at(base, MOUSE_X, symbols), 0, 0)
+        session.poke(global_at(base, MOUSE_Y, symbols), 0, 0)
+        session.poke(global_at(base, MOUSE_BUTTONS, symbols), LEFT_BUTTON)
         session.wait(CLICK_HOLD_SECONDS)
-        session.poke(runtime(base, MOUSE_BUTTONS), 0)
+        session.poke(global_at(base, MOUSE_BUTTONS, symbols), 0)
         if marker.exists():
             return True
         session.require_alive("clicking in the file selector")
@@ -288,9 +302,11 @@ def run(side, prg, spliced):
         base = facts["base"] = wait_for_load(session, prg)
         if base is None:
             return facts
-        facts["entries"] = entry_bytes(session, base)
         symbols = c_symbols(side) if spliced else {}
-        facts["gone_code"] = session.savebin("gone_code.bin", runtime(base, GONE_CODE_AT), GONE_CODE_BYTES)
+        relocated = symbols if side in RELOCATED else None
+        if not relocated:
+            facts["entries"] = entry_bytes(session, base)
+            facts["gone_code"] = session.savebin("gone_code.bin", runtime(base, GONE_CODE_AT), GONE_CODE_BYTES)
         menu = arm_marker(session, "main_menu", marker_pc(base, MAIN_MENU_LOOP, spliced, symbols))
         prompts = [arm_marker(session, f"prompt_{p:x}", marker_pc(base, p, spliced, symbols)) for p in DISK_PROMPTS]
         selector = arm_marker(session, "file_selector", marker_pc(base, FILE_SELECTOR, spliced, symbols))
@@ -307,11 +323,11 @@ def run(side, prg, spliced):
         facts["menu_steps"].append(press_until(session, RETURN, [selector], "passing the disk prompt"))
         session.wait(MENU_SETTLE_SECONDS)
         click_marker = markers["find_rect_at"]
-        facts["menu_steps"].append(click_nothing(session, base, click_marker))
+        facts["menu_steps"].append(click_nothing(session, base, click_marker, relocated))
         session.key(F2)
         session.key(RETURN)
         session.wait(LOADED_SECONDS)
-        facts["pointers"] = player_pointers(session, base)
+        facts["pointers"] = player_pointers(session, base, relocated)
         session.screenshot(work / "loaded.png")
 
         human = None
@@ -324,7 +340,7 @@ def run(side, prg, spliced):
         while time.monotonic() < deadline and not (facts["back_to_human"] and all_required_ran()):
             session.require_alive("playing PROBLEM2")
             if time.monotonic() >= next_poke:
-                session.poke(runtime(base, TURN_COUNTDOWN), 0, 0, 0, 2)
+                session.poke(global_at(base, TURN_COUNTDOWN, relocated), 0, 0, 0, 2)
                 next_poke = time.monotonic() + POKE_EVERY_SECONDS
             if computer.exists() and human is None:
                 facts["computer_turn"] = True
@@ -350,7 +366,7 @@ def judge(side, facts, spliced):
     if wrong:
         problems.append(f"entries not holding `{want}`: {wrong} -- the wrong program ran")
     fill = standalone.ILLEGAL.to_bytes(2, "big") * (GONE_CODE_BYTES // 2)
-    if (facts.get("gone_code") == fill) != (side == "standalone"):
+    if side not in RELOCATED and (facts.get("gone_code") == fill) != (side == "standalone"):
         problems.append(f"${GONE_CODE_AT:X} holds {facts.get('gone_code', b'').hex()}: "
                         + ("not the fill -- the original's code is there" if side == "standalone" else "the fill"))
     steps = ("the main menu", "the disk prompt after F5", "the file selector", "find_rect_at from the poked click")
@@ -374,11 +390,13 @@ def judge(side, facts, spliced):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--side", choices=("original", "spliced", "standalone", "both", "all"), default="both",
-                        help="both: the original and the spliced program; all: the standalone one too")
+    parser.add_argument("--side", choices=("original", "spliced", "standalone", "release", "both", "all"), default="both",
+                        help="both: the original and the spliced program; all: the standalone and release ones too")
     options = parser.parse_args()
-    sides = [("original", ORIGINAL_PRG, False), ("spliced", SPLICED_PRG, True), ("standalone", STANDALONE_PRG, True)]
-    chosen = {"both": ("original", "spliced"), "all": ("original", "spliced", "standalone")}.get(options.side, (options.side,))
+    sides = [("original", ORIGINAL_PRG, False), ("spliced", SPLICED_PRG, True), ("standalone", STANDALONE_PRG, True),
+             ("release", RELEASE_PRG, True)]
+    chosen = {"both": ("original", "spliced"), "all": ("original", "spliced", "standalone", "release")}.get(options.side,
+                                                                                                         (options.side,))
     sides = [s for s in sides if s[0] in chosen]
     needed = [("TOS ROM", TOS_ROM), ("original (its files are staged)", ORIGINAL_PRG)]
     if "original" in chosen and STX is None:

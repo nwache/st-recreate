@@ -46,20 +46,22 @@ fixups 1,915 -> 7,037.
   and stores into word / long accesses at odd addresses, an address error on the ST that Musashi never raises
   ([`docs/gotchas.md`](../../../../../docs/gotchas.md), Alignment). `test_build_tools.py` checks that the flags keep a
   probe's bytes apart and scans the linked program. They cost about 0x3E0 bytes.
-- **Why `image` is 0.** The cores address memory as `image + <address>`. On the ST every pointer the
-  program holds is already a real address. The constant addresses in the cores go through `FMP_ADDR`
-  ([`../../include/addrs.h`](../../include/addrs.h)), which under `-DFMP_TARGET` makes each one a
-  reference to a symbol at 0. The link places the code at its Ghidra address, so every absolute longword
-  in it is a Ghidra address, exactly like the original's own pointers, and becomes a GEMDOS fixup.
+- **The original's addresses.** The C is native: its pointers are real addresses. The few addresses of the original
+  it still names -- a routine's entry it hands out (`FMP_ENTRY`), a token it compares (`FMP_TOKEN`), the font
+  (`FMP_DATA`) -- go through [`../../include/addrs.h`](../../include/addrs.h), which in this pinned build
+  (`-DFMP_PINNED`) makes each one a reference to a symbol at 0 (`FMP_ADDR`). The link places the code at its Ghidra
+  address, so every absolute longword in it is a Ghidra address, exactly like the original's own pointers, and
+  becomes a GEMDOS fixup. The release build ([`../release/release.py`](../release/release.py)) turns each into a
+  symbol of the C instead.
 - **Pinned definitions** (`../../include/fmp_at.h`, the native C rewrite's data). The C defines a table or global by
   name, next to its code, with `FMP_AT(<address>)`; built with `-DFMP_PINNED`, each lands in a section
   `.fmp.at.<address>` that the link places AT that address, so the original's code and the C share it. Its bytes
   are already the original's there, so nothing is added to the file; `pinned_problems` refuses the build unless they
   are: every plain byte equal, every pointer one the original relocates to the same address, no original pointer
-  left a plain number (`test_pinned.py` checks the check). The relocatable build leaves the macro out.
+  left a plain number (`test_pinned.py` checks the check). The release build (`../release/`) leaves the macro out.
 - **The stubs** (generated, `build/splice/stubs.S`), one per spliced entry, of four kinds:
   - *a function*: the original is a 16-bit-int C, a word argument takes 2 stack bytes, GCC gives every
-    argument 4. The stub pushes `image` = 0 and the arguments widened (from the registers the catalog
+    argument 4. The stub pushes the arguments widened (from the registers the catalog
     row's `regs` names, for register glue such as `human_turn_loop`'s d4/d5), calls the C and pops. It
     keeps d1/a0/a1 (`SAVED_SCRATCH`): an original function that never wrote one left it as its caller had
     it, and hand-written callers count on that. `callsites.py` refuses a splice where a caller reads a
@@ -113,7 +115,7 @@ derived from the catalog; `splice=False` keeps a function's entry unpatched, but
 row), which nothing in the program jumps to and through which `test_splice.py` enters its C. A stub widens words in
 d0, or in d1 when d0 holds an argument; a row with `outs` gets a buffer and a pointer to it as the C's last argument,
 and the out registers are loaded from it after the call. **Every address
-inside the program that a core adds to `image` must be spelt `FMP_ADDR(...)`** (in `include/`): a bare
+inside the program the C names must go through `include/addrs.h`** (`FMP_ENTRY`, `FMP_TOKEN`, `FMP_DATA`): a bare
 number compiles to an absolute address with no relocation, which no check in `splice.py` can see.
 `test_splice.py` catches it by loading both programs at $14000 instead of the Ghidra base.
 
@@ -136,8 +138,8 @@ number compiles to an absolute address with no relocation, which no check in `sp
      schedule, the site counts and a case's stop reach the C.
    - **Shift 0.** A generator that settles its cases by running the original (`test/oracle_call.py`) on an
      image at the Ghidra addresses cannot move them to $14000: it yields nothing at a nonzero shift, and its
-     cases run at the Ghidra base (losing only the bare-address check). Every function draws the stream the host
-     differential draws (its seed, `crc32` of the name), at the splice's shift where the generator can.
+     cases run at the Ghidra base (losing only the bare-address check). Every function draws its own
+     stream (its seed, `crc32` of the name), at the splice's shift where the generator can.
 2. **`smoke.py` (Hatari, 1 MB, EmuTOS).** Boots each program from `AUTO\` on a GEMDOS drive, drive A: empty
    for the programs built from the C (the original's run has its `.stx` there, for its own copy check). It reads
    the entries back from RAM to prove which program ran, loads PROBLEM2, requires the computer players' buffers,

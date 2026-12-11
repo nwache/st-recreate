@@ -34,9 +34,15 @@ extern volatile uint16_t ikbd_mode;              /* $2A192: the driver's mode --
 #define IKBD_MODE_MOUSE     0
 #define IKBD_MODE_2         2
 #define IKBD_MODE_MOUSE_FIRE 3
-#define IKBD_RESET_INSTALL_SV FMP_ADDR(0x2671au) /* the supervisor routines' entries, for Supexec */
-#define IKBD_MODE0_INSTALL_SV FMP_ADDR(0x2672eu)
-#define IKBD_REMOVE_SV      FMP_ADDR(0x2683cu)
+/* the stubs FMP_ENTRY names in the release build (include/addrs.h) */
+FMP_ENTRY_DECLARE(ikbd_reset_install_sv);
+FMP_ENTRY_DECLARE(ikbd_mode0_install_sv);
+FMP_ENTRY_DECLARE(ikbd_remove_sv);
+FMP_ENTRY_DECLARE(ikbd_vbl);
+FMP_ENTRY_DECLARE(acia_interrupt);
+#define IKBD_RESET_INSTALL_SV FMP_ENTRY(0x2671au, ikbd_reset_install_sv) /* the supervisor routines' entries, for Supexec */
+#define IKBD_MODE0_INSTALL_SV FMP_ENTRY(0x2672eu, ikbd_mode0_install_sv)
+#define IKBD_REMOVE_SV      FMP_ENTRY(0x2683cu, ikbd_remove_sv)
 #define IKBD_CMD_RESET      0x80                 /* the IKBD's reset command, 0x80 0x01 */
 #define IKBD_CMD_RESET_ARG  0x01
 #define IKBD_CMD_JOYSTICK_EVENTS 0x14            /* joystick event reporting ... */
@@ -45,8 +51,8 @@ extern volatile uint16_t ikbd_mode;              /* $2A192: the driver's mode --
 #define IKBD_VBL_SLOTS      8                    /* the install and the removal search eight (dbeq from 7) */
 #define IKBD_VBL_SLOT_BYTES 4u
 #define ACIA_VECTOR         0x118u               /* the MFP's ACIA interrupt vector (LOW_MEMORY) */
-#define IKBD_VBL            FMP_ADDR(0x267b4u)   /* ikbd_vbl, the routine put in the queue */
-#define ACIA_INTERRUPT      FMP_ADDR(0x26880u)   /* acia_interrupt, put in the ACIA vector */
+#define IKBD_VBL            FMP_ENTRY(0x267b4u, ikbd_vbl)   /* ikbd_vbl, the routine put in the queue */
+#define ACIA_INTERRUPT      FMP_ENTRY(0x26880u, acia_interrupt)   /* acia_interrupt, put in the ACIA vector */
 extern uint32_t saved_acia_vector;               /* $2A186: the ACIA vector as it was before the install */
 extern uint8_t ikbd_installed;                   /* $2A190: $FF while the driver is in (st / sf) */
 #define IKBD_INSTALLED_ON   0xff
@@ -64,7 +70,6 @@ extern const uint8_t ikbd_packet_lengths[IKBD_PACKET_KINDS];   /* $2A1BA: ikbd_p
 #define KEY_BITS_ENTRIES    6                    /* key_bits: five keys and the closing 0 */
 extern const uint16_t key_bits[KEY_BITS_ENTRIES];     /* $2A1C4: (bit << 8 | scancode) per modifier key, 0-ended */
 extern const uint16_t *key_bit_table;            /* $2A18A: the table in use (key_bits; fmp_main sets arrow_key_table) */
-#define KEY_BIT_TABLE       FMP_ADDR(0x2a18au)   /* ...the same pointer, for the image-model code */
 extern volatile uint8_t arrow_key_bits;          /* $2A19A: the modifier / arrow keys held, a bit each */
 #define SCANCODES           128                  /* a scancode, its release bit off */
 extern const uint8_t scancode_remap_table[SCANCODES];   /* $2A1D0: a scancode's translation when keyboard_remap */

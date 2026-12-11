@@ -29,8 +29,10 @@ sector buffer), out of 14,560 in the candidate blocks.
 
 ## The layout (`standalone.py`)
 
-The C reaches the program's data through `FMP_ADDR` ([`../../include/addrs.h`](../../include/addrs.h)):
-original (Ghidra) addresses, relocated against a symbol at 0. So the link keeps the original's address map
+This is a pinned build (`-DFMP_PINNED`, the splice's objects): the C's definitions sit at the original's addresses
+(`include/fmp_at.h`) and the few original addresses it names go through `FMP_ADDR`
+([`../../include/addrs.h`](../../include/addrs.h)): Ghidra addresses, relocated against a symbol at 0. So the link
+keeps the original's address map
 as a window from $10000 to $2BB50 and puts in it only what is not the original's code:
 
 | | |

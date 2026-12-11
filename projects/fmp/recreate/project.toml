@@ -44,7 +44,6 @@ functions_in_program = 476                   # the functions to reconstruct: lis
                                              # less the copy protection's six, removed (STATUS.md, "Copy protection removed")
 spliced_program = "build/splice/FULL.PRG"
 entry_regs = { a4 = 0x30e6e }                # small-model C: the crt0 parks a4 at DATA + 0x7ffe
-halt_flag = "g_game_halted"                  # src/scores.c: the C reached halt_reset_computer
 case_cache = true                            # build/cases/ keeps each generator's drawn cases (kit cases.drawn): no
                                              # generator calls the C (test/oracle_call.py runs the original), so the
                                              # cases hold for every build of it, mutants included

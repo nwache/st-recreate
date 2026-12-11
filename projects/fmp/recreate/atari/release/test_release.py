@@ -1,0 +1,67 @@
+"""The release program's guarantees, checked in `make test`: it builds from the C without -DFMP_PINNED (a C that names an
+address of the original fails here, not only in `make release`), holds no reference to fmp_ghidra_zero, is a well-formed
+GEMDOS program (its TEXT / DATA / BSS sizes, every fixup inside TEXT + DATA), and has every global smoke.py pokes. And,
+without a build: every FMP_ENTRY names the catalog function whose entry it gives (the pinned build never reads the name,
+so a wrong one would surface only in the release link -- or bind the wrong stub)."""
+import re
+import struct
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "splice"))
+sys.path.insert(0, str(HERE))
+import splice                                    # noqa: E402
+import release                                   # noqa: E402
+import prg                                       # noqa: E402  (tools/prg.py, on splice.py's path)
+
+FMP_ENTRY_USE = re.compile(r"FMP_ENTRY\((0x[0-9a-f]+)u?,\s*(\w+)\)")
+NOT_IN_CATALOG = {"timer_a_idle_irq": 0x24b00}   # entry.S's own: the original's bare rte
+SMOKE_GLOBALS = ("ai_hex_scores", "ai_commands", "turn_countdown", "mouse_buttons", "mouse_x", "mouse_y")
+
+
+def test_every_entry_names_its_function():
+    by_name = {f.name: f for f in splice.STUBBED}
+    found = []
+    for path in sorted([*(splice.RECREATE / "src").glob("*.c"), *(splice.RECREATE / "include").glob("*.h")]):
+        for address, name in FMP_ENTRY_USE.findall(path.read_text()):
+            found.append(name)
+            expected = NOT_IN_CATALOG.get(name) or (by_name[name].entry if name in by_name else None)
+            assert expected == int(address, 16), f"{path.name}: FMP_ENTRY({address}, {name}): not that function's entry"
+            assert name in NOT_IN_CATALOG or by_name[name].symbol is None, f"{name}: its stub is named by its symbol"
+    assert len(found) > 20, "the scan found no FMP_ENTRY: the pattern is stale"
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    if not release.DATA_S.exists():
+        pytest.skip(f"{release.DATA_S} is missing: run `atari/release/release.py --extract` (it reads bin/FULL.PRG)")
+    build = tmp_path_factory.mktemp("release")
+    elf = release.compile_and_link(build)
+    image, fixups = release.build_prg(elf)
+    return image, fixups, splice.read_elf(elf, release.SECTION)
+
+
+def test_no_address_of_the_original(built):
+    _, _, (_, _, relocations, symbols) = built
+    assert not [r for r in relocations if r[2] == splice.ADDRESS_BASE_SYMBOL]
+    assert splice.ADDRESS_BASE_SYMBOL not in symbols
+
+
+def test_a_well_formed_program(built):
+    image, fixups, (_, blob, _, _) = built
+    head = prg.parse_header(image)
+    assert head["tlen"] + head["dlen"] + head["blen"] == len(blob), "the three segments are the link's section"
+    assert head["tlen"] % 2 == 0 and head["dlen"] % 2 == 0
+    assert len(image) >= splice.PRG_HEADER.size + head["tlen"] + head["dlen"]
+    assert fixups and all(0 <= at <= head["tlen"] + head["dlen"] - 4 for at in fixups)
+    assert sorted(prg.parse_reloc(image, head)) == sorted(fixups), "the table holds the fixups the build made"
+    first = struct.unpack_from(">H", image, splice.PRG_HEADER.size)[0]
+    assert first == splice.JMP_ABS_L, "the program starts with entry.S's jump to the start stub"
+
+
+def test_the_smoke_globals_exist(built):
+    _, _, (_, _, _, symbols) = built
+    assert [name for name in SMOKE_GLOBALS if name not in symbols] == []

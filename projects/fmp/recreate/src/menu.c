@@ -1,7 +1,6 @@
 /* menu module: the main menu, the intro, the credits and the hit rectangles, verified against the original on the
  * target (make test; gen_menu.py and the menu batches). Native (batch 145): the menu's buttons, sprite bank and flags,
- * the Pexec arguments and the font pointer are pinned (include/fmp_at.h); start_game, prompt_game_disk, wait_2s and the
- * TOS bindings are still image-model callees (LEGACY_IMAGE). */
+ * the Pexec arguments and the font pointer are pinned (include/fmp_at.h). */
 #include "machine.h"
 #include "fmp_at.h"
 #include "menu.h"
@@ -132,8 +131,8 @@ void show_credits(void)
 void detect_keyboard_layout(void)
 {
     *remap_flag() = 1;
-    /* Keytbl's answer from low memory's base (0 on target): zero_base keeps the host build from warning on its folded model */
-    uint32_t vector = (uint32_t)tos_keytbl(LEGACY_IMAGE, KEYTBL_KEEP, KEYTBL_KEEP, KEYTBL_KEEP);
+    /* Keytbl's answer, an address: from low memory's base (zero_base: GCC refuses a dereference through a constant 0) */
+    uint32_t vector = (uint32_t)tos_keytbl(KEYTBL_KEEP, KEYTBL_KEEP, KEYTBL_KEEP);
     const uint8_t *const *keytab = (const uint8_t *const *)(LOW_MEMORY + vector);
     if (keytab[0][AZERTY_PROBE_SCANCODE] == AZERTY_PROBE_CHAR)
         *remap_flag() = 0;
@@ -204,15 +203,15 @@ void play_intro_sequence(void)
 int32_t run_emblemes(void)
 {
     set_trap6_vector();
-    return tos_pexec(LEGACY_IMAGE, PEXEC_LOAD_GO, LEGACY_ADDRESS(emblemes_tos), LEGACY_ADDRESS(pexec_empty_cmdline),
-                     LEGACY_ADDRESS(pexec_empty_env));
+    return tos_pexec(PEXEC_LOAD_GO, ADDRESS_OF(emblemes_tos), ADDRESS_OF(pexec_empty_cmdline),
+                     ADDRESS_OF(pexec_empty_env));
 }
 
 /* $11C1C: BIOS Setexc(TRAP6_VECTOR, the layout flag) -- the flag parked in an unused exception vector, where the child
  * EMBLEMES.TOS reads it back (run_emblemes calls this before its Pexec); the old vector back (Setexc's d0) */
 int32_t set_trap6_vector(void)
 {
-    return tos_setexc(LEGACY_IMAGE, TRAP6_VECTOR, *remap_flag());
+    return tos_setexc(TRAP6_VECTOR, *remap_flag());
 }
 
 /* the choice a key picks: F1-F6 0-5, keypad 1-3 0-2 and keypad 4-6 3-5; -1 for any other key */
@@ -239,8 +238,7 @@ static void leave_menu(uint8_t *block)
  * Return / Enter -- the button under the pointer; a button chosen flashes. 0 the intro then a new game (intro_chosen
  * set), 1 a new game, 2 the credits, 3 the emblem editor (run_emblemes), 4 a saved game (loading_saved_game), 5 the
  * keyboard layout toggled and its sprite redrawn on the front screen, then every button and key released. The game
- * disk is asked for before 0 and 2-4. The game never comes back (end_of_game halts); off target a case's stop in it, at
- * game_main's entry, does, and so does this (host only). The choice is the original's d6, which the game reads on
+ * disk is asked for before 0 and 2-4. The game never comes back (end_of_game halts). The choice is the original's d6, which the game reads on
  * (the take-off marker's orientation, include/regs.h): a key's `moveq`, a click's `move.w`. */
 static void main_menu_loop(void);
 
@@ -252,7 +250,6 @@ void main_menu(void)
 static void main_menu_loop(void)
 {
     uint8_t *entries[MENU_PAK_ENTRIES];
-    clear_game_halted();
     detect_keyboard_layout();
     uint8_t *block = load_pak_resource("icone", entries);
     menu_sprites = entries[0];
@@ -311,7 +308,5 @@ static void main_menu_loop(void)
                 return;
             break;
         }
-        if (game_halted())                       /* the game halted, or the case stopped in it (host only) */
-            return;
     }
 }

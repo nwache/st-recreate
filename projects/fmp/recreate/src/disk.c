@@ -1,7 +1,6 @@
 /* disk module: the saved game -- its state packed and unpacked, the file written and read, the dialogs -- verified
  * against the original on the target (make test; gen_misc.py and the save batches). Native (batch 143): the state it
- * walks is world_state.c's and the other modules' pinned data; the selector, the messages, the board and the TOS
- * bindings, among others, are still image-model callees (LEGACY_IMAGE). */
+ * walks is world_state.c's and the other modules' pinned data. */
 #include "machine.h"
 #include "misc.h"
 #include "crt0.h"

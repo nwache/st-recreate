@@ -1,7 +1,6 @@
 /* files module: the file selector and its helpers, verified against the original on the target (make test;
  * gen_batch22.py and the dialog batches). Native (batch 144): the key table, the selector's rectangle template, the
- * name buffers and the two dialog pointers are defined here, pinned (include/fmp_at.h); the TOS bindings are still
- * image-model callees (LEGACY_IMAGE). */
+ * name buffers and the two dialog pointers are defined here, pinned (include/fmp_at.h). */
 #include "machine.h"
 #include "fmp_at.h"
 #include "crt0.h"
@@ -163,11 +162,11 @@ int16_t input_text_field(char *buffer, int16_t col, int16_t y, int16_t max_len)
     for (;;) {
         uint16_t key;
         do
-            if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&last_key), KEY_DOWN_WAIT_PC, &key))
+            if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&last_key), KEY_DOWN_WAIT_PC, &key))
                 return 0;
         while (!(key >> 8));                     /* last_key is the word's high byte */
         if (last_key == SCANCODE_ESC) {
-            sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&last_key), 0, ESC_UP_WAIT_PC);
+            sched_wait8(LOW_MEMORY, ADDRESS_OF(&last_key), 0, ESC_UP_WAIT_PC);
             return 0;
         }
         uint16_t ch = key_ascii[last_key];
@@ -186,7 +185,7 @@ int16_t input_text_field(char *buffer, int16_t col, int16_t y, int16_t max_len)
         }
         if (ch == '\r')
             break;
-        if (!sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&last_key), 0, KEY_UP_WAIT_PC))
+        if (!sched_wait8(LOW_MEMORY, ADDRESS_OF(&last_key), 0, KEY_UP_WAIT_PC))
             return 0;
     }
     for (int16_t n = 0; n < max_len; n++)
@@ -300,7 +299,7 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
     set_mouse_hidden(0);
     for (;;) {
         uint16_t key_word;
-        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&last_key), SELECTOR_KEY_PC, &key_word))
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&last_key), SELECTOR_KEY_PC, &key_word))
             return 0;
         uint8_t key = (uint8_t)(key_word >> 8);  /* last_key is the word's high byte */
         int16_t button = selector_key_button(key);
@@ -310,7 +309,7 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
             selector_redraw(col, y, first, count, names);
         }
         int16_t pointer_x = mouse_x, pointer_y = mouse_y;
-        if (sched_poll8(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), SELECTOR_CLICK_PC) == SELECTOR_CLICK)
+        if (sched_poll8(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), SELECTOR_CLICK_PC) == SELECTOR_CLICK)
             button = find_rect_at(pointer_x, pointer_y, rects);
         if (button >= 0 && button < FILE_LIST_ROWS) {
             if ((int16_t)(first + button) < count) {
@@ -338,7 +337,7 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
         } else if (button == BUTTON_TYPE_NAME && mode == SELECTOR_SAVE_MODE) {
             set_mouse_hidden(1);
             draw_blank_field(col, field_y, TYPED_NAME_INK, TYPED_NAME_PAPER, default_name ? default_name : "........");
-            if (!sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), 0, SELECTOR_TYPE_RELEASE_PC))
+            if (!sched_wait8(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), 0, SELECTOR_TYPE_RELEASE_PC))
                 return 0;
             set_text_colours(TYPED_NAME_INK, TYPED_NAME_PAPER);
             int16_t typed = input_text_field(selector_typed_name, col, field_y, SELECTOR_FIELD_LEN);
@@ -348,7 +347,7 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
             screen_back = saved_back;              /* type a name outside save mode: OK */
             return name_slot(names, chosen);
         }
-        if (!sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), 0, SELECTOR_RELEASE_PC))
+        if (!sched_wait8(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), 0, SELECTOR_RELEASE_PC))
             return 0;
     }
 }

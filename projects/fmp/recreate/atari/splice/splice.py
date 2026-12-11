@@ -21,17 +21,17 @@ every routine not yet reconstructed are the original's own. What changes:
   4. The relocation table gains a fixup for each of those jumps and for every absolute longword in
      the compiled code. GEMDOS relocates the new code like the old.
 
-THE C IS THE VERIFIED SOURCE, compiled unchanged with -DFMP_TARGET. The cores address memory as
-`image + <address>`. Here `image` is 0 and every address is the real one: arguments and stored
-pointers already are, and the constant addresses go through FMP_ADDR (include/addrs.h), which turns
-them into references to `fmp_ghidra_zero` (0 in the link). The link puts the code at its Ghidra
-address, so every absolute longword it holds is a Ghidra address, exactly like the original's own
-pointers, and becomes a fixup the same way (file value = address - $10000).
+THE C IS THE VERIFIED SOURCE, compiled unchanged with -DFMP_PINNED: native C with real pointers, its data pinned at
+the original's addresses (include/fmp_at.h), and the few original addresses it still names -- the routines it hands
+out, the font -- through include/addrs.h, which turns them into references to `fmp_ghidra_zero` (0 in the link). The
+link puts the code at its Ghidra address, so every absolute longword it holds is a Ghidra address, exactly like the
+original's own pointers, and becomes a fixup the same way (file value = address - $10000). atari/release/ links the same
+C without -DFMP_PINNED, as an ordinary program.
 
 THE STUBS bridge the calling conventions. The original (16-bit int C) passes words as 2 stack bytes
-and longs as 4; GCC passes every argument as 4 bytes. A stub pushes `image` = 0 and the arguments
-widened, calls the C, pops. Both compilers save d2-d7/a2-a6 (udivmod32 saves d2/d3; the original's
-functions save d4-d7/a2-a5 with movem); the stub also keeps d1/a0/a1 (SAVED_SCRATCH_REGISTERS, below).
+and longs as 4; GCC passes every argument as 4 bytes. A stub pushes the arguments widened, calls the C, pops.
+Both compilers save d2-d7/a2-a6 (udivmod32 saves d2/d3; the original's functions save d4-d7/a2-a5 with movem); the
+stub also keeps d1/a0/a1 (SAVED_SCRATCH_REGISTERS, below).
 
 THE ENTRY need not open with `link a5` (a hand-written leaf rarely does): it must start a names.txt
 function at least six bytes long, with no branch from outside the function into the six bytes
@@ -71,8 +71,8 @@ CROSS = "m68k-linux-gnu-"
 ALIGNMENT_FLAGS = ["-fno-store-merging", "-fdisable-tree-bswap"]
 CFLAGS = ["-mcpu=68000", "-Os", *ALIGNMENT_FLAGS, "-fomit-frame-pointer", "-ffreestanding", "-fno-builtin", "-fno-pic",
           "-fno-delete-null-pointer-checks", "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Werror",
-          "-std=c99", "-DFMP_TARGET", "-DFMP_PINNED", f"-I{RECREATE / 'include'}", f"-I{KIT_INCLUDE}",
-          "-ffunction-sections", "-fdata-sections"]   # a section per function, so --gc-sections drops the host-only ones
+          "-std=c99", "-DFMP_PINNED", f"-I{RECREATE / 'include'}", f"-I{KIT_INCLUDE}",
+          "-ffunction-sections", "-fdata-sections"]   # a section per function, so --gc-sections drops the unreached ones
 
 GHIDRA_TEXT = 0x10000            # names.txt / Ghidra addresses = text offset + this
 GLOBALS_END = 0x2bb50            # end of the undeclared globals (module docstring, point 1)
@@ -151,29 +151,27 @@ FMP_A4 = 0x30e6e                                 # include/addrs.h
 # does -- `rte`, or for a handler that chains to the vector it replaced, a jump through that saved vector (whose own
 # `rte` ends the interrupt).
 IRQ_SAVED = "%d0-%d1/%a0-%a1"
-IRQ_CHAINS = {"timer_c_handler": 0x2b1a2}       # SAVED_TIMER_C_VECTOR (include/misc.h)
+IRQ_CHAINS = {"timer_c_handler": "saved_timer_c_vector"}   # the vector it replaced (src/platform.c)
 
 
-def _start_stub(splice):
+def _start_stub(splice, release=False):
     lines = [f"\tmovem.l {SHADOW_REGISTERS},{SHADOWS}\t| what TOS left in d4-d7 (include/regs.h)",
              "\tmove.l 4(%sp),%a0\t\t| the basepage TOS hands the program",
              f"\tmove.l {BASEPAGE_LENGTHS[0]:#x}(%a0),%d0"]
     lines += [f"\tadd.l {at:#x}(%a0),%d0" for at in BASEPAGE_LENGTHS[1:]]
     lines += [f"\tadd.l #{CRT0_STACK_BYTES:#x},%d0", "\tmove.l %d0,%d1", "\tadd.l %a0,%d1", "\tand.l #-2,%d1",
               "\tmove.l %d1,%sp\t\t| the stack moved as the original crt0 moves it",
-              f"\tlea {ADDRESS_BASE_SYMBOL}+{FMP_A4:#x},%a4", "\tmove.l %a0,-(%sp)\t\t| basepage",
-              *([] if splice.native else ["\tclr.l -(%sp)\t\t| image = 0"]),   # a native crt0 takes no image
+              # a4: the original's small-data base; the release program has no original data (atari/release/)
+              "\tsuba.l %a4,%a4" if release else f"\tlea {ADDRESS_BASE_SYMBOL}+{FMP_A4:#x},%a4", "\tmove.l %a0,-(%sp)\t\t| basepage",
               f"\tjsr {START_C}", "\tbra.s .\t\t| crt0 ends in Pterm0"]
     return lines
 
 
 def _irq_stub(splice):
-    image = [] if splice.native else ["\tclr.l -(%sp)\t\t| image = 0"]   # a native handler takes no image
-    lines = [f"\tmovem.l {IRQ_SAVED},-(%sp)", *image, f"\tjsr {c_symbol(splice)}",
-             *(["\taddq.l #4,%sp"] if image else []), f"\tmovem.l (%sp)+,{IRQ_SAVED}"]
+    lines = [f"\tmovem.l {IRQ_SAVED},-(%sp)", f"\tjsr {c_symbol(splice)}", f"\tmovem.l (%sp)+,{IRQ_SAVED}"]
     chain = IRQ_CHAINS.get(splice.name)
     if chain:
-        return lines + [f"\tmove.l {ADDRESS_BASE_SYMBOL}+{chain:#x},-(%sp)\t| the vector it replaced, its rte the end",
+        return lines + [f"\tmove.l {chain},-(%sp)\t| the vector it replaced, its rte the end",
                         "\trts"]
     return lines + ["\trte"]
 
@@ -185,14 +183,15 @@ def shadowed_entries():
     return {entry for entry, registers in found.items() if set(registers) & {"d4", "d5", "d6", "d7"}}
 
 
-def stub_source(splices, shadowed=frozenset()):
+def stub_source(splices, shadowed=frozenset(), release=False):
     """GNU as source for every stub: on entry the original's arguments sit at 4(%sp), or in the registers the catalog
-    row's `regs` names (a None entry is stacked, in order)."""
+    row's `regs` names (a None entry is stacked, in order). `release`: for the program without the original's address
+    map (atari/release/), whose start stub sets no small-data base."""
     lines = ["| Generated by atari/splice/splice.py: original calling convention -> GCC's.", "\t.text"]
     for splice in splices:
         lines += ["", f"\t.globl {stub_symbol(splice)}", "\t.even", f"{stub_symbol(splice)}:"]
         if splice.name in START_STUBS:
-            lines += _start_stub(splice)
+            lines += _start_stub(splice, release)
             continue
         if splice.irq:
             lines += _irq_stub(splice)
@@ -202,7 +201,7 @@ def stub_source(splices, shadowed=frozenset()):
 
 
 def _call_stub(splice, shadowed):
-    """An ordinary function's stub: the arguments pushed widened to longs, image = 0 under them, the C called. Words
+    """An ordinary function's stub: the arguments pushed widened to longs, the C called. Words
     are widened in d0, or in d1 when d0 holds an argument (draw_char's character): the stub keeps d1 anyway. A row with
     `outs` gets a buffer reserved first and a pointer to it as the C's last argument; after the call the out registers
     are loaded from it, and the saved scratch is put back but for the ones that are outs (udivmod32's d1)."""
@@ -242,9 +241,7 @@ def _call_stub(splice, shadowed):
         else:
             lines += [f"\tmove.w {source}(%sp),%{widen}", f"\text.l %{widen}", f"\tmove.l %{widen},-(%sp)"]
         pushed += 4
-    image = 0 if splice.native else 4                  # a native row's C takes no image: its pointers are real
-    lines += [] if splice.native else ["\tclr.l -(%sp)\t\t| image = 0: every address is the real one"]
-    lines += [f"\tjsr {c_symbol(splice)}", f"\tlea {pushed - kept + image}(%sp),%sp"]   # args, out pointer, image
+    lines += [f"\tjsr {c_symbol(splice)}", f"\tlea {pushed - kept}(%sp),%sp"]   # the arguments and the out pointer
     lines += [f"\tmove.l (%sp)+,%{register}\t\t| out" for register in splice.outs]   # move leaves the rest alone
     lines += [f"\tmove.l (%sp)+,{SHADOWS}+{4 * n}" for n in range(shadows)]   # move leaves d0 alone
     if splice.returns_zero:

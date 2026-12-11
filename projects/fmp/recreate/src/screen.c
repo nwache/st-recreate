@@ -63,18 +63,17 @@ uint8_t *load_pak_resource(const char *name, uint8_t **entries)
 
 /* $26A7E: swap_screens' trap #5 handler (supervisor): with every interrupt masked, the front and back screen pointers
  * swapped, the new back screen put in V_BAS_AD and the new front's high and mid bytes in the Shifter's video base; then
- * at IPL 3, its polls of FRCLOCK counted until the VBL moves it. Off target the wait goes through the kit's
- * scheduled-write model and the register store through its hardware-write ledger. */
+ * at IPL 3, its polls of FRCLOCK counted until the VBL moves it. */
 void swap_screens_trap5(void)
 {
     sr_write(SR_IPL7);
     uint8_t *back = screen_front, *front = screen_back;
     screen_front = front;
     screen_back = back;
-    wr32(LOW_MEMORY + V_BAS_AD, LEGACY_ADDRESS(back));
+    wr32(LOW_MEMORY + V_BAS_AD, ADDRESS_OF(back));
     /* the original reads the long back first and keeps bytes 0 and 2, which no Shifter register holds: the model
      * serves those reads as 0, and the hardware ignores the bytes written there */
-    uint32_t base = LEGACY_ADDRESS(front);
+    uint32_t base = ADDRESS_OF(front);
     hw_write32(VIDEO_BASE_REG, (base & VIDEO_BASE_HIGH) | ((base >> 8) & VIDEO_BASE_MID));
     sr_write(SR_IPL3);
     swap_wait_flag = 0;
@@ -87,27 +86,22 @@ void swap_screens_trap5(void)
     } while (now == start);
 }
 
-/* $26A4A: `trap #5` into the handler above. On target the C traps into it (the program runs in user mode, the
- * Shifter needs the supervisor); on the host it is called. */
+/* $26A4A: `trap #5` into the handler above (the program runs in user mode, the Shifter needs the supervisor) */
 void swap_screens(void)
 {
-#ifdef FMP_TARGET
     __asm__ volatile("trap #5" ::: "d0", "cc", "memory");
-#else
-    swap_screens_trap5();
-#endif
 }
 
 /* $26A4E: swap_screens' trap #5 handler (swap_screens_trap5) installed by BIOS Setexc, the vector it replaced kept */
 void install_swap_trap(void)
 {
-    saved_trap5_vector = (uint32_t)tos_setexc(LEGACY_IMAGE, SWAP_TRAP_VECTOR, SWAP_TRAP_HANDLER);
+    saved_trap5_vector = (uint32_t)tos_setexc(SWAP_TRAP_VECTOR, SWAP_TRAP_HANDLER);
 }
 
 /* $26A68: the kept trap #5 vector put back */
 void remove_swap_trap(void)
 {
-    tos_setexc(LEGACY_IMAGE, SWAP_TRAP_VECTOR, saved_trap5_vector);
+    tos_setexc(SWAP_TRAP_VECTOR, saved_trap5_vector);
 }
 
 /* $264C6: the front screen where XBIOS Physbase says, the back one in a Malloc block (kept for free_screens) from
@@ -117,7 +111,7 @@ void init_screens(void)
 {
     screen_front = (uint8_t *)(uintptr_t)xbios_physbase();
     screen_back_alloc = (uint8_t *)(uintptr_t)gemdos_malloc(SCREEN_BACK_BYTES);
-    int32_t page = (int32_t)LEGACY_ADDRESS(screen_back_alloc) >> SCREEN_ALIGN_SHIFT;
+    int32_t page = (int32_t)ADDRESS_OF(screen_back_alloc) >> SCREEN_ALIGN_SHIFT;
     screen_back = (uint8_t *)(uintptr_t)((uint32_t)(page + 1) << SCREEN_ALIGN_SHIFT);
     clip_x_min = 0;
     clip_x_max = CLIP_RIGHT_EDGE;

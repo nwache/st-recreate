@@ -13,10 +13,16 @@
 #include "board_view.h"
 
 /* the packet handlers, by header - $f6 (their entries in the original, inside ikbd_read_byte's code) */
-#define IKBD_JOYSTICK0_PACKET FMP_ADDR(0x269c0u)
-#define IKBD_JOYSTICK1_PACKET FMP_ADDR(0x269c8u)
-#define IKBD_IGNORE_PACKET  FMP_ADDR(0x269f0u)
-#define IKBD_MOUSE_PACKET   FMP_ADDR(0x269f2u)
+#define IKBD_JOYSTICK0_PACKET FMP_TOKEN(0x269c0u, ikbd_joystick0_packet)
+#define IKBD_JOYSTICK1_PACKET FMP_TOKEN(0x269c8u, ikbd_joystick1_packet)
+#define IKBD_IGNORE_PACKET  FMP_TOKEN(0x269f0u, ikbd_ignore_packet)
+#define IKBD_MOUSE_PACKET   FMP_TOKEN(0x269f2u, ikbd_mouse_packet)
+#ifndef FMP_PINNED
+static FMP_TOKEN_DEFINE(ikbd_joystick0_packet);
+static FMP_TOKEN_DEFINE(ikbd_joystick1_packet);
+static FMP_TOKEN_DEFINE(ikbd_ignore_packet);
+static FMP_TOKEN_DEFINE(ikbd_mouse_packet);
+#endif
 
 FMP_AT(0x2a15e) const uint32_t ikbd_packet_handlers[IKBD_PACKET_KINDS] = {
     IKBD_IGNORE_PACKET, IKBD_IGNORE_PACKET, IKBD_MOUSE_PACKET, IKBD_MOUSE_PACKET, IKBD_MOUSE_PACKET, IKBD_MOUSE_PACKET,
@@ -124,27 +130,27 @@ void ikbd_remove_sv(void)
 void ikbd_install_mode0(void)
 {
     ikbd_mode = IKBD_MODE_MOUSE;
-    SUPEXEC_NATIVE(IKBD_MODE0_INSTALL_SV, ikbd_mode0_install_sv);
+    SUPEXEC(IKBD_MODE0_INSTALL_SV, ikbd_mode0_install_sv);
 }
 
 /* $266C2: mode 2, installed through Supexec (ikbd_reset_install_sv) */
 void ikbd_install_mode2(void)
 {
     ikbd_mode = IKBD_MODE_2;
-    SUPEXEC_NATIVE(IKBD_RESET_INSTALL_SV, ikbd_reset_install_sv);
+    SUPEXEC(IKBD_RESET_INSTALL_SV, ikbd_reset_install_sv);
 }
 
 /* $266E2: mode 3, the mouse with the joystick fire as its button, installed through the same routine as mode 2 */
 void ikbd_install_mode3(void)
 {
     ikbd_mode = IKBD_MODE_MOUSE_FIRE;
-    SUPEXEC_NATIVE(IKBD_RESET_INSTALL_SV, ikbd_reset_install_sv);
+    SUPEXEC(IKBD_RESET_INSTALL_SV, ikbd_reset_install_sv);
 }
 
 /* $26702: the driver removed through Supexec (ikbd_remove_sv); the mode left as it is */
 void ikbd_remove(void)
 {
-    SUPEXEC_NATIVE(IKBD_REMOVE_SV, ikbd_remove_sv);
+    SUPEXEC(IKBD_REMOVE_SV, ikbd_remove_sv);
 }
 
 /* the packet handlers ($269C0 / $269C8): the joystick's report into its state word -- the byte as the word's low half;
@@ -187,10 +193,6 @@ static uint8_t dispatch_packet(uint8_t status)
     }
     if (handler == IKBD_MOUSE_PACKET)
         mouse_packet();
-#ifndef FMP_TARGET
-    else if (handler != IKBD_IGNORE_PACKET)
-        os_refused(0);                           /* the game's table holds only these four (host: refused) */
-#endif
     return status;
 }
 

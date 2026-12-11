@@ -19,7 +19,8 @@
 #include "fmp_at.h"
 
 /* the 8x8 font in TEXT, pinned (batch 145: menu.c's fixup_font_glyphs reads it natively) */
-FMP_AT(0x2a604) uint8_t *text_font = (uint8_t *)(uintptr_t)FMP_ADDR(0x272b2u);
+FMP_DATA_DECLARE(text_font);
+FMP_AT(0x2a604) uint8_t *text_font = (uint8_t *)(uintptr_t)FMP_DATA(0x272b2u, text_font);
 FMP_AT(0x2a608) int16_t text_opaque = (int16_t)TEXT_OPAQUE_ON;
 FMP_AT(0x2728a) uint8_t text_ink_planes[PLANES] = {0xff, 0xff, 0x00, 0xff};
 FMP_AT(0x2728e) uint8_t text_paper_planes[PLANES];
@@ -406,11 +407,11 @@ void show_message_wait(const char *text)
     banner_backdrop();
     show_message(text);
     swap_screens();
-    if (!sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), 0, BUTTONS_UP_WAIT_PC))
+    if (!sched_wait8(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), 0, BUTTONS_UP_WAIT_PC))
         return;
     uint16_t buttons;
     do
-        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), BUTTONS_DOWN_WAIT_PC, &buttons))
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), BUTTONS_DOWN_WAIT_PC, &buttons))
             return;
     while (!(buttons >> 8));                     /* mouse_buttons is the word's high byte */
     set_mouse_hidden(0);

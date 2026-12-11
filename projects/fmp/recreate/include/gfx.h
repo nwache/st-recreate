@@ -1,6 +1,6 @@
 /* The drawing primitives (src/gfx.c): the clip window, screen copies, a pixel read, the sprite engine, the fills, the
  * line and the aligned tiles. Native (batch 137): the window, the sprite clip state and the tables are defined in
- * gfx.c, pinned (include/fmp_at.h); the image-model code keeps the macros it reads the same words through. */
+ * gfx.c, pinned (include/fmp_at.h). */
 #ifndef FMP_GFX_H
 #define FMP_GFX_H
 
@@ -12,7 +12,6 @@
 #define SCREEN_BLOCK_BYTES  160                  /* copy_160_byte_blocks' unit: one low-resolution row */
 #define SCREEN_ROWS         200
 #define MOVEM_CHUNK_BYTES   40                   /* copy_160_byte_blocks: ten registers a movem */
-#define SCREEN_BACK_PTR     FMP_ADDR(0x2ab70u)   /* screen_back (screen.h), for the image-model code */
 #define PLANES              4                    /* bit-planes, interleaved by 16-pixel word */
 #define PIXEL_GROUP         16                   /* pixels per plane word */
 #define GROUP_BYTES         (PLANES * 2)         /* one 16-pixel group, four plane words */
@@ -24,13 +23,7 @@
 #define CLIP_BOTTOM_EDGE    199
 extern int16_t clip_y_min, clip_y_max;           /* $2A6E0, $2A6E2 */
 extern int16_t clip_x_min, clip_x_max;           /* $2A6E4, $2A6E6 */
-#define CLIP_Y_MIN          FMP_ADDR(0x2a6e0u)   /* ...the same words, for the image-model code */
-#define CLIP_Y_MAX          FMP_ADDR(0x2a6e2u)
-#define CLIP_X_MIN          FMP_ADDR(0x2a6e4u)
-#define CLIP_X_MAX          FMP_ADDR(0x2a6e6u)
 extern int32_t clip_top_offset, clip_bottom_offset;   /* $27294, $27298 (TEXT): set_clip_rows' row byte offsets */
-#define CLIP_TOP_OFFSET     FMP_ADDR(0x27294u)   /* ...the same longs, for the image-model code */
-#define CLIP_BOTTOM_OFFSET  FMP_ADDR(0x27298u)
 void nop_stub(void);                                                                   /* $289C2 */
 void set_clip_y(int16_t y_min, int16_t y_max);                                         /* $28982 */
 void set_clip_rows(int16_t top, int16_t bottom);                                       /* $2899A */
@@ -94,12 +87,5 @@ extern const uint32_t tile32_bottom_masks[TILE32_MASKED_ROWS][2];   /* $1627C */
 extern const uint32_t tile16_masks[TILE_ROWS];   /* $1633C: one long per row, all 32 masked */
 void draw_tile32_aligned(int16_t index, int16_t x, int16_t y, uint8_t *screen, uint8_t *bank);            /* $16062 */
 void draw_tile16_aligned(int16_t index, int16_t x, int16_t y, uint8_t *screen, uint8_t *bank);            /* $16138 */
-
-/* a sprite on the back screen, from the bank `bank_ptr` points at (draw_sprite with the usual screen), for the
- * image-model code */
-static inline void draw_back_sprite(uint8_t *image, int16_t index, int16_t x, int16_t y, uint32_t bank_ptr)
-{
-    draw_sprite(index, x, y, image + be32(image + SCREEN_BACK_PTR), image + be32(image + bank_ptr));
-}
 
 #endif

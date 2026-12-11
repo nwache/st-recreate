@@ -11,8 +11,7 @@
 #include "regs.h"
 #include "world_state.h"
 
-/* The first native functions (STATUS.md, "native rewrite, step 3"): no `image`, their pointers are real addresses.
- * A caller still on the image model passes `image + address`, which is the same pointer on the ST (image = 0). */
+/* The first native functions (STATUS.md, "native rewrite, step 3"): their pointers are real addresses. */
 
 /* $17A2C */
 int16_t str_length(const char *text)

@@ -1,4 +1,4 @@
-| The spliced C's TOS calls (include/tos.h, FMP_TARGET): int32_t fmp_gemdos/fmp_xbios/fmp_bios(const uint16_t *frame,
+| The C's TOS calls (include/tos.h): int32_t fmp_gemdos/fmp_xbios/fmp_bios(const uint16_t *frame,
 | uint32_t words) push the call's word frame so frame[0], the function number, ends lowest, trap, and put the
 | stack back. TOS keeps only d3-d7/a3-a6 and GCC expects d2/a2 to survive a call too, so d2/a2 are saved;
 | d3, which TOS keeps, holds the stack pointer to come back to.

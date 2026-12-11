@@ -43,21 +43,5 @@ enum unit_type { TANK = 1, SUPER_TANK, BOAT, TURRET, CRAB, BARGE, LAYER, PONTOON
 #define FLAG_REBUILDABLE    0x20
 
 /* ---- globals (Ghidra addresses) ---- */
-#define UNIT_TABLE_PTR      FMP_ADDR(0x2a940u)   /* pointer to record 0 */
-#define UNIT_FIRST_PTR      FMP_ADDR(0x2a944u)   /* pointer to record 1 */
-#define UNIT_MAP_PTR        FMP_ADDR(0x2ac16u)   /* pointer to a byte per hex: the unit (or ore item) on it */
-#define HEX_FLAGS_PTR       FMP_ADDR(0x2ac1au)   /* pointer to a word per hex */
-#define PONTOON_MAP_PTR     FMP_ADDR(0x2ac1eu)
-#define VIEW_ROW            FMP_ADDR(0x2ab6cu)   /* word: the board view's first row */
-#define VIEW_COL            FMP_ADDR(0x2ab6eu)   /* word: ...and first column */
-#define CURRENT_PLAYER      FMP_ADDR(0x2ab74u)
-#define NUM_PLAYERS         FMP_ADDR(0x2abd4u)
-#define ACTION_POINTS       FMP_ADDR(0x2ac12u)
-
-/* the image address of unit record `unit_no` (the original's `ext.l; lsl.l #4; add.l unit_table`) */
-static inline uint32_t unit_record(const uint8_t *image, int16_t unit_no)
-{
-    return be32(image + UNIT_TABLE_PTR) + (uint32_t)((int32_t)unit_no << UNIT_RECORD_SHIFT);
-}
 
 #endif

@@ -104,7 +104,7 @@ void wait_select_released(void)
 int select_poll(uint16_t *pressed)
 {
     uint16_t unused;
-    if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), SELECT_POLL_PC, &unused))
+    if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), SELECT_POLL_PC, &unused))
         return 0;
     *pressed = (uint16_t)poll_select_input();
     return 1;
@@ -113,7 +113,7 @@ int select_poll(uint16_t *pressed)
 /* the key byte (last_key) re-read at `site` until it is 0, the key released; 0 when the kit's cap ran out */
 int key_released_polled(uint32_t site)
 {
-    return sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&last_key), 0, site);
+    return sched_wait8(LOW_MEMORY, ADDRESS_OF(&last_key), 0, site);
 }
 
 /* wait_select_released as scheduled-write polls: poll_select_input, each poll counted at its site, until nothing is
@@ -154,9 +154,9 @@ void wait_input_released(void)
 int input_released_polled(void)
 {
     do
-        if (!sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), 0, INPUT_BUTTONS_WAIT_PC))
+        if (!sched_wait8(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), 0, INPUT_BUTTONS_WAIT_PC))
             return 0;
-    while (sched_poll8(LOW_MEMORY, LEGACY_ADDRESS(&last_key), INPUT_KEY_WAIT_PC));
+    while (sched_poll8(LOW_MEMORY, ADDRESS_OF(&last_key), INPUT_KEY_WAIT_PC));
     return 1;
 }
 
@@ -208,7 +208,7 @@ FMP_AT(0x2905c) const char cursor_off_sequence[CURSOR_OFF_BYTES] = "\033f";
 /* $192D4: the VT52 "cursor off" sequence to the console (Cconws) */
 void hide_text_cursor(void)
 {
-    tos_cconws(LEGACY_IMAGE, LEGACY_ADDRESS(cursor_off_sequence));
+    tos_cconws(ADDRESS_OF(cursor_off_sequence));
 }
 
 /* $2648C (supervisor): the Timer C vector saved in saved_timer_c_etv and the etv_timer shim put in its place */
@@ -218,35 +218,16 @@ void install_timer_c_etv_sv(void)
     wr32(LOW_MEMORY + TIMER_C_VECTOR, TIMER_C_ETV_SHIM);
 }
 
-#ifndef FMP_TARGET
-/* the routines etv_timer may hold whose C exists, by entry (off target the call runs the C). The game installs none:
- * TOS's own is there. set_mouse_hidden stands in for one, a routine taking one word, so a case can pin the call. */
-static const struct { uint32_t entry; void (*routine)(int16_t ms); } etv_routines[] = {
-    {ETV_STAND_IN, set_mouse_hidden},
-};
-#endif
 
 /* $2649E (IRQ; every register kept: the stub keeps d0-d1/a0-a1, and the routine may change d2/a2 too, TOS's scratch): what
  * TOS's own Timer C handler does -- the routine in etv_timer called with
- * _timr_ms, then Timer C's in-service bit cleared (the interrupt ended). Off target only a routine whose C exists can
- * be called; any other is refused */
+ * _timr_ms, then Timer C's in-service bit cleared (the interrupt ended) */
 void timer_c_etv_shim(void)
 {
     uint32_t routine = be32(LOW_MEMORY + ETV_TIMER);
     int16_t ms = (int16_t)be16(LOW_MEMORY + TIMR_MS);
-#ifdef FMP_TARGET
     __asm__ volatile("move.w %0,-(%%sp)\n\tjsr (%1)\n\taddq.l #2,%%sp" :: "d"(ms), "a"(routine)
                      : "d0", "d1", "d2", "a0", "a1", "a2", "cc", "memory");
-#else
-    unsigned n = 0;
-    while (n < sizeof etv_routines / sizeof etv_routines[0] && etv_routines[n].entry != routine)
-        n++;
-    if (n == sizeof etv_routines / sizeof etv_routines[0]) {
-        os_refused(0);
-        return;
-    }
-    etv_routines[n].routine(ms);
-#endif
     hw_bclr8(MFP_ISRB, ISRB_TIMER_C);
 }
 
@@ -259,11 +240,11 @@ void remove_timer_c_etv_sv(void)
 /* $194BE: timer_c_handler on the Timer C vector (install_timer_c_sv, by Supexec) */
 void install_timer_c(void)
 {
-    SUPEXEC_NATIVE(INSTALL_TIMER_C_SV, install_timer_c_sv);
+    SUPEXEC(INSTALL_TIMER_C_SV, install_timer_c_sv);
 }
 
 /* $194D2: ...and the vector put back (remove_timer_c_sv, by Supexec) */
 void remove_timer_c(void)
 {
-    SUPEXEC_NATIVE(REMOVE_TIMER_C_SV, remove_timer_c_sv);
+    SUPEXEC(REMOVE_TIMER_C_SV, remove_timer_c_sv);
 }

@@ -46,5 +46,7 @@ projects/*/ghidra_proj_module/
 archive/
 
 
-# the standalone's data: the original's bytes, written locally by extract_data.py
+# the standalone's and the release build's data: the original's bytes, written locally (extract_data.py,
+# release.py --extract)
 /projects/fmp/recreate/atari/standalone/data.S
+/projects/fmp/recreate/atari/release/data.S

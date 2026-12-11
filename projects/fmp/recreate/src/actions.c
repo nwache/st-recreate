@@ -862,7 +862,7 @@ void astronef_take_off(uint8_t *astronef)
     int16_t listed = count_unit_list(player_unit_lists[slot]);
     /* the original pushes the record's long address where count_turrets_left takes a word player: it reads the
      * address's high word */
-    int16_t turrets = count_turrets_left((int16_t)(LEGACY_ADDRESS(astronef) >> 16));
+    int16_t turrets = count_turrets_left((int16_t)(ADDRESS_OF(astronef) >> 16));
     player_units_aboard[owner] = (int16_t)(player_units_aboard[owner] + listed + turrets + 1);
     clear_unit_hex(astronef);
     astronef[UNIT_OWNER] = 0;
@@ -876,7 +876,7 @@ void astronef_take_off(uint8_t *astronef)
     sfx_12_short_b();
     uint16_t playing;
     do
-        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&sample_playing), TAKE_OFF_SAMPLE_WAIT_PC, &playing))
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&sample_playing), TAKE_OFF_SAMPLE_WAIT_PC, &playing))
             return;
     while (playing);
     sfx_12();

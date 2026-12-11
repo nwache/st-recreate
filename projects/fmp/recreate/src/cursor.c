@@ -295,11 +295,7 @@ void mouse_cursor_vbl(void)
  * and the write (the ACIA's, level 6, adds a mouse packet to the same words; a load and a store apart could lose it) */
 static void add_word_uninterrupted(volatile int16_t *word, int16_t value)
 {
-#ifdef FMP_TARGET
     __asm__ volatile("add.w %1,%0" : "+m"(*word) : "d"(value) : "cc");
-#else
-    *word = (int16_t)(*word + value);
-#endif
 }
 
 /* the low word of `value` shifted left by `count` as lsl.w does it: the count taken mod 64, 16 or more clearing it */
@@ -325,11 +321,11 @@ void init_mouse_cursor(void)
 {
     mouse_x = MOUSE_START_X;
     mouse_y = MOUSE_START_Y;
-    SUPEXEC_NATIVE(INSTALL_MOUSE_VBL_SV, install_mouse_vbl_sv);
+    SUPEXEC(INSTALL_MOUSE_VBL_SV, install_mouse_vbl_sv);
 }
 
 /* $26D52: ...and unhooked (remove_mouse_vbl_sv, by Supexec) */
 void remove_mouse_cursor(void)
 {
-    SUPEXEC_NATIVE(REMOVE_MOUSE_VBL_SV, remove_mouse_vbl_sv);
+    SUPEXEC(REMOVE_MOUSE_VBL_SV, remove_mouse_vbl_sv);
 }

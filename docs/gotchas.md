@@ -51,8 +51,9 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   bytes, or `__builtin_memcpy`, still moves words and longs: keep those to even data.
 - **An address is a 32-bit number.** `image + BASE + (uint32_t)((int32_t)i * 2)` with `i = -1` adds 4 GB on a
   64-bit host. Sum first: `image + (BASE + ...)` (the catalog suite's lint refuses the split form).
-- An array the original keeps in its frame and passes down by address is a `FRAME_ARRAY` (FMP's
-  `include/frame.h`): a slice of the image's stack band on the host, so the callees' view is compared.
+- An array the original keeps in its frame and passes down by address is a `FRAME_ARRAY` on the image model (FMP's
+  `include/frame.h` until its native rewrite): a slice of the image's stack band on the host, so the callees' view is
+  compared. Native C on the target makes it a plain local array.
 - Deep call chains can write past the kit's default 0x400 bytes of stack scratch: set `stack_scratch` in
   project.toml (FMP: 0x800), and say in the comment which chain needs it.
 - The splice grows the program. When the spliced program, loaded `0x4000` higher by the splice test, reaches

@@ -9,7 +9,6 @@
 #include "menu.h"
 #include "scores.h"
 #include "cargo.h"
-#include "frame.h"
 #include "players.h"
 #include "sprites.h"
 #include "screen.h"
@@ -586,7 +585,7 @@ void show_hex_terrain(int16_t col, int16_t row)
                 terrain_tiles);
     draw_hex_outline((int16_t)(x + TERRAIN_OUTLINE_DX), (int16_t)(y + TERRAIN_SPRITE_DY), 0);
     swap_screens();
-    if (!sched_wait8(LOW_MEMORY, LEGACY_ADDRESS(&last_key), 0, TERRAIN_KEY_UP_WAIT_PC))
+    if (!sched_wait8(LOW_MEMORY, ADDRESS_OF(&last_key), 0, TERRAIN_KEY_UP_WAIT_PC))
         return;
     redraw_board();
     set_mouse_hidden(0);

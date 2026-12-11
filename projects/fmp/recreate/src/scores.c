@@ -138,10 +138,10 @@ void draw_scores(void)
 static int press_waited(uint32_t button_pc, uint32_t key_pc)
 {
     uint16_t buttons, key;
-    while (sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&mouse_buttons), button_pc, &buttons)) {
+    while (sched_poll16(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), button_pc, &buttons)) {
         if (buttons >> 8)
             return 1;
-        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&last_key), key_pc, &key))
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&last_key), key_pc, &key))
             return 0;
         if (key >> 8)
             return 1;
@@ -150,25 +150,16 @@ static int press_waited(uint32_t button_pc, uint32_t key_pc)
 }
 
 /* $25F9E: "RESET YOUR COMPUTER" (the original's at $25FCA) over the saved picture, then the original hangs for good
- * (`bra.s *` at HALT_PC). On target the C hangs too (after ringing HALT_PC, sched_target.c); on the host it returns
- * there, where the harness stops the original (catalog `stop`), and every caller returns at once after it -- the
- * original never comes back. */
-#ifndef FMP_TARGET
-int g_game_halted;
-#endif
+ * (`bra.s *` at HALT_PC). The C hangs too, after ringing HALT_PC (sched_target.c: test_splice's run ends there). */
 
 void halt_reset_computer(void)
 {
     copy_32000_bytes(pak_screen_buffer, screen_back);
     show_message("RESET YOUR COMPUTER");
     swap_screens();
-#ifdef FMP_TARGET
-    (void)sched_stop_at(FMP_ADDR(HALT_PC));      /* rings the hang's PC: test_splice's run ends there, as the original's */
+    (void)sched_stop_at(HALT_PC);      /* rings the hang's PC: test_splice's run ends there, as the original's */
     for (;;)
         ;
-#else
-    g_game_halted = 1;
-#endif
 }
 
 /* $25E88: the end -- the game disk asked for, the scores computed, the fanfare (sfx_13) over the board, the trophy
@@ -191,7 +182,7 @@ void end_of_game(void)
     swap_screens();
     uint16_t playing;
     do
-        if (!sched_poll16(LOW_MEMORY, LEGACY_ADDRESS(&sample_playing), END_FANFARE_WAIT_PC, &playing))
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&sample_playing), END_FANFARE_WAIT_PC, &playing))
             return;
     while (playing);
     sfx_13();

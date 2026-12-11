@@ -6,14 +6,6 @@
 
 #include "fmp.h"
 
-/* the image model's names for toutspr.pak's sprite bank pointers (the native ones below) */
-#define SPRITE_BANK_2AF04   FMP_ADDR(0x2af04u)
-#define SPRITE_BANK_2B110   FMP_ADDR(0x2b110u)
-#define FLASH_SPRITES       FMP_ADDR(0x2aeeeu)   /* animate_shot's flash frames */
-#define SHUTTER_SPRITES     FMP_ADDR(0x2b1b4u)
-#define SPRITE_BANK_2AEEA   FMP_ADDR(0x2aeeau)
-#define MAP_LOW_PTR         FMP_ADDR(0x2ab64u)   /* pointer: the low-tide terrain map (cargo.h has the normal one) */
-#define MAP_HIGH_PTR        FMP_ADDR(0x2ab68u)   /* ...and the high-tide one */
 #define RESOURCE_ENTRIES     20                   /* load_sprites' frame array: a container's entry pointers */
 
 /* the resources as native data (src/sprites.c), each pinned at the original's address (include/fmp_at.h) */

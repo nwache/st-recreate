@@ -7,7 +7,6 @@
 #include "fmp.h"
 #include "world_state.h"
 
-#define PLAYER_LANDING_SITE FMP_ADDR(0x2abc8u)   /* word per player 1..4: the site each landed on */
 #define HEX_LIST_END_COL    0                    /* a hex list ends at a negative column */
 #define CRAB_SLOTS          2
 #define LAYER_SLOTS         1
@@ -23,12 +22,10 @@
 #define LANDING_FAR         32
 #define LANDING_ROW         24
 void draw_landing_marker(int16_t x, int16_t y, int16_t orientation, int16_t unit_no);   /* $16F10 */
-#define LANDING_ZONE_MAP_PTR FMP_ADDR(0x2b19cu)  /* pointer to a byte per hex: the player whose zone it is */
 #define HEX_OFF_BOARD       0x4000               /* hex_flags bit of the half hexes at odd columns' ends */
 
 int16_t barge_slots_for(const uint8_t *unit);                                           /* $1A14E */
 void rotate_barge(int16_t unit_no);                                                     /* $1B238 */
-#define TURRETS_LEFT        FMP_ADDR(0x2ab76u)   /* word per owner slot: the astronef's intact turrets */
 #define FLAGS_WRECK         (FLAG_DESTROYED | FLAG_STUCK)   /* 0x11: a destroyed turret, left on its hex */
 #define FLAGS_GONE          FLAG_STUCK                      /* 1: a destroyed unit */
 #define FACING_GONE         6
@@ -46,7 +43,6 @@ void move_unit_temp(uint8_t *unit, int16_t index);                              
 void restore_unit_pos(uint8_t *unit);                                                   /* $24876 */
 int16_t take_unit_from_reserve(int16_t type, const uint8_t *builder);                   /* $1A566 */
 void clear_ore_in_zone(int16_t player);                                                /* $171C2 */
-#define MAP_NORMAL_PTR      FMP_ADDR(0x2ab5cu)   /* pointer to the normal-tide terrain map, a byte per hex */
 #define TERRAIN_LAND        0
 #define TERRAIN_SEA         1
 #define TERRAIN_MOUNTAIN    3                    /* terrain classes as names.txt reads the 0x28fde table */
