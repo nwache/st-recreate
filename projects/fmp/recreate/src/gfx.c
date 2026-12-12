@@ -3,6 +3,7 @@
  * (include/fmp_at.h), initializers FULL.PRG's. What the original wrote into its own code -- fill_rect's and
  * draw_hline's `bra.s` displacement, the colour's plot instructions over draw_line's loops -- is no longer written:
  * the C does not run that code (test_splice leaves those bytes out, STATUS.md "step 13"). */
+#include <stddef.h>
 #include "machine.h"
 #include "gfx.h"
 #include "fmp_at.h"
@@ -190,6 +191,7 @@ static void mirror_sprite(uint8_t *header)
     }
 }
 
+#ifndef __m68k__
 /* four plane words onto the screen group at `at` through their transparency mask (where all four are 0) */
 static void store_masked(uint8_t *at, const uint16_t planes[PLANES])
 {
@@ -197,6 +199,100 @@ static void store_masked(uint8_t *at, const uint16_t planes[PLANES])
     for (uint32_t plane = 0; plane < PLANES; plane++)
         wr16(at + 2 * plane, (uint16_t)((be16(at + 2 * plane) & keep) | planes[plane]));
 }
+#endif
+
+#ifdef __m68k__
+/* what blit_rows_68k reads, at fixed offsets (BLIT_ARG_*, which its asm names) */
+struct blit_args {
+    uint8_t *dst;
+    const uint8_t *src;
+    int16_t last_group, last_row, shift;
+    uint16_t left, right;                       /* the masks, already merged for a one-group sprite */
+    int16_t skip, opaque;                       /* sprite_source_skip; nonzero: the planes stored as they are */
+};
+#define BLIT_ARG_DST        0
+#define BLIT_ARG_SRC        4
+#define BLIT_ARG_LAST_GROUP 8
+#define BLIT_ARG_LAST_ROW   10
+#define BLIT_ARG_SHIFT      12
+#define BLIT_ARG_LEFT       14
+#define BLIT_ARG_RIGHT      16
+#define BLIT_ARG_SKIP       18
+#define BLIT_ARG_OPAQUE     20
+_Static_assert(offsetof(struct blit_args, dst) == BLIT_ARG_DST && offsetof(struct blit_args, src) == BLIT_ARG_SRC
+               && offsetof(struct blit_args, last_group) == BLIT_ARG_LAST_GROUP
+               && offsetof(struct blit_args, last_row) == BLIT_ARG_LAST_ROW && offsetof(struct blit_args, shift) == BLIT_ARG_SHIFT
+               && offsetof(struct blit_args, left) == BLIT_ARG_LEFT && offsetof(struct blit_args, right) == BLIT_ARG_RIGHT
+               && offsetof(struct blit_args, skip) == BLIT_ARG_SKIP && offsetof(struct blit_args, opaque) == BLIT_ARG_OPAQUE,
+               "blit_rows_68k's offsets");
+#define BLIT_STR_(x) #x
+#define BLIT_STR(x) BLIT_STR_(x)
+#define BLIT_AT(field) BLIT_STR(BLIT_ARG_##field) "(%%a5)"
+
+/* one plane word of a shifted group: the source word under the mask d6 shifted, the previous group's carry (the low
+ * word of `reg` before) ORed in; afterwards the plane in the low word and its own carry in the high. By lsl + swap for
+ * a shift up to 6, by ror (16 - shift) above it: the same bits, in fewer cycles. */
+#define BLIT_PLANE_LSL(reg) "move.w %%" reg ",%%d5\n\tmoveq #0,%%" reg "\n\tmove.w (%%a1)+,%%" reg "\n\tand.w %%d6,%%" reg \
+                            "\n\tlsl.l %%d4,%%" reg "\n\tswap %%" reg "\n\tor.w %%d5,%%" reg "\n\t"
+#define BLIT_PLANE_ROR(reg) "move.w %%" reg ",%%d5\n\tmoveq #0,%%" reg "\n\tmove.w (%%a1)+,%%" reg "\n\tand.w %%d6,%%" reg \
+                            "\n\tror.l %%d4,%%" reg "\n\tor.w %%d5,%%" reg "\n\t"
+/* d0-d3 onto the group at (a4)+ through their transparency mask (where all four are 0), the original's and/or pairs */
+#define BLIT_STORE_MASKED(mask) "move.w %%d0,%%" mask "\n\tor.w %%d1,%%" mask "\n\tor.w %%d2,%%" mask "\n\tor.w %%d3,%%" mask \
+                                "\n\tnot.w %%" mask "\n\tand.w %%" mask ",(%%a4)\n\tor.w %%d0,(%%a4)+\n\tand.w %%" mask \
+                                ",(%%a4)\n\tor.w %%d1,(%%a4)+\n\tand.w %%" mask ",(%%a4)\n\tor.w %%d2,(%%a4)+\n\tand.w (%%a4),%%" \
+                                mask "\n\tor.w %%d3,%%" mask "\n\tmove.w %%" mask ",(%%a4)+\n\t"
+#define BLIT_STORE_OPAQUE "move.w %%d0,(%%a4)+\n\tmove.w %%d1,(%%a4)+\n\tmove.w %%d2,(%%a4)+\n\tmove.w %%d3,(%%a4)+\n\t"
+/* a shifted row loop (label `row`): the carries cleared, each group's four planes (left mask first, right on the last
+ * group, 0xffff between) stored by `store`, then the carry group masked; the row's skip; a6 counts the rows */
+#define BLIT_SHIFTED(row, plane, store) \
+    BLIT_STR(row) ":\n\tmove.w %%d6,%%a6\n\tmoveq #0,%%d0\n\tmoveq #0,%%d1\n\tmoveq #0,%%d2\n\tmoveq #0,%%d3\n\t" \
+    "move.l %%a0,%%a4\n\tmove.w " BLIT_AT(LEFT) ",%%d6\n\tmove.w %%a2,%%d7\n" \
+    BLIT_STR(row) "1:\n\ttst.w %%d7\n\tbne.s " BLIT_STR(row) "2f\n\tmove.w " BLIT_AT(RIGHT) ",%%d6\n" \
+    BLIT_STR(row) "2:\n\t" plane("d0") plane("d1") plane("d2") plane("d3") store \
+    "swap %%d0\n\tswap %%d1\n\tswap %%d2\n\tswap %%d3\n\tmoveq #-1,%%d6\n\tdbf %%d7," BLIT_STR(row) "1b\n\t" \
+    BLIT_STORE_MASKED("d5") "lea " BLIT_STR(SCREEN_ROW_BYTES) "(%%a0),%%a0\n\tadda.w " BLIT_AT(SKIP) ",%%a1\n\t" \
+    "move.w %%a6,%%d6\n\tdbf %%d6," BLIT_STR(row) "b\n\tbra.w 9f\n"
+
+/* blit_sprite's rows on the 68000: the original's loops ($2832A on), which keep the four planes and their carries in
+ * registers and mask the screen in place; GCC's code for the portable loop below took about four times its cycles
+ * (STATUS.md "Speed on the ST"). It saves and restores d2-d7/a2-a6 itself; d0, d1, a0 and a1 are declared clobbers. */
+static __attribute__((noinline)) void blit_rows_68k(const struct blit_args *args)
+{
+    __asm__ volatile(
+        "movem.l %%d2-%%d7/%%a2-%%a6,-(%%sp)\n\t"
+        "move.l %0,%%a5\n\t"
+        "move.l " BLIT_AT(DST) ",%%a0\n\tmove.l " BLIT_AT(SRC) ",%%a1\n\t"
+        "move.w " BLIT_AT(LAST_GROUP) ",%%a2\n\tmove.w " BLIT_AT(SHIFT) ",%%d4\n\tmove.w " BLIT_AT(LAST_ROW) ",%%d6\n\t"
+        "tst.w " BLIT_AT(OPAQUE) "\n\tbne.w 5f\n\t"
+        "tst.w %%d4\n\tbeq.w 4f\n\t"
+        "cmp.w #6,%%d4\n\tbgt.w 3f\n"
+        /* transparent, shifted by up to 6 */
+        BLIT_SHIFTED(2, BLIT_PLANE_LSL, BLIT_STORE_MASKED("d5"))
+        /* transparent, shifted by more: ror by (16 - shift) & 15 */
+        "3:\n\tneg.w %%d4\n\tand.w #15,%%d4\n"
+        BLIT_SHIFTED(7, BLIT_PLANE_ROR, BLIT_STORE_MASKED("d5"))
+        /* transparent, unshifted: no carry group; the masks in a6 / a3, a row's count in d5 */
+        "4:\n\tmove.w %%d6,%%d5\n\tmove.w " BLIT_AT(LEFT) ",%%a6\n\tmove.w " BLIT_AT(RIGHT) ",%%a3\n"
+        "41:\n\tmove.w %%a2,%%d7\n\tmove.l %%a0,%%a4\n\tmove.w %%a6,%%d6\n"
+        "42:\n\ttst.w %%d7\n\tbne.s 43f\n\tmove.w %%a3,%%d6\n"
+        "43:\n\tmovem.w (%%a1)+,%%d0-%%d3\n\tand.w %%d6,%%d0\n\tand.w %%d6,%%d1\n\tand.w %%d6,%%d2\n\tand.w %%d6,%%d3\n\t"
+        BLIT_STORE_MASKED("d4")
+        "moveq #-1,%%d6\n\tdbf %%d7,42b\n\t"
+        "lea " BLIT_STR(SCREEN_ROW_BYTES) "(%%a0),%%a0\n\tadda.w " BLIT_AT(SKIP) ",%%a1\n\tdbf %%d5,41b\n\tbra.w 9f\n"
+        /* opaque */
+        "5:\n\ttst.w %%d4\n\tbne.w 6f\n\t"
+        /* opaque, unshifted: the groups copied as longs, masks ignored */
+        "move.w " BLIT_AT(SKIP) ",%%d0\n"
+        "51:\n\tmove.w %%a2,%%d7\n\tmove.l %%a0,%%a4\n"
+        "52:\n\tmove.l (%%a1)+,(%%a4)+\n\tmove.l (%%a1)+,(%%a4)+\n\tdbf %%d7,52b\n\t"
+        "lea " BLIT_STR(SCREEN_ROW_BYTES) "(%%a0),%%a0\n\tadda.w %%d0,%%a1\n\tdbf %%d6,51b\n\tbra.w 9f\n"
+        /* opaque, shifted: the planes stored as they are, the carry group masked */
+        "6:\n"
+        BLIT_SHIFTED(8, BLIT_PLANE_LSL, BLIT_STORE_OPAQUE)
+        "9:\n\tmovem.l (%%sp)+,%%d2-%%d7/%%a2-%%a6"
+        : : "a"(args) : "d0", "d1", "a0", "a1", "cc", "memory");
+}
+#endif
 
 /* the original's blitter (blit_sprite_clipped below, $2832A, its register entry): last_row + 1 rows of last_group + 1
  * groups from src to dst, the first group's planes ANDed with the left mask and the last's with the right, shifted
@@ -213,6 +309,11 @@ static void blit_sprite(uint8_t *dst, const uint8_t *src, int16_t shift, int16_t
             sprite_right_mask = right;
         }
     }
+#ifdef __m68k__
+    const struct blit_args args = {dst, src, last_group, last_row, shift, left, right, sprite_source_skip, opaque != 0};
+    blit_rows_68k(&args);
+#else
+    /* elsewhere: portable C, the same stores */
     for (int16_t row = 0; row <= last_row; row++, dst += SCREEN_ROW_BYTES) {
         uint16_t carry[PLANES] = {0}, mask = left;
         uint8_t *at = dst;
@@ -240,6 +341,7 @@ static void blit_sprite(uint8_t *dst, const uint8_t *src, int16_t shift, int16_t
             store_masked(at, carry);
         src += sprite_source_skip;
     }
+#endif
 }
 
 /* $2832A (glue: a0 dst, a1 src, a2 last group, a3 last row, d4 the shift, d5 bit 14 opaque): blit_sprite by its
@@ -566,6 +668,30 @@ void draw_tile32_aligned(int16_t index, int16_t x, int16_t y, uint8_t *screen, u
     }
     const uint8_t *source = bank_entry(bank, index) + TILE_HEADER_BYTES;
     uint8_t *target = tile_target(x, y, screen);
+#ifdef __m68k__
+    /* the 68000: the original's loops -- a masked row as a movem of its four longs and the screen ANDed in place, the
+     * middle rows moved whole -- which GCC's code for the loop below took 2.15 times the cycles of */
+    _Static_assert(TILE_ROWS == 4 * TILE32_MASKED_ROWS && 2 * GROUP_BYTES == 16, "8 masked, 16 whole, 8 masked rows of 16 bytes");
+    const uint32_t *top = &tile32_top_masks[0][0], *bottom = &tile32_bottom_masks[0][0];
+    __asm__ volatile(
+        "moveq #7,%%d5\n"
+        "1:\n\tmovem.l (%0)+,%%d0-%%d3\n\t"
+        "move.l (%2)+,%%d4\n\tand.l %%d4,(%1)\n\tor.l %%d0,(%1)+\n\tand.l (%1),%%d4\n\tor.l %%d4,%%d1\n\tmove.l %%d1,(%1)+\n\t"
+        "move.l (%2)+,%%d4\n\tand.l %%d4,(%1)\n\tor.l %%d2,(%1)+\n\tand.l (%1),%%d4\n\tor.l %%d4,%%d3\n\tmove.l %%d3,(%1)+\n\t"
+        "lea %c4(%1),%1\n\tdbf %%d5,1b\n\t"
+        "moveq #15,%%d5\n"
+        "2:\n\tmove.l (%0)+,(%1)+\n\tmove.l (%0)+,(%1)+\n\tmove.l (%0)+,(%1)+\n\tmove.l (%0)+,(%1)+\n\t"
+        "lea %c4(%1),%1\n\tdbf %%d5,2b\n\t"
+        "moveq #7,%%d5\n"
+        "3:\n\tmovem.l (%0)+,%%d0-%%d3\n\t"
+        "move.l (%3)+,%%d4\n\tand.l %%d4,(%1)\n\tor.l %%d0,(%1)+\n\tand.l (%1),%%d4\n\tor.l %%d4,%%d1\n\tmove.l %%d1,(%1)+\n\t"
+        "move.l (%3)+,%%d4\n\tand.l %%d4,(%1)\n\tor.l %%d2,(%1)+\n\tand.l (%1),%%d4\n\tor.l %%d4,%%d3\n\tmove.l %%d3,(%1)+\n\t"
+        "lea %c4(%1),%1\n\tdbf %%d5,3b"
+        : "+a"(source), "+a"(target), "+a"(top), "+a"(bottom)
+        : "i"(SCREEN_ROW_BYTES - 2 * GROUP_BYTES)
+        : "d0", "d1", "d2", "d3", "d4", "d5", "cc", "memory");
+#else
+    /* elsewhere: portable C, the same stores */
     for (int row = 0; row < TILE_ROWS; row++, source += 2 * GROUP_BYTES, target += SCREEN_ROW_BYTES) {
         const uint32_t *masks = row < TILE32_MASKED_ROWS ? tile32_top_masks[row]
                                 : row >= TILE_ROWS - TILE32_MASKED_ROWS ? tile32_bottom_masks[row - (TILE_ROWS - TILE32_MASKED_ROWS)]
@@ -573,6 +699,7 @@ void draw_tile32_aligned(int16_t index, int16_t x, int16_t y, uint8_t *screen, u
         for (uint32_t group = 0; group < 2; group++)
             tile_group(target + GROUP_BYTES * group, source + GROUP_BYTES * group, masks ? masks[group] : 0);
     }
+#endif
 }
 
 /* $16138 (asm): its 16-px twin, every row masked (tile16_masks) */

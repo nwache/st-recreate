@@ -4611,3 +4611,43 @@ Still slower than the original, the larger causes first:
 - the drawing primitives (draw_sprite and blit_sprite_clipped about 4 times, draw_line 5.7 times), the cursor's
   save and restore (7 times, every VBL), and save/restore_mfp_state;
 - the IRQ stub's own cycles.
+
+### The map's scroll (2026-12-12)
+
+The landing's map scrolled slowly in Hatari: every one-hex step redraws the view's terrain (draw_terrain: 94 tiles into
+pak_screen_buffer, then the buffer copied to the back screen) and its units. `make profile` (below) cut the redraw
+into its two paths: the tiles wholly inside the window take draw_tile32_aligned's fast path (about 66 a redraw), those
+across an edge go to draw_sprite and the generic blitter (about 28: the first and last columns, the odd rows' ends).
+
+| routine (median case, cycles) | original | C before | C now |
+|---|---|---|---|
+| draw_terrain (a whole view) | 920,943 | 3.00 times | 1,044,796 (1.15 times) |
+| draw_board_units | 81,958 | 2.75 times | 102,325 (1.25 times) |
+| draw_unit_icon | 6,520 | 2.90 times | 8,374 (1.29 times) |
+| draw_tile32_aligned, fast path | 5,706 | 12,272 | 6,928 at the median case |
+
+A scroll step went from about 0.36 s to 0.13 s at 8 MHz (the original's 0.115 s).
+
+- **blit_sprite** (blit_sprite_clipped's rows, and draw_sprite's): on the 68000, blit_rows_68k, the original's five
+  loops ($2832A on) in one inline asm: transparent shifted by lsl.l + swap up to 6 and by ror.l (16 - shift) above,
+  transparent unshifted, opaque unshifted (longs), opaque shifted. They keep the four planes and their carries in
+  registers and mask the screen in place, which GCC's code for the C loop could not (about four times the cycles). The
+  masks' merge for a one-group sprite (and its write to the globals) stays in C, before the call; the asm reads its
+  arguments from a struct whose offsets a _Static_assert pins, and saves the registers it uses beyond GCC's scratch.
+- **draw_tile32_aligned**'s fast path: the original's three loops ($16096 on), a masked row as a movem.l of its four
+  longs with the screen ANDed in place, the sixteen middle rows moved whole.
+- Both keep the portable C under `#else`, as the screen copy's.
+
+What the cases pin: the existing generators reach every path. Nine mutants of the asm, each on one path (a masked store
+made opaque and back, the unshifted mask register, the long copy, the right mask, the row skip, the tile's bottom masks
+and middle row count) each fail draw_sprite / draw_tile32_aligned / draw_terrain cases. The reviewer read both against
+the asm: no finding (one comment corrected).
+
+**The cycle profile** is now a tool: `make profile` runs test_splice with atari/splice/cycle_profile.py wrapping
+`emu.run`, and ranks the functions in build/profile/report.txt by the median case's C / original cycles. Only passing
+cases count; a `~` marks a function whose cases wait on scheduled input, take an interrupt or stop part-way, whose
+cycles are not like for like (the C polls memory where the original arrives at its wait sites). test_build_tools.py
+checks the report's ranking and its edge cases.
+
+Next on the same path: the blitter of the STE / Mega ST as an option, chosen at start-up when XBIOS Blitmode reports
+one (the CPU path stays for the plain ST and is what the differential verifies).
