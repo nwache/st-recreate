@@ -195,6 +195,15 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
 - A mutant that survives is not always a hole: `replan = 2` where the value is only tested for truth is
   equivalent. Say so in STATUS.md, with the reason, rather than leaving it unexplained.
 
+## A bug of the original the layout reveals
+
+- **The original's own bugs can surface only in the rebuilt program.** An original that reads memory it never wrote
+  (an uninitialised Malloc'd block, a stale buffer) depends on what earlier code left there, and a rebuilt program
+  lays memory out differently. FMP's emblem dialog froze only in the release build: a cancel copied a never-filled
+  buffer's sprite, sized by its leftover bytes (`projects/fmp/recreate/STATUS.md`, "The emblem dialog's freeze").
+  Reproduce it on the ORIGINAL by poking the leftover bytes in Hatari before calling it the C's fault; fix it in the
+  release build only (`#ifndef FMP_PINNED`), so the pinned builds stay the original for the differential.
+
 ## Speed
 
 - **Green is not fast.** The differential checks what a function does, never its cycles, so a correct C can still be

@@ -100,7 +100,7 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
 | Path | What |
 |---|---|
 | `src/`, `include/` | the C, compiled for the 68000 only (the kit's host library, `build/libfmp.so`, holds the kit's sources alone) |
-| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`) |
+| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`; `emblem_cancel.py`, a fix's Hatari check) |
 | `atari/standalone/` | the standalone FULL.PRG, from the C and the program's data alone: build (`standalone.py`), the data (`data.S`, not committed: written by `extract_data.py` from `bin/`), checks against the splice (`test_standalone.py`) |
 | `atari/splice/` | the spliced FULL.PRG: build (`splice.py`), the inherited-register analysis (`inherited.py`), the proof no original code runs (`reach.py`), Musashi check (`test_splice.py`), Hatari smoke (`smoke.py`) |
 | `test/test_*.py` | the catalog's and the oracle patch's checks |
@@ -115,6 +115,17 @@ The original's game_main Supexec's a floppy check and, on a copy of the disk, cl
 buffers. The reconstruction leaves it out (removed 2026-12-06), so the programs built from the C run from any
 disk. The original the tests run as the oracle skips the same slice ([`oracle_patches.py`](oracle_patches.py),
 applied by `test/harness.py` and `atari/splice/test_splice.py`), so game_main is still verified against it.
+
+## Fixes of the original (release build only)
+
+The pinned builds (the splice and the standalone program) keep the original's behaviour, bugs included: the
+differential compares them with it. The release build fixes a bug of the original when it is behind `#ifndef FMP_PINNED`,
+says so where it is fixed, and has a Hatari check that fails without the fix:
+
+- **The emblem dialog's freeze** (src/setup.c, player_setup_screen): cancelling the emblem file selector on the set-up
+  screen copied a never-filled buffer's sprite, sized by whatever memory held, over the program; the screen froze with
+  a piece of the dialog left and the pointer gone. The buffer is now cleared when allocated.
+  Checked by `python3 atari/release/emblem_cancel.py`.
 
 ## On target (Hatari)
 
