@@ -39,6 +39,16 @@ calibrate: $(CAND) $(ORACLE)
 	$(PY) atari/splice/splice.py
 	$(call splice_suite,RECREATE_MAX_CASES=3,atari/splice/test_splice.py)
 
+# the cycle profile (atari/splice/cycle_profile.py): every passing case's 68000 cycles, original against the C, ranked
+# in build/profile/report.txt (green is not fast: docs/gotchas.md "Speed"). As long as make test; a failing case only
+# leaves its function's cycles out (the leading `-`: the report is still written).
+.PHONY: profile
+profile: $(CAND) $(ORACLE)
+	$(PY) atari/splice/splice.py
+	rm -rf build/profile
+	-$(call splice_suite,FMP_CYCLE_PROFILE=$(CURDIR)/build/profile,atari/splice/test_splice.py)
+	$(PY) atari/splice/cycle_profile.py build/profile
+
 # ---- the standalone ST program (atari/standalone/README.md) -------------------------------------
 # build/standalone/FULL.PRG: the C and the committed data alone, no byte of the original's code (building it
 # needs only the cross toolchain). The splice is built first to compare against, then the standalone program

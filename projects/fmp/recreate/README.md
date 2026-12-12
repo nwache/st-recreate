@@ -53,6 +53,7 @@ make test        # = make splice: build/splice/FULL.PRG, then every function's c
 make progress    # from another terminal: what a running make test is doing (each item's cases, an estimate)
 make calibrate   # a fresh checkout, before its first make test: three cases per function measure what each costs, so
                  # the full run splits the slow functions into ~90 s items across every core
+make profile     # every passing case's 68000 cycles, original against the C: build/profile/report.txt, ranked
 ```
 
 Each function's generated cases are kept in `build/cases/` (the kit's case cache, `project.toml` `case_cache`),

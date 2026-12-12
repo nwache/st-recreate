@@ -203,4 +203,7 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   in cycles (8 MHz / the timer's rate), less the 44 cycles the exception itself takes.
 - **Measure on Musashi.** `emu.run` reports the cycles of each run (`regs["cycles"]`). test_splice runs every case on the
   original and then on the spliced C, so wrapping `emu.run` from a pytest plugin gives the cycles of both, per
-  function, for the whole catalog in one `make test`-length run.
+  function, for the whole catalog in one `make test`-length run: FMP's `make profile` (`atari/splice/cycle_profile.py`,
+  the ranking in `build/profile/report.txt`). A case that waits on scheduled input, takes an interrupt or stops
+  part-way is not like for like (the C polls memory where the original arrives at its wait sites): the report marks
+  those functions.
