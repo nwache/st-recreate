@@ -80,6 +80,9 @@ void ste_detect(void)
         tos_supexec((uint32_t)(uintptr_t)ste_sound_init_sv);
     ste_present = present;
     ste_enabled = present;
+#ifdef FMP_STE_SELFTEST
+    ste_selftest();                              /* the test build's: atari/release/blit_check.py */
+#endif
 }
 
 /* (the keyboard interrupt) colour 0 green or red until ste_vbl puts it back; the colour to put back is the one before
