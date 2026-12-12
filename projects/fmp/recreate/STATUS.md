@@ -4719,9 +4719,10 @@ symbol).
 - **The keys** V (blitter), C (DMA sound), X (both: all off when all are on, else all on), taken in the keyboard
   interrupt before last_key (scancode() calls ste_key), with the release of each press taken; a key for a feature the
   machine lacks, a press while input_text_field types, and the release of a press the game had stay the game's.
-  Feedback: colour 0 green (on) or red (off) for 15 frames, put back by the VBL with the keyboard masked, the game's own
-  colour kept when it set a palette meanwhile. The user chose V C X after the combinations with Alt (the status panel),
-  Ctrl (set-up's done, landing's free mode) and Shift (the terrain view, while held) proved taken.
+  Feedback: colour 0 green (on) or red (off) for a second (50 frames: 15 went unseen through Hatari's frame skipping
+  of 5), put back by the VBL with the keyboard masked, the game's colour kept when it set a palette meanwhile. The
+  user chose V C X after the combinations with Alt (the status panel), Ctrl (set-up's done, landing's free mode) and
+  Shift (the terrain view, while held) proved taken.
 - **DMA sound.** The start routines run as on the ST, then ste_sound_started masks Timer A's interrupt; from the next
   VBL the sound is resampled into a 4,096-byte ring the DMA loops over, at the lowest of 6,258 / 12,517 / 25,033 Hz at or
   above its rate (timer_a_hz, src/sound.c, beside set_timer_a_rate). A sound at the rate playing follows the last one's

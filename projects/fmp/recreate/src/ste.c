@@ -27,7 +27,7 @@
 #define PALETTE_0           ((volatile uint16_t *)0xffff8240u)
 #define FLASH_ON            0x070                /* green: the key turned a feature on */
 #define FLASH_OFF           0x700                /* red: ...off */
-#define FLASH_FRAMES        15                   /* VBLs: 300 ms at 50 Hz */
+#define FLASH_FRAMES        50                   /* VBLs: a second at 50 Hz (seen through Hatari's frame skipping too) */
 #define PALETTE_BITS        0x0fff               /* what the register holds (an ST reads 0x777 of them back) */
 
 uint8_t ste_present;
