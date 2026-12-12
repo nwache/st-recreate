@@ -10,6 +10,7 @@
 #include "hw.h"
 #include "psg.h"
 #include "sched.h"
+#include "ste.h"
 
 _Static_assert(sizeof(struct music_step) == 10, "a music step is the original's 10 bytes");
 
@@ -250,14 +251,27 @@ void restore_mfp_state(void)
 void set_timer_a_rate(uint32_t rate)
 {
     int16_t word = (int16_t)rate;
+#ifdef FMP_STE
+    ste_timer_rate((uint16_t)word);              /* the DMA's resampler follows it (include/ste.h) */
+#endif
     hw_write8(MFP_TACR, MFP_TIMER_STOP);
     if (word < TIMER_A_SLOW_RATE) {
         hw_write8(MFP_TADR, (uint8_t)word);
         hw_write8(MFP_TACR, MFP_TIMER_DIV_4);
     } else {
-        hw_write8(MFP_TADR, (uint8_t)((uint16_t)word << 2));
+        hw_write8(MFP_TADR, (uint8_t)((uint16_t)word << TIMER_A_SLOW_SHIFT));
         hw_write8(MFP_TACR, MFP_TIMER_DIV_16);
     }
+}
+
+/* the rate set_timer_a_rate's word gives Timer A, in Hz: its data byte (0 counts 256) under its prescaler. Not the
+ * original's: the release build's DMA sound (src/ste_sound.c) resamples at it. */
+uint32_t timer_a_hz(uint16_t rate)
+{
+    int16_t word = (int16_t)rate;
+    int slow = word >= TIMER_A_SLOW_RATE;
+    uint8_t data = slow ? (uint8_t)((uint16_t)word << TIMER_A_SLOW_SHIFT) : (uint8_t)word;
+    return MFP_CLOCK_HZ / (slow ? MFP_PRESCALE_16 : MFP_PRESCALE_4) / (data ? data : MFP_DATA_ZERO_COUNT);
 }
 
 /* $25462 (supervisor; glue: a0 the handler): the Timer A vector set, interrupts masked meanwhile (the caller's SR
@@ -287,6 +301,9 @@ static void start_timer_a(uint32_t handler)
     ym_silence_all();
     set_timer_a_vector(handler);
     sample_playing = 1;
+#ifdef FMP_STE
+    ste_sound_started();                         /* the release build: the DMA plays it on an STE (include/ste.h) */
+#endif
 }
 
 /* $24A38 (supervisor, by play_sample's Supexec): the current sample from its start, the MFP state saved, Timer A

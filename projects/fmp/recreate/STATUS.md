@@ -4704,3 +4704,46 @@ compare in the chain walk, the bhi / bcs, the chain's end keeping the owner, a g
 of reach of the game's data and of the cases, as for the C (the 255-entry block, above): the guard never firing (below
 255 entries the pending pairs are strictly older each, at most 254 deep), and d0's high byte dropped (only a 255-entry
 block sets it). The end paths keep the C's cycles (about twice the original's, once per sample step).
+
+### The STE's DMA sound (2026-12-12)
+
+The release program uses an STE's extras when the machine has them (include/ste.h; src/ste.c, src/ste_sound.c). The
+pinned builds never compile any of it (FMP_STE is the release build's), and `release.py --no-ste` leaves it out: that
+program is byte for byte the classic one (compared with the commit before; test_release.py checks it links no ste_
+symbol).
+
+- **Detection** at start-up (ste_detect, from fmp_main): DMA sound from the cookie jar's _SND bit 1 (the jar's pointer
+  taken only when even and below phystop: none before TOS 1.06, a plain ST), the blitter from XBIOS Blitmode(-1) bit 1
+  on a TOS from 1.02 (TOS 1.00 has no such call). Each feature found is on. With DMA sound the LMC1992 is set: mixer 1
+  (both voices), master 40, sides 20, tone flat (docs/sound.md: TOS leaves it as found).
+- **The keys** V (blitter), C (DMA sound), X (both: all off when all are on, else all on), taken in the keyboard
+  interrupt before last_key (scancode() calls ste_key), with the release of each press taken; a key for a feature the
+  machine lacks, a press while input_text_field types, and the release of a press the game had stay the game's.
+  Feedback: colour 0 green (on) or red (off) for 15 frames, put back by the VBL with the keyboard masked, the game's own
+  colour kept when it set a palette meanwhile. The user chose V C X after the combinations with Alt (the status panel),
+  Ctrl (set-up's done, landing's free mode) and Shift (the terrain view, while held) proved taken.
+- **DMA sound.** The start routines run as on the ST, then ste_sound_started masks Timer A's interrupt; from the next
+  VBL the sound is resampled into a 4,096-byte ring the DMA loops over, at the lowest of 6,258 / 12,517 / 25,033 Hz at or
+  above its rate (timer_a_hz, src/sound.c, beside set_timer_a_rate). A sound at the rate playing follows the last one's
+  tail (nothing lost), or cuts in just past the byte playing when the last one was still going; at another rate the
+  ring restarts. Each source tick is the interrupt's (the byte out, or past the end the handler's *_end: repeats, pitch
+  bends and music steps as on the ST), in a 68000 loop: 32 cycles an output byte, 20 more a source byte, about 14% of
+  the machine under the music against the interrupt's 70% (counted from the instructions). A rate above the output's
+  (sfx_09's rising pitch reaches about 38 kHz) takes a C path. A refill the DMA overtook restarts just past it. On a
+  plain ST, set_timer_a_rate's hook only stores the rate (it runs in the sample interrupt there). The sample bytes play
+  as they are: signed 8-bit PCM (sample_ym_table's PSG levels fall from 0x80, the loudest, to 0x7f, silent).
+- **Measured in Hatari** (EmuTOS): on an STE the intro's sound starts at 2 s and its music at 18 s, as the original's;
+  its loudness follows the original's second by second (DMA about 2 dB louder); the spectrum is the original's below
+  6 kHz within 0.1 dB and brighter above (+1.5 to +5.5 dB: the resampler repeats bytes, the PSG path is smoother). The
+  music's 50 ms rests (1.8, 2.55, 21.3, 22.05 s from its start) are the original's too. The smoke scenario (a game
+  loaded, computer turns) on an STE: no fault.
+- **Checked by** atari/release/ste_check.py, four boots: a plain ST finds nothing and ignores the keys; a Mega ST finds
+  the blitter alone (C ignored, X the blitter alone); an STE finds both, the key logic a key at a time, the red flash
+  and colour 0 back, V C X typed as letters in a name field; the music on the DMA (its control register playing),
+  switched by C and X four times, the register following each and no silence around any switch. A mutant without the
+  name-field guard fails it.
+- **Reviewed** (two reviewers): fixed from it the plain ST's divisions in the sample interrupt, a data byte 0 (256 to
+  the MFP) dividing by zero, a cut sound's tail lost, a refill overtaken, the flash's races, a press's release taken
+  without its press, and the cookie jar read without a check.
+- **Not yet:** the blitter is detected and switched, but nothing draws with it (next). Real hardware: untested (the
+  LMC1992's encoding is Hatari's and EmuTOS's reading, docs/sound.md).

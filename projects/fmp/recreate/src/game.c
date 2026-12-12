@@ -26,6 +26,7 @@
 #include "ikbd.h"
 #include "regs.h"
 #include "fmp_at.h"
+#include "ste.h"
 
 /* per pair of player kinds (0 human, 1-6 a computer), whether they start allied */
 FMP_AT(0x28e7c) const uint8_t kind_alliances[PLAYER_KINDS][PLAYER_KINDS] = {
@@ -937,6 +938,9 @@ void start_game(void)
  * the clip rows the whole screen, the frame sprites loaded, no saved game and no intro, then the main menu, for ever */
 void fmp_main(void)
 {
+#ifdef FMP_STE
+    ste_detect();                                /* the release build's blitter and DMA sound (include/ste.h) */
+#endif
     hide_text_cursor();
     SUPEXEC(DISABLE_KEYCLICK_SV, disable_keyclick_sv);
     timer_ticks = 0;

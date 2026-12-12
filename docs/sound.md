@@ -92,6 +92,27 @@ data and `jsr`s, plays the whole of `GHOST.VOI` that way while the machine does 
 A raw sample file's **rate and length are therefore not knowable from the audio** — they live in the
 player, which may be a separate file on the disk. Read it before exporting a `.wav`.
 
+## Replacing a Timer A player with the STE's DMA voice
+
+FMP's release build plays its Timer A sample player's sounds through the DMA voice on an STE
+(`projects/fmp/recreate/src/ste_sound.c`, STATUS.md "The STE's DMA sound"). What carried over:
+
+- **Keep the player, mask its interrupt.** The game's start routines still save the MFP, program
+  Timer A and install the handler; one hook then clears Timer A's IMRA bit. The handler's own *end*
+  paths (repeat, pitch bend, the music's next step, the finish that restores the MFP) are called by
+  the resampler at the same point the interrupt would have, so every behaviour that lived in the
+  handler survives, and switching back to the PSG mid-sound is one IMRA bit.
+- **Resample, don't convert.** The DMA has four rates, the player any `2,457,600 / (prescaler ×
+  data)`; a 16.16 step into a looped ring, refilled from the VBL, follows each rate change. Pick the
+  lowest DMA rate at or above the sound's: the refill's cost scales with the *output* rate, and a
+  2.5 kHz sound resampled to 25 kHz cost more than its interrupt did.
+- **The sample bytes are the PCM.** Read the player's (register, value) table as volume levels: FMP's
+  falls from `0x80` (loudest) to `0x7f` (silent), signed 8-bit with the sign inverted, inaudible.
+- **Set the LMC1992** (the section above) when the DMA voice is used: TOS leaves it as found.
+- **Judge it by recording.** A gapless switch, the start of the music and the tempo showed only in
+  Hatari's WAV; the music's own rests (50 ms of digital silence, in the original too) look like gaps
+  to a silence test that does not know the score.
+
 ## Finding & reading the driver
 
 - The driver is usually **installed as a VBL handler** (see `hardware-map.md`: `_vblqueue`

@@ -8,6 +8,7 @@
 #include "ikbd.h"
 #include "screen.h"
 #include "tos.h"
+#include "ste.h"
 
 FMP_AT(0x2a1a8) volatile uint8_t mouse_clamped = MOUSE_CLAMP_ON;
 FMP_AT(0x2a1aa) uint16_t key_mouse_speed = 2;
@@ -266,6 +267,9 @@ void draw_cursor_sprite(uint32_t plane_mask)
  * count worked out, the new background saved and the cursor drawn; where and on which screen noted */
 void mouse_cursor_vbl(void)
 {
+#ifdef FMP_STE
+    ste_vbl();                                   /* the release build's key flash (include/ste.h) */
+#endif
     if (!cursor_visible)
         return;
     int16_t x = mouse_x, y = mouse_y;

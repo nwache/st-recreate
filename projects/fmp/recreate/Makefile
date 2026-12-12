@@ -65,6 +65,7 @@ standalone: $(CAND) $(ORACLE)
 # runs anywhere (atari/release/data.S, the font, written once by `release.py --extract` from bin/FULL.PRG). Checked by
 # the Hatari smoke run: python3 atari/splice/smoke.py --side release
 # and its fixes of the original (README "Fixes of the original"): python3 atari/release/emblem_cancel.py
+# and its STE extras (README "On an STE"): python3 atari/release/ste_check.py
 .PHONY: release
 release:
 	$(PY) atari/release/release.py
