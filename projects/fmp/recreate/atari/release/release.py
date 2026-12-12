@@ -43,7 +43,8 @@ BASE = splice.GHIDRA_TEXT
 PINNED_FLAG = "-DFMP_PINNED"
 # the STE's extras (include/ste.h): the release build's alone, unless --no-ste
 STE_FLAG = "-DFMP_STE"
-STE_SOURCES = [splice.RECREATE / "src" / "ste.c", splice.RECREATE / "src" / "ste_sound.c"]
+SELFTEST_FLAG = "-DFMP_STE_SELFTEST"             # --ste-selftest: the blitter's sprite self-test (blit_check.py)
+STE_SOURCES = [splice.RECREATE / "src" / f for f in ("ste.c", "ste_sound.c", "ste_blit.c")]
 # {symbol: (Ghidra address, length, what)}: the original's data the C points at through FMP_DATA (include/addrs.h)
 DATA = {"fmp_data_text_font": (0x272b2, 976, "the 8x8 font, its glyphs from FIRST_GLYPH (text.c's text_font)")}
 BYTES_PER_LINE = 16
@@ -76,11 +77,12 @@ def linker_script():
         "  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.debug*) }", "}"]) + "\n"
 
 
-def compile_and_link(build, ste=True):
+def compile_and_link(build, ste=True, selftest=False):
     if not DATA_S.exists():
         raise SystemExit(f"missing {DATA_S}: run `{Path(__file__).name} --extract` once (it reads bin/FULL.PRG)")
     build.mkdir(parents=True, exist_ok=True)
-    flags = [flag for flag in splice.CFLAGS if flag != PINNED_FLAG] + ([STE_FLAG] if ste else [])
+    flags = [flag for flag in splice.CFLAGS if flag != PINNED_FLAG] + ([STE_FLAG] if ste else []) \
+        + ([SELFTEST_FLAG] if ste and selftest else [])
     (build / "stubs.S").write_text(splice.stub_source(splice.STUBBED, standalone.shadowed(), release=True))
     objects = []
     for source in [*splice.C_SOURCES, *(STE_SOURCES if ste else []), *splice.TARGET_SOURCES, build / "stubs.S", ENTRY_S,
@@ -121,12 +123,13 @@ def main():
     parser.add_argument("--extract", action="store_true", help="write data.S from bin/FULL.PRG, then stop")
     parser.add_argument("--out", type=Path, help="the program (default: FULL.PRG in the build directory)")
     parser.add_argument("--no-ste", action="store_true", help="leave out the STE's blitter and DMA sound (include/ste.h)")
+    parser.add_argument("--ste-selftest", action="store_true", help="a test build: the blitter's sprite self-test at start")
     options = parser.parse_args()
     if options.extract:
         extract()
         return
     out = options.out or BUILD / "FULL.PRG"
-    image, fixups = build_prg(compile_and_link(BUILD, ste=not options.no_ste))
+    image, fixups = build_prg(compile_and_link(BUILD, ste=not options.no_ste, selftest=options.ste_selftest))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(image)
     print(f"{out}: {len(image)} B, {len(fixups)} fixups, no address of the original")

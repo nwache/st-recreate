@@ -32,18 +32,19 @@ The smoke run checks it booting from `AUTO\` on Hatari's GEMDOS drive under EmuT
 `python3 atari/splice/smoke.py --side release`. A real floppy, an Atari TOS ROM and a 512 KB machine are still untested
 (see "On target" below).
 
-**On an STE** the same program uses the STE's DMA sound (and, later, its blitter): each feature it finds at start-up is
-on, and three keys switch them while playing (the screen's colour 0 flashes green for on, red for off):
+**On an STE** the same program uses the STE's DMA sound and its blitter: each feature it finds at start-up is on, and
+three keys switch them while playing (the screen's colour 0 flashes green for on, red for off):
 
 | key | switches |
 |---|---|
-| V | the blitter (detected and switched; no drawing uses it yet) |
+| V | the blitter: the screen copies and the large shifted sprites (where it measured faster than the 68000) |
 | C | DMA sound: the samples and the music played by the DMA instead of a 15,360 Hz interrupt |
 | X | both: all off when all are on, else all on |
 
 On a plain ST nothing is found and the keys are the game's (which ignores them); in a name field they type letters.
 `release.py --no-ste` builds without any of it (byte for byte the classic program). Checked in Hatari by
-`python3 atari/release/ste_check.py` (include/ste.h, STATUS.md "The STE's DMA sound").
+`python3 atari/release/ste_check.py` (include/ste.h, STATUS.md "The STE's DMA sound"); the blitter's drawing by
+`python3 atari/release/blit_check.py` (byte for byte against the 68000's, and its benchmark), `blit_bench.py` times it.
 
 ## How a function is verified
 
@@ -113,7 +114,7 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
 | Path | What |
 |---|---|
 | `src/`, `include/` | the C, compiled for the 68000 only (the kit's host library, `build/libfmp.so`, holds the kit's sources alone) |
-| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`; `emblem_cancel.py`, a fix's Hatari check; `ste_check.py`, the STE's) |
+| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`; `emblem_cancel.py`, a fix's Hatari check; `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's) |
 | `atari/standalone/` | the standalone FULL.PRG, from the C and the program's data alone: build (`standalone.py`), the data (`data.S`, not committed: written by `extract_data.py` from `bin/`), checks against the splice (`test_standalone.py`) |
 | `atari/splice/` | the spliced FULL.PRG: build (`splice.py`), the inherited-register analysis (`inherited.py`), the proof no original code runs (`reach.py`), Musashi check (`test_splice.py`), Hatari smoke (`smoke.py`) |
 | `test/test_*.py` | the catalog's and the oracle patch's checks |

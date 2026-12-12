@@ -4746,5 +4746,41 @@ symbol).
 - **Reviewed** (two reviewers): fixed from it the plain ST's divisions in the sample interrupt, a data byte 0 (256 to
   the MFP) dividing by zero, a cut sound's tail lost, a refill overtaken, the flash's races, a press's release taken
   without its press, and the cookie jar read without a check.
-- **Not yet:** the blitter is detected and switched, but nothing draws with it (next). Real hardware: untested (the
-  LMC1992's encoding is Hatari's and EmuTOS's reading, docs/sound.md).
+- **Real hardware: untested** (the LMC1992's encoding is Hatari's and EmuTOS's reading, docs/sound.md). The blitter:
+  the next section.
+
+### The STE's blitter (2026-12-12)
+
+The release program draws with the STE's blitter where it measured faster than the 68000 code (src/ste_blit.c; V
+switches it, include/ste.h). Musashi has no blitter, so the blitter cannot be checked against the original: it is
+checked against the 68000 code, which is.
+
+- **Where.** The screen copies (copy_160_byte_blocks: every redraw's copy to the screen, the intro's band) and the
+  transparent, shifted sprites of 48 groups x rows or more without a side clip (blit_sprite's rows: the mask built as
+  the OR of the four planes, then each plane cleared under the shifted mask and ORed in; the skew shifts, the end
+  masks keep the shift's spill out). The map's tiles, the small sprites (unit icons), the aligned sprites, the clipped
+  and the opaque ones stay the 68000's: there it measured no faster or slower.
+- **How.** Each job is one Supexec (the game runs in user mode), in hog-mode slices of about 512 words (0.5 ms; a
+  sprite's pass in whole rows) between which interrupts are taken: a whole screen in hog mode would block them 16 ms,
+  the keyboard ACIA overruns past 1.28 ms. While a PSG sample plays (the DMA sound off) the 68000 draws: even a slice
+  would delay its 65 us ticks.
+- **Measured** (blit_check.py's benchmark: a test build, release.py --ste-selftest, times the same drawing before the
+  game runs, 200 Hz ticks): 40 screen copies 1.33 to 1.34 times as fast; 300 shifted sprites of 64x40 1.56, 48x24
+  1.20, 32x32 1.18. With the blitter on every sprite and tile (before the thresholds): tiles 0.88, 16x16 sprites 0.68
+  aligned and 0.95 shifted, 32x32 aligned 0.83 -- why those stay the 68000's. Whole scenes show no gain: the intro
+  drew 328 frames in 10 s with the blitter against 326 without (a first run's 331 against 296 did not repeat: the
+  68000's own count moved by 10% between runs), its pace set by its frame waits, not its drawing; a map redraw is
+  unchanged within the measurement (its 94 tiles and small sprites stay the 68000's, only the final copy moves). What
+  the blitter gives is CPU time back on large copies and sprites, which this game rarely waits on.
+- **Checked by** atari/release/blit_check.py: the test build's self-test draws the same sprites into two buffers with
+  the blitter on and off -- every shift, one to three groups, one to fifty rows, transparent and opaque, some across
+  the window's edges -- 1,368 by the blitter, byte for byte identical, and counts them (the test fails if the blitter
+  drew too few); then the set-up screen drawn with the blitter on and off, identical. Mutants: the last end mask
+  removed, the skew off by one, and a copy one word short each fail it. The first end mask removed survives: Hatari's
+  blitter leaves that spill clear (the mask stays, as the hardware is described). A side clip at a group boundary with
+  a shift cannot happen (the clip's own mask is then partial), so the blitter never takes a clipped sprite.
+- **Reviewed:** fixed from it the sprite passes run unsliced (a large sprite could block interrupts for ms), an odd
+  destination not refused, the self-test missing one-group sprites, and a divide per pass (a runtime call: the sprites
+  20% slower until only a pass that needs slicing divides).
+- **Tools:** atari/release/blit_bench.py times routines in Hatari by breakpoints on CycleCounter (coarse on a running
+  game: tail calls and calls of different kinds under one name; the decisions rest on the benchmark).

@@ -1,4 +1,4 @@
-/* The STE's extras for the release build (src/ste.c, src/ste_sound.c): DMA sound, and the blitter's detection and key.
+/* The STE's extras for the release build (src/ste.c, src/ste_sound.c, src/ste_blit.c): DMA sound and the blitter.
  *
  * WHICH BUILDS. Only the release build defines FMP_STE (atari/release/release.py; `--no-ste` leaves it out, and that
  * program is byte for byte the classic one). The pinned builds -- the splice and the standalone program, which
@@ -7,10 +7,11 @@
  *
  * WHAT IT DOES. At start-up ste_detect finds each feature (DMA sound: the _SND cookie's bit 1; the blitter: XBIOS
  * Blitmode, on a TOS that has it) and turns on every one found. DMA sound then plays the sample player's sounds
- * (src/ste_sound.c). THE BLITTER IS ONLY DETECTED AND SWITCHED SO FAR: no drawing reads STE_USING(STE_BLITTER) yet.
+ * (src/ste_sound.c); the blitter does the screen copies and the large shifted sprites, where it measured faster than
+ * the 68000 (src/ste_blit.c; the rest stays the 68000's).
  * During the game the keys toggle the features, by the state logic in ste_key; a key for a feature the machine lacks
  * is left to the game, as on the original (which ignores it). The screen's colour 0 flashes green when the key turned
- * something on, red when it turned it off. Not saved. STATUS.md "The STE's DMA sound". */
+ * something on, red when it turned it off. Not saved. STATUS.md "The STE's DMA sound", "The STE's blitter". */
 #ifndef FMP_STE_H
 #define FMP_STE_H
 
@@ -36,6 +37,15 @@ void ste_sound_started(void);                    /* src/ste_sound.c: start_timer
 void ste_timer_rate(uint16_t rate);              /* ...set_timer_a_rate's word */
 void ste_sound_vbl(void);
 int32_t ste_sound_init_sv(void);                 /* ...the LMC1992 set, at start-up (supervisor) */
+/* src/ste_blit.c: each 1 when the blitter did the drawing, 0 when the caller's 68000 code must */
+int ste_blit_copy(const uint8_t *src, uint8_t *dst, uint32_t bytes);
+int ste_blit_sprite(uint8_t *dst, const uint8_t *src, int16_t shift, int16_t last_group, int16_t last_row, int opaque,
+                    uint16_t left, uint16_t right, int16_t source_skip);
+#ifdef FMP_STE_SELFTEST
+extern volatile uint32_t ste_selftest_result;    /* the test build's blitter-against-68000 comparison (src/ste_blit.c) */
+extern volatile uint32_t ste_selftest_blits;     /* ...and how many sprites the blitter drew in it */
+void ste_selftest(void);
+#endif
 #define STE_USING(feature)  (ste_enabled & (feature))
 #else
 #define STE_USING(feature)  0

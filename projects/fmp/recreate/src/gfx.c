@@ -8,6 +8,7 @@
 #include "gfx.h"
 #include "fmp_at.h"
 #include "screen.h"
+#include "ste.h"
 
 /* the drawing window (init_screens sets it) */
 FMP_AT(0x2a6e0) int16_t clip_y_min;
@@ -129,6 +130,10 @@ void copy_160_byte_blocks(const uint8_t *src, uint8_t *dst, uint16_t blocks)
     /* The copy is the game's hottest loop (a whole screen per step of the intro's scroll; a memcpy to a buffer and back
      * made it eleven times the original's cycles, STATUS.md "Speed on the ST"). Either way the chunk's ten longs are all
      * read before any is written, so an overlapping copy behaves as the original's. */
+#ifdef FMP_STE
+    if (blocks && ste_blit_copy(src, dst, (uint32_t)blocks * SCREEN_BLOCK_BYTES))   /* the release build on an STE */
+        return;
+#endif
     uint32_t chunks = (blocks ? blocks : 0x10000u) * (SCREEN_BLOCK_BYTES / MOVEM_CHUNK_BYTES);
 #ifdef __m68k__
     /* the 68000: the original's movem pair, which C cannot express (ten longs one move at a time are 1.8 times it) */
@@ -309,6 +314,10 @@ static void blit_sprite(uint8_t *dst, const uint8_t *src, int16_t shift, int16_t
             sprite_right_mask = right;
         }
     }
+#ifdef FMP_STE
+    if (ste_blit_sprite(dst, src, shift, last_group, last_row, opaque, left, right, sprite_source_skip))
+        return;                                  /* the release build on an STE */
+#endif
 #ifdef __m68k__
     const struct blit_args args = {dst, src, last_group, last_row, shift, left, right, sprite_source_skip, opaque != 0};
     blit_rows_68k(&args);
