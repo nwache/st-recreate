@@ -64,6 +64,7 @@ standalone: $(CAND) $(ORACLE)
 # build/release/FULL.PRG: the same C linked as an ordinary program, no address of the original in it, so it loads and
 # runs anywhere (atari/release/data.S, the font, written once by `release.py --extract` from bin/FULL.PRG). Checked by
 # the Hatari smoke run: python3 atari/splice/smoke.py --side release
+# and its fixes of the original (README "Fixes of the original"): python3 atari/release/emblem_cancel.py
 .PHONY: release
 release:
 	$(PY) atari/release/release.py

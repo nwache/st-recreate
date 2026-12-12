@@ -4651,3 +4651,56 @@ checks the report's ranking and its edge cases.
 
 Next on the same path: the blitter of the STE / Mega ST as an option, chosen at start-up when XBIOS Blitmode reports
 one (the CPU path stays for the plain ST and is what the differential verifies).
+
+### The emblem dialog's freeze (2026-12-12)
+
+Reported on the release build: on the player set-up screen, the emblem file selector (keypad 3, or its button)
+cancelled quickly left a piece of the dialog on screen, the pointer gone and the game stuck. The C is the original's
+here (file_selector's cancel, choose_emblem_file, player_setup_screen's SETUP_EMBLEM_FILE branch, read against $1E896,
+$1E28A and $1DB1E): the bug is the original's, and memory decides whether it shows.
+
+- choose_emblem_file answers 0 for a cancel as for a load, so player_setup_screen copies emblem_file_buffer's sprite
+  into the slot either way. The buffer is Malloc'd and never filled before; copy_sprite counts width x height x 4 + 2
+  words from the sprite's first two bytes, a word count (so up to 65,535 words, 128 KB). With zeros there it copies two
+  words; with what an earlier load left there it writes over the program from the slots' 0x820-byte bank.
+- Reproduced in Hatari on both programs by poking 0x7f x 0x7f into the allocated buffer's sprite before a cancel: the
+  original and the release build freeze alike, with the user's picture (the cursor's saved background, the selector's
+  hatched button, put back by the VBL; no pointer; the set-up loop dead). The release build froze on a plain boot too:
+  the block lands on bytes an earlier load left, which differ from the original's because the layout does.
+- The fix, in the release build only (`#ifndef FMP_PINNED`, so the pinned builds stay the original for the
+  differential): the buffer cleared when allocated, so a cancel copies an empty sprite, as the original does when the
+  block happens to hold zeros. README "Fixes of the original" lists it.
+- atari/release/emblem_cancel.py checks it in Hatari: a cancel on a plain boot, then one with 0x7f x 0x7f left where
+  the buffer will be allocated; the set-up screen must be redrawn and answer a key after each. It passes on the fixed
+  build and fails both runs on the unfixed one (measured by building it from the commit before the fix). The fix covers
+  the never-filled buffer only: an .EMB file whose own width x height is too large would still overrun the slot (no game
+  file is; the original's behaviour, kept).
+
+### The music's hiss and the intro's late start (2026-12-12)
+
+Reported on the release build: the intro's music played with a white noise over it. Recorded in Hatari (the intro, F1
+from the main menu, 60 s at 44.1 kHz, the original beside the release build) and compared on the same passage: the
+same notes (correlation 0.92), but the C's spectrum 2.3 dB up at 6-10 kHz, 3.3 dB at 10-16 kHz, 4.4 dB above. And
+the music began 6.6 s after F1 against the original's 2.6 s.
+
+- **The hiss.** The music is a sample: Timer A at 15,360 Hz, a byte written to the PSG each tick, about 520 cycles
+  apart. The C's tick took 434 cycles behind _irq_stub (the original's 302), so with the exception's 44 the main
+  program kept 8% of the machine, and any other interrupt or masked stretch delayed the next sample: jitter, heard
+  as a hiss. The three handlers' stubs (splice.py SAMPLE_TICK_IRQS) now do the tick in the original's instructions,
+  movep.l and movep.w to the PSG, and call C only past the sample's end (sample_once_end, sample_repeat_end,
+  music_step_end, split out of the handlers in src/sound.c; the handlers in C stay the portable program's). The tick:
+  322 cycles (the 20 over the original are absolute addresses where it reads PC-relative). Recorded again, the release
+  build's spectrum is the original's within 0.1 dB in every band (correlation 0.95).
+- **The late start.** load_music decompresses musique.pak: 63,980,742 cycles against 17,334,322 (eight seconds at 8 MHz
+  against two). decompress_pak_data's expansion loop is now, on the 68000, the original's ($27722-$27796, pak_expand_68k
+  in src/pak.c): its pending pairs on the machine stack under a {0, 0} sentinel, the index registers' high bytes as the
+  original leaves them. load_music 1.02 times the original, load_sounds 1.02, show_pak_screen 0.95, load_pak_resource
+  0.97. One guard the original has not: a code byte stops where expand_code stops it (PAK_MAX_PENDING pending pairs).
+
+What the cases pin: the stubs run under every sample handler case (test_splice enters at the original's entry, patched
+to the stub), whose PSG ledger compares each (register, value) in order; four mutants of the tick (the third pair
+dropped, bgt as bge, the stride 4, the pointer not stored) each fail. The expansion: six mutants, four killed (the
+compare in the chain walk, the bhi / bcs, the chain's end keeping the owner, a guard at depth 2); two survive, both out
+of reach of the game's data and of the cases, as for the C (the 255-entry block, above): the guard never firing (below
+255 entries the pending pairs are strictly older each, at most 254 deep), and d0's high byte dropped (only a 255-entry
+block sets it). The end paths keep the C's cycles (about twice the original's, once per sample step).

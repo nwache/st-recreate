@@ -167,7 +167,33 @@ def _start_stub(splice, release=False):
     return lines
 
 
+# THE SAMPLE PLAYER'S TIMER A HANDLERS tick 15,360 times a second under the music, about 520 cycles apart. Their stubs do
+# the tick in the original's instructions ($24B02, $24B5A, $24BD6: the next sample byte, the end compared, its three
+# YM2149 (register, value) pairs from sample_ym_table by a movep.l and a movep.w to the PSG's ports) and call the C only
+# when the sample ran past its end: the handler's *_end (src/sound.c, "THE TICK AND THE END"). The C's tick behind
+# _irq_stub took 434 cycles to the original's 302, and the music hissed (STATUS.md "The music's hiss").
+SAMPLE_TICK_IRQS = {"sample_irq_once": "sample_once_end", "sample_irq_repeat": "sample_repeat_end",
+                    "music_irq": "music_step_end"}
+SAMPLE_TICK_SAVED = "%d0-%d1/%a0"                # what the tick uses; the end's C call keeps a1 as well
+SAMPLE_YM_SHIFT = 3                              # sample_ym_table: 8 bytes an entry (SAMPLE_YM_ENTRY)
+PSG_PORTS = "(-0x7800).w"                        # $FFFF8800, short absolute: the select port, the data port 2 on
+
+
+def _sample_tick_stub(end):
+    return [f"\tmovem.l {SAMPLE_TICK_SAVED},-(%sp)",
+            "\tmovea.l sample_read_ptr,%a0", "\tmoveq #0,%d0", "\tmove.b (%a0)+,%d0", "\tmove.l %a0,sample_read_ptr",
+            "\tcmpa.l sample_end_ptr,%a0", "\tbgt.s 1f\t\t| past the end (a signed compare, as the original's)",
+            "\tlea sample_ym_table,%a0", f"\tlsl.w #{SAMPLE_YM_SHIFT},%d0", "\tadda.w %d0,%a0",
+            "\tmove.l (%a0)+,%d1\t\t| pairs 1-2: select, data, select, data", "\tmove.w (%a0),%d0\t\t| pair 3",
+            f"\tlea {PSG_PORTS},%a0", "\tmovep.l %d1,0(%a0)", "\tmovep.w %d0,0(%a0)",
+            f"\tmovem.l (%sp)+,{SAMPLE_TICK_SAVED}", "\trte",
+            "1:\tmove.l %a1,-(%sp)", f"\tjsr {end}", "\tmove.l (%sp)+,%a1",
+            f"\tmovem.l (%sp)+,{SAMPLE_TICK_SAVED}", "\trte"]
+
+
 def _irq_stub(splice):
+    if splice.name in SAMPLE_TICK_IRQS:
+        return _sample_tick_stub(SAMPLE_TICK_IRQS[splice.name])
     lines = [f"\tmovem.l {IRQ_SAVED},-(%sp)", f"\tjsr {c_symbol(splice)}", f"\tmovem.l (%sp)+,{IRQ_SAVED}"]
     chain = IRQ_CHAINS.get(splice.name)
     if chain:

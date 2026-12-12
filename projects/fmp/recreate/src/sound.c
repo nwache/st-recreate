@@ -578,12 +578,26 @@ static void sample_finished(void)
     sample_playing = 0;
 }
 
+/* THE TICK AND THE END. Each handler's tick (sample_step, then sample_out unless the sample ran past its end) runs
+ * 15,360 times a second under the music. On the 68000 the handlers' stubs do the tick themselves, in the original's
+ * instructions (atari/splice/splice.py, SAMPLE_TICK_IRQS: movep.l / movep.w to the PSG), and call C only at the end,
+ * the *_end functions below: a C tick behind the generic stub took 434 cycles of the 520 between two ticks (the
+ * original's 302), leaving the main program 8% of the machine and the samples late whenever another interrupt held
+ * it -- a hiss over the music (STATUS.md "The music's hiss"). The handlers in C are the same tick and end, the
+ * portable program's. */
+
+/* sample_irq_once's end: finished */
+void sample_once_end(void)
+{
+    sample_finished();
+}
+
 /* $24B02 (IRQ): one pass -- a sample byte out each tick until the end, then finished */
 void sample_irq_once(void)
 {
     uint8_t sample;
     if (sample_step(&sample))
-        sample_finished();
+        sample_once_end();
     else
         sample_out(sample);
 }
@@ -597,6 +611,12 @@ void sample_irq_repeat(void)
         sample_out(sample);
         return;
     }
+    sample_repeat_end();
+}
+
+/* sample_irq_repeat's end */
+void sample_repeat_end(void)
+{
     uint16_t repeats = sample_repeats;
     if (repeats != SAMPLE_LOOPING) {
         sample_repeats = --repeats;
@@ -626,6 +646,12 @@ void music_irq(void)
         sample_out(sample);
         return;
     }
+    music_step_end();
+}
+
+/* music_irq's end: the next step, or finished */
+void music_step_end(void)
+{
     uint8_t mode = music_mode;
     if (!mode) {
         sample_finished();

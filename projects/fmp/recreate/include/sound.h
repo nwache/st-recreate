@@ -152,5 +152,9 @@ extern const uint8_t sample_ym_table[SAMPLE_VALUES][SAMPLE_YM_ENTRY];   /* $24C6
 void sample_irq_once(void);                                                            /* $24B02 (IRQ) */
 void sample_irq_repeat(void);                                                          /* $24B5A (IRQ) */
 void music_irq(void);                                                                  /* $24BD6 (IRQ) */
+/* the handlers' ends, which the 68000's stubs call past the tick they do themselves (src/sound.c, "THE TICK AND THE END") */
+void sample_once_end(void);
+void sample_repeat_end(void);
+void music_step_end(void);
 
 #endif
