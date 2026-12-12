@@ -204,6 +204,17 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   Reproduce it on the ORIGINAL by poking the leftover bytes in Hatari before calling it the C's fault; fix it in the
   release build only (`#ifndef FMP_PINNED`), so the pinned builds stay the original for the differential.
 
+## Interactive Hatari on a Wayland desktop
+
+- **Letter keys may never reach the emulated ST.** On a KDE Wayland session with IBus running, a Hatari built on SDL2
+  through SDL3's sdl2-compat took its keys through the input method: Return, the F-keys and the keypad arrived, plain
+  letters did not, with the symbolic and the scancode keymap alike. It looked like a program bug (FMP's V / C / X keys
+  "did nothing") until the live session was read through `--cmd-fifo`: no scancode ever reached the ACIA handler.
+  Start Hatari under XWayland with the input method off for it alone:
+  `SDL_VIDEODRIVER=x11 XMODIFIERS=@im=none hatari ...`. Headless runs (`hatari-event`, the SDL dummy driver) are not
+  affected, which is why every scripted check passed.
+- **Frame skipping hides short effects.** `nFrameSkips = 5` draws one frame in six: a 0.3 s palette flash went unseen.
+
 ## Speed
 
 - **Green is not fast.** The differential checks what a function does, never its cycles, so a correct C can still be
