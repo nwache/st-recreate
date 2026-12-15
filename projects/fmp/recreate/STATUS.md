@@ -4710,7 +4710,7 @@ block sets it). The end paths keep the C's cycles (about twice the original's, o
 The release program uses an STE's extras when the machine has them (include/ste.h; src/ste.c, src/ste_sound.c). The
 pinned builds never compile any of it (FMP_STE is the release build's), and `release.py --no-ste` leaves it out: that
 program is byte for byte the classic one (compared with the commit before; test_release.py checks it links no ste_
-symbol).
+symbol; since "The terrain buffer" both carry that buffer).
 
 - **Detection** at start-up (ste_detect, from fmp_main): DMA sound from the cookie jar's _SND bit 1 (the jar's pointer
   taken only when even and below phystop: none before TOS 1.06, a plain ST), the blitter from XBIOS Blitmode(-1) bit 1
@@ -4784,3 +4784,66 @@ checked against the 68000 code, which is.
   20% slower until only a pass that needs slicing divides).
 - **Tools:** atari/release/blit_bench.py times routines in Hatari by breakpoints on CycleCounter (coarse on a running
   game: tail calls and calls of different kinds under one name; the decisions rest on the benchmark).
+
+### The terrain buffer (2026-12-15)
+
+A scroll step redrew the view's 94 or 95 terrain tiles (draw_terrain), then copied pak_screen_buffer to the back
+screen. The release program now keeps the board's terrain drawn in a buffer around the view (src/map_buffer.c,
+include/map_buffer.h; not in the pinned builds, which test_splice compares with the original): a step draws only the
+strip it uncovers, then copies the window out. Plain ST and STE alike.
+
+- **The buffer** is 512 x 256 pixels (64 KB, Malloc'd at the first view, only when the largest free block leaves 128 KB
+  beside it: the game Mallocs during play), wrapping in both directions so moving the held rectangle never moves memory.
+  A move draws the strips the view gains (an axis the view stays inside narrowed to the view's), a jump or a changed
+  map (its 888 bytes compared each view, or the overlay switched) the view alone. A strip is every hex reaching into
+  it drawn again, clipped to it, in draw_terrain's order, so each pixel gets the same masked writes as a full redraw;
+  it is not cleared first, since every bit of a hex's pixels is overwritten by some tile's mask (the self-test's
+  history count, 0, is that fact measured).
+- **Drawing:** a whole unwrapped 32-pixel tile through draw_tile32_rows (draw_tile32_aligned's asm, its row step now a
+  register: `adda.l Dn` has `lea d16(An)`'s 8 cycles; make test unchanged); a clipped or wrapping tile, and the hex
+  overlay, a column of rows per group in bands of top masks / whole rows / bottom masks, each band an asm loop.
+- **The window** goes to pak_screen_buffer and the back screen in one pass (a movem of ten longs read once, written
+  twice; the row's last one to four groups in one movem), and draw_terrain skips its own copy.
+- **The difference from the original:** the view's edge hexes. The original draws them by the clipped sprite routine
+  (colour 0 transparent), the buffer by the tile routine's masks; the two agree but for tiles 17, 23 and 89 (4 to 12
+  pixel bits each), where the original shows on the screen's edge the bits of the hexes drawn before it in the same
+  redraw, the buffer the tile's.
+
+| a walk of 100 views (1 in 9 a jump), 200 Hz ticks | full redraw | the buffer | |
+|---|---|---|---|
+| ST | 3,914 | 1,950 | 2.01 times as fast |
+| STE (the copies' blitter on for the full redraw) | 3,819 | 1,958 | 1.95 times |
+
+The jumps cost about as much as a full redraw (the view drawn whole, then copied); the steps are what gained.
+Measured with Hatari's profiler between two marker functions (docs/gotchas.md): before the asm loops the clipped tiles'
+C took 460,000 cycles a view and the window's copy 437,000, against 45,000 for the whole tiles' asm.
+
+- **Checked in Hatari** by atari/release/scroll_check.py (a test build, `release.py --map-selftest`, runs map_selftest
+  in game_main once the tiles and maps are loaded). 245 views: on the normal, low and high tide maps, the overlay off and
+  on, a walk of 40 views; then, the buffer kept, the overlay switched, the tide's map switched, a map byte changed and
+  put back (what changed() must see). Each drawn by the full redraw over two different leftovers and by the buffer.
+  Passing: every view checked and the buffer taken; 0 history bytes; the buffer's two copies identical; 0 bytes differ
+  outside the view's edge band, at most 8 in it (1 measured: the tiles above; a strip drawn wrong there differs by
+  hundreds); each walk's incremental view equal to a fresh one; the timed walk at least 1.5 times as fast. The buffer is
+  freed at the end, so the game takes it (or not) after its own allocations.
+- **Checked on the host** by atari/release/test_map_buffer_host.py (in `make test`; skipped without bin/'s PAK files or
+  a host gcc): map_buffer.c's portable C twins of the asm loops, built with the host's gcc, against a straight redraw
+  with the fixed masks, from a buffer of random bytes, both destinations, walks with diagonal steps: 2,400 views of the
+  three maps, 0 bytes differ.
+- **Mutants:** in Hatari, the back screen's copy offset dropped (1.7 million bytes apart) and changed()'s byte compare
+  removed (385 bytes differ) each fail; changed()'s map pointer compare removed survived, equivalent (a switched map
+  shows in its bytes; a byte-identical one needs no redraw), so it is gone. On the host, the portable copy reading the
+  wrong byte and the mask step off by a row each fail.
+- **A GCC miscompile found on the way:** the first window copy, a plain C loop over two runs, came out as
+  `move.l (a0)+,(0,a0,d0.l)`, which the 68000 runs 4 bytes off (docs/gotchas.md). release.py now refuses any compiled
+  C holding an (An)+ / -(An) source whose destination's address uses the same An as base or index
+  (refuse_increment_hazards; it catches the old source; test_release.py checks its pattern).
+- **Reviewed** (my-code-review, high): fixed from it the self-test not reading the back screen, not exercising
+  changed() (every walk began with map_buffer_forget), its pass test not requiring the buffer taken, no history and a
+  speed-up, the edge band unchecked (where a step's new strip lands), the portable C checked only by a scratchpad
+  harness, the buffer taken before the game's allocations in the test build; the bank entry, the masked group store
+  and the 200 Hz clock reader shared instead of copied (tos.h's tos_hz_200, gfx.h's bank_entry and tile_group,
+  static inline: as functions they slowed the full redraw by a fifth).
+
+Not done: the smooth scroll on the STE (the blitter copying the window at any pixel offset, four in-between frames a
+hex), which this buffer was the first step of.

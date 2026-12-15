@@ -33,7 +33,8 @@ splice_suite = rm -rf $(PROGRESS_DIR)/items && $(1) $(PROGRESS_ENV) $(PY) -m pyt
 splice: $(CAND) $(ORACLE)
 	$(PY) atari/splice/splice.py
 	$(call splice_suite,,atari/splice/test_splice.py atari/splice/test_pinned.py atari/splice/test_build_tools.py \
-	                    atari/release/test_release.py test/test_catalog.py test/test_oracle_patches.py)
+	                    atari/release/test_release.py atari/release/test_map_buffer_host.py \
+	                    test/test_catalog.py test/test_oracle_patches.py)
 
 calibrate: $(CAND) $(ORACLE)
 	$(PY) atari/splice/splice.py
@@ -66,6 +67,7 @@ standalone: $(CAND) $(ORACLE)
 # the Hatari smoke run: python3 atari/splice/smoke.py --side release
 # and its fixes of the original (README "Fixes of the original"): python3 atari/release/emblem_cancel.py
 # and its STE extras (README "On an STE"): python3 atari/release/ste_check.py
+# and its terrain buffer (README, STATUS.md "The terrain buffer"): python3 atari/release/scroll_check.py
 .PHONY: release
 release:
 	$(PY) atari/release/release.py

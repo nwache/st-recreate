@@ -27,6 +27,7 @@
 #include "regs.h"
 #include "fmp_at.h"
 #include "ste.h"
+#include "map_buffer.h"
 
 /* per pair of player kinds (0 human, 1-6 a computer), whether they start allied */
 FMP_AT(0x28e7c) const uint8_t kind_alliances[PLAYER_KINDS][PLAYER_KINDS] = {
@@ -832,6 +833,9 @@ void game_main(void)
     randomize_tides();
     prompt_game_disk();
     load_sprites();
+#ifdef FMP_MAP_SELFTEST
+    map_selftest();                              /* the test build's: tiles, maps and overlay bank now exist */
+#endif
     load_sounds();
     dir_sprites = load_file(GAME_DIR_SPR_NAME, 0);
     save_buffer = allocate(SAVE_BUFFER_BYTES);

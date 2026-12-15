@@ -232,7 +232,6 @@ int ste_blit_copy(const uint8_t *src, uint8_t *dst, uint32_t bytes)
 
 /* THE BENCHMARK (the same test build): each workload timed with the blitter on and off, in _hz_200 ticks (200 Hz),
  * before the game runs (quiet interrupts, the same work each time): ste_bench_ticks[workload][0 blitter, 1 68000] */
-#define HZ_200              0x4bau
 #define BENCH_GROUPS_MAX    4
 #define BENCH_ROWS_MAX      40
 enum bench { BENCH_COPY, BENCH_TILE, BENCH_ICON, BENCH_ICON_SHIFTED, BENCH_BIG_SHIFTED, BENCH_32_SHIFTED, BENCH_48_SHIFTED,
@@ -284,15 +283,9 @@ static void draw_tests(uint8_t *screen, uint8_t *bank)
             }
 }
 
-/* (supervisor) the 200 Hz system clock */
-static int32_t hz_200_sv(void)
-{
-    return (int32_t)be32(LOW_MEMORY + HZ_200);
-}
-
 static uint32_t ticks(void)
 {
-    return (uint32_t)tos_supexec((uint32_t)(uintptr_t)hz_200_sv);
+    return tos_hz_200();
 }
 
 /* one workload's drawing into `screen` */

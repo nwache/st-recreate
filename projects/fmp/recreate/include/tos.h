@@ -78,6 +78,10 @@ static inline int32_t tos_supexec(uint32_t routine)
 { return TOS_CALL(fmp_xbios, XBIOS_SUPEXEC, TOS_LONG(routine)); }
 /* Supexec(routine): the trap, with the routine's entry -- the original's, or its splice stub to the C */
 #define SUPEXEC(entry, c_routine) ((void)(c_routine), tos_supexec(entry))
+/* TOS's _hz_200 (LOW_MEMORY), the 200 Hz system clock, read in supervisor mode: the test builds' timer */
+#define TOS_HZ_200          0x4bau
+static inline int32_t tos_hz_200_sv(void) { return (int32_t)be32(LOW_MEMORY + TOS_HZ_200); }
+static inline uint32_t tos_hz_200(void) { return (uint32_t)tos_supexec((uint32_t)(uintptr_t)tos_hz_200_sv); }
 static inline int32_t tos_random(void)   { return TOS_CALL(fmp_xbios, XBIOS_RANDOM); }
 static inline int32_t tos_physbase(void) { return TOS_CALL(fmp_xbios, XBIOS_PHYSBASE); }
 static inline int32_t tos_setexc(int16_t number, uint32_t vector)
@@ -140,6 +144,7 @@ static inline int32_t tos_floprd(uint32_t buffer, uint32_t filler, int16_t devic
     return TOS_DECLARED(TRAP_XBIOS, fmp_xbios, XBIOS_FLOPRD, TOS_LONG(buffer), TOS_LONG(filler), (uint16_t)device, (uint16_t)sector,
                         (uint16_t)track, (uint16_t)side, (uint16_t)count);
 }
+
 static inline int32_t tos_flopwr(uint32_t buffer, uint32_t filler, int16_t device, int16_t sector, int16_t track,
                                  int16_t side, int16_t count)
 {

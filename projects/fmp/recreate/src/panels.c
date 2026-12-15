@@ -22,6 +22,7 @@
 #include "sound.h"
 #include "ikbd.h"
 #include "fmp_at.h"
+#include "map_buffer.h"
 
 /* $1599C: what a weather layer can still build -- an unowned tank, crab or pontoon left in the table */
 void count_reserve_units(void)
@@ -426,6 +427,12 @@ void draw_board_units(int16_t first_col, int16_t first_row)
  * either way, the buffer copied to the back screen */
 void draw_terrain(const uint8_t *map, int16_t first_col, int16_t first_row, int16_t to_buffer)
 {
+#ifndef FMP_PINNED
+    if (to_buffer && map_buffer_view(map, first_col, first_row, pak_screen_buffer, screen_back)) {   /* the release build's */
+        set_clip_y(0, VIEW_CLIP_BOTTOM);         /* the window the loop below leaves, for what is drawn next */
+        return;                                  /* both copies made */
+    }
+#endif
     if (to_buffer) {
         uint8_t *back = screen_back;
         screen_back = pak_screen_buffer;

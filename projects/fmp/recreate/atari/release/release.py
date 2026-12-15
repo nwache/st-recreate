@@ -25,6 +25,8 @@ Verified by the Hatari smoke run (atari/splice/smoke.py --side release): boot, a
 back to a human.
 """
 import argparse
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -44,6 +46,9 @@ PINNED_FLAG = "-DFMP_PINNED"
 # the STE's extras (include/ste.h): the release build's alone, unless --no-ste
 STE_FLAG = "-DFMP_STE"
 SELFTEST_FLAG = "-DFMP_STE_SELFTEST"             # --ste-selftest: the blitter's sprite self-test (blit_check.py)
+# the release build's own sources (not the pinned builds'), with or without the STE's
+RELEASE_SOURCES = [splice.RECREATE / "src" / "map_buffer.c"]       # the terrain buffer (include/map_buffer.h)
+MAP_SELFTEST_FLAG = "-DFMP_MAP_SELFTEST"         # --map-selftest: the terrain buffer's self-test (scroll_check.py)
 STE_SOURCES = [splice.RECREATE / "src" / f for f in ("ste.c", "ste_sound.c", "ste_blit.c")]
 # {symbol: (Ghidra address, length, what)}: the original's data the C points at through FMP_DATA (include/addrs.h)
 DATA = {"fmp_data_text_font": (0x272b2, 976, "the 8x8 font, its glyphs from FIRST_GLYPH (text.c's text_font)")}
@@ -77,19 +82,39 @@ def linker_script():
         "  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.debug*) }", "}"]) + "\n"
 
 
-def compile_and_link(build, ste=True, selftest=False):
+# an instruction whose source steps a register, (An)+ or -(An), and whose destination's address uses that register:
+# the 68000 computes the destination after the step, so `move.l (a0)+,(0,a0,d0.l)` stores 4 bytes past what the C
+# meant. GCC 16.2 -Os emitted exactly that for a two-pointer copy loop (docs/gotchas.md, "GCC 16.2 can emit").
+INCREMENT_HAZARD = re.compile(r"\t(?!movem)\S+\s+%(a[0-7]|fp)@[+-],.*%\1[@:]")   # base (An@) or index (An:)
+
+
+def refuse_increment_hazards(objects):
+    """No compiled C may hold INCREMENT_HAZARD: the release-only C is not run by make test, so a build check."""
+    found = []
+    for obj in objects:
+        listing = subprocess.run([splice.CROSS + "objdump", "-d", "--no-show-raw-insn", str(obj)], check=True,
+                                 capture_output=True, text=True).stdout
+        found += [f"{obj.name}: {line.strip()}" for line in listing.splitlines() if INCREMENT_HAZARD.search(line)]
+    if found:
+        raise SystemExit("an (An)+ source with An in the destination's address (the 68000 steps An first):\n  "
+                         + "\n  ".join(found))
+
+
+def compile_and_link(build, ste=True, selftest=False, map_selftest=False):
     if not DATA_S.exists():
         raise SystemExit(f"missing {DATA_S}: run `{Path(__file__).name} --extract` once (it reads bin/FULL.PRG)")
     build.mkdir(parents=True, exist_ok=True)
     flags = [flag for flag in splice.CFLAGS if flag != PINNED_FLAG] + ([STE_FLAG] if ste else []) \
-        + ([SELFTEST_FLAG] if ste and selftest else [])
+        + ([SELFTEST_FLAG] if ste and selftest else []) + ([MAP_SELFTEST_FLAG] if map_selftest else [])
     (build / "stubs.S").write_text(splice.stub_source(splice.STUBBED, standalone.shadowed(), release=True))
     objects = []
-    for source in [*splice.C_SOURCES, *(STE_SOURCES if ste else []), *splice.TARGET_SOURCES, build / "stubs.S", ENTRY_S,
-                   DATA_S]:
+    sources = [*splice.C_SOURCES, *RELEASE_SOURCES, *(STE_SOURCES if ste else []), *splice.TARGET_SOURCES,
+               build / "stubs.S", ENTRY_S, DATA_S]
+    for source in sources:
         obj = build / (source.stem + ("_s" if source.suffix == ".S" and source.stem in ("data", "entry") else "") + ".o")
         splice.run([splice.CROSS + "gcc", *flags, "-c", source, "-o", obj])
         objects.append(obj)
+    refuse_increment_hazards([obj for obj, source in zip(objects, sources) if Path(source).suffix == ".c"])
     (build / "release.ld").write_text(linker_script())
     elf = build / "release.elf"
     splice.run([splice.CROSS + "ld", "-q", "-nostdlib", "--gc-sections", "-T", build / "release.ld",
@@ -124,12 +149,14 @@ def main():
     parser.add_argument("--out", type=Path, help="the program (default: FULL.PRG in the build directory)")
     parser.add_argument("--no-ste", action="store_true", help="leave out the STE's blitter and DMA sound (include/ste.h)")
     parser.add_argument("--ste-selftest", action="store_true", help="a test build: the blitter's sprite self-test at start")
+    parser.add_argument("--map-selftest", action="store_true", help="a test build: the terrain buffer's self-test")
     options = parser.parse_args()
     if options.extract:
         extract()
         return
     out = options.out or BUILD / "FULL.PRG"
-    image, fixups = build_prg(compile_and_link(BUILD, ste=not options.no_ste, selftest=options.ste_selftest))
+    image, fixups = build_prg(compile_and_link(BUILD, ste=not options.no_ste, selftest=options.ste_selftest,
+                                                map_selftest=options.map_selftest))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(image)
     print(f"{out}: {len(image)} B, {len(fixups)} fixups, no address of the original")

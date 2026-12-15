@@ -373,12 +373,6 @@ static int16_t word_of(int32_t value)
     return (int16_t)value;
 }
 
-/* entry `index` of a bank: the bank's long offset at index * 4 (a word, so a negative index reads below), from the
- * bank */
-static uint8_t *bank_entry(uint8_t *bank, int16_t index)
-{
-    return bank + be32(bank + (int16_t)(index * SPRITE_INDEX_SCALE));
-}
 
 /* draw_sprite / draw_sprite_bottom: the sprite clipped to the window -- rows clip_y_min .. clip_y_max - 1, columns from
  * clip_x_min through clip_x_max (a sprite starting at clip_x_max is refused) -- whole rows off the top and bottom,
@@ -660,12 +654,6 @@ static uint8_t *tile_target(int16_t x, int16_t y, uint8_t *screen)
     return screen + group_offset(x) + (int16_t)row_bytes(y);
 }
 
-/* one 16-px group: the screen's bits under `keep` kept, the tile's ORed over them */
-static void tile_group(uint8_t *target, const uint8_t *source, uint32_t keep)
-{
-    for (uint32_t pair = 0; pair < GROUP_BYTES; pair += 4)
-        wr32(target + pair, (be32(target + pair) & keep) | be32(source + pair));
-}
 
 /* $16062 (asm): a 32x32 tile, its rows 0-7 and 24-31 masked (tile32_top/bottom_masks, a long per group) and the middle
  * stored whole, when tile_fits; otherwise the generic sprite routine, through the DATA jump vector */
@@ -675,8 +663,13 @@ void draw_tile32_aligned(int16_t index, int16_t x, int16_t y, uint8_t *screen, u
         draw_sprite(index, x, y, screen, bank);
         return;
     }
-    const uint8_t *source = bank_entry(bank, index) + TILE_HEADER_BYTES;
-    uint8_t *target = tile_target(x, y, screen);
+    draw_tile32_rows(bank_entry(bank, index) + TILE_HEADER_BYTES, tile_target(x, y, screen), SCREEN_ROW_BYTES);
+}
+
+/* draw_tile32_aligned's stores: the tile at `source` (its 32 rows of two groups) over `target`, rows `row_bytes`
+ * apart (the screen's 160, or the release build's terrain buffer's, include/map_buffer.h) */
+void draw_tile32_rows(const uint8_t *source, uint8_t *target, uint16_t row_bytes)
+{
 #ifdef __m68k__
     /* the 68000: the original's loops -- a masked row as a movem of its four longs and the screen ANDed in place, the
      * middle rows moved whole -- which GCC's code for the loop below took 2.15 times the cycles of */
@@ -687,21 +680,21 @@ void draw_tile32_aligned(int16_t index, int16_t x, int16_t y, uint8_t *screen, u
         "1:\n\tmovem.l (%0)+,%%d0-%%d3\n\t"
         "move.l (%2)+,%%d4\n\tand.l %%d4,(%1)\n\tor.l %%d0,(%1)+\n\tand.l (%1),%%d4\n\tor.l %%d4,%%d1\n\tmove.l %%d1,(%1)+\n\t"
         "move.l (%2)+,%%d4\n\tand.l %%d4,(%1)\n\tor.l %%d2,(%1)+\n\tand.l (%1),%%d4\n\tor.l %%d4,%%d3\n\tmove.l %%d3,(%1)+\n\t"
-        "lea %c4(%1),%1\n\tdbf %%d5,1b\n\t"
+        "adda.l %4,%1\n\tdbf %%d5,1b\n\t"
         "moveq #15,%%d5\n"
         "2:\n\tmove.l (%0)+,(%1)+\n\tmove.l (%0)+,(%1)+\n\tmove.l (%0)+,(%1)+\n\tmove.l (%0)+,(%1)+\n\t"
-        "lea %c4(%1),%1\n\tdbf %%d5,2b\n\t"
+        "adda.l %4,%1\n\tdbf %%d5,2b\n\t"
         "moveq #7,%%d5\n"
         "3:\n\tmovem.l (%0)+,%%d0-%%d3\n\t"
         "move.l (%3)+,%%d4\n\tand.l %%d4,(%1)\n\tor.l %%d0,(%1)+\n\tand.l (%1),%%d4\n\tor.l %%d4,%%d1\n\tmove.l %%d1,(%1)+\n\t"
         "move.l (%3)+,%%d4\n\tand.l %%d4,(%1)\n\tor.l %%d2,(%1)+\n\tand.l (%1),%%d4\n\tor.l %%d4,%%d3\n\tmove.l %%d3,(%1)+\n\t"
-        "lea %c4(%1),%1\n\tdbf %%d5,3b"
+        "adda.l %4,%1\n\tdbf %%d5,3b"
         : "+a"(source), "+a"(target), "+a"(top), "+a"(bottom)
-        : "i"(SCREEN_ROW_BYTES - 2 * GROUP_BYTES)
+        : "d"((uint32_t)row_bytes - 2 * GROUP_BYTES)   /* adda.l Dn: lea d16(An)'s 8 cycles */
         : "d0", "d1", "d2", "d3", "d4", "d5", "cc", "memory");
 #else
     /* elsewhere: portable C, the same stores */
-    for (int row = 0; row < TILE_ROWS; row++, source += 2 * GROUP_BYTES, target += SCREEN_ROW_BYTES) {
+    for (int row = 0; row < TILE_ROWS; row++, source += 2 * GROUP_BYTES, target += row_bytes) {
         const uint32_t *masks = row < TILE32_MASKED_ROWS ? tile32_top_masks[row]
                                 : row >= TILE_ROWS - TILE32_MASKED_ROWS ? tile32_bottom_masks[row - (TILE_ROWS - TILE32_MASKED_ROWS)]
                                                                          : 0;

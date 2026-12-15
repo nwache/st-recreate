@@ -227,3 +227,20 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   the ranking in `build/profile/report.txt`). A case that waits on scheduled input, takes an interrupt or stops
   part-way is not like for like (the C polls memory where the original arrives at its wait sites): the report marks
   those functions.
+- **GCC 16.2 can emit `move.l (a0)+,(0,a0,d0.l)`, which the 68000 runs wrong.** The 68000 steps a source's `(An)+`
+  (or `-(An)`) before it computes the destination's address, so when the destination's address uses the same An the
+  store lands 4 bytes (a long's size) past what the C asked. GCC folded a two-pointer copy loop's pointers into one (the
+  second as an offset in d0) and kept the old An in its offset. FMP's terrain buffer showed it as whole bands of a view
+  wrong while each piece checked alone was right; a minimal copy of the loop does not reproduce it (GCC needs the
+  surrounding function). FMP's `release.py` now scans every compiled C object for the pattern
+  (`refuse_increment_hazards`) and fails the build; a loop of this shape is written as inline asm with its portable C
+  under `#else`. The pinned builds are covered by the differential, which runs their code; the release-only C is not.
+- **Hatari's own profiler finds a release build's costs; ticks read by the program do not.** 200 Hz ticks taken inside
+  a routine (Supexec around each part) summed to more than the whole they were part of. `profile on` from a
+  breakpoint's `:file` action (symbols loaded first, `symbols autoload off`), opened and closed at two empty
+  `noinline` marker functions around the timed loop, then `profile cycles 400` summed per function by address: that
+  showed FMP's terrain buffer spending its time in C copy loops and clipped tiles, not where the ticks said
+  (docs/on-target-execution.md has the profiler's other traps). `profile save` wrote names with no data in 2.6.1.
+- **Sharing a small helper can cost its inlining.** Making gfx.c's static `tile_group` and `bank_entry` external so a
+  second file could use them turned each overlay tile row into a call: FMP's full map redraw got a fifth slower with
+  every test green. Share such a helper as `static inline` in the header, and time the hot path after the move.
