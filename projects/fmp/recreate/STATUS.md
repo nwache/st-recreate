@@ -4845,5 +4845,66 @@ C took 460,000 cycles a view and the window's copy 437,000, against 45,000 for t
   and the 200 Hz clock reader shared instead of copied (tos.h's tos_hz_200, gfx.h's bank_entry and tile_group,
   static inline: as functions they slowed the full redraw by a fifth).
 
-Not done: the smooth scroll on the STE (the blitter copying the window at any pixel offset, four in-between frames a
-hex), which this buffer was the first step of.
+The smooth scroll, which this buffer was the first step of: next section.
+
+### The smooth scroll (2026-12-16)
+
+A view's hex step is now shown sliding: two in-between frames before the new view (src/smooth_scroll.c,
+include/smooth_scroll.h; release build only, the pinned builds keep the original's jump). Every way the view steps
+slides: the human turn's edge scroll (draw_pass), scroll_view_to (the computer's moves, centring), the landing and the
+deploy loops.
+
+- **A frame** is the old view's whole board moved part of the way: the terrain buffer's window that far along
+  (map_buffer_slide, which first makes the buffer hold both views, so no frame draws a strip), the units, then each
+  caller's own drawing through a callback (under the units: the deploy's zones; over them: the path's numbers, the
+  target marks, the panels, the carried unit, the landing marker). Board positions move through a release-only shift in
+  hex_screen_x / hex_screen_y and in the two loops that place hexes themselves (draw_board_units, draw_zone_overlay),
+  which also walk one more hex column / row toward the new view. Panels and what follows the pointer stay put. The
+  callbacks only draw: draw_pass's drawing over the units became draw_over_units(t, path, slide), the mark's bob, the
+  shot, the pointer and the mode change skipped in a slide (and no slide during a shot); human_deploy's likewise
+  (draw_deploy_over_units). The turn slides after drag_path, from the view before the pass to the view after it: a
+  refused path step takes the scroll back (snap_back), and then nothing slides. The two hex loops share view_span.
+  Pinned behaviour unchanged (make test: 536 passed).
+- **The frames:** 11 then 21 pixels across, 8 then 16 rows down. With the blitter free (STE_BLITTER_FREE: on, and no
+  PSG sample) the window is copied at any pixel by ste_blit_window: per plane, the blitter's skew with a first extra
+  read (FXSR); where the buffer's row wraps, the word across the seam made by two passes under complementary end masks.
+  Aligned windows go through the blitter too (22 ms against the 68000's 43). Without it (an ST, V off) only whole
+  groups across: a step across gets one frame (16 pixels), a step down two.
+- **The cost**, a walk of 50 steps (200 Hz ticks): an in-between frame is the window (blitter 22 to 28 ms; 68000 43
+  ms), the units (12 ms), then the swap's VBL wait: about three VBLs. Three frames a step (8 pixels each) made a step
+  0.27 s, slower than the original's full redraw (about 0.19 s); two were chosen (user, 2026-12-16).
+
+| a walk of 50 steps | no slide | the slide | a step |
+|---|---|---|---|
+| ST | 1,072 | 2,145 | 0.21 s (across 0.18, down 0.24) |
+| STE, blitter | 1,081 | 2,205 | 0.22 s |
+
+- **Checked in Hatari:** blit_check.py's self-test compares ste_blit_window with the same shift in C (ste_window_c),
+  every first group (every place of the seam) and every skew 0-15, then full-height (sliced) windows: 536 windows
+  identical, the whole screen compared. scroll_check.py (both machines) runs slide_selftest once a saved game is on
+  the board, every step of the eight from six views, the zones (a test pattern prime to the board's 24 rows) on every
+  other:
+  - the step's ends: shifted by the whole step a frame is the new view byte for byte (the old view's own hexes then
+    lie wholly off the screen), unshifted the old one: 76 frames, 0 bytes differ;
+  - the frames between, as smooth_scroll draws them (its callback records each offset; the step across and the step
+    down are checked against 11/21 and 8/16 on the STE, 16 and 8/16 on the ST): each drawn again from the step's other
+    end, stepping back, with hex numbers placed through hex_screen_x / hex_screen_y, must match byte for byte (the
+    same window, the same hexes in the same order, placed by two views' arithmetic): 76 on the STE, 66 on the ST, 0
+    bytes differ; on the STE each also drawn with the window by ste_window_c (the other end takes the same window, so
+    only this pins the skew the blitter is given): 76, identical; the STE's windows counted (532 by the blitter), the
+    ST's none; the walk slower with the slide than without.
+  The terrain buffer's own checks and timings unchanged (ST 1,956, STE 1,964 ticks).
+- **Mutants**, each failing its check: the seam's end mask opened (blit_check: window 194 differs); the units' loop not
+  grown across (scroll_check: 200 bytes); the shift left out of hex_screen_x (83,722 bytes); the zones grown on odd
+  columns only (176 bytes); the window's skew given as 16 - skew (945,664 bytes, against the window in C).
+- **Not run by a check:** the four callers' hooks (draw_pass, scroll_view_to, choose_landing, human_deploy) and their
+  callbacks' slide guards; make test covers them with slide 0 only (the pinned builds), the rest is a look in Hatari.
+- **Reviewed** (my-code-review, high): fixed from it the turn's slide before drag_path (a refused step slid two thirds
+  of a hex and jumped back), no check on a frame between (the offsets, the skewed window, the hex_screen shift, the
+  zones' grow were all untested: the checks above), the duplicated span set-up and caller code (view_span,
+  slide_by_scroll), stale comments and docstrings, a 207-character line.
+- **On the way:** the window copy, inlined beside cover's code, kept its row counters on the stack (the movem takes ten
+  registers) and the buffer's walk lost 1.5 %; given a function of its own (copy_window_twice / _once) it is back.
+
+Not done: the STE's hardware fine scroll (the display moved, nothing copied), which would make a frame nearly free but
+needs the game to draw into a wider screen.

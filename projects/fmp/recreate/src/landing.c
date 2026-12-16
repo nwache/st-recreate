@@ -21,6 +21,7 @@
 #include "fmp.h"
 #include "fmp_at.h"
 #include "regs.h"
+#include "smooth_scroll.h"
 
 /* the landing marker's path in from (0, DEPLOY_PATH_Y), pixel steps ended by PATH_STEP_END in the x list */
 FMP_AT(0x2979e) const int16_t deploy_path_xs[DEPLOY_PATH_WORDS] = {
@@ -257,6 +258,24 @@ int16_t human_choose_landing(int16_t astronef_no, const int16_t *turrets)
     return zone;
 }
 
+#ifndef FMP_PINNED
+/* the release build's slide of the step edge_scroll asked for (scroll_cols, scroll_rows), before the view takes it */
+static void slide_by_scroll(slide_extras *extras, void *context)
+{
+    smooth_scroll(view_col, view_row, (int16_t)(view_col + scroll_cols), (int16_t)(view_row + scroll_rows), extras, context);
+}
+
+struct marker { int16_t x, y, orientation, astronef_no; };
+
+/* choose_landing's smooth scroll frames (the release build's): the landing marker over the units, where it stands */
+static void slide_marker(void *context, enum slide_layer layer)
+{
+    const struct marker *marker = context;
+    if (layer == SLIDE_OVER_UNITS)
+        draw_landing_marker(marker->x, marker->y, marker->orientation, marker->astronef_no);
+}
+#endif
+
 static int16_t choose_landing(int16_t astronef_no, const int16_t *turrets)
 {
     build_zone_overlay();
@@ -280,6 +299,10 @@ static int16_t choose_landing(int16_t astronef_no, const int16_t *turrets)
         scroll_cols = 0;
         if (edge_scroll(x, y))
             redraw = 1;
+#ifndef FMP_PINNED
+        struct marker marker = {x, y, orientation, astronef_no};
+        slide_by_scroll(slide_marker, &marker);
+#endif
         view_row = (int16_t)(view_row + scroll_rows);
         view_col = (int16_t)(view_col + scroll_cols);
         uint16_t pressed;
@@ -330,6 +353,40 @@ static int16_t choose_landing(int16_t astronef_no, const int16_t *turrets)
         swap_screens();
     }
 }
+
+struct deploy_frame { int16_t astronef_no, panel_x, panel_y, scroll, carried, shown, x, y; };
+
+/* human_deploy's pass over the units: the astronef's panel (unless the turn's time is up) and the status panel when
+ * shown, the carried unit at the pointer (the pointer hidden while one is carried). `slide`: a smooth scroll's
+ * in-between frame (the release build's), drawing only, the pointer left as it is */
+static void draw_deploy_over_units(const struct deploy_frame *frame, int slide)
+{
+    if (status_panel_shown) {
+        if (!timer_event)
+            draw_astronef_panel(frame->panel_x, frame->panel_y, unit_record_at(frame->astronef_no), frame->scroll);
+        draw_status_panel(panel_x, panel_y, 1);
+    }
+    if (frame->carried) {
+        if (!slide && !frame->shown)
+            set_mouse_hidden(1);
+        draw_unit_icon(frame->carried, (int16_t)(frame->x - DEPLOY_ICON_OFFSET - board_scroll_x),
+                       (int16_t)(frame->y - DEPLOY_ICON_OFFSET - board_scroll_y), screen_back);
+    } else if (!slide && frame->shown) {
+        set_mouse_hidden(0);
+    }
+}
+
+#ifndef FMP_PINNED
+/* human_deploy's smooth scroll frames (the release build's): the zones under the units, the panels and the carried
+ * unit over them */
+static void slide_deploy(void *context, enum slide_layer layer)
+{
+    if (layer == SLIDE_UNDER_UNITS)
+        draw_zone_overlay(view_col, view_row);
+    else
+        draw_deploy_over_units((const struct deploy_frame *)context, 1);
+}
+#endif
 
 /* $17246: a human player deploys its hold around the astronef, a frame a pass until the turn timer's event (set by
  * the timer, or by the look button when it ends with 1): the board with the zones drawn, the astronef's panel (its
@@ -418,6 +475,10 @@ void human_deploy(int16_t player, int16_t zone)
         scroll_cols = 0;
         scroll_rows = 0;
         redraw = (int16_t)(redraw + edge_scroll(x, y));
+        struct deploy_frame frame = {astronef_no, panel[0], panel[1], scroll, carried, shown, x, y};
+#ifndef FMP_PINNED
+        slide_by_scroll(slide_deploy, &frame);
+#endif
         view_col = (int16_t)(view_col + scroll_cols);
         view_row = (int16_t)(view_row + scroll_rows);
         col = view_col;
@@ -425,19 +486,7 @@ void human_deploy(int16_t player, int16_t zone)
         draw_terrain(map_current, col, row, redraw);
         draw_zone_overlay(col, row);
         draw_board_units(col, row);
-        if (status_panel_shown) {
-            if (!timer_event)
-                draw_astronef_panel(panel[0], panel[1], unit_record_at(astronef_no), scroll);
-            draw_status_panel(panel_x, panel_y, 1);
-        }
-        if (carried) {
-            if (!shown)
-                set_mouse_hidden(1);
-            draw_unit_icon(carried, (int16_t)(x - DEPLOY_ICON_OFFSET - board_scroll_x), (int16_t)(y - DEPLOY_ICON_OFFSET - board_scroll_y),
-                           screen_back);
-        } else if (shown) {
-            set_mouse_hidden(0);
-        }
+        draw_deploy_over_units(&frame, 0);
         shown = carried;
         swap_screens();
         if (timer_event) {

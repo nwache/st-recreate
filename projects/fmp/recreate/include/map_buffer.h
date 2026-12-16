@@ -23,9 +23,18 @@
  * buffer not taken: too little memory free, src/map_buffer.c's MEMORY_RESERVE) */
 int map_buffer_view(const uint8_t *map, int16_t first_col, int16_t first_row, uint8_t *dst, uint8_t *also);
 void map_buffer_forget(void);                    /* the next view rebuilt in full */
+/* a smooth scroll's in-between frame (src/smooth_scroll.c): the window (dx, dy) pixels from the view at (from_col,
+ * from_row) toward the view at (to_col, to_row), a hex step away, into dst alone; the buffer made to hold both views.
+ * 1 when done; 0 when the buffer is not taken, the window not between the two, or dx not a multiple of 16 and the
+ * blitter not free (the ST's frames: whole groups) */
+int map_buffer_slide(const uint8_t *map, int16_t from_col, int16_t from_row, int16_t to_col, int16_t to_row, int16_t dx,
+                     int16_t dy, uint8_t *dst);
 
 #ifdef FMP_MAP_SELFTEST
 void map_selftest(void);                         /* the test build's comparison with the full redraw (game_main) */
+void slide_selftest(void);                       /* ...and the smooth scroll's frames' (src/smooth_scroll.c) */
+extern volatile uint32_t slide_selftest_blits;   /* ...map_buffer_slide's windows by the blitter */
+extern uint8_t slide_window_in_c;                /* ...set: map_buffer_slide's blitter windows drawn by ste_window_c */
 #endif
 #endif
 

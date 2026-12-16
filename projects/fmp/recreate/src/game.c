@@ -883,6 +883,9 @@ void game_main(void)
         init_hex_flags();
         apply_tide_to_board();
         redraw_board();
+#ifdef FMP_MAP_SELFTEST
+        slide_selftest();                        /* the test build's: a saved game's units now on the board */
+#endif
         status_panel_shown = 1;
         play_turns(turn_number);
         return;

@@ -244,3 +244,8 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
 - **Sharing a small helper can cost its inlining.** Making gfx.c's static `tile_group` and `bank_entry` external so a
   second file could use them turned each overlay tile row into a call: FMP's full map redraw got a fifth slower with
   every test green. Share such a helper as `static inline` in the header, and time the hot path after the move.
+- **A big movem leaves a loop no registers.** FMP's window copy moves ten longs a `movem`, so only a few address
+  registers are left for the loop around it. Inlined into a function that also inlined other work (`cover`), GCC kept
+  the row counters on the stack and the terrain buffer's walk lost 1.5 %, with identical inner loops. Given a
+  `noinline` function of its own, the copy got the registers back. Time the hot path when a refactor changes what
+  sits beside such a loop.

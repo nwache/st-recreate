@@ -9,7 +9,10 @@ against the 68000's code, which is (include/ste.h, STATUS.md "The STE's blitter"
 First the self-test: a test build (release.py's --ste-selftest, built here into out/blit_check/selftest) draws, at
 start-up on an STE, the same sprites into two buffers with the blitter on and off -- every shift, one to three groups,
 transparent and opaque, some across the window's edges -- and compares them (src/ste_blit.c, ste_selftest); its answer
-is read from ste_selftest_result. Then two boots of the release build on an STE: the blitter on, as it starts; and off,
+is read from ste_selftest_result. The same build checks the smooth scroll's window: ste_blit_window against the same
+shift in C, every first group of a wrapping 32-group source (every place of its seam) and every skew 0-15, then
+full-height windows (ste_selftest_window_result, ste_selftest_windows: all WINDOWS compared, else the run fails).
+Then two boots of the release build on an STE: the blitter on, as it starts; and off,
 V pressed at the main menu. In each, the same deterministic scenes, and each time the screen shown (screen_front,
 32,000 bytes) dumped:
   1. the player set-up screen (F2: select3.pak's picture copied to the back screen, the icons drawn, the screens
@@ -37,12 +40,14 @@ BENCH_NAMES = ("40 full-screen copies", "324 map tiles (aligned)", "3000 16x16 s
                "3000 16x16 sprites, shifted", "300 64x40 sprites, shifted", "300 32x32 sprites, shifted",
                "300 48x24 sprites, shifted", "300 32x32 sprites, aligned")   # src/ste_blit.c enum bench
 BENCH_COUNT = len(BENCH_NAMES)
+WINDOWS = 32 * 16 + 6 * 4                        # src/ste_blit.c's window_tests: every first group and skew, then the tall ones
+WINDOW_REFUSED = 0xffffffff
 SELFTEST_BLITS_MIN = 100                         # of draw_tests' sprites, those without a side clip (a shifted opaque one
                                                  # stays the 68000's)
 
 
 def selftest():
-    """the test build's answer: (result, its meaning)"""
+    """the test build's answers: (sprites' result, its meaning), (the smooth scroll's windows' result, its meaning)"""
     build = smoke.OUT / "selftest" / "build"
     elf = release.compile_and_link(build, selftest=True)
     image, _ = release.build_prg(elf)
@@ -62,6 +67,8 @@ def selftest():
         result = int.from_bytes(session.savebin("result.bin", smoke.runtime(base, symbols["ste_selftest_result"]), 4), "big")
         blits = int.from_bytes(session.savebin("blits.bin", smoke.runtime(base, symbols["ste_selftest_blits"]), 4), "big")
         bench = session.savebin("bench.bin", smoke.runtime(base, symbols["ste_bench_ticks"]), BENCH_COUNT * 2 * 4)
+        window = int.from_bytes(session.savebin("window.bin", smoke.runtime(base, symbols["ste_selftest_window_result"]), 4), "big")
+        windows = int.from_bytes(session.savebin("windows.bin", smoke.runtime(base, symbols["ste_selftest_windows"]), 4), "big")
     finally:
         session.close()
     print("benchmark, 200 Hz ticks (the same drawing, before the game runs):")
@@ -69,10 +76,13 @@ def selftest():
         blitter, cpu = (int.from_bytes(bench[(2 * number + k) * 4:(2 * number + k + 1) * 4], "big") for k in (0, 1))
         ratio = f"{cpu / blitter:.2f} times as fast" if blitter else "-"
         print(f"  {name:38s} blitter {blitter:5d}, 68000 {cpu:5d}: {ratio}")
+    window_meaning = {0: "not run", SELFTEST_IDENTICAL: "identical", WINDOW_REFUSED: "the blitter refused a window"}.get(
+        window, f"DIFFERENT from byte {window - 2} (window {windows})")
+    window_answer = (window if windows == WINDOWS else 0, f"{window_meaning}, {windows} of {WINDOWS} windows compared")
     meaning = {0: "not run", SELFTEST_IDENTICAL: "identical"}.get(result, f"DIFFERENT from byte {result - 2}")
     if blits < SELFTEST_BLITS_MIN:
-        return 0, f"{meaning}, but the blitter drew {blits} sprites: the test did not reach it"
-    return result, f"{meaning}, {blits} sprites by the blitter"
+        return (0, f"{meaning}, but the blitter drew {blits} sprites: the test did not reach it"), window_answer
+    return (result, f"{meaning}, {blits} sprites by the blitter"), window_answer
 
 
 def scenes(blitter_on):
@@ -120,9 +130,10 @@ def scenes(blitter_on):
 
 def main():
     smoke.OUT = smoke.PROJECT / "out" / "blit_check"
-    result, meaning = selftest()
+    (result, meaning), (window, window_meaning) = selftest()
     print(f"self-test (sprites, every shift): {meaning}")
-    failed = result != SELFTEST_IDENTICAL
+    print(f"self-test (the smooth scroll's window, every group and skew): {window_meaning}")
+    failed = (result != SELFTEST_IDENTICAL) + (window != SELFTEST_IDENTICAL)
     on, off = scenes(True), scenes(False)
     for scene in on:
         same = on[scene] == off[scene]

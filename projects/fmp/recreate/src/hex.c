@@ -3,17 +3,21 @@
  * arithmetic stays 16-bit like the original's. */
 #include "hex.h"
 
+#ifndef FMP_PINNED
+int16_t view_shift_x, view_shift_y, view_grow_col, view_grow_row;   /* a smooth scroll's frame (include/hex.h) */
+#endif
+
 /* $16932 */
 int16_t hex_screen_x(int16_t col, int16_t row)
 {
-    int16_t x = (int16_t)((int16_t)(row - view_row) * HEX_PIXELS_ACROSS);
+    int16_t x = (int16_t)((int16_t)(row - view_row) * HEX_PIXELS_ACROSS + VIEW_SHIFT_X);
     return (col & 1) ? (int16_t)(x - ODD_COLUMN_SHIFT) : x;
 }
 
 /* $1695C: muls.w, then the low word */
 int16_t hex_screen_y(int16_t col)
 {
-    return (int16_t)((int16_t)(col - view_col) * HEX_PIXELS_DOWN - STRIP_TOP_OFFSET);
+    return (int16_t)((int16_t)(col - view_col) * HEX_PIXELS_DOWN - STRIP_TOP_OFFSET + VIEW_SHIFT_Y);
 }
 
 static int16_t clamp(int16_t value, int16_t high)

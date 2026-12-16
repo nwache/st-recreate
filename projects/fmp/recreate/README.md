@@ -52,6 +52,10 @@ STATUS.md "The terrain buffer"). Checked in Hatari against the full redraw by
 `python3 atari/release/scroll_check.py [--machine ste]`; its portable C on the host by
 `atari/release/test_map_buffer_host.py` (in `make test`).
 
+**The map slides** a hex step in two in-between frames (src/smooth_scroll.c, STATUS.md "The smooth scroll"): on an
+STE with the blitter at any pixel, on an ST by whole 16-pixel groups across. Checked by `scroll_check.py` (the frames at
+a step's ends against the plain views) and `blit_check.py` (the blitter's shifted window against C).
+
 ## How a function is verified
 
 The shared differential harness (`tools/recreate_kit`, documented in its README) loads `../bin/FULL.PRG` into a flat 1 MB image at `0x10000`
@@ -120,7 +124,7 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
 | Path | What |
 |---|---|
 | `src/`, `include/` | the C, compiled for the 68000 only (the kit's host library, `build/libfmp.so`, holds the kit's sources alone) |
-| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`; `emblem_cancel.py`, a fix's Hatari check; `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's) |
+| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`; `emblem_cancel.py`, a fix's Hatari check; `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's and the smooth scroll's) |
 | `atari/standalone/` | the standalone FULL.PRG, from the C and the program's data alone: build (`standalone.py`), the data (`data.S`, not committed: written by `extract_data.py` from `bin/`), checks against the splice (`test_standalone.py`) |
 | `atari/splice/` | the spliced FULL.PRG: build (`splice.py`), the inherited-register analysis (`inherited.py`), the proof no original code runs (`reach.py`), Musashi check (`test_splice.py`), Hatari smoke (`smoke.py`) |
 | `test/test_*.py` | the catalog's and the oracle patch's checks |

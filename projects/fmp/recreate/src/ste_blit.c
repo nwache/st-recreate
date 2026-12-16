@@ -9,7 +9,7 @@
  * long enough for the keyboard ACIA to overrun. A job runs as slices of about SLICE_WORDS words (0.5 ms; a sprite's
  * pass in whole rows),
  * interrupts taken between them. A sample on the PSG (the DMA sound off) ticks every 65 us, which even a slice would
- * jitter: then the 68000 draws (blitter_free). */
+ * jitter: then the 68000 draws (ste_blitter_free). */
 #include "ste.h"
 
 #ifdef FMP_STE
@@ -58,7 +58,7 @@ static struct {
 } job;
 
 /* the blitter may draw now: it is on, and no PSG sample needs its 65 us ticks (with the DMA sound on, none does) */
-static int blitter_free(void)
+int ste_blitter_free(void)
 {
     return STE_USING(STE_BLITTER) && (!sample_playing || STE_USING(STE_DMA_SOUND));
 }
@@ -182,7 +182,7 @@ int ste_blit_sprite(uint8_t *dst, const uint8_t *src, int16_t shift, int16_t las
 {
     uint16_t groups = (uint16_t)(last_group + 1), rows = (uint16_t)(last_row + 1);
     uint32_t words = (uint32_t)groups * rows;
-    if (!blitter_free() || opaque || !shift || words < SPRITE_MIN_WORDS || words > MASK_WORDS || left != ALL_BITS
+    if (!ste_blitter_free() || opaque || !shift || words < SPRITE_MIN_WORDS || words > MASK_WORDS || left != ALL_BITS
         || right != ALL_BITS || source_skip < 0 || (((uintptr_t)src | (uintptr_t)dst) & 1))
         return 0;
     sprite.src = src;
@@ -203,7 +203,7 @@ int ste_blit_sprite(uint8_t *dst, const uint8_t *src, int16_t shift, int16_t las
 int ste_blit_copy(const uint8_t *src, uint8_t *dst, uint32_t bytes)
 {
     uintptr_t from = (uintptr_t)src, to = (uintptr_t)dst;
-    if (!blitter_free() || ((from | to | bytes) & 1) || (from < to + bytes && to < from + bytes))
+    if (!ste_blitter_free() || ((from | to | bytes) & 1) || (from < to + bytes && to < from + bytes))
         return 0;
     job.src = src;
     job.dst = dst;
@@ -211,6 +211,92 @@ int ste_blit_copy(const uint8_t *src, uint8_t *dst, uint32_t bytes)
     tos_supexec((uint32_t)(uintptr_t)copy_sv);
     return 1;
 }
+
+/* the smooth scroll's window (src/map_buffer.c's map_buffer_slide): the view's 20 groups of each screen row from a
+ * wrapping source row `skew` pixels past a group's start */
+#define VIEW_GROUPS         (SCREEN_ROW_BYTES / GROUP_BYTES)
+#define FXSR                0x80                 /* SKEW: a first source word read before the first destination word */
+static struct {
+    const uint8_t *source;
+    uint8_t *dst;
+    uint16_t row_bytes, groups, from, skew, rows;
+} window;
+
+/* (supervisor) each plane in one or two passes. Destination word j is the 32 bits of source words from + j and
+ * from + j + 1 shifted right by 16 - skew: the blitter's skew with a first extra read (FXSR). Where the source row
+ * wraps (its last group's pixels followed by its first's), the word that straddles the seam (seam) is made by two
+ * passes under complementary end masks: the first pass up to it (its last word's extra read past the row's end kept
+ * out: the high 16 - skew bits only), the second from the row's group 0 without the extra read (its first word's low
+ * skew bits only: they come from group 0's high bits, the rest of the register being spill) */
+static int32_t window_sv(void)
+{
+    if (!window.skew) {                          /* aligned: the planes together, in one or two runs */
+        uint16_t first = window.groups - window.from < VIEW_GROUPS ? (uint16_t)(window.groups - window.from) : VIEW_GROUPS;
+        const uint8_t *from = window.source + window.from * GROUP_BYTES;
+        for (uint16_t at = 0, groups = first; at < VIEW_GROUPS; at = (uint16_t)(at + groups), groups = (uint16_t)(VIEW_GROUPS - first)) {
+            uint16_t words = (uint16_t)(groups * GROUP_BYTES / WORD_BYTES);
+            sprite_pass(at ? window.source : from, WORD_BYTES, (int16_t)(window.row_bytes - (words - 1) * WORD_BYTES),
+                        window.dst + at * GROUP_BYTES, WORD_BYTES, (int16_t)(SCREEN_ROW_BYTES - (words - 1) * WORD_BYTES), words,
+                        window.rows, OP_SOURCE, 0, ALL_BITS, ALL_BITS);
+        }
+        return 0;
+    }
+    uint16_t skew = window.skew, keep_high = (uint16_t)(ALL_BITS << skew), last = VIEW_GROUPS - 1;
+    uint16_t seam = (uint16_t)(window.groups - 1 - window.from);   /* the destination word holding the source's last group */
+    uint8_t shift = (uint8_t)(PIXEL_GROUP - skew);
+    for (int plane = 0; plane < PLANES; plane++) {
+        const uint8_t *source = window.source + plane * WORD_BYTES;
+        uint8_t *dst = window.dst + plane * WORD_BYTES;
+        uint16_t words = seam < VIEW_GROUPS ? (uint16_t)(seam + 1) : VIEW_GROUPS;
+        uint16_t end = seam < VIEW_GROUPS ? keep_high : ALL_BITS;
+        sprite_pass(source + window.from * GROUP_BYTES, GROUP_BYTES, (int16_t)(window.row_bytes - words * GROUP_BYTES), dst,
+                    GROUP_BYTES, (int16_t)(SCREEN_ROW_BYTES - (words - 1) * GROUP_BYTES), words, window.rows, OP_SOURCE,
+                    (uint8_t)(FXSR | shift), words == 1 ? end : ALL_BITS, end);
+        if (seam >= VIEW_GROUPS)
+            continue;
+        words = (uint16_t)(last - seam + 1);
+        sprite_pass(source, GROUP_BYTES, (int16_t)(window.row_bytes - (words - 1) * GROUP_BYTES), dst + seam * GROUP_BYTES,
+                    GROUP_BYTES, (int16_t)(SCREEN_ROW_BYTES - (words - 1) * GROUP_BYTES), words, window.rows, OP_SOURCE, shift,
+                    (uint16_t)~keep_high, ALL_BITS);
+    }
+    return 0;
+}
+
+/* `rows` screen rows at dst (SCREEN_ROW_BYTES apart) from the rows at `source` (`row_bytes` apart, `groups` groups
+ * each, wrapping: a row's last group followed by its first), each the source row's pixels from `skew` (0..15) past
+ * the start of its group `from`. 1 when the blitter did it, 0 when the caller must (the blitter not free) */
+int ste_blit_window(const uint8_t *source, uint16_t row_bytes, uint16_t groups, uint16_t from, uint16_t skew, uint16_t rows,
+                    uint8_t *dst)
+{
+    if (!ste_blitter_free() || !rows || skew >= PIXEL_GROUP || groups <= VIEW_GROUPS || from >= groups)
+        return 0;
+    window.source = source;
+    window.dst = dst;
+    window.row_bytes = row_bytes;
+    window.groups = groups;
+    window.from = from;
+    window.skew = skew;
+    window.rows = rows;
+    tos_supexec((uint32_t)(uintptr_t)window_sv);
+    return 1;
+}
+
+#if defined(FMP_STE_SELFTEST) || defined(FMP_MAP_SELFTEST)
+/* the test builds' reference for ste_blit_window, the same arguments: each destination word the 32 bits of source
+ * words from + j and from + j + 1 (wrapping) shifted, in C */
+void ste_window_c(const uint8_t *source, uint16_t row_bytes, uint16_t groups, uint16_t from, uint16_t skew, uint16_t rows,
+                  uint8_t *dst)
+{
+    for (uint16_t row = 0; row < rows; row++, source += row_bytes, dst += SCREEN_ROW_BYTES)
+        for (uint16_t group = 0; group < VIEW_GROUPS; group++)
+            for (int plane = 0; plane < PLANES; plane++) {
+                const uint8_t *here = source + ((from + group) % groups) * GROUP_BYTES + plane * WORD_BYTES;
+                const uint8_t *next = source + ((from + group + 1) % groups) * GROUP_BYTES + plane * WORD_BYTES;
+                uint32_t bits = (uint32_t)*(const uint16_t *)here << PIXEL_GROUP | *(const uint16_t *)next;
+                *(uint16_t *)(dst + group * GROUP_BYTES + plane * WORD_BYTES) = (uint16_t)(bits >> (PIXEL_GROUP - skew));
+            }
+}
+#endif
 
 #ifdef FMP_STE_SELFTEST
 /* THE SELF-TEST (a test build only: release.py --ste-selftest; atari/release/blit_check.py reads its answer). The
@@ -339,6 +425,55 @@ static void bench(uint8_t *a, uint8_t *b, uint8_t *bank)
     ste_enabled = enabled;
 }
 
+/* THE WINDOW'S TEST: ste_blit_window against the same shift in C, from a wrapping source of random bytes (WINDOW_GROUPS
+ * groups, the terrain buffer's width) into a screen of random bytes: every first group (each place of the seam) and
+ * every skew, WINDOW_ROWS rows; then full-height windows (sliced passes) at a few. The whole screen compared, so a
+ * write outside the rows shows too. ste_selftest_window_result: 1 identical, 2 + the first differing byte's offset,
+ * WINDOW_REFUSED when the blitter took none; ste_selftest_windows the windows compared */
+#define WINDOW_GROUPS       32
+#define WINDOW_ROW_BYTES    (WINDOW_GROUPS * GROUP_BYTES)
+#define WINDOW_SOURCE_ROWS  (TEST_SCREEN_BYTES / WINDOW_ROW_BYTES)   /* 125 rows of a test screen's bytes */
+#define WINDOW_REFUSED      0xffffffffu          /* ste_selftest_window_result: the blitter did not take a window */
+#define WINDOW_ROWS         3
+#define WINDOW_TALL_ROWS    120                  /* several slices */
+_Static_assert(WINDOW_TALL_ROWS <= WINDOW_SOURCE_ROWS, "the source's rows");
+volatile uint32_t ste_selftest_window_result, ste_selftest_windows;
+
+/* one window both ways, the screens compared: 0 when identical, else window_tests' answer */
+static uint32_t window_case(const uint8_t *source, uint8_t *a, uint8_t *b, uint16_t from, uint16_t skew, uint16_t rows,
+                            uint16_t at_row)
+{
+    uint32_t at = (uint32_t)at_row * SCREEN_ROW_BYTES;
+    if (!ste_blit_window(source, WINDOW_ROW_BYTES, WINDOW_GROUPS, from, skew, rows, a + at))
+        return WINDOW_REFUSED;
+    ste_window_c(source, WINDOW_ROW_BYTES, WINDOW_GROUPS, from, skew, rows, b + at);
+    ste_selftest_windows++;
+    for (uint32_t n = 0; n < TEST_SCREEN_BYTES; n++)
+        if (a[n] != b[n])
+            return 2 + n;
+    return 0;
+}
+
+static uint32_t window_tests(const uint8_t *source, uint8_t *a, uint8_t *b)
+{
+    static const uint8_t tall_from[] = {0, 11, 12, 13, 20, 31}, tall_skew[] = {0, 1, 8, 15};
+    for (uint32_t n = 0; n < TEST_SCREEN_BYTES; n++)
+        a[n] = b[n] = (uint8_t)next_random();
+    for (uint16_t from = 0; from < WINDOW_GROUPS; from++)
+        for (uint16_t skew = 0; skew < PIXEL_GROUP; skew++) {
+            uint32_t result = window_case(source, a, b, from, skew, WINDOW_ROWS, (uint16_t)(from + skew));
+            if (result)
+                return result;
+        }
+    for (unsigned f = 0; f < sizeof tall_from; f++)
+        for (unsigned k = 0; k < sizeof tall_skew; k++) {
+            uint32_t result = window_case(source, a, b, tall_from[f], tall_skew[k], WINDOW_TALL_ROWS, (uint16_t)(f * 9 + k));
+            if (result)
+                return result;
+        }
+    return 1;
+}
+
 void ste_selftest(void)
 {
     uint8_t *a = (uint8_t *)(uintptr_t)tos_malloc(TEST_SCREEN_BYTES);
@@ -361,6 +496,15 @@ void ste_selftest(void)
     while (n < TEST_SCREEN_BYTES && a[n] == b[n])
         n++;
     ste_selftest_result = n == TEST_SCREEN_BYTES ? 1 : 2 + n;
+    uint8_t *source = (uint8_t *)(uintptr_t)tos_malloc(TEST_SCREEN_BYTES);
+    if (source) {                                /* the window's test, the blitter on */
+        for (uint32_t k = 0; k < TEST_SCREEN_BYTES; k++)
+            source[k] = (uint8_t)next_random();
+        ste_enabled = (uint8_t)(enabled | STE_BLITTER);
+        ste_selftest_window_result = window_tests(source, a, b);
+        ste_enabled = enabled;
+        tos_mfree((uint32_t)(uintptr_t)source);
+    }
     bench(a, b, bank);
     tos_mfree((uint32_t)(uintptr_t)bank);
     tos_mfree((uint32_t)(uintptr_t)b);

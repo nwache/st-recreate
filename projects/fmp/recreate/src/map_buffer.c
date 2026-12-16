@@ -18,7 +18,9 @@
  * than the view: holding the margin across would double a vertical step's strip for a later sideways step's sake.
  *
  * THE WINDOW is copied to both the buffer the game redraws frames from (pak_screen_buffer) and the back screen in one
- * pass: draw_terrain's own copy between the two is skipped. STATUS.md "The terrain buffer" has the measurements. */
+ * pass: draw_terrain's own copy between the two is skipped. A smooth scroll's in-between frame (map_buffer_slide) takes a window
+ * anywhere between two views a step apart, the buffer first made to hold both, into the back screen alone: by the
+ * blitter when free (at any pixel), else by the 68000 at whole groups. STATUS.md "The terrain buffer" has the measurements. */
 #include "map_buffer.h"
 
 #ifndef FMP_PINNED
@@ -30,6 +32,7 @@
 #include "sprites.h"
 #include "text.h"
 #include "tos.h"
+#include "ste.h"
 
 #define BUFFER_GROUPS       32
 #define BUFFER_WIDTH        (BUFFER_GROUPS * PIXEL_GROUP)        /* 512: the view's 320 and three hexes each side */
@@ -219,12 +222,12 @@ static void hold_view_alone(const struct strip *view, const uint8_t *map)
     rebuild(held.x0, held.x1, held.y0, held.y1, map);
 }
 
-/* `held` grown to take in the view at world (x0, y0) -- trimmed on the side the view moves away from when it would
- * pass the buffer's size -- and only the part it gained drawn; drawn whole (the view alone) when the map changed or
- * the view lies too far for the two to meet */
-static void cover(const uint8_t *map, int16_t x0, int16_t y0)
+/* `held` grown to take in `view` (the view's window, or a smooth scroll's two views together) -- trimmed on the side
+ * the view moves away from when it would pass the buffer's size -- and only the part it gained drawn; drawn whole
+ * (the view alone) when the map changed or the view lies too far for the two to meet */
+static void cover(const uint8_t *map, const struct strip *at)
 {
-    const struct strip view = {x0, (int16_t)(x0 + VIEW_WIDTH), y0, (int16_t)(y0 + VIEW_HEIGHT)};
+    const struct strip view = *at;
     if (changed(map)) {
         hold_view_alone(&view, map);
         built_overlay = hex_overlay_on;
@@ -264,20 +267,33 @@ static void cover(const uint8_t *map, int16_t x0, int16_t y0)
     held = now;
 }
 
-/* `bytes` (a multiple of 8) from `from` to both `to` and `also`: read once, written twice. On the 68000 a movem of
- * ten longs a chunk, then the last one to four groups in one movem, in asm -- also because GCC 16.2 -Os made a plain C loop's two
- * pointers one, `move.l (a0)+,(a0,d0.l)`, whose destination the 68000 computes after the increment (4 bytes past the
- * C's: docs/gotchas.md). Elsewhere portable C. */
-static inline __attribute__((always_inline)) void copy_run(const uint8_t *from, uint8_t *to, uint8_t *also, uint16_t bytes)
+/* `bytes` (a multiple of 8) from `from` to both `to` and `also` (read once, written twice), or to `to` alone when
+ * not `both` (a constant: each caller's loop its own). On the 68000 a movem of ten longs a chunk, then the last one to
+ * four groups in one movem, in asm -- also because GCC 16.2 -Os made a plain C loop's two pointers one,
+ * `move.l (a0)+,(a0,d0.l)`, whose destination the 68000 computes after the increment (4 bytes past the C's:
+ * docs/gotchas.md). Elsewhere portable C. */
+static inline __attribute__((always_inline)) void copy_run(const uint8_t *from, uint8_t *to, uint8_t *also, uint16_t bytes,
+                                                           const int both)
 {
 #ifdef __m68k__
-    for (; bytes >= MOVEM_BYTES; bytes -= MOVEM_BYTES, to += MOVEM_BYTES, also += MOVEM_BYTES)
-        __asm__ volatile("movem.l (%0)+,%%d0-%%d7/%%a2-%%a3\n\tmovem.l %%d0-%%d7/%%a2-%%a3,(%1)\n\t"
-                         "movem.l %%d0-%%d7/%%a2-%%a3,(%2)"
-                         : "+a"(from) : "a"(to), "a"(also)
-                         : "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "a2", "a3", "memory");
-#define TAIL(regs) __asm__ volatile("movem.l (%0)," regs "\n\tmovem.l " regs ",(%1)\n\tmovem.l " regs ",(%2)" \
-                                    : : "a"(from), "a"(to), "a"(also) : "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "memory")
+#define CHUNK_REGS "%%d0-%%d7/%%a2-%%a3"
+#define CHUNK_CLOBBERS "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "a2", "a3", "memory"
+#define TAIL_CLOBBERS "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "memory"
+    if (both) {
+        for (; bytes >= MOVEM_BYTES; bytes -= MOVEM_BYTES, to += MOVEM_BYTES, also += MOVEM_BYTES)
+            __asm__ volatile("movem.l (%0)+," CHUNK_REGS "\n\tmovem.l " CHUNK_REGS ",(%1)\n\tmovem.l " CHUNK_REGS ",(%2)"
+                             : "+a"(from) : "a"(to), "a"(also) : CHUNK_CLOBBERS);
+    } else {
+        for (; bytes >= MOVEM_BYTES; bytes -= MOVEM_BYTES, to += MOVEM_BYTES)
+            __asm__ volatile("movem.l (%0)+," CHUNK_REGS "\n\tmovem.l " CHUNK_REGS ",(%1)" : "+a"(from) : "a"(to) : CHUNK_CLOBBERS);
+    }
+#define TAIL(regs) do {                                                                                                   \
+        if (both)                                                                                                         \
+            __asm__ volatile("movem.l (%0)," regs "\n\tmovem.l " regs ",(%1)\n\tmovem.l " regs ",(%2)"                  \
+                             : : "a"(from), "a"(to), "a"(also) : TAIL_CLOBBERS);                                        \
+        else                                                                                                              \
+            __asm__ volatile("movem.l (%0)," regs "\n\tmovem.l " regs ",(%1)" : : "a"(from), "a"(to) : TAIL_CLOBBERS);  \
+    } while (0)
     switch (bytes / GROUP_BYTES) {               /* the last one to four groups: one movem */
     case 1: TAIL("%%d0-%%d1"); break;
     case 2: TAIL("%%d0-%%d3"); break;
@@ -285,9 +301,15 @@ static inline __attribute__((always_inline)) void copy_run(const uint8_t *from, 
     case 4: TAIL("%%d0-%%d7"); break;
     }
 #undef TAIL
+#undef CHUNK_REGS
+#undef CHUNK_CLOBBERS
+#undef TAIL_CLOBBERS
 #else
-    for (uint16_t n = 0; n < bytes; n++)
-        to[n] = also[n] = from[n];
+    for (uint16_t n = 0; n < bytes; n++) {
+        to[n] = from[n];
+        if (both)
+            also[n] = from[n];
+    }
 #endif
 }
 
@@ -295,33 +317,113 @@ static inline __attribute__((always_inline)) void copy_run(const uint8_t *from, 
 static uint8_t original_only;                    /* the self-test's: map_buffer_view answers 0, draw_terrain draws */
 #endif
 
-int map_buffer_view(const uint8_t *map, int16_t first_col, int16_t first_row, uint8_t *dst, uint8_t *also)
+/* the buffer, once, when it leaves the game its reserve: 1 when there is one */
+static int take_buffer(void)
 {
 #ifdef FMP_MAP_SELFTEST
     if (original_only)
         return 0;
 #endif
-    if (!buffer && !no_memory) {                 /* once: the buffer, when it leaves the game its reserve */
+    if (!buffer && !no_memory) {
         if (gemdos_malloc_largest() >= (int32_t)(BUFFER_BYTES + MEMORY_RESERVE))
             buffer = (uint8_t *)(uintptr_t)tos_malloc(BUFFER_BYTES);
         no_memory = buffer == 0;
     }
-    if (no_memory)
-        return 0;
-    int16_t x0 = (int16_t)(first_row * VIEW_HEX_X + WORLD_X0), y0 = (int16_t)(first_col * VIEW_HEX_Y + WORLD_Y0);
-    cover(map, x0, y0);
-    /* the window: per screen row, the buffer row's groups from x0's on, in two runs where the row wraps */
+    return !no_memory;
+}
+
+/* the view from (first_col, first_row): its window's world corner */
+static int16_t view_x0(int16_t first_row)
+{
+    return (int16_t)(first_row * VIEW_HEX_X + WORLD_X0);
+}
+
+static int16_t view_y0(int16_t first_col)
+{
+    return (int16_t)(first_col * VIEW_HEX_Y + WORLD_Y0);
+}
+
+/* the window at world (x0, y0), x0 a multiple of 16, to dst and also (or dst alone: not `both`, a constant): per
+ * screen row, the buffer row's groups from x0's on, in two runs where the row wraps */
+static inline __attribute__((always_inline)) void copy_window(int16_t x0, int16_t y0, uint8_t *dst, uint8_t *also, const int both)
+{
     uint16_t from_group = (uint16_t)wrap(x0, BUFFER_WIDTH) / PIXEL_GROUP;
     uint16_t first_run = (uint16_t)(BUFFER_GROUPS - from_group) < VIEW_WIDTH / PIXEL_GROUP
                          ? (uint16_t)(BUFFER_GROUPS - from_group) : VIEW_WIDTH / PIXEL_GROUP;
     uint16_t first_bytes = (uint16_t)(first_run * GROUP_BYTES);
-    for (int16_t y = 0; y < VIEW_HEIGHT; y++, dst += SCREEN_ROW_BYTES, also += SCREEN_ROW_BYTES) {
+    for (int16_t y = 0; y < VIEW_HEIGHT; y++, dst += SCREEN_ROW_BYTES, also = both ? also + SCREEN_ROW_BYTES : also) {
         const uint8_t *row = buffer + (uint16_t)wrap((int16_t)(y0 + y), BUFFER_HEIGHT) * BUFFER_ROW_BYTES;
-        copy_run(row + from_group * GROUP_BYTES, dst, also, first_bytes);
+        copy_run(row + from_group * GROUP_BYTES, dst, also, first_bytes, both);
         if (first_bytes < SCREEN_ROW_BYTES)
-            copy_run(row, dst + first_bytes, also + first_bytes, (uint16_t)(SCREEN_ROW_BYTES - first_bytes));
+            copy_run(row, dst + first_bytes, both ? also + first_bytes : 0, (uint16_t)(SCREEN_ROW_BYTES - first_bytes), both);
     }
+}
+
+/* the window to both: a function of its own, its loop given every register (inlined beside cover's, it spilled) */
+static __attribute__((noinline)) void copy_window_twice(int16_t x0, int16_t y0, uint8_t *dst, uint8_t *also)
+{
+    copy_window(x0, y0, dst, also, 1);
+}
+
+/* ...and to dst alone (a smooth scroll's frame without the blitter) */
+static __attribute__((noinline)) void copy_window_once(int16_t x0, int16_t y0, uint8_t *dst)
+{
+    copy_window(x0, y0, dst, 0, 0);
+}
+
+int map_buffer_view(const uint8_t *map, int16_t first_col, int16_t first_row, uint8_t *dst, uint8_t *also)
+{
+    if (!take_buffer())
+        return 0;
+    int16_t x0 = view_x0(first_row), y0 = view_y0(first_col);
+    const struct strip view = {x0, (int16_t)(x0 + VIEW_WIDTH), y0, (int16_t)(y0 + VIEW_HEIGHT)};
+    cover(map, &view);
+    copy_window_twice(x0, y0, dst, also);
     return 1;
+}
+
+int map_buffer_slide(const uint8_t *map, int16_t from_col, int16_t from_row, int16_t to_col, int16_t to_row, int16_t dx,
+                     int16_t dy, uint8_t *dst)
+{
+    if (!take_buffer())
+        return 0;
+    int16_t from_x = view_x0(from_row), from_y = view_y0(from_col), to_x = view_x0(to_row), to_y = view_y0(to_col);
+    const struct strip both = {min16(from_x, to_x), (int16_t)(max16(from_x, to_x) + VIEW_WIDTH), min16(from_y, to_y),
+                               (int16_t)(max16(from_y, to_y) + VIEW_HEIGHT)};
+    int16_t x0 = (int16_t)(from_x + dx), y0 = (int16_t)(from_y + dy), skew = wrap(x0, PIXEL_GROUP);
+    if (x0 < both.x0 || x0 + VIEW_WIDTH > both.x1 || y0 < both.y0 || y0 + VIEW_HEIGHT > both.y1)
+        return 0;                                /* not between the two views */
+    if (skew && !STE_BLITTER_FREE())
+        return 0;
+    cover(map, &both);
+    if (!STE_BLITTER_FREE()) {                   /* the 68000: whole groups */
+        copy_window_once(x0, y0, dst);
+        return 1;
+    }
+#ifdef FMP_STE
+    /* the blitter (faster than the 68000 at the aligned window too), in one or two runs of rows (where the buffer's
+     * rows wrap) */
+    uint16_t from_group = (uint16_t)wrap(x0, BUFFER_WIDTH) / PIXEL_GROUP;
+    for (int16_t y = 0; y < VIEW_HEIGHT;) {
+        int16_t top = wrap((int16_t)(y0 + y), BUFFER_HEIGHT), rows = min16((int16_t)(VIEW_HEIGHT - y), (int16_t)(BUFFER_HEIGHT - top));
+        const uint8_t *source = buffer + (uint16_t)top * BUFFER_ROW_BYTES;
+        uint8_t *to = dst + mul16((uint16_t)y, SCREEN_ROW_BYTES);
+#ifdef FMP_MAP_SELFTEST
+        if (slide_window_in_c)                   /* the self-test's reference for the same window */
+            ste_window_c(source, BUFFER_ROW_BYTES, BUFFER_GROUPS, from_group, (uint16_t)skew, (uint16_t)rows, to);
+        else
+#endif
+        if (!ste_blit_window(source, BUFFER_ROW_BYTES, BUFFER_GROUPS, from_group, (uint16_t)skew, (uint16_t)rows, to))
+            return 0;
+        y = (int16_t)(y + rows);
+    }
+#ifdef FMP_MAP_SELFTEST
+    slide_selftest_blits++;
+#endif
+    return 1;
+#else
+    return 0;                                    /* not reached: no blitter, no skew */
+#endif
 }
 
 void map_buffer_forget(void)
