@@ -249,3 +249,15 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   the row counters on the stack and the terrain buffer's walk lost 1.5 %, with identical inner loops. Given a
   `noinline` function of its own, the copy got the registers back. Time the hot path when a refactor changes what
   sits beside such a loop.
+- **An STE's video registers go first in the VBL routine.** FMP's STE glide pointed the video (base and counter,
+  HSCROLL, the line width) after taking the pointer off the outgoing picture: the writes came 2 to 10 lines into the
+  frame, the top of each moving frame from the old picture, and a counter written a byte at a time while the video
+  fetched gave whole frames of garbage. Write the registers first; log the counter against the base at the write
+  (`$FF8205/07/09` against `$FF8201/03/0D`) to see how late a routine is.
+- **Hatari's profile is reset by any debugger command.** Between `profile on` and its read, a `savebin`, a `loadbin`
+  (a poke) or a breakpoint's arming each enter the debugger and start the profile afresh (an empty `profile symbols`).
+  Set everything up first, then `profile on`, then read it from a breakpoint's `:file` action.
+- **A benchmark's scene can depend on the build's speed.** frame_bench.py measured FMP's idle frame wherever the edge
+  scroll had taken the view since the load, at each build's own scroll pace: two builds measured different scenes
+  (5 against 7 VBLs) with the same drawing code. The profiler showed twice the units drawn; the bench now brings the
+  view to a fixed place first.

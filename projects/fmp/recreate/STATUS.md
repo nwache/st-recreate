@@ -5012,3 +5012,14 @@ the user is to compare; the other, fmp/hwscroll-sync, keeps the panels on screen
   jump: 10.00 and 10.07; the slide before: 26.25 and 21.96), the board gliding every VBL; the idle frame 5.00 as before.
   The ST unchanged (7.00 / 17.33 / 24.56: the slide). make test 534 passed; scroll_check.py ST and STE, blit_check.py
   and ste_check.py (STE_VIDEO found on the STE, not on the Mega ST) as before.
+- **frame_bench.py's idle frame fixed** (ported from fmp/hwscroll-sync, kept as an archive): it was measured wherever
+  the view stood after the load, and the load leaves the pointer where the file selector's click was, at an edge: the
+  edge scroll moved the view meanwhile at the build's own pace, so two builds measured different scenes (5.00 against
+  7.00 VBLs, twice the unit icons drawn in Hatari's CPU profile). The view is now brought to (0, 0) by the pointer
+  held at the left and top edges first. With the fixed tool (the table above stands as measured then):
+
+| VBLs (50 a second) | idle frame | step across | step down |
+|---|---|---|---|
+| original, ST | 5.00 | 10.00 | 10.07 |
+| release, ST | 6.00 | 16.00 | 24.85 |
+| release, STE | 6.00 | 9.75 | 8.59 |

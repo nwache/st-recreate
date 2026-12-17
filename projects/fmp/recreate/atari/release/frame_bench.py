@@ -6,8 +6,10 @@
 
 Each run boots the program at real speed (fast-forward off: the screen swap waits on real VBLs), loads PROBLEM2 as
 smoke.py loads it (the original from its .stx in drive A, which its load asks for) and, on the human's turn:
-- the idle frame: the pointer still on the board, _frclock at a screen swap and IDLE_SWAPS swaps later (breakpoints
-  on swap_screens, then on its trap handler);
+- the idle frame: the view first brought to (0, 0) by the pointer held at the left, then the top edge (one scene for
+  every run: the load leaves the pointer at the file selector's click, the edge scroll moving the view meanwhile at
+  the build's own pace, so the scene, and with it the frame, depended on the build), then the pointer still on the
+  board, _frclock at a screen swap and IDLE_SWAPS swaps later (breakpoints on swap_screens, then on its trap handler);
 - the edge scroll, across then down: the pointer first held at the opposite edge until the view is at 0, then at the
   edge, every POKE_EVERY_SECONDS (a poke the IKBD's packets would overwrite; none come here); _frclock when the view
   first reaches 1 and when it reaches its last value, so a step's VBLs are the difference over the steps between.
@@ -92,8 +94,22 @@ def wait_for(session, paths, deadline, doing, between=None):
     return [int.from_bytes(path.read_bytes(), "big") for path in paths]
 
 
+def scroll_home(session, at, variable, opposite, deadline):
+    """the view's `variable` brought to 0 by the pointer held at the `opposite` edge"""
+    address = at(variable)
+    while int.from_bytes(session.savebin("view.bin", address, WORD), "big") != 0:
+        if time.monotonic() > deadline:
+            raise SystemExit(f"{variable} never came back to 0")
+        point(session, at, opposite)
+        session.wait(POKE_EVERY_SECONDS)
+
+
 def idle_frame(session, at):
-    """VBLs per screen swap with the pointer still: _frclock at a swap and IDLE_SWAPS swaps later"""
+    """VBLs per screen swap with the pointer still, at the view (0, 0): _frclock at a swap and IDLE_SWAPS swaps
+    later"""
+    deadline = time.monotonic() + SCROLL_DEADLINE_SECONDS
+    for _, variable, _, _, opposite in SCROLLS:
+        scroll_home(session, at, variable, opposite, deadline)
     point(session, at, BOARD_MIDDLE)
     session.wait(SETTLE_SECONDS)
     # the second breakpoint armed by the first's hit, on the swap's trap handler (another address: the swap the first
@@ -111,16 +127,8 @@ def idle_frame(session, at):
 def scroll_step(session, at, variable, last_value, edge, opposite):
     """VBLs per hex step of the edge scroll, from the view at 1 to the view at `last_value`"""
     address = at(variable)
-
-    def view():
-        return int.from_bytes(session.savebin("view.bin", address, WORD), "big")
-
     deadline = time.monotonic() + SCROLL_DEADLINE_SECONDS
-    while view() != 0:
-        if time.monotonic() > deadline:
-            raise SystemExit(f"{variable} never came back to 0")
-        point(session, at, opposite)
-        session.wait(POKE_EVERY_SECONDS)
+    scroll_home(session, at, variable, opposite, deadline)
     point(session, at, BOARD_MIDDLE)
     session.wait(SETTLE_SECONDS)
     first = frclock_at(session, f"{variable}_first", f"(${address:x}).w = $1")
