@@ -14,6 +14,7 @@
 #include "menu.h"
 #include "board_view.h"
 #include "screen.h"
+#include "ste.h"
 
 /* per scancode, its character in the keyboard's layout (120 of them, up to the template below; a scancode past 119
  * would read the template, as the original's) */
@@ -148,6 +149,9 @@ static void draw_field_cursor(int16_t col, int16_t y, int16_t last, uint16_t ch)
     draw_char_at((int16_t)((int16_t)(col + last) << CELL_SHIFT), y, screen_back, (int16_t)ch);
 }
 
+#ifdef FMP_STE
+#define input_text_field text_field_typed        /* the body; input_text_field below marks the keys as typing */
+#endif
 /* $1EAAE: up to max_len characters typed into a dot-filled field at (col, y): digits, letters and space go in while
  * there is room, Backspace takes the last back, Return ends it (the text cut at its first dot) and Esc (once released)
  * gives up with 0; after each other key, its release. 1 when the text is not empty. Each wait polls last_key through
@@ -195,6 +199,17 @@ int16_t input_text_field(char *buffer, int16_t col, int16_t y, int16_t max_len)
         }
     return buffer[0] != 0;
 }
+#ifdef FMP_STE
+#undef input_text_field
+/* the release build's: the STE's keys (V, C, X) are letters while a field types (include/ste.h) */
+int16_t input_text_field(char *buffer, int16_t col, int16_t y, int16_t max_len)
+{
+    ste_typing = 1;
+    int16_t typed = text_field_typed(buffer, col, y, max_len);
+    ste_typing = 0;
+    return typed;
+}
+#endif
 
 /* $1E44A: the names `pattern` matches (Fsfirst / Fsnext, attribute `attr`) into SAVE_NAME_SLOT-byte slots at `names`,
  * the whole SAVE_NAMES_BYTES cleared first; each name copied from the DTA up to its NUL (not bounded by the slot). The

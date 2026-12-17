@@ -5,6 +5,7 @@ test_splice.py runs them end to end, but a stub path no catalog row takes, a var
 unmutated file, or a shifted load that answered about the Ghidra image would pass it unseen: the first is never
 generated, the second turns every mutant into a survivor, the third only draws other scenes.
 """
+import json
 import re
 import shutil
 import subprocess
@@ -139,3 +140,18 @@ def test_the_spliced_program_has_no_word_access_at_an_odd_displacement():
     if not elf.exists():
         pytest.skip("no spliced build (atari/splice/splice.py)")
     assert not _odd_accesses(elf)
+
+
+def test_the_cycle_profile_ranks_by_the_median_case(tmp_path):
+    """cycle_profile.report: per function the median case's ratio, slowest first; a function whose original ran no
+    cycle is named and left out, a waiting one marked, a torn line skipped"""
+    import cycle_profile
+    lines = [["slow", 100, 400, False, "a"], ["slow", 100, 300, False, "b"], ["slow", 100, 100, False, "c"],
+             ["fast", 200, 220, True, "a"], ["empty", 0, 50, False, "a"]]
+    (tmp_path / "gw0.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines) + '["torn", 1')
+    text = cycle_profile.report(tmp_path)
+    rows = [line.split() for line in text.splitlines() if line.endswith(("slow", "fast~"))]
+    assert [row[-1] for row in rows] == ["slow", "fast~"]
+    assert rows[0][:4] == ["3.00", "3", "100", "300"]
+    assert "no original cycles (left out): empty" in text and "1 unreadable lines skipped" in text
+    assert (tmp_path / "report.txt").read_text() == text

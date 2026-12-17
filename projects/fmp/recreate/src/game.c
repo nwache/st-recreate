@@ -26,6 +26,8 @@
 #include "ikbd.h"
 #include "regs.h"
 #include "fmp_at.h"
+#include "ste.h"
+#include "map_buffer.h"
 
 /* per pair of player kinds (0 human, 1-6 a computer), whether they start allied */
 FMP_AT(0x28e7c) const uint8_t kind_alliances[PLAYER_KINDS][PLAYER_KINDS] = {
@@ -831,6 +833,9 @@ void game_main(void)
     randomize_tides();
     prompt_game_disk();
     load_sprites();
+#ifdef FMP_MAP_SELFTEST
+    map_selftest();                              /* the test build's: tiles, maps and overlay bank now exist */
+#endif
     load_sounds();
     dir_sprites = load_file(GAME_DIR_SPR_NAME, 0);
     save_buffer = allocate(SAVE_BUFFER_BYTES);
@@ -878,6 +883,9 @@ void game_main(void)
         init_hex_flags();
         apply_tide_to_board();
         redraw_board();
+#ifdef FMP_MAP_SELFTEST
+        slide_selftest();                        /* the test build's: a saved game's units now on the board */
+#endif
         status_panel_shown = 1;
         play_turns(turn_number);
         return;
@@ -937,6 +945,9 @@ void start_game(void)
  * the clip rows the whole screen, the frame sprites loaded, no saved game and no intro, then the main menu, for ever */
 void fmp_main(void)
 {
+#ifdef FMP_STE
+    ste_detect();                                /* the release build's blitter and DMA sound (include/ste.h) */
+#endif
     hide_text_cursor();
     SUPEXEC(DISABLE_KEYCLICK_SV, disable_keyclick_sv);
     timer_ticks = 0;

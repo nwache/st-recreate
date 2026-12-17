@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include "machine.h"
 #include "fmp.h"
 
 #define SCREEN_ROW_BYTES    160                  /* low resolution: 320 pixels x 4 planes */
@@ -86,6 +87,20 @@ extern const uint32_t tile32_top_masks[TILE32_MASKED_ROWS][2];      /* $1623C: p
 extern const uint32_t tile32_bottom_masks[TILE32_MASKED_ROWS][2];   /* $1627C */
 extern const uint32_t tile16_masks[TILE_ROWS];   /* $1633C: one long per row, all 32 masked */
 void draw_tile32_aligned(int16_t index, int16_t x, int16_t y, uint8_t *screen, uint8_t *bank);            /* $16062 */
+void draw_tile32_rows(const uint8_t *source, uint8_t *target, uint16_t row_bytes);   /* its stores, any row step */
+/* entry `index` of a bank: the bank's long offset at index * 4 (a word, so a negative index reads below), from the
+ * bank */
+static inline uint8_t *bank_entry(uint8_t *bank, int16_t index)
+{
+    return bank + be32(bank + (int16_t)(index * SPRITE_INDEX_SCALE));
+}
+
+/* one 16-px group: the screen's bits under `keep` kept, the tile's ORed over them (the tile routines' portable C) */
+static inline void tile_group(uint8_t *target, const uint8_t *source, uint32_t keep)
+{
+    for (uint32_t pair = 0; pair < GROUP_BYTES; pair += 4)
+        wr32(target + pair, (be32(target + pair) & keep) | be32(source + pair));
+}
 void draw_tile16_aligned(int16_t index, int16_t x, int16_t y, uint8_t *screen, uint8_t *bank);            /* $16138 */
 
 #endif

@@ -194,3 +194,58 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   a signed compare where the asm branches unsigned, a byte operation written as a word one.
 - A mutant that survives is not always a hole: `replan = 2` where the value is only tested for truth is
   equivalent. Say so in STATUS.md, with the reason, rather than leaving it unexplained.
+
+## A bug of the original the layout reveals
+
+- **The original's own bugs can surface only in the rebuilt program.** An original that reads memory it never wrote
+  (an uninitialised Malloc'd block, a stale buffer) depends on what earlier code left there, and a rebuilt program
+  lays memory out differently. FMP's emblem dialog froze only in the release build: a cancel copied a never-filled
+  buffer's sprite, sized by its leftover bytes (`projects/fmp/recreate/STATUS.md`, "The emblem dialog's freeze").
+  Reproduce it on the ORIGINAL by poking the leftover bytes in Hatari before calling it the C's fault; fix it in the
+  release build only (`#ifndef FMP_PINNED`), so the pinned builds stay the original for the differential.
+
+## Interactive Hatari on a Wayland desktop
+
+- **Letter keys may never reach the emulated ST.** On a KDE Wayland session with IBus running, a Hatari built on SDL2
+  through SDL3's sdl2-compat took its keys through the input method: Return, the F-keys and the keypad arrived, plain
+  letters did not, with the symbolic and the scancode keymap alike. It looked like a program bug (FMP's V / C / X keys
+  "did nothing") until the live session was read through `--cmd-fifo`: no scancode ever reached the ACIA handler.
+  Start Hatari under XWayland with the input method off for it alone:
+  `SDL_VIDEODRIVER=x11 XMODIFIERS=@im=none hatari ...`. Headless runs (`hatari-event`, the SDL dummy driver) are not
+  affected, which is why every scripted check passed.
+- **Frame skipping hides short effects.** `nFrameSkips = 5` draws one frame in six: a 0.3 s palette flash went unseen.
+
+## Speed
+
+- **Green is not fast.** The differential checks what a function does, never its cycles, so a correct C can still be
+  too slow on the ST. FMP's intro music lost Timer A ticks, and its title scroll crawled, with every case green
+  (`projects/fmp/recreate/STATUS.md`, "Speed on the ST"). An interrupt handler has a hard budget: its rate's period
+  in cycles (8 MHz / the timer's rate), less the 44 cycles the exception itself takes.
+- **Measure on Musashi.** `emu.run` reports the cycles of each run (`regs["cycles"]`). test_splice runs every case on the
+  original and then on the spliced C, so wrapping `emu.run` from a pytest plugin gives the cycles of both, per
+  function, for the whole catalog in one `make test`-length run: FMP's `make profile` (`atari/splice/cycle_profile.py`,
+  the ranking in `build/profile/report.txt`). A case that waits on scheduled input, takes an interrupt or stops
+  part-way is not like for like (the C polls memory where the original arrives at its wait sites): the report marks
+  those functions.
+- **GCC 16.2 can emit `move.l (a0)+,(0,a0,d0.l)`, which the 68000 runs wrong.** The 68000 steps a source's `(An)+`
+  (or `-(An)`) before it computes the destination's address, so when the destination's address uses the same An the
+  store lands 4 bytes (a long's size) past what the C asked. GCC folded a two-pointer copy loop's pointers into one (the
+  second as an offset in d0) and kept the old An in its offset. FMP's terrain buffer showed it as whole bands of a view
+  wrong while each piece checked alone was right; a minimal copy of the loop does not reproduce it (GCC needs the
+  surrounding function). FMP's `release.py` now scans every compiled C object for the pattern
+  (`refuse_increment_hazards`) and fails the build; a loop of this shape is written as inline asm with its portable C
+  under `#else`. The pinned builds are covered by the differential, which runs their code; the release-only C is not.
+- **Hatari's own profiler finds a release build's costs; ticks read by the program do not.** 200 Hz ticks taken inside
+  a routine (Supexec around each part) summed to more than the whole they were part of. `profile on` from a
+  breakpoint's `:file` action (symbols loaded first, `symbols autoload off`), opened and closed at two empty
+  `noinline` marker functions around the timed loop, then `profile cycles 400` summed per function by address: that
+  showed FMP's terrain buffer spending its time in C copy loops and clipped tiles, not where the ticks said
+  (docs/on-target-execution.md has the profiler's other traps). `profile save` wrote names with no data in 2.6.1.
+- **Sharing a small helper can cost its inlining.** Making gfx.c's static `tile_group` and `bank_entry` external so a
+  second file could use them turned each overlay tile row into a call: FMP's full map redraw got a fifth slower with
+  every test green. Share such a helper as `static inline` in the header, and time the hot path after the move.
+- **A big movem leaves a loop no registers.** FMP's window copy moves ten longs a `movem`, so only a few address
+  registers are left for the loop around it. Inlined into a function that also inlined other work (`cover`), GCC kept
+  the row counters on the stack and the terrain buffer's walk lost 1.5 %, with identical inner loops. Given a
+  `noinline` function of its own, the copy got the registers back. Time the hot path when a refactor changes what
+  sits beside such a loop.

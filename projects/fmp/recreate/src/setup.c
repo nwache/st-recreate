@@ -266,6 +266,15 @@ void player_setup_screen(void)
     set_mouse_cursor_shape(SETUP_CURSOR_SHAPE, NULL);
     unpack_pak_screen(SETUP_PAK);
     emblem_file_buffer = (uint8_t *)(uintptr_t)gemdos_malloc(EMBLEM_FILE_BYTES);
+#ifndef FMP_PINNED
+    /* A FIX OF THE ORIGINAL, in the release build only (the pinned builds keep the original's behaviour, which the
+     * differential compares): a cancelled emblem file (choose_emblem_file answers 0 for a cancel as for a load) still
+     * copies the buffer's sprite into the slot, and the Malloc'd block is never filled before. Its width x height
+     * bytes, whatever memory held, sized the copy: up to 128 KB over the program from the slots' 0x820-byte bank, which
+     * froze the set-up screen with the pointer gone (STATUS.md "The emblem dialog's freeze"). Cleared, a cancel copies
+     * an empty sprite, as the original does on fresh memory. */
+    crt_memset(emblem_file_buffer, EMBLEM_FILE_BYTES, 0);
+#endif
     emblem_choice_sprites = load_file(EMBLEM_CHOICES_FILE, NULL);
     crt_memset(emblem_sprites, EMBLEM_BANK_BYTES, 0);
     for (uint32_t slot = 0; slot < SETUP_SLOTS; slot++)

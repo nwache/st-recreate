@@ -25,6 +25,7 @@
 #include "tos.h"
 #include "turn.h"
 #include "regs.h"
+#include "smooth_scroll.h"
 
 /* human_turn_loop's own busy-waits: a key's release (last_key) after the key's action, each at the instruction
  * re-reading it; the take-off refusal's two sounds and its wait for a press; the time-out sound */
@@ -887,46 +888,78 @@ static void draw_shot(struct turn_loop *t)
 
 enum pass { PASS_ON, PASS_TURN_OVER, PASS_VOID };
 
-/* the pass's drawing: the board (the path and its step numbers in mode 0), the target marks, a shot, the selected
- * unit's panel and the item it carries, the status panel; then the turn's end (the timer, or a look that ended it) or
- * the screens swapped */
-static enum pass draw_pass(struct turn_loop *t)
+/* over the units: the path's step numbers (`path`), the target marks, a shot, the selected unit's panel and the item
+ * it carries, the status panel. `slide`: a smooth scroll's in-between frame (the release build's), drawing only: the
+ * marks' bob, the shot, the pointer and the mode left as they are (no frame of it is drawn during a shot) */
+static void draw_over_units(struct turn_loop *t, int path, int slide)
 {
-    t->redraw = (int16_t)(t->redraw + edge_scroll(t->x, t->y));
-    view_row = (int16_t)(view_row + scroll_rows);
-    view_col = (int16_t)(view_col + scroll_cols);
-    int path = selected_unit && action_mode == MODE_PATH;
-    if (path)
-        drag_path(t);
-    draw_terrain(map_current, view_col, view_row, t->redraw);
-    draw_board_units(view_col, view_row);
     if (path)
         draw_path_numbers(pending_move_cost);
     if (action_mode == MODE_FIRE && t->target_no) {
         draw_fire_mark(t, t->target_col, t->target_row);
         if (t->target2_no)
             draw_fire_mark(t, t->target2_col, t->target2_row);
-        if (++t->mark_frame > FIRE_MARK_LAST_FRAME)
+        if (!slide && ++t->mark_frame > FIRE_MARK_LAST_FRAME)
             t->mark_frame = 0;
     }
-    if (fire_active)
+    if (fire_active && !slide)
         draw_shot(t);
     if ((action_mode == MODE_MOVE || action_mode == MODE_INFORMATION) && selected_unit) {
         if (status_panel_shown)
             draw_selected_unit_panel(t->panel_x, t->panel_y, selected_unit, t->scroll);
         if (carried_item) {
-            set_mouse_hidden(1);
+            if (!slide)
+                set_mouse_hidden(1);
             draw_unit_icon(carried_item, (int16_t)(t->x - HEX_CENTRE - board_scroll_x), (int16_t)(t->y - HEX_CENTRE - board_scroll_y),
                            screen_back);
-        } else
+        } else if (!slide)
             set_mouse_hidden(0);
-        if (!action_points && action_mode == MODE_MOVE) {
+        if (!slide && !action_points && action_mode == MODE_MOVE) {
             set_action_mode(MODE_PATH);
             selected_unit = 0;
         }
     }
     if (status_panel_shown)
         draw_status_panel(panel_x, panel_y, 1);
+}
+
+/* the path mode with a unit selected: its step numbers drawn */
+static int path_shown(void)
+{
+    return selected_unit && action_mode == MODE_PATH;
+}
+
+#ifndef FMP_PINNED
+/* a smooth scroll's frame: the pass's drawing over the units, drawing only */
+static void slide_over_units(void *context, enum slide_layer layer)
+{
+    if (layer == SLIDE_OVER_UNITS)
+        draw_over_units((struct turn_loop *)context, path_shown(), 1);
+}
+#endif
+
+/* the pass's drawing: the board (the path and its step numbers in mode 0), the target marks, a shot, the selected
+ * unit's panel and the item it carries, the status panel; then the turn's end (the timer, or a look that ended it) or
+ * the screens swapped. In the release build a scroll step slides first (not during a shot, nor when the path's
+ * refused step took it back) */
+static enum pass draw_pass(struct turn_loop *t)
+{
+    t->redraw = (int16_t)(t->redraw + edge_scroll(t->x, t->y));
+#ifndef FMP_PINNED
+    int16_t from_col = view_col, from_row = view_row;
+#endif
+    view_row = (int16_t)(view_row + scroll_rows);
+    view_col = (int16_t)(view_col + scroll_cols);
+    int path = path_shown();
+    if (path)
+        drag_path(t);
+#ifndef FMP_PINNED
+    if (!fire_active)                            /* after drag_path, whose refused step takes the scroll back (snap_back) */
+        smooth_scroll(from_col, from_row, view_col, view_row, slide_over_units, t);
+#endif
+    draw_terrain(map_current, view_col, view_row, t->redraw);
+    draw_board_units(view_col, view_row);
+    draw_over_units(t, path, 0);
     t->redraw = 0;
     if (!timer_event) {
         swap_screens();

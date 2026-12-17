@@ -21,7 +21,9 @@
 #include "crt0.h"
 #include "sound.h"
 #include "ikbd.h"
+#include "smooth_scroll.h"
 #include "fmp_at.h"
+#include "map_buffer.h"
 
 /* $1599C: what a weather layer can still build -- an unowned tank, crab or pontoon left in the table */
 void count_reserve_units(void)
@@ -170,14 +172,31 @@ void draw_barge_panel(int16_t x, int16_t y, const uint8_t *unit)
     }
 }
 
+/* the hexes a board loop walks for the view from (first_col, first_row), `columns` columns of hexes from screen row
+ * `top`: as they stand, or in a smooth scroll's frame grown by a column / row toward where the view goes and shifted
+ * (include/hex.h). x0 is an even column's first hex's x (an odd one's is VIEW_ODD_SHIFT left), y0 the first column's
+ * y; a column walks its usual hexes plus rows_extra */
+struct view_span { int16_t first_col, first_row, end_col, rows_extra, x0, y0; };
+
+static struct view_span view_span(int16_t first_col, int16_t first_row, int16_t columns, int16_t top)
+{
+    int16_t cols_before = VIEW_GROW_BEFORE(VIEW_GROW_COL), rows_before = VIEW_GROW_BEFORE(VIEW_GROW_ROW);
+    first_col = (int16_t)(first_col + cols_before);
+    return (struct view_span){first_col, (int16_t)(first_row + rows_before),
+                              (int16_t)(first_col + columns + VIEW_GROW_EXTRA(VIEW_GROW_COL)), VIEW_GROW_EXTRA(VIEW_GROW_ROW),
+                              (int16_t)(rows_before * VIEW_HEX_X + VIEW_SHIFT_X), (int16_t)(top + cols_before * VIEW_HEX_Y + VIEW_SHIFT_Y)};
+}
+
 /* $15EB2: from board (col, row) on, a mark at the centre of each visible hex whose zone_overlay_map byte is
  * set: nine columns, an odd one 11 hexes across starting half a hex left, an even one 10 */
 void draw_zone_overlay(int16_t col, int16_t row)
 {
-    const uint8_t *hex = zone_overlay_map + board_index(col, row);   /* muls: a long */
-    int16_t y = OVERLAY_TOP;
-    for (int16_t column = col; column < (int16_t)(col + OVERLAY_COLUMNS); column++, y = (int16_t)(y + HEX_PIXELS_DOWN)) {
-        int16_t across = (column & 1) ? OVERLAY_ROWS_ODD : OVERLAY_ROWS_EVEN, x = (column & 1) ? OVERLAY_ODD_X : 0;
+    struct view_span span = view_span(col, row, OVERLAY_COLUMNS, OVERLAY_TOP);
+    const uint8_t *hex = zone_overlay_map + board_index(span.first_col, span.first_row);   /* muls: a long */
+    int16_t y = span.y0;
+    for (int16_t column = span.first_col; column < span.end_col; column++, y = (int16_t)(y + HEX_PIXELS_DOWN)) {
+        int16_t across = (int16_t)(((column & 1) ? OVERLAY_ROWS_ODD : OVERLAY_ROWS_EVEN) + span.rows_extra);
+        int16_t x = (int16_t)(span.x0 + ((column & 1) ? OVERLAY_ODD_X : 0));
         for (int16_t n = 0; n < across; n++, x = (int16_t)(x + HEX_PIXELS_ALONG))
             if (*hex++)
                 fill_rect((int16_t)(x + ZONE_MARK_OFFSET), (int16_t)(y + ZONE_MARK_OFFSET), (int16_t)(x + ZONE_MARK_END),
@@ -393,11 +412,13 @@ void draw_unit_icon(int16_t unit_no, int16_t x, int16_t y, uint8_t *screen)
  * and the astronefs held back and drawn last, over everything. The clip rows are opened to the whole screen. */
 void draw_board_units(int16_t first_col, int16_t first_row)
 {
-    int16_t held_unit[MAX_PLAYERS], held_x[MAX_PLAYERS], held_y[MAX_PLAYERS], held = 0, y = VIEW_TOP_Y;
+    struct view_span span = view_span(first_col, first_row, VIEW_COLUMNS, VIEW_TOP_Y);
+    first_row = span.first_row;
+    int16_t held_unit[MAX_PLAYERS], held_x[MAX_PLAYERS], held_y[MAX_PLAYERS], held = 0, y = span.y0;
     set_clip_y(0, VIEW_CLIP_BOTTOM);
-    int32_t hex = board_index(first_col, first_row);   /* muls: the whole product */
-    for (int16_t col = first_col; col < (int16_t)(first_col + VIEW_COLUMNS); col++, y = (int16_t)(y + VIEW_HEX_Y)) {
-        int16_t rows = (int16_t)(VIEW_ROWS_EVEN + (col & 1)), x = (int16_t)(col & 1 ? -VIEW_ODD_SHIFT : 0);
+    int32_t hex = board_index(span.first_col, first_row);   /* muls: the whole product */
+    for (int16_t col = span.first_col; col < span.end_col; col++, y = (int16_t)(y + VIEW_HEX_Y)) {
+        int16_t rows = (int16_t)(VIEW_ROWS_EVEN + (col & 1) + span.rows_extra), x = (int16_t)(span.x0 + (col & 1 ? -VIEW_ODD_SHIFT : 0));
         for (int16_t row = 0; row < rows; row++, hex++, x = (int16_t)(x + VIEW_HEX_X)) {
             uint8_t pontoon = pontoon_map[hex], unit = unit_map[hex];
             if (pontoon)
@@ -426,6 +447,12 @@ void draw_board_units(int16_t first_col, int16_t first_row)
  * either way, the buffer copied to the back screen */
 void draw_terrain(const uint8_t *map, int16_t first_col, int16_t first_row, int16_t to_buffer)
 {
+#ifndef FMP_PINNED
+    if (to_buffer && map_buffer_view(map, first_col, first_row, pak_screen_buffer, screen_back)) {   /* the release build's */
+        set_clip_y(0, VIEW_CLIP_BOTTOM);         /* the window the loop below leaves, for what is drawn next */
+        return;                                  /* both copies made */
+    }
+#endif
     if (to_buffer) {
         uint8_t *back = screen_back;
         screen_back = pak_screen_buffer;
@@ -530,6 +557,9 @@ int16_t scroll_view_to(int16_t col, int16_t row, int16_t to_col, int16_t to_row)
     while (col != to_col || row != to_row) {
         draw_terrain(map_current, col, row, 1);
         draw_board_units(col, row);
+#ifndef FMP_PINNED
+        int16_t from_col = col, from_row = row;
+#endif
         if (col != to_col)
             col = (int16_t)(col + col_step);
         if (row != to_row)
@@ -539,6 +569,9 @@ int16_t scroll_view_to(int16_t col, int16_t row, int16_t to_col, int16_t to_row)
             stopped = 1;
             break;
         }
+#ifndef FMP_PINNED
+        smooth_scroll(from_col, from_row, col, row, 0, 0);   /* the release build's in-between frames */
+#endif
     }
     view_col = col;
     view_row = row;

@@ -47,6 +47,7 @@ rest.
 - Python 3.11+, `clang` or `cc`, `make`; per project `cd projects/<game>/recreate && make venv`.
 - For the splice: `m68k-linux-gnu-gcc`. For the smoke run: Hatari (EmuTOS is enough).
 - Binaries and disk images are not in the repository: put a game's files in `projects/<game>/bin/`.
+- To build FMP's playable `FULL.PRG` from the C: `projects/fmp/recreate/README.md`, "Build the game".
 
 This repository began on 2026-11-28 from the `atari_reverse` workspace, which keeps the full history and the
 earlier games.

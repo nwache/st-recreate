@@ -11,6 +11,7 @@
 #include "cursor.h"
 #include "menu.h"
 #include "board_view.h"
+#include "ste.h"
 
 /* the packet handlers, by header - $f6 (their entries in the original, inside ikbd_read_byte's code) */
 #define IKBD_JOYSTICK0_PACKET FMP_TOKEN(0x269c0u, ikbd_joystick0_packet)
@@ -202,6 +203,10 @@ static uint8_t dispatch_packet(uint8_t status)
  * for any other key */
 static uint8_t scancode(uint8_t code)
 {
+#ifdef FMP_STE
+    if (ste_key(code))                           /* the release build's V, C, X (include/ste.h): not the game's */
+        return 0;
+#endif
     uint8_t key = code & SCANCODE_MASK;
     const uint16_t *entry_at = key_bit_table;
     uint16_t entry;

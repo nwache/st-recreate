@@ -65,3 +65,25 @@ def test_a_well_formed_program(built):
 def test_the_smoke_globals_exist(built):
     _, _, (_, _, _, symbols) = built
     assert [name for name in SMOKE_GLOBALS if name not in symbols] == []
+
+
+def test_without_ste_the_program_has_none_of_it(built, tmp_path):
+    """release.py --no-ste: the same sources, no FMP_STE -- no STE symbol linked (include/ste.h), and a program of its
+    own size, smaller than the STE one (the hooks compile away; STATUS.md "The STE's DMA sound" compared it byte for
+    byte with the classic program)"""
+    with_ste, _, (_, _, _, ste_symbols) = built
+    elf = release.compile_and_link(tmp_path, ste=False)
+    image, _ = release.build_prg(elf)
+    symbols = splice.read_elf(elf, release.SECTION)[3]
+    assert [name for name in symbols if name.startswith("ste_")] == []
+    assert "ste_detect" in ste_symbols and "ste_key" in ste_symbols
+    assert len(image) < len(with_ste)
+
+
+def test_the_increment_hazard_scan():
+    """refuse_increment_hazards' pattern: GCC's miscompile (an (An)+ source, An in the destination's address) is
+    caught, in either addressing form; a movem, another register or a register destination is not."""
+    hazards = ("\tmovel %a0@+,%a0@(0,%d0:l)", "\tmovew %a1@-,%a1@", "\tmovel %fp@+,%a2@(4,%fp:l)")
+    fine = ("\tmovel %a0@+,%a1@+", "\tmoveml %a0@+,%d0-%d7/%a2-%a3", "\tmovel %a0@+,%d0", "\tmoveaw %a0@-,%a0")
+    assert all(release.INCREMENT_HAZARD.search(line) for line in hazards)
+    assert not any(release.INCREMENT_HAZARD.search(line) for line in fine)

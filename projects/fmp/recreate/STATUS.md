@@ -4556,3 +4556,380 @@ code there).
 Results: `make test` 529 passed (14:15) before the review's fixes, 528 passed (7:06) after them, test_release
 included; standalone 10 + 502 passed (1 skipped) and the Hatari smoke ok on the original, the spliced, the standalone
 and the release program, after them.
+
+## Speed on the ST (2026-12-11)
+
+The release FULL.PRG ran the intro too slowly in Hatari: the title rose at a fraction of the original's speed, and the
+music then played slow. Every function is verified for what it does, never for how long it takes, and GCC's -Os C
+takes more cycles than the original's hand-written asm. A profile of every function's cases on Musashi (the cycles
+of each `emu.run`, original against spliced C) put the median function at 2.04 times the original, 126 of 492 above
+3 times. Two of them broke the intro:
+
+| routine | original | C before | C now |
+|---|---|---|---|
+| copy_32000_bytes (a whole screen) | 152,794 | 1,674,138 | 173,380 |
+| a sample IRQ's tick (music_irq, sample_irq_once / _repeat) | 302 | 980 | 434 |
+
+- **copy_160_byte_blocks** copied each 40-byte chunk with two memcpy calls (to a buffer and back). On the 68000 it is
+  now the original's movem pair (inline asm: C cannot express movem). A screen copied per step of the title's rise had
+  cost ten frames instead of one.
+- **The sample IRQs** called psg_port_write per (register, value) pair. The intro music runs Timer A at 15,360 Hz
+  (rate 0x28, /4): about 520 cycles a tick, which the C's 980 overran, so ticks were lost and the music slowed. On the
+  68000, sample_out now writes the ports itself, inlined and unrolled. 434 + the interrupt's 44 fits the tick, but it
+  leaves the main program less time than the original's 302 did. The rest is the stub (movem, jsr) around the C
+  handler.
+
+What the cases pin: the copy's bytes (gen_batch9: 30 cases, 1 to 199 blocks, plus copy_32000_bytes' 200), the sample
+IRQs' PSG ledger (register, value and order; the oracle masks addresses to 24 bits, so $FFFF8800 is $FF8800) over
+gen_batch89 and gen_batch100. Not pinned: an overlapping copy and a 0-block copy (65,536 blocks). No caller makes
+either (copy_32000_bytes' 200 rows, the intro band's INTRO_BAND_BLOCKS, between distinct buffers). The reviewer read
+both against the asm: ten longs read before any is written, and the 0-block count kept in a long.
+
+Both keep a portable branch (`#ifdef __m68k__`, which GCC and Clang define for the target): the chunk as ten longs read
+before any is written, and the PSG through psg_port_write. That is so the C can later build for a host (Linux, BSD)
+behind a platform layer. The 68000 build is unchanged by the branches. Nothing compiles the portable branches yet: the
+rest of the C does not build for a host (the layout asserts, the hardware and TOS calls, the other inline asm).
+
+**The runtime's multiply and divide** (atari/splice/runtime.c, the helpers GCC calls for every `*`, `/`, `%` on longs)
+were shift-and-add loops, a bit at a time. They are now built on mulu / divu, as the original's lmul32 and udivmod32:
+three mulu for a product; two divu for a divisor that fits a word, else 16 restoring steps (the quotient then fits a
+word). The profile after it, against before:
+
+| | before | after |
+|---|---|---|
+| median function, C / original cycles | 2.04 | 1.85 |
+| functions above 3 times | 126 | 54 |
+| human_turn | 5.72 | 2.01 |
+| computer_take_off | 7.40 | 1.73 |
+| emit_decimal_digit | 9.07 | 2.24 |
+
+The arith.c cases (gen_batch48: 421 each, the edges 0, 1, 0xffff, 0x10000, the signed extremes) reach both divide
+paths through udiv32 / umod32 / ldiv_signed / lmod_signed and the multiply through lmul32. The file is the 68000's
+alone (a host compiler brings its own helpers), so it needs no portable branch.
+
+Still slower than the original, the larger causes first:
+- the drawing primitives (draw_sprite and blit_sprite_clipped about 4 times, draw_line 5.7 times), the cursor's
+  save and restore (7 times, every VBL), and save/restore_mfp_state;
+- the IRQ stub's own cycles.
+
+### The map's scroll (2026-12-12)
+
+The landing's map scrolled slowly in Hatari: every one-hex step redraws the view's terrain (draw_terrain: 94 tiles into
+pak_screen_buffer, then the buffer copied to the back screen) and its units. `make profile` (below) cut the redraw
+into its two paths: the tiles wholly inside the window take draw_tile32_aligned's fast path (about 66 a redraw), those
+across an edge go to draw_sprite and the generic blitter (about 28: the first and last columns, the odd rows' ends).
+
+| routine (median case, cycles) | original | C before | C now |
+|---|---|---|---|
+| draw_terrain (a whole view) | 920,943 | 3.00 times | 1,044,796 (1.15 times) |
+| draw_board_units | 81,958 | 2.75 times | 102,325 (1.25 times) |
+| draw_unit_icon | 6,520 | 2.90 times | 8,374 (1.29 times) |
+| draw_tile32_aligned, fast path | 5,706 | 12,272 | 6,928 at the median case |
+
+A scroll step went from about 0.36 s to 0.13 s at 8 MHz (the original's 0.115 s).
+
+- **blit_sprite** (blit_sprite_clipped's rows, and draw_sprite's): on the 68000, blit_rows_68k, the original's five
+  loops ($2832A on) in one inline asm: transparent shifted by lsl.l + swap up to 6 and by ror.l (16 - shift) above,
+  transparent unshifted, opaque unshifted (longs), opaque shifted. They keep the four planes and their carries in
+  registers and mask the screen in place, which GCC's code for the C loop could not (about four times the cycles). The
+  masks' merge for a one-group sprite (and its write to the globals) stays in C, before the call; the asm reads its
+  arguments from a struct whose offsets a _Static_assert pins, and saves the registers it uses beyond GCC's scratch.
+- **draw_tile32_aligned**'s fast path: the original's three loops ($16096 on), a masked row as a movem.l of its four
+  longs with the screen ANDed in place, the sixteen middle rows moved whole.
+- Both keep the portable C under `#else`, as the screen copy's.
+
+What the cases pin: the existing generators reach every path. Nine mutants of the asm, each on one path (a masked store
+made opaque and back, the unshifted mask register, the long copy, the right mask, the row skip, the tile's bottom masks
+and middle row count) each fail draw_sprite / draw_tile32_aligned / draw_terrain cases. The reviewer read both against
+the asm: no finding (one comment corrected).
+
+**The cycle profile** is now a tool: `make profile` runs test_splice with atari/splice/cycle_profile.py wrapping
+`emu.run`, and ranks the functions in build/profile/report.txt by the median case's C / original cycles. Only passing
+cases count; a `~` marks a function whose cases wait on scheduled input, take an interrupt or stop part-way, whose
+cycles are not like for like (the C polls memory where the original arrives at its wait sites). test_build_tools.py
+checks the report's ranking and its edge cases.
+
+Next on the same path: the blitter of the STE / Mega ST as an option, chosen at start-up when XBIOS Blitmode reports
+one (the CPU path stays for the plain ST and is what the differential verifies).
+
+### The emblem dialog's freeze (2026-12-12)
+
+Reported on the release build: on the player set-up screen, the emblem file selector (keypad 3, or its button)
+cancelled quickly left a piece of the dialog on screen, the pointer gone and the game stuck. The C is the original's
+here (file_selector's cancel, choose_emblem_file, player_setup_screen's SETUP_EMBLEM_FILE branch, read against $1E896,
+$1E28A and $1DB1E): the bug is the original's, and memory decides whether it shows.
+
+- choose_emblem_file answers 0 for a cancel as for a load, so player_setup_screen copies emblem_file_buffer's sprite
+  into the slot either way. The buffer is Malloc'd and never filled before; copy_sprite counts width x height x 4 + 2
+  words from the sprite's first two bytes, a word count (so up to 65,535 words, 128 KB). With zeros there it copies two
+  words; with what an earlier load left there it writes over the program from the slots' 0x820-byte bank.
+- Reproduced in Hatari on both programs by poking 0x7f x 0x7f into the allocated buffer's sprite before a cancel: the
+  original and the release build freeze alike, with the user's picture (the cursor's saved background, the selector's
+  hatched button, put back by the VBL; no pointer; the set-up loop dead). The release build froze on a plain boot too:
+  the block lands on bytes an earlier load left, which differ from the original's because the layout does.
+- The fix, in the release build only (`#ifndef FMP_PINNED`, so the pinned builds stay the original for the
+  differential): the buffer cleared when allocated, so a cancel copies an empty sprite, as the original does when the
+  block happens to hold zeros. README "Fixes of the original" lists it.
+- atari/release/emblem_cancel.py checks it in Hatari: a cancel on a plain boot, then one with 0x7f x 0x7f left where
+  the buffer will be allocated; the set-up screen must be redrawn and answer a key after each. It passes on the fixed
+  build and fails both runs on the unfixed one (measured by building it from the commit before the fix). The fix covers
+  the never-filled buffer only: an .EMB file whose own width x height is too large would still overrun the slot (no game
+  file is; the original's behaviour, kept).
+
+### The music's hiss and the intro's late start (2026-12-12)
+
+Reported on the release build: the intro's music played with a white noise over it. Recorded in Hatari (the intro, F1
+from the main menu, 60 s at 44.1 kHz, the original beside the release build) and compared on the same passage: the
+same notes (correlation 0.92), but the C's spectrum 2.3 dB up at 6-10 kHz, 3.3 dB at 10-16 kHz, 4.4 dB above. And
+the music began 6.6 s after F1 against the original's 2.6 s.
+
+- **The hiss.** The music is a sample: Timer A at 15,360 Hz, a byte written to the PSG each tick, about 520 cycles
+  apart. The C's tick took 434 cycles behind _irq_stub (the original's 302), so with the exception's 44 the main
+  program kept 8% of the machine, and any other interrupt or masked stretch delayed the next sample: jitter, heard
+  as a hiss. The three handlers' stubs (splice.py SAMPLE_TICK_IRQS) now do the tick in the original's instructions,
+  movep.l and movep.w to the PSG, and call C only past the sample's end (sample_once_end, sample_repeat_end,
+  music_step_end, split out of the handlers in src/sound.c; the handlers in C stay the portable program's). The tick:
+  322 cycles (the 20 over the original are absolute addresses where it reads PC-relative). Recorded again, the release
+  build's spectrum is the original's within 0.1 dB in every band (correlation 0.95).
+- **The late start.** load_music decompresses musique.pak: 63,980,742 cycles against 17,334,322 (eight seconds at 8 MHz
+  against two). decompress_pak_data's expansion loop is now, on the 68000, the original's ($27722-$27796, pak_expand_68k
+  in src/pak.c): its pending pairs on the machine stack under a {0, 0} sentinel, the index registers' high bytes as the
+  original leaves them. load_music 1.02 times the original, load_sounds 1.02, show_pak_screen 0.95, load_pak_resource
+  0.97. One guard the original has not: a code byte stops where expand_code stops it (PAK_MAX_PENDING pending pairs).
+
+What the cases pin: the stubs run under every sample handler case (test_splice enters at the original's entry, patched
+to the stub), whose PSG ledger compares each (register, value) in order; four mutants of the tick (the third pair
+dropped, bgt as bge, the stride 4, the pointer not stored) each fail. The expansion: six mutants, four killed (the
+compare in the chain walk, the bhi / bcs, the chain's end keeping the owner, a guard at depth 2); two survive, both out
+of reach of the game's data and of the cases, as for the C (the 255-entry block, above): the guard never firing (below
+255 entries the pending pairs are strictly older each, at most 254 deep), and d0's high byte dropped (only a 255-entry
+block sets it). The end paths keep the C's cycles (about twice the original's, once per sample step).
+
+### The STE's DMA sound (2026-12-12)
+
+The release program uses an STE's extras when the machine has them (include/ste.h; src/ste.c, src/ste_sound.c). The
+pinned builds never compile any of it (FMP_STE is the release build's), and `release.py --no-ste` leaves it out: that
+program is byte for byte the classic one (compared with the commit before; test_release.py checks it links no ste_
+symbol; since "The terrain buffer" both carry that buffer).
+
+- **Detection** at start-up (ste_detect, from fmp_main): DMA sound from the cookie jar's _SND bit 1 (the jar's pointer
+  taken only when even and below phystop: none before TOS 1.06, a plain ST), the blitter from XBIOS Blitmode(-1) bit 1
+  on a TOS from 1.02 (TOS 1.00 has no such call). Each feature found is on. With DMA sound the LMC1992 is set: mixer 1
+  (both voices), master 40, sides 20, tone flat (docs/sound.md: TOS leaves it as found).
+- **The keys** V (blitter), C (DMA sound), X (both: all off when all are on, else all on), taken in the keyboard
+  interrupt before last_key (scancode() calls ste_key), with the release of each press taken; a key for a feature the
+  machine lacks, a press while input_text_field types, and the release of a press the game had stay the game's.
+  Feedback: colour 0 green (on) or red (off) for a second (50 frames: 15 went unseen through Hatari's frame skipping
+  of 5), put back by the VBL with the keyboard masked, the game's colour kept when it set a palette meanwhile. The
+  user chose V C X after the combinations with Alt (the status panel), Ctrl (set-up's done, landing's free mode) and
+  Shift (the terrain view, while held) proved taken.
+- **DMA sound.** The start routines run as on the ST, then ste_sound_started masks Timer A's interrupt; from the next
+  VBL the sound is resampled into a 4,096-byte ring the DMA loops over, at the lowest of 6,258 / 12,517 / 25,033 Hz at or
+  above its rate (timer_a_hz, src/sound.c, beside set_timer_a_rate). A sound at the rate playing follows the last one's
+  tail (nothing lost), or cuts in just past the byte playing when the last one was still going; at another rate the
+  ring restarts. Each source tick is the interrupt's (the byte out, or past the end the handler's *_end: repeats, pitch
+  bends and music steps as on the ST), in a 68000 loop: 32 cycles an output byte, 20 more a source byte, about 14% of
+  the machine under the music against the interrupt's 70% (counted from the instructions). A rate above the output's
+  (sfx_09's rising pitch reaches about 38 kHz) takes a C path. A refill the DMA overtook restarts just past it. On a
+  plain ST, set_timer_a_rate's hook only stores the rate (it runs in the sample interrupt there). The sample bytes play
+  as they are: signed 8-bit PCM (sample_ym_table's PSG levels fall from 0x80, the loudest, to 0x7f, silent).
+- **Measured in Hatari** (EmuTOS): on an STE the intro's sound starts at 2 s and its music at 18 s, as the original's;
+  its loudness follows the original's second by second (DMA about 2 dB louder); the spectrum is the original's below
+  6 kHz within 0.1 dB and brighter above (+1.5 to +5.5 dB: the resampler repeats bytes, the PSG path is smoother). The
+  music's 50 ms rests (1.8, 2.55, 21.3, 22.05 s from its start) are the original's too. The smoke scenario (a game
+  loaded, computer turns) on an STE: no fault.
+- **Checked by** atari/release/ste_check.py, four boots: a plain ST finds nothing and ignores the keys; a Mega ST finds
+  the blitter alone (C ignored, X the blitter alone); an STE finds both, the key logic a key at a time, the red flash
+  and colour 0 back, V C X typed as letters in a name field; the music on the DMA (its control register playing),
+  switched by C and X four times, the register following each and no silence around any switch. A mutant without the
+  name-field guard fails it.
+- **Reviewed** (two reviewers): fixed from it the plain ST's divisions in the sample interrupt, a data byte 0 (256 to
+  the MFP) dividing by zero, a cut sound's tail lost, a refill overtaken, the flash's races, a press's release taken
+  without its press, and the cookie jar read without a check.
+- **Real hardware: untested** (the LMC1992's encoding is Hatari's and EmuTOS's reading, docs/sound.md). The blitter:
+  the next section.
+
+### The STE's blitter (2026-12-12)
+
+The release program draws with the STE's blitter where it measured faster than the 68000 code (src/ste_blit.c; V
+switches it, include/ste.h). Musashi has no blitter, so the blitter cannot be checked against the original: it is
+checked against the 68000 code, which is.
+
+- **Where.** The screen copies (copy_160_byte_blocks: every redraw's copy to the screen, the intro's band) and the
+  transparent, shifted sprites of 48 groups x rows or more without a side clip (blit_sprite's rows: the mask built as
+  the OR of the four planes, then each plane cleared under the shifted mask and ORed in; the skew shifts, the end
+  masks keep the shift's spill out). The map's tiles, the small sprites (unit icons), the aligned sprites, the clipped
+  and the opaque ones stay the 68000's: there it measured no faster or slower.
+- **How.** Each job is one Supexec (the game runs in user mode), in hog-mode slices of about 512 words (0.5 ms; a
+  sprite's pass in whole rows) between which interrupts are taken: a whole screen in hog mode would block them 16 ms,
+  the keyboard ACIA overruns past 1.28 ms. While a PSG sample plays (the DMA sound off) the 68000 draws: even a slice
+  would delay its 65 us ticks.
+- **Measured** (blit_check.py's benchmark: a test build, release.py --ste-selftest, times the same drawing before the
+  game runs, 200 Hz ticks): 40 screen copies 1.33 to 1.34 times as fast; 300 shifted sprites of 64x40 1.56, 48x24
+  1.20, 32x32 1.18. With the blitter on every sprite and tile (before the thresholds): tiles 0.88, 16x16 sprites 0.68
+  aligned and 0.95 shifted, 32x32 aligned 0.83 -- why those stay the 68000's. Whole scenes show no gain: the intro
+  drew 328 frames in 10 s with the blitter against 326 without (a first run's 331 against 296 did not repeat: the
+  68000's own count moved by 10% between runs), its pace set by its frame waits, not its drawing; a map redraw is
+  unchanged within the measurement (its 94 tiles and small sprites stay the 68000's, only the final copy moves). What
+  the blitter gives is CPU time back on large copies and sprites, which this game rarely waits on.
+- **Checked by** atari/release/blit_check.py: the test build's self-test draws the same sprites into two buffers with
+  the blitter on and off -- every shift, one to three groups, one to fifty rows, transparent and opaque, some across
+  the window's edges -- 1,368 by the blitter, byte for byte identical, and counts them (the test fails if the blitter
+  drew too few); then the set-up screen drawn with the blitter on and off, identical. Mutants: the last end mask
+  removed, the skew off by one, and a copy one word short each fail it. The first end mask removed survives: Hatari's
+  blitter leaves that spill clear (the mask stays, as the hardware is described). A side clip at a group boundary with
+  a shift cannot happen (the clip's own mask is then partial), so the blitter never takes a clipped sprite.
+- **Reviewed:** fixed from it the sprite passes run unsliced (a large sprite could block interrupts for ms), an odd
+  destination not refused, the self-test missing one-group sprites, and a divide per pass (a runtime call: the sprites
+  20% slower until only a pass that needs slicing divides).
+- **Tools:** atari/release/blit_bench.py times routines in Hatari by breakpoints on CycleCounter (coarse on a running
+  game: tail calls and calls of different kinds under one name; the decisions rest on the benchmark).
+
+### The terrain buffer (2026-12-15)
+
+A scroll step redrew the view's 94 or 95 terrain tiles (draw_terrain), then copied pak_screen_buffer to the back
+screen. The release program now keeps the board's terrain drawn in a buffer around the view (src/map_buffer.c,
+include/map_buffer.h; not in the pinned builds, which test_splice compares with the original): a step draws only the
+strip it uncovers, then copies the window out. Plain ST and STE alike.
+
+- **The buffer** is 512 x 256 pixels (64 KB, Malloc'd at the first view, only when the largest free block leaves 128 KB
+  beside it: the game Mallocs during play), wrapping in both directions so moving the held rectangle never moves memory.
+  A move draws the strips the view gains (an axis the view stays inside narrowed to the view's), a jump or a changed
+  map (its 888 bytes compared each view, or the overlay switched) the view alone. A strip is every hex reaching into
+  it drawn again, clipped to it, in draw_terrain's order, so each pixel gets the same masked writes as a full redraw;
+  it is not cleared first, since every bit of a hex's pixels is overwritten by some tile's mask (the self-test's
+  history count, 0, is that fact measured).
+- **Drawing:** a whole unwrapped 32-pixel tile through draw_tile32_rows (draw_tile32_aligned's asm, its row step now a
+  register: `adda.l Dn` has `lea d16(An)`'s 8 cycles; make test unchanged); a clipped or wrapping tile, and the hex
+  overlay, a column of rows per group in bands of top masks / whole rows / bottom masks, each band an asm loop.
+- **The window** goes to pak_screen_buffer and the back screen in one pass (a movem of ten longs read once, written
+  twice; the row's last one to four groups in one movem), and draw_terrain skips its own copy.
+- **The difference from the original:** the view's edge hexes. The original draws them by the clipped sprite routine
+  (colour 0 transparent), the buffer by the tile routine's masks; the two agree but for tiles 17, 23 and 89 (4 to 12
+  pixel bits each), where the original shows on the screen's edge the bits of the hexes drawn before it in the same
+  redraw, the buffer the tile's.
+
+| a walk of 100 views (1 in 9 a jump), 200 Hz ticks | full redraw | the buffer | |
+|---|---|---|---|
+| ST | 3,914 | 1,950 | 2.01 times as fast |
+| STE (the copies' blitter on for the full redraw) | 3,819 | 1,958 | 1.95 times |
+
+The jumps cost about as much as a full redraw (the view drawn whole, then copied); the steps are what gained.
+Measured with Hatari's profiler between two marker functions (docs/gotchas.md): before the asm loops the clipped tiles'
+C took 460,000 cycles a view and the window's copy 437,000, against 45,000 for the whole tiles' asm.
+
+- **Checked in Hatari** by atari/release/scroll_check.py (a test build, `release.py --map-selftest`, runs map_selftest
+  in game_main once the tiles and maps are loaded). 245 views: on the normal, low and high tide maps, the overlay off and
+  on, a walk of 40 views; then, the buffer kept, the overlay switched, the tide's map switched, a map byte changed and
+  put back (what changed() must see). Each drawn by the full redraw over two different leftovers and by the buffer.
+  Passing: every view checked and the buffer taken; 0 history bytes; the buffer's two copies identical; 0 bytes differ
+  outside the view's edge band, at most 8 in it (1 measured: the tiles above; a strip drawn wrong there differs by
+  hundreds); each walk's incremental view equal to a fresh one; the timed walk at least 1.5 times as fast. The buffer is
+  freed at the end, so the game takes it (or not) after its own allocations.
+- **Checked on the host** by atari/release/test_map_buffer_host.py (in `make test`; skipped without bin/'s PAK files or
+  a host gcc): map_buffer.c's portable C twins of the asm loops, built with the host's gcc, against a straight redraw
+  with the fixed masks, from a buffer of random bytes, both destinations, walks with diagonal steps: 2,400 views of the
+  three maps, 0 bytes differ.
+- **Mutants:** in Hatari, the back screen's copy offset dropped (1.7 million bytes apart) and changed()'s byte compare
+  removed (385 bytes differ) each fail; changed()'s map pointer compare removed survived, equivalent (a switched map
+  shows in its bytes; a byte-identical one needs no redraw), so it is gone. On the host, the portable copy reading the
+  wrong byte and the mask step off by a row each fail.
+- **A GCC miscompile found on the way:** the first window copy, a plain C loop over two runs, came out as
+  `move.l (a0)+,(0,a0,d0.l)`, which the 68000 runs 4 bytes off (docs/gotchas.md). release.py now refuses any compiled
+  C holding an (An)+ / -(An) source whose destination's address uses the same An as base or index
+  (refuse_increment_hazards; it catches the old source; test_release.py checks its pattern).
+- **Reviewed** (my-code-review, high): fixed from it the self-test not reading the back screen, not exercising
+  changed() (every walk began with map_buffer_forget), its pass test not requiring the buffer taken, no history and a
+  speed-up, the edge band unchecked (where a step's new strip lands), the portable C checked only by a scratchpad
+  harness, the buffer taken before the game's allocations in the test build; the bank entry, the masked group store
+  and the 200 Hz clock reader shared instead of copied (tos.h's tos_hz_200, gfx.h's bank_entry and tile_group,
+  static inline: as functions they slowed the full redraw by a fifth).
+
+The smooth scroll, which this buffer was the first step of: next section.
+
+### The smooth scroll (2026-12-16)
+
+A view's hex step is now shown sliding: two in-between frames before the new view (src/smooth_scroll.c,
+include/smooth_scroll.h; release build only, the pinned builds keep the original's jump). Every way the view steps
+slides: the human turn's edge scroll (draw_pass), scroll_view_to (the computer's moves, centring), the landing and the
+deploy loops.
+
+- **A frame** is the old view's whole board moved part of the way: the terrain buffer's window that far along
+  (map_buffer_slide, which first makes the buffer hold both views, so no frame draws a strip), the units, then each
+  caller's own drawing through a callback (under the units: the deploy's zones; over them: the path's numbers, the
+  target marks, the panels, the carried unit, the landing marker). Board positions move through a release-only shift in
+  hex_screen_x / hex_screen_y and in the two loops that place hexes themselves (draw_board_units, draw_zone_overlay),
+  which also walk one more hex column / row toward the new view. Panels and what follows the pointer stay put. The
+  callbacks only draw: draw_pass's drawing over the units became draw_over_units(t, path, slide), the mark's bob, the
+  shot, the pointer and the mode change skipped in a slide (and no slide during a shot); human_deploy's likewise
+  (draw_deploy_over_units). The turn slides after drag_path, from the view before the pass to the view after it: a
+  refused path step takes the scroll back (snap_back), and then nothing slides. The two hex loops share view_span.
+  Pinned behaviour unchanged (make test: 536 passed).
+- **The frames:** 11 then 21 pixels across, 8 then 16 rows down. With the blitter free (STE_BLITTER_FREE: on, and no
+  PSG sample) the window is copied at any pixel by ste_blit_window: per plane, the blitter's skew with a first extra
+  read (FXSR); where the buffer's row wraps, the word across the seam made by two passes under complementary end masks.
+  Aligned windows go through the blitter too (22 ms against the 68000's 43). Without it (an ST, V off) only whole
+  groups across: a step across gets one frame (16 pixels), a step down two.
+- **The cost**, a walk of 50 steps (200 Hz ticks): an in-between frame is the window (blitter 22 to 28 ms; 68000 43
+  ms), the units (12 ms), then the swap's VBL wait: about three VBLs. Three frames a step (8 pixels each) made a step
+  0.27 s, slower than the original's full redraw (about 0.19 s); two were chosen (user, 2026-12-16).
+
+| a walk of 50 steps | no slide | the slide | a step |
+|---|---|---|---|
+| ST | 1,072 | 2,145 | 0.21 s (across 0.18, down 0.24) |
+| STE, blitter | 1,081 | 2,205 | 0.22 s |
+
+- **Checked in Hatari:** blit_check.py's self-test compares ste_blit_window with the same shift in C (ste_window_c),
+  every first group (every place of the seam) and every skew 0-15, then full-height (sliced) windows: 536 windows
+  identical, the whole screen compared. scroll_check.py (both machines) runs slide_selftest once a saved game is on
+  the board, every step of the eight from six views, the zones (a test pattern prime to the board's 24 rows) on every
+  other:
+  - the step's ends: shifted by the whole step a frame is the new view byte for byte (the old view's own hexes then
+    lie wholly off the screen), unshifted the old one: 76 frames, 0 bytes differ;
+  - the frames between, as smooth_scroll draws them (its callback records each offset; the step across and the step
+    down are checked against 11/21 and 8/16 on the STE, 16 and 8/16 on the ST): each drawn again from the step's other
+    end, stepping back, with hex numbers placed through hex_screen_x / hex_screen_y, must match byte for byte (the
+    same window, the same hexes in the same order, placed by two views' arithmetic): 76 on the STE, 66 on the ST, 0
+    bytes differ; on the STE each also drawn with the window by ste_window_c (the other end takes the same window, so
+    only this pins the skew the blitter is given): 76, identical; the STE's windows counted (532 by the blitter), the
+    ST's none; the walk slower with the slide than without.
+  The terrain buffer's own checks and timings unchanged (ST 1,956, STE 1,964 ticks).
+- **Mutants**, each failing its check: the seam's end mask opened (blit_check: window 194 differs); the units' loop not
+  grown across (scroll_check: 200 bytes); the shift left out of hex_screen_x (83,722 bytes); the zones grown on odd
+  columns only (176 bytes); the window's skew given as 16 - skew (945,664 bytes, against the window in C).
+- **Not run by a check:** the four callers' hooks (draw_pass, scroll_view_to, choose_landing, human_deploy) and their
+  callbacks' slide guards; make test covers them with slide 0 only (the pinned builds), the rest is a look in Hatari.
+- **Reviewed** (my-code-review, high): fixed from it the turn's slide before drag_path (a refused step slid two thirds
+  of a hex and jumped back), no check on a frame between (the offsets, the skewed window, the hex_screen shift, the
+  zones' grow were all untested: the checks above), the duplicated span set-up and caller code (view_span,
+  slide_by_scroll), stale comments and docstrings, a 207-character line.
+- **On the way:** the window copy, inlined beside cover's code, kept its row counters on the stack (the movem takes ten
+  registers) and the buffer's walk lost 1.5 %; given a function of its own (copy_window_twice / _once) it is back.
+
+Not done: the STE's hardware fine scroll (the display moved, nothing copied), which would make a frame nearly free but
+needs the game to draw into a wider screen.
+
+### Memory on a 512 KB machine (2026-12-17)
+
+Measured in Hatari (an ST, 1 MB, EmuTOS: no original TOS ROM here), the release program at the terrain buffer's
+request, a saved game on the board (a breakpoint after take_buffer's Malloc(-1), every GEMDOS call traced;
+`python3 atari/release/memory_check.py` repeats it, and reads the buffer's Malloc: exit status 0 taken, 1 not, 2 no
+measurement):
+
+- **The program holds at most 463,732 bytes** then (all between _membot and _memtop outside the largest free block:
+  any other free fragment, and the TOS's environment block for the process, count too): its TPA after crt0's
+  Mshrink, 155,244 (text 126,630, data 1,808, BSS 18,358, the stack and basepage's 8,448), and the game's own
+  Mallocs, about 308 KB (the back screen, the PAK blocks, the map, the pathfinder's maps...). By the source the C
+  makes the original's Mallocs (no release-only one but the buffer's; the original itself is not run to this point):
+  with its TPA of 117,204 the original then holds about 425,692. Neither figure depends on the TOS but for the
+  environment block.
+- **The buffer** asks for its 64 KB with 128 KB left beside it (MEMORY_RESERVE): 196,608 bytes free in one block
+  after the above. The 1 MB machine had 462,744 (EmuTOS's membot $15CF4): taken (at $87068). A 520 ST has 491,520 bytes below
+  its screen in all, less the TOS's own: never taken, so there every view is the full redraw and nothing slides (by
+  design: smooth_scroll draws nothing without the buffer). The buffer needs about 0.75 MB of RAM.
+- **The program itself may not fit a 520 ST.** TOS 1.04 is reported to start an AUTO program at about $AA56 (43,606
+  bytes; a forum figure, not measured here), leaving about 447,900: the original then has some 22 KB to spare at this
+  point, the release program lacks some 16 KB. The release's 38,040 extra bytes of TPA: the STE's (ste_blit's 8 KB
+  mask, ste_sound's 4 KB ring, their code: about 16 KB), the terrain buffer and the slide's code (about 4.6 KB), and
+  the C's code larger than the original's asm (the rest). Not tried on a real TOS 1.x ROM; to settle it, run
+  build/release/FULL.PRG under an original TOS image with 512 KB. Not changed yet.

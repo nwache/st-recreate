@@ -21,6 +21,27 @@
 #define VIEW_MAX_COL        28          /* the view's origin stays inside the board */
 #define VIEW_MAX_ROW        13
 
+/* THE SMOOTH SCROLL'S IN-BETWEEN FRAMES (the release build's src/smooth_scroll.c): the board drawn from the view it
+ * leaves, every board position moved by (view_shift_x, view_shift_y) pixels, and the hexes drawn grown by a column
+ * (view_grow_col) and a row (view_grow_row) toward where the view goes (-1, 0 or 1 each); all 0 outside a slide, and
+ * constant 0 in the pinned builds (the original's drawing) */
+#ifndef FMP_PINNED
+extern int16_t view_shift_x, view_shift_y, view_grow_col, view_grow_row;
+#define VIEW_SHIFT_X        view_shift_x
+#define VIEW_SHIFT_Y        view_shift_y
+#define VIEW_GROW_COL       view_grow_col
+#define VIEW_GROW_ROW       view_grow_row
+#else
+#define VIEW_SHIFT_X        0
+#define VIEW_SHIFT_Y        0
+#define VIEW_GROW_COL       0
+#define VIEW_GROW_ROW       0
+#endif
+/* a grow (-1, 0, 1) as a board loop takes it: the hexes it starts before the view's first (-1 or 0), and the hexes it
+ * walks beyond the view's own (0 or 1). src/panels.c's view_span puts them together with the shift */
+#define VIEW_GROW_BEFORE(grow)          ((grow) < 0 ? (grow) : 0)
+#define VIEW_GROW_EXTRA(grow)           ((grow) < 0 ? -(grow) : (grow))
+
 int16_t hex_screen_x(int16_t col, int16_t row);                                        /* $16932 */
 int16_t hex_screen_y(int16_t col);                                                     /* $1695C */
 void center_view_on(int16_t col, int16_t row);                                         /* $16972 */

@@ -99,6 +99,36 @@ port, ~5.8 KB) — name those once in `fmp` and re-run.
   ordered walk over the saved variables (`walk_game_state`), so the two cannot drift apart.
 - **Target.** The reconstruction must build to a program that runs on a 520 ST/STE (68000, 512 KB).
 
+## Easter eggs and hidden keys
+
+Found while reading the program, not checked against the manual, so a "hidden" key may be documented there.
+
+- **The programmer's photo** (`handle_hotkeys` @ $14CB8, `pause_easter_egg` in `recreate/src/game.c`).
+  About one pause in ten (P during a turn: `random16() % 10 == 0`), with the game disk in the drive, shows
+  `BEST.PAK` in place of the dimmed board. `BEST.PAK` is a digitised greyscale photograph that nothing else
+  loads, captioned "  PROGRAMMING" / "BY ROLAND MORLA". A key release and a new press bring the paused board
+  back. To see it, pause and unpause until it shows (`tools/pak.py bin/BEST.PAK -o out --png` renders it).
+- **The computer opponents are the credits** (`computer_names` @ $2963C, `recreate/src/setup.c`). Five of the
+  twelve names point to people or companies in the credits (`CREDITS.PAK`):
+  - IRON GUTS MORLA: Roland Morla, algorithms and programs;
+  - WONDER NATHALIE: Nathalie Delance, graphics;
+  - REBEL FRANK: Franck Drevon, graphics;
+  - CAPTAIN'BROCARD: Bertrand Brocard, director;
+  - DELIRIUM GALAXY: Ludodélire, the licensor.
+
+  ASTRO KILLER, COMPUTERMINATOR, CALVIN ROBOT INC, HEYWOOD CLARKE, DEREC CONSORTIUM, CHEATER HIJACKER and
+  BLACK STAR have no match in the credits.
+- **J: hand your side to the computer** (`ask_robot_takeover` @ $145F4). During a human turn, J shows
+  "ROBOT ?". A second J makes the current player a computer player (`player_is_computer` = 1) and ends the
+  turn. Any other key cancels. There is no way back: the player stays a computer for the rest of the game,
+  and a saved game keeps them that way.
+- **Ctrl during deployment: free placement** (`human_deploy` @ $17246, `deploy_drop` in
+  `recreate/src/landing.c`). While units are set down from the astronef, Ctrl toggles a mode that drops a
+  unit on any free hex of the board, ignoring the landing zone, the terrain (a tank on the sea), and the
+  coast rule for boats and pontoons. It only checks that the hex is free (`can_drop_at`). A barge is not even
+  checked for that: it goes down wherever its second hex is on the board, over any unit already there. Nothing on screen shows the mode. Most likely a developer's debugging aid
+  left in the game.
+
 ## Layout
 
 `recreate/` is the C reconstruction, wired to the shared differential harness (`recreate/README.md`,

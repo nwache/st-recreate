@@ -77,6 +77,12 @@ void save_mfp_state(void);                                                      
 #define MFP_TIMER_DIV_4     1
 #define MFP_TIMER_DIV_16    3
 #define TIMER_A_SLOW_RATE   0xff                 /* set_timer_a_rate: from here on the /16 branch */
+#define TIMER_A_SLOW_SHIFT  2                    /* ...whose data byte is the rate shifted left twice */
+#define MFP_CLOCK_HZ        2457600u             /* the MFP timers' input clock */
+#define MFP_PRESCALE_4      4                    /* MFP_TIMER_DIV_4's divisor */
+#define MFP_PRESCALE_16     16                   /* MFP_TIMER_DIV_16's */
+#define MFP_DATA_ZERO_COUNT 256                  /* a timer's data byte 0 counts 256 */
+uint32_t timer_a_hz(uint16_t rate);              /* set_timer_a_rate's word as Hz (the release build's DMA sound) */
 #define TIMER_A_VECTOR      0x134u               /* the MFP Timer A interrupt's vector (LOW_MEMORY) */
 void set_timer_a_rate(uint32_t rate);                                                  /* $25470 (glue) */
 void set_timer_a_vector(uint32_t handler);                                             /* $25462 (glue) */
@@ -152,5 +158,9 @@ extern const uint8_t sample_ym_table[SAMPLE_VALUES][SAMPLE_YM_ENTRY];   /* $24C6
 void sample_irq_once(void);                                                            /* $24B02 (IRQ) */
 void sample_irq_repeat(void);                                                          /* $24B5A (IRQ) */
 void music_irq(void);                                                                  /* $24BD6 (IRQ) */
+/* the handlers' ends, which the 68000's stubs call past the tick they do themselves (src/sound.c, "THE TICK AND THE END") */
+void sample_once_end(void);
+void sample_repeat_end(void);
+void music_step_end(void);
 
 #endif

@@ -1,7 +1,64 @@
 # Full Metal Planète — C reconstruction
 
-The goal: readable C that rebuilds the same game, compiled for a 520 ST/STE (68000, 512 KB).
+The goal: readable C that rebuilds the same game, compiled for a 520 ST/STE (68000, 512 KB;
+the release program with its extras may now need more: STATUS.md "Memory on a 512 KB machine").
 Names come from `../names.txt`; each function's comment gives the original address it rebuilds.
+
+## Build the game
+
+**You need:**
+- Python 3.11 or later, and `make`.
+- The 68000 cross compiler `m68k-linux-gnu-gcc` with its binutils. On Fedora, that's
+  `dnf install gcc-m68k-linux-gnu binutils-m68k-linux-gnu`; on Debian or Ubuntu, `apt install gcc-m68k-linux-gnu`.
+- The original game's files in `../bin/`, copied from your own disk (they are not in the repository).
+
+Ghidra is not needed.
+
+```bash
+cd projects/fmp/recreate
+make venv                                          # once: the Python environment
+.venv/bin/python atari/release/release.py --extract  # once: writes atari/release/data.S (the font) from ../bin/FULL.PRG
+make release                                       # builds build/release/FULL.PRG
+```
+
+**The output:** `build/release/FULL.PRG`, an ordinary relocatable GEMDOS program of about 125 KB. It replaces the
+original `FULL.PRG`.
+
+**Running it:**
+1. Put the game's files at the root of a disk; a double-sided 720 KB disk, since they total about 640 KB.
+2. Put the new `FULL.PRG` in `\AUTO\`.
+3. Boot.
+
+The smoke run checks it booting from `AUTO\` on Hatari's GEMDOS drive under EmuTOS with 1 MB:
+`python3 atari/splice/smoke.py --side release`. A real floppy, an Atari TOS ROM and a 512 KB machine are still untested
+(see "On target" below).
+
+**On an STE** the same program uses the STE's DMA sound and its blitter: each feature it finds at start-up is on, and
+three keys switch them while playing (the screen's colour 0 flashes green for on, red for off):
+
+| key | switches |
+|---|---|
+| V | the blitter: the screen copies and the large shifted sprites (where it measured faster than the 68000) |
+| C | DMA sound: the samples and the music played by the DMA instead of a 15,360 Hz interrupt |
+| X | both: all off when all are on, else all on |
+
+On a plain ST nothing is found and the keys are the game's (which ignores them); in a name field they type letters.
+`release.py --no-ste` builds without any of it (no ste_ code linked). Checked in Hatari by
+`python3 atari/release/ste_check.py` (include/ste.h, STATUS.md "The STE's DMA sound"); the blitter's drawing by
+`python3 atari/release/blit_check.py` (byte for byte against the 68000's, and its benchmark), `blit_bench.py` times it.
+
+**The map scrolls about twice as fast** in the release program, on any machine with 192 KB free in one block: the
+board's terrain is kept drawn around the view, and a scroll step draws only the strip it uncovers (src/map_buffer.c,
+STATUS.md "The terrain buffer"). Checked in Hatari against the full redraw by
+`python3 atari/release/scroll_check.py [--machine ste]`; its portable C on the host by
+`atari/release/test_map_buffer_host.py` (in `make test`).
+
+**The map slides** a hex step in two in-between frames (src/smooth_scroll.c, STATUS.md "The smooth scroll"): on an
+STE with the blitter at any pixel, on an ST by whole 16-pixel groups across. Checked by `scroll_check.py` (the frames at
+a step's ends against the plain views) and `blit_check.py` (the blitter's shifted window against C).
+Both need about 0.75 MB: on a 512 KB machine the buffer is never taken and the scroll is the full redraw.
+`python3 atari/release/memory_check.py` measures on a 1 MB machine what the program holds, and sets it against a
+520 ST (STATUS.md "Memory on a 512 KB machine").
 
 ## How a function is verified
 
@@ -24,6 +81,7 @@ make test        # = make splice: build/splice/FULL.PRG, then every function's c
 make progress    # from another terminal: what a running make test is doing (each item's cases, an estimate)
 make calibrate   # a fresh checkout, before its first make test: three cases per function measure what each costs, so
                  # the full run splits the slow functions into ~90 s items across every core
+make profile     # every passing case's 68000 cycles, original against the C: build/profile/report.txt, ranked
 ```
 
 Each function's generated cases are kept in `build/cases/` (the kit's case cache, `project.toml` `case_cache`),
@@ -70,7 +128,7 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
 | Path | What |
 |---|---|
 | `src/`, `include/` | the C, compiled for the 68000 only (the kit's host library, `build/libfmp.so`, holds the kit's sources alone) |
-| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`) |
+| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`; `emblem_cancel.py`, a fix's Hatari check; `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's and the smooth scroll's; `memory_check.py`, the memory they leave) |
 | `atari/standalone/` | the standalone FULL.PRG, from the C and the program's data alone: build (`standalone.py`), the data (`data.S`, not committed: written by `extract_data.py` from `bin/`), checks against the splice (`test_standalone.py`) |
 | `atari/splice/` | the spliced FULL.PRG: build (`splice.py`), the inherited-register analysis (`inherited.py`), the proof no original code runs (`reach.py`), Musashi check (`test_splice.py`), Hatari smoke (`smoke.py`) |
 | `test/test_*.py` | the catalog's and the oracle patch's checks |
@@ -86,10 +144,21 @@ buffers. The reconstruction leaves it out (removed 2026-12-06), so the programs 
 disk. The original the tests run as the oracle skips the same slice ([`oracle_patches.py`](oracle_patches.py),
 applied by `test/harness.py` and `atari/splice/test_splice.py`), so game_main is still verified against it.
 
+## Fixes of the original (release build only)
+
+The pinned builds (the splice and the standalone program) keep the original's behaviour, bugs included: the
+differential compares them with it. The release build fixes a bug of the original when it is behind `#ifndef FMP_PINNED`,
+says so where it is fixed, and has a Hatari check that fails without the fix:
+
+- **The emblem dialog's freeze** (src/setup.c, player_setup_screen): cancelling the emblem file selector on the set-up
+  screen copied a never-filled buffer's sprite, sized by whatever memory held, over the program; the screen froze with
+  a piece of the dialog left and the pointer gone. The buffer is now cleared when allocated.
+  Checked by `python3 atari/release/emblem_cancel.py`.
+
 ## On target (Hatari)
 
-**The spliced FULL.PRG** ([`atari/splice/`](atari/splice/README.md), `make splice`) is the ST build
-today: the original program with every verified function replaced by its C, cross-compiled with
+**The spliced FULL.PRG** ([`atari/splice/`](atari/splice/README.md), `make splice`) is the verified build:
+the original program with every verified function replaced by its C, cross-compiled with
 `m68k-linux-gnu-gcc -mcpu=68000`, and a drop-in for the original file. It is checked twice: against the
 original on the Musashi core (`atari/splice/test_splice.py`), and in Hatari (`atari/splice/smoke.py`),
 where it boots from `AUTO\` with no floppy in the drive, loads a game and plays computer turns

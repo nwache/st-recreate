@@ -10,6 +10,7 @@
 #include "hw.h"
 #include "psg.h"
 #include "sched.h"
+#include "ste.h"
 
 _Static_assert(sizeof(struct music_step) == 10, "a music step is the original's 10 bytes");
 
@@ -250,14 +251,27 @@ void restore_mfp_state(void)
 void set_timer_a_rate(uint32_t rate)
 {
     int16_t word = (int16_t)rate;
+#ifdef FMP_STE
+    ste_timer_rate((uint16_t)word);              /* the DMA's resampler follows it (include/ste.h) */
+#endif
     hw_write8(MFP_TACR, MFP_TIMER_STOP);
     if (word < TIMER_A_SLOW_RATE) {
         hw_write8(MFP_TADR, (uint8_t)word);
         hw_write8(MFP_TACR, MFP_TIMER_DIV_4);
     } else {
-        hw_write8(MFP_TADR, (uint8_t)((uint16_t)word << 2));
+        hw_write8(MFP_TADR, (uint8_t)((uint16_t)word << TIMER_A_SLOW_SHIFT));
         hw_write8(MFP_TACR, MFP_TIMER_DIV_16);
     }
+}
+
+/* the rate set_timer_a_rate's word gives Timer A, in Hz: its data byte (0 counts 256) under its prescaler. Not the
+ * original's: the release build's DMA sound (src/ste_sound.c) resamples at it. */
+uint32_t timer_a_hz(uint16_t rate)
+{
+    int16_t word = (int16_t)rate;
+    int slow = word >= TIMER_A_SLOW_RATE;
+    uint8_t data = slow ? (uint8_t)((uint16_t)word << TIMER_A_SLOW_SHIFT) : (uint8_t)word;
+    return MFP_CLOCK_HZ / (slow ? MFP_PRESCALE_16 : MFP_PRESCALE_4) / (data ? data : MFP_DATA_ZERO_COUNT);
 }
 
 /* $25462 (supervisor; glue: a0 the handler): the Timer A vector set, interrupts masked meanwhile (the caller's SR
@@ -287,6 +301,9 @@ static void start_timer_a(uint32_t handler)
     ym_silence_all();
     set_timer_a_vector(handler);
     sample_playing = 1;
+#ifdef FMP_STE
+    ste_sound_started();                         /* the release build: the DMA plays it on an STE (include/ste.h) */
+#endif
 }
 
 /* $24A38 (supervisor, by play_sample's Supexec): the current sample from its start, the MFP state saved, Timer A
@@ -538,16 +555,31 @@ void sfx_3_plus(int16_t n)
 /* ---- the sample player's Timer A handlers (each an interrupt: entered by the IRQ, left by `rte`) ---- */
 
 /* the three YM2149 (register, value) pairs sample_ym_table holds for a sample byte -- the original's movep.l and
- * movep.w to $ff8800, which land on the select / data ports and their mirrors */
-static void sample_out(uint8_t sample)
+ * movep.w to $ff8800, which land on the select / data ports and their mirrors. On the 68000 written to the ports
+ * directly (psg.h: a build for the ST writes the ports itself): the handlers run 15,360 times a second under the music,
+ * about 520 cycles apart, and a call per pair made them three times the original's cycles, so the music lost ticks and
+ * slowed (STATUS.md, "Speed on the ST"); the oracle sees the same bus writes either way. Elsewhere through
+ * psg_port_write, the kit's door to whatever stands in for the chip. */
+#ifdef __m68k__
+#define PSG_SELECT_PORT     ((volatile uint8_t *)0xffff8800u)   /* short absolute: the 68000 sign-extends $8800 */
+#define PSG_DATA_PORT       ((volatile uint8_t *)0xffff8802u)
+#endif
+static inline __attribute__((always_inline)) void sample_out(uint8_t sample)
 {
     const uint8_t *entry = sample_ym_table[sample];
-    for (unsigned pair = 0; pair < SAMPLE_YM_PAIRS; pair++)
+#pragma GCC unroll 3
+    for (unsigned pair = 0; pair < SAMPLE_YM_PAIRS; pair++) {
+#ifdef __m68k__
+        *PSG_SELECT_PORT = entry[2 * pair];
+        *PSG_DATA_PORT = entry[2 * pair + 1];
+#else
         psg_port_write(entry[2 * pair], entry[2 * pair + 1]);
+#endif
+    }
 }
 
 /* the next sample byte, the read pointer past it; 1 when that ran beyond sample_end_ptr (a signed compare, as cmpa.l) */
-static int sample_step(uint8_t *sample)
+static inline __attribute__((always_inline)) int sample_step(uint8_t *sample)
 {
     const uint8_t *at = sample_read_ptr;
     *sample = *at;
@@ -563,12 +595,26 @@ static void sample_finished(void)
     sample_playing = 0;
 }
 
+/* THE TICK AND THE END. Each handler's tick (sample_step, then sample_out unless the sample ran past its end) runs
+ * 15,360 times a second under the music. On the 68000 the handlers' stubs do the tick themselves, in the original's
+ * instructions (atari/splice/splice.py, SAMPLE_TICK_IRQS: movep.l / movep.w to the PSG), and call C only at the end,
+ * the *_end functions below: a C tick behind the generic stub took 434 cycles of the 520 between two ticks (the
+ * original's 302), leaving the main program 8% of the machine and the samples late whenever another interrupt held
+ * it -- a hiss over the music (STATUS.md "The music's hiss"). The handlers in C are the same tick and end, the
+ * portable program's. */
+
+/* sample_irq_once's end: finished */
+void sample_once_end(void)
+{
+    sample_finished();
+}
+
 /* $24B02 (IRQ): one pass -- a sample byte out each tick until the end, then finished */
 void sample_irq_once(void)
 {
     uint8_t sample;
     if (sample_step(&sample))
-        sample_finished();
+        sample_once_end();
     else
         sample_out(sample);
 }
@@ -582,6 +628,12 @@ void sample_irq_repeat(void)
         sample_out(sample);
         return;
     }
+    sample_repeat_end();
+}
+
+/* sample_irq_repeat's end */
+void sample_repeat_end(void)
+{
     uint16_t repeats = sample_repeats;
     if (repeats != SAMPLE_LOOPING) {
         sample_repeats = --repeats;
@@ -611,6 +663,12 @@ void music_irq(void)
         sample_out(sample);
         return;
     }
+    music_step_end();
+}
+
+/* music_irq's end: the next step, or finished */
+void music_step_end(void)
+{
     uint8_t mode = music_mode;
     if (!mode) {
         sample_finished();

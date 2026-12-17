@@ -33,11 +33,22 @@ splice_suite = rm -rf $(PROGRESS_DIR)/items && $(1) $(PROGRESS_ENV) $(PY) -m pyt
 splice: $(CAND) $(ORACLE)
 	$(PY) atari/splice/splice.py
 	$(call splice_suite,,atari/splice/test_splice.py atari/splice/test_pinned.py atari/splice/test_build_tools.py \
-	                    atari/release/test_release.py test/test_catalog.py test/test_oracle_patches.py)
+	                    atari/release/test_release.py atari/release/test_map_buffer_host.py \
+	                    test/test_catalog.py test/test_oracle_patches.py)
 
 calibrate: $(CAND) $(ORACLE)
 	$(PY) atari/splice/splice.py
 	$(call splice_suite,RECREATE_MAX_CASES=3,atari/splice/test_splice.py)
+
+# the cycle profile (atari/splice/cycle_profile.py): every passing case's 68000 cycles, original against the C, ranked
+# in build/profile/report.txt (green is not fast: docs/gotchas.md "Speed"). As long as make test; a failing case only
+# leaves its function's cycles out (the leading `-`: the report is still written).
+.PHONY: profile
+profile: $(CAND) $(ORACLE)
+	$(PY) atari/splice/splice.py
+	rm -rf build/profile
+	-$(call splice_suite,FMP_CYCLE_PROFILE=$(CURDIR)/build/profile,atari/splice/test_splice.py)
+	$(PY) atari/splice/cycle_profile.py build/profile
 
 # ---- the standalone ST program (atari/standalone/README.md) -------------------------------------
 # build/standalone/FULL.PRG: the C and the committed data alone, no byte of the original's code (building it
@@ -54,6 +65,10 @@ standalone: $(CAND) $(ORACLE)
 # build/release/FULL.PRG: the same C linked as an ordinary program, no address of the original in it, so it loads and
 # runs anywhere (atari/release/data.S, the font, written once by `release.py --extract` from bin/FULL.PRG). Checked by
 # the Hatari smoke run: python3 atari/splice/smoke.py --side release
+# and its fixes of the original (README "Fixes of the original"): python3 atari/release/emblem_cancel.py
+# and its STE extras (README "On an STE"): python3 atari/release/ste_check.py
+# and its terrain buffer (README, STATUS.md "The terrain buffer"): python3 atari/release/scroll_check.py
+# and the memory it holds (STATUS.md "Memory on a 512 KB machine"): python3 atari/release/memory_check.py
 .PHONY: release
 release:
 	$(PY) atari/release/release.py
