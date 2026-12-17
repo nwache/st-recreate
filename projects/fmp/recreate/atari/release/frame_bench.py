@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""How fast the board feels, measured in Hatari: the human turn's frame and the edge scroll's hex step, in VBLs.
+
+    python3 atari/release/frame_bench.py [SIDE:MACHINE ...]     # default: release:st release:ste
+                                                                # SIDE original or release, MACHINE st or ste
+
+Each run boots the program at real speed (fast-forward off: the screen swap waits on real VBLs), loads PROBLEM2 as
+smoke.py loads it (the original from its .stx in drive A, which its load asks for) and, on the human's turn:
+- the idle frame: the pointer still on the board, _frclock at a screen swap and IDLE_SWAPS swaps later (breakpoints
+  on swap_screens, then on its trap handler);
+- the edge scroll, across then down: the pointer first held at the opposite edge until the view is at 0, then at the
+  edge, every POKE_EVERY_SECONDS (a poke the IKBD's packets would overwrite; none come here); _frclock when the view
+  first reaches 1 and when it reaches its last value, so a step's VBLs are the difference over the steps between.
+  "First reaches": the release build's slide sets the view back to the step's start for its in-between frames, never
+  past the step, so the first time the variable holds a value is the step's own.
+Each breakpoint saves _frclock to a file itself: Hatari's breakpoint output reaches the log late, or not at all
+before the session closes. The idle frame's second breakpoint is armed by the first's hit, so both count one swap.
+
+Not a pass/fail check: the numbers are what the STE work is measured by (STATUS.md "The STE's hardware scroll").
+"""
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "splice"))
+import smoke                                                        # noqa: E402
+from hatari_headless import HeadlessSession, action_file            # noqa: E402
+
+FRCLOCK = 0x466                                  # _frclock: VBLs since boot
+LONG, WORD = 4, 2
+# the original's addresses (names.txt) of what the runs touch; the release program's come from its symbols
+ORIGINAL_AT = {"select_poll": smoke.MAIN_MENU_LOOP, "file_selector": smoke.FILE_SELECTOR, "find_rect_at": 0x171fe,
+               "mouse_x": smoke.MOUSE_X, "mouse_y": smoke.MOUSE_Y, "mouse_buttons": smoke.MOUSE_BUTTONS,
+               "swap_screens": 0x26a4a, "swap_screens_trap5": 0x26a7e, "view_row": 0x2ab6c, "view_col": 0x2ab6e}
+BOARD_MIDDLE = (160, 100)                        # the pointer away from every edge
+# (axis, the view's variable, its last value (VIEW_MAX_ROW, VIEW_MAX_COL: include/hex.h), the edge it scrolls by,
+# the opposite edge): x past EDGE_RIGHT scrolls the rows, y past EDGE_BOTTOM the columns (include/misc.h)
+SCROLLS = (("across", "view_row", 13, (319, 100), (0, 100)), ("down", "view_col", 28, (160, 199), (160, 0)))
+IDLE_SWAPS = 40
+SIDES, MACHINES = ("original", "release"), ("st", "ste")
+IDLE_DEADLINE_SECONDS = 120
+SETTLE_SECONDS = 2
+POKE_EVERY_SECONDS = 0.5
+SCROLL_DEADLINE_SECONDS = 180
+
+
+def load_problem2(session, at, base, symbols):
+    """smoke.py's route into a game: F5, the disk prompt passed, a click on no button until the selector polls
+    (smoke.click_nothing), F2 picks PROBLEM2, Return loads it: a human's turn"""
+    selector = smoke.arm_marker(session, "selector", at("file_selector"))
+    clicked = smoke.arm_marker(session, "clicked", at("find_rect_at"))
+    smoke.press_until(session, smoke.F5, [selector], "pressing F5 (load)")
+    if not smoke.press_until(session, smoke.RETURN, [selector], "passing the disk prompt"):
+        raise SystemExit("F5 and the disk prompt never brought the file selector")
+    if not smoke.click_nothing(session, base, clicked, symbols):
+        raise SystemExit("the file selector never took the click")
+    session.key(smoke.F2)
+    session.key(smoke.RETURN)
+    session.wait(smoke.LOADED_SECONDS)
+
+
+def point(session, at, xy):
+    session.poke(at("mouse_x"), *xy[0].to_bytes(WORD, "big"))
+    session.poke(at("mouse_y"), *xy[1].to_bytes(WORD, "big"))
+
+
+def save_frclock(session, name):
+    """the debugger command saving _frclock (VBLs since boot) to the file `name`.bin, and that file's path. Each
+    breakpoint saves it itself: Hatari's breakpoint output reaches the log late, or not before the session closes"""
+    saved = session.work / f"{name}.bin"
+    saved.unlink(missing_ok=True)
+    return f"savebin {saved} ${FRCLOCK:x} ${LONG:x}", saved
+
+
+def frclock_at(session, name, condition):
+    """_frclock when the breakpoint `condition` first triggers: the file's path"""
+    command, saved = save_frclock(session, name)
+    session.arm(f"b {condition} :once :quiet " + action_file(session.work, f"{name}.txt", command))
+    return saved
+
+
+def wait_for(session, paths, deadline, doing, between=None):
+    """the files' longs once each is written; `between` called while waiting"""
+    while not all(path.exists() and path.stat().st_size == LONG for path in paths):
+        if time.monotonic() > deadline:
+            raise SystemExit(f"{doing}: timed out")
+        session.require_alive(doing)
+        if between:
+            between()
+        session.wait(POKE_EVERY_SECONDS)
+    return [int.from_bytes(path.read_bytes(), "big") for path in paths]
+
+
+def idle_frame(session, at):
+    """VBLs per screen swap with the pointer still: _frclock at a swap and IDLE_SWAPS swaps later"""
+    point(session, at, BOARD_MIDDLE)
+    session.wait(SETTLE_SECONDS)
+    # the second breakpoint armed by the first's hit, on the swap's trap handler (another address: the swap the first
+    # stopped at is its first hit), so it breaks IDLE_SWAPS swaps after the first
+    last_command, last = save_frclock(session, "idle_last")
+    last_arm = (f"b pc = ${at('swap_screens_trap5'):x} :{IDLE_SWAPS + 1} :once :quiet "
+                + action_file(session.work, "idle_last.txt", last_command))
+    first_command, first = save_frclock(session, "idle_first")
+    session.arm(f"b pc = ${at('swap_screens'):x} :once :quiet "
+                + action_file(session.work, "idle_first.txt", first_command, last_arm))
+    a, b = wait_for(session, [first, last], time.monotonic() + IDLE_DEADLINE_SECONDS, "counting screen swaps")
+    return (b - a) / IDLE_SWAPS
+
+
+def scroll_step(session, at, variable, last_value, edge, opposite):
+    """VBLs per hex step of the edge scroll, from the view at 1 to the view at `last_value`"""
+    address = at(variable)
+
+    def view():
+        return int.from_bytes(session.savebin("view.bin", address, WORD), "big")
+
+    deadline = time.monotonic() + SCROLL_DEADLINE_SECONDS
+    while view() != 0:
+        if time.monotonic() > deadline:
+            raise SystemExit(f"{variable} never came back to 0")
+        point(session, at, opposite)
+        session.wait(POKE_EVERY_SECONDS)
+    point(session, at, BOARD_MIDDLE)
+    session.wait(SETTLE_SECONDS)
+    first = frclock_at(session, f"{variable}_first", f"(${address:x}).w = $1")
+    last = frclock_at(session, f"{variable}_last", f"(${address:x}).w = ${last_value:x}")
+    a, b = wait_for(session, [first, last], deadline, f"scrolling {variable}", lambda: point(session, at, edge))
+    point(session, at, BOARD_MIDDLE)
+    session.wait(SETTLE_SECONDS)
+    return (b - a) / (last_value - 1)
+
+
+def measure(side, machine):
+    smoke.OUT = smoke.PROJECT / "out" / "frame_bench"
+    name = f"{side}_{machine}"
+    work = smoke.OUT / name
+    original = side == "original"
+    if original and smoke.STX is None:
+        raise SystemExit("the original needs its .stx, alone, in the folder that holds the repository")
+    prg = smoke.ORIGINAL_PRG if original else smoke.RELEASE_PRG
+    drive = smoke.stage_drive(name, prg)
+    argv = smoke.hatari_command(smoke.STX if original else None) + ["--harddrive", str(drive)]
+    argv[argv.index("--machine") + 1] = machine
+    argv[argv.index("--fast-forward") + 1] = "off"
+    log = work / "hatari.log"
+    session = HeadlessSession(argv, log_path=log, fifo_path=work / "hatari.fifo", work_dir=work / "work")
+    try:
+        base = smoke.wait_for_load(session, prg)
+        if base is None:
+            raise SystemExit(f"{prg} never appeared in RAM")
+        symbols = None if original else smoke.c_symbols("release")
+
+        def at(symbol):
+            return smoke.runtime(base, ORIGINAL_AT[symbol] if original else symbols[symbol])
+
+        menu = smoke.arm_marker(session, "menu", at("select_poll"))
+        if not smoke.press_until(session, None, [menu], "waiting for the main menu"):
+            raise SystemExit("the main menu never came")
+        session.wait(smoke.MENU_SETTLE_SECONDS)
+        load_problem2(session, at, base, symbols)
+        result = {"idle": idle_frame(session, at)}
+        for axis, variable, last_value, edge, opposite in SCROLLS:
+            result[axis] = scroll_step(session, at, variable, last_value, edge, opposite)
+        session.screenshot(work / "end.png")
+    finally:
+        session.close()
+    faults = smoke.program_faults(log)
+    if faults:
+        raise SystemExit(f"{name}: the program faulted: " + "; ".join(faults[:3]))
+    return result
+
+
+def main():
+    runs = [argument.split(":") for argument in sys.argv[1:]] or [["release", "st"], ["release", "ste"]]
+    if any(len(run) != 2 or run[0] not in SIDES or run[1] not in MACHINES for run in runs):
+        print(__doc__.split("\n\n")[1])
+        return 1
+    if not smoke.RELEASE_PRG.exists() and any(side == "release" for side, _ in runs):
+        print(f"no {smoke.RELEASE_PRG}: make release first")
+        return 1
+    print(f"{'':16} {'idle frame':>12} {'step across':>12} {'step down':>12}   (VBLs; 50 a second)")
+    for side, machine in runs:
+        result = measure(side, machine)
+        cells = " ".join(f"{result[k]:12.2f}" for k in ("idle", "across", "down"))
+        print(f"{side + ' ' + machine:16} {cells}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

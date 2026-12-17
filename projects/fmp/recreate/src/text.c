@@ -70,10 +70,10 @@ void draw_char(uint16_t ch, uint8_t *screen, const uint8_t *font, int16_t x, int
     unsigned shift = text_shifts[x & (ODD_BYTE - 1)] & SHIFT_MASK;
     uint16_t glyph = (uint16_t)((ch & CH_HIGH_BYTE) | (uint8_t)(ch - FIRST_GLYPH));
     font += (int16_t)(uint16_t)(glyph << GLYPH_BYTES_SHIFT);
-    uint32_t row_offset = (uint32_t)SCREEN_ROW_BYTES * (uint16_t)y;
+    uint32_t row_offset = (uint32_t)SCREEN_STRIDE * (uint16_t)y;
     uint8_t *row = screen + (int16_t)(((uint16_t)x & (uint16_t)~(PIXEL_GROUP - 1)) >> 1) + row_offset;
     int opaque = text_opaque != 0, tall = text_double_height != 0;
-    for (int16_t count = tall ? TALL_GLYPH_ROWS - 1 : GLYPH_ROWS - 1; count >= 0; count--, row += SCREEN_ROW_BYTES) {
+    for (int16_t count = tall ? TALL_GLYPH_ROWS - 1 : GLYPH_ROWS - 1; count >= 0; count--, row += SCREEN_STRIDE) {
         if ((uintptr_t)row <= top) {
             font += (int16_t)(uint16_t)row_offset + 1;
             continue;

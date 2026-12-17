@@ -161,7 +161,7 @@ static int32_t sprite_sv(void)
                     plane ? OP_OR : OP_SOURCE, 0, ALL_BITS, ALL_BITS);
     uint8_t skew = (uint8_t)sprite.skew;         /* 1..15: ste_blit_sprite takes shifted sprites only */
     uint16_t out = (uint16_t)(groups + 1), first = (uint16_t)(ALL_BITS >> skew), last = (uint16_t)~first;
-    int16_t to_yinc = (int16_t)(SCREEN_ROW_BYTES - (out - 1) * GROUP_BYTES);
+    int16_t to_yinc = (int16_t)(SCREEN_STRIDE - (out - 1) * GROUP_BYTES);
     int16_t mask_yinc = (int16_t)(groups * WORD_BYTES - (out - 1) * WORD_BYTES);
     int16_t source_yinc = (int16_t)(row_bytes - (out - 1) * GROUP_BYTES);
     for (int plane = 0; plane < PLANES; plane++) {
@@ -212,7 +212,8 @@ int ste_blit_copy(const uint8_t *src, uint8_t *dst, uint32_t bytes)
     return 1;
 }
 
-/* the smooth scroll's window (src/map_buffer.c's map_buffer_slide): the view's 20 groups of each screen row from a
+/* the smooth scroll's window (src/map_buffer.c's map_buffer_slide), always onto a screen (SCREEN_ROW_BYTES, not the
+ * drawing target's stride, include/gfx.h): the view's 20 groups of each screen row from a
  * wrapping source row `skew` pixels past a group's start */
 #define VIEW_GROUPS         (SCREEN_ROW_BYTES / GROUP_BYTES)
 #define FXSR                0x80                 /* SKEW: a first source word read before the first destination word */

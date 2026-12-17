@@ -4933,3 +4933,41 @@ measurement):
   mask, ste_sound's 4 KB ring, their code: about 16 KB), the terrain buffer and the slide's code (about 4.6 KB), and
   the C's code larger than the original's asm (the rest). Not tried on a real TOS 1.x ROM; to settle it, run
   build/release/FULL.PRG under an original TOS image with 512 KB. Not changed yet.
+
+### The STE's hardware scroll (2026-12-17, under way)
+
+The smooth scroll above made a hex step slower than the original's jump on an STE. Its replacement there (user's
+choice, 2026-12-17): the STE video's fine scroll. The board is drawn into a picture larger than the screen and the
+screen shows a window of it, moved every VBL by the video's registers alone, while the game draws the next picture.
+The panels, the name and timer line and the pointer stay put on screen (redrawn by the VBL at the window's place), the
+view glides a hex in about 0.16 s (4 pixels a VBL across, 3 rows down). The ST keeps the blitter-window slide. With
+1 MB the memory rule is relaxed (the 512 KB machine dropped as a target for the release program's extras).
+
+**The measure** (atari/release/frame_bench.py; not a pass/fail check). Each run loads PROBLEM2 at real speed and
+measures, on the human's turn, the frame with the pointer still (_frclock across 40 screen swaps) and a hex step of
+the edge scroll (_frclock when the view first reaches 1 and its last value, across and down). Every breakpoint saves
+_frclock to a file itself: Hatari's breakpoint output reaches its log late, or not at all before the session closes
+(found on the way: the evaluations of the last breakpoints were lost). The original runs from its .stx in drive A.
+
+| VBLs (50 a second) | idle frame | step across | step down |
+|---|---|---|---|
+| original, ST | 5.00 | 10.00 | 10.07 |
+| release, ST | 7.00 | 18.00 | 24.22 |
+| release, STE | 5.00 | 26.25 | 21.96 |
+
+A step of the original is 0.2 s; the release's slide makes it 1.8 to 2.6 times that.
+
+**Step 1, the drawing target's stride.** Drawing into a picture wider than the screen needs every board drawing
+routine to take the row stride as a variable: include/gfx.h's screen_stride (SCREEN_STRIDE; 160 in the pinned
+builds, a constant) and screen_row_offset (the pinned builds' word product, the original's `mulu.w` / `adda.w`; the
+release build's whole product, a picture's rows passing 32 KB). The sprite rows' asm steps by a struct field
+(`adda.w d16(a5)`, 16 cycles against the `lea`'s 8, a row; the pinned builds keep the `lea`), and the fills, lines,
+pixels, tiles, glyphs, the glyphs' clip rows (set_clip_rows) and the blitter's sprite passes take the variable. The
+cursor, the screens' own copies, the terrain buffer and the blitter's window keep theirs. Nothing changes on screen
+yet (the stride stays 160 until the playfield draws):
+- make test: 534 passed (the pinned builds unchanged; the count moves with how the suite packs its cases by cost);
+- the release asm at 160: blit_check.py's self-test draws 1,368 sprites by the 68000 (the release loops) and by the
+  blitter, identical, and the set-up screen both ways, identical; scroll_check.py on ST and STE as before (245 views,
+  the slide's 76 / 66 and 76 frames, 0 bytes differ), the buffer's walk 1,955 and 1,964 ticks;
+- a stride other than 160 runs nowhere yet: the playfield's step checks it.
+The release build is 83 bytes larger.

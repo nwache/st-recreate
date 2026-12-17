@@ -10,6 +10,10 @@
 #include "screen.h"
 #include "ste.h"
 
+#ifndef FMP_PINNED
+uint16_t screen_stride = SCREEN_ROW_BYTES;       /* include/gfx.h */
+#endif
+
 /* the drawing window (init_screens sets it) */
 FMP_AT(0x2a6e0) int16_t clip_y_min;
 FMP_AT(0x2a6e2) int16_t clip_y_max = CLIP_BOTTOM_EDGE;
@@ -82,10 +86,23 @@ FMP_AT(0x1633c) const uint32_t tile16_masks[TILE_ROWS] = {
     0x9fff9fff, 0xe7ffe7ff, 0xf9fff9ff, 0xfe7ffe7f, 0xff9fff9f, 0xffe7ffe7, 0xfff9fff9, 0xfffefffe,
 };
 
+#ifdef FMP_PINNED
 /* row y's byte offset on the screen, as the original's word product (`mulu.w` / `muls.w`, the low word kept) */
 static uint16_t row_bytes(int16_t y)
 {
     return (uint16_t)((uint16_t)y * SCREEN_ROW_BYTES);
+}
+#endif
+
+/* pixel (y, x's group byte `group`)'s offset on the drawing target: the original sums the two in a word (`add.w`,
+ * then `adda.w`) */
+static int32_t pixel_offset(int16_t y, uint16_t group)
+{
+#ifndef FMP_PINNED
+    return screen_row_offset(y) + group;
+#else
+    return (int16_t)(uint16_t)(row_bytes(y) + group);
+#endif
 }
 
 /* x's 16-pixel group's byte offset in a row, from the unsigned word (`and.w; lsr.w`) */
@@ -115,8 +132,13 @@ void set_clip_y(int16_t y_min, int16_t y_max)
 /* $2899A: muls.w, then ext.l -- the product's LOW word, sign-extended */
 void set_clip_rows(int16_t top, int16_t bottom)
 {
+#ifndef FMP_PINNED
+    clip_top_offset = screen_row_offset(top);   /* the drawing target's rows (include/gfx.h) */
+    clip_bottom_offset = screen_row_offset(bottom);
+#else
     clip_top_offset = (int16_t)row_bytes(top);
     clip_bottom_offset = (int16_t)row_bytes(bottom);
+#endif
 }
 
 /* $28636 (asm): `blocks` * 160 bytes from src to dst, front to back, 40 bytes at a time read before written (the
@@ -165,8 +187,7 @@ void copy_32000_bytes(const uint8_t *src, uint8_t *dst)
  * 16-pixel group. The row and group offsets are summed in words (`asl.w`, `add.w`, `adda.w`), as the original's. */
 uint32_t get_pixel(int16_t x, int16_t y)
 {
-    uint16_t offset = (uint16_t)(row_bytes(y) + group_bytes((uint16_t)x));
-    const uint8_t *group = screen_back + (int16_t)offset;
+    const uint8_t *group = screen_back + pixel_offset(y, group_bytes((uint16_t)x));
     uint16_t bit = (uint16_t)(PIXEL_GROUP - 1 - (x & (PIXEL_GROUP - 1)));
     uint32_t colour = 0;
     for (uint32_t plane = 0; plane < PLANES; plane++)
@@ -214,6 +235,7 @@ struct blit_args {
     int16_t last_group, last_row, shift;
     uint16_t left, right;                       /* the masks, already merged for a one-group sprite */
     int16_t skip, opaque;                       /* sprite_source_skip; nonzero: the planes stored as they are */
+    int16_t stride;                             /* SCREEN_STRIDE: the release build's next row */
 };
 #define BLIT_ARG_DST        0
 #define BLIT_ARG_SRC        4
@@ -224,15 +246,23 @@ struct blit_args {
 #define BLIT_ARG_RIGHT      16
 #define BLIT_ARG_SKIP       18
 #define BLIT_ARG_OPAQUE     20
+#define BLIT_ARG_STRIDE     22
 _Static_assert(offsetof(struct blit_args, dst) == BLIT_ARG_DST && offsetof(struct blit_args, src) == BLIT_ARG_SRC
                && offsetof(struct blit_args, last_group) == BLIT_ARG_LAST_GROUP
                && offsetof(struct blit_args, last_row) == BLIT_ARG_LAST_ROW && offsetof(struct blit_args, shift) == BLIT_ARG_SHIFT
                && offsetof(struct blit_args, left) == BLIT_ARG_LEFT && offsetof(struct blit_args, right) == BLIT_ARG_RIGHT
-               && offsetof(struct blit_args, skip) == BLIT_ARG_SKIP && offsetof(struct blit_args, opaque) == BLIT_ARG_OPAQUE,
+               && offsetof(struct blit_args, skip) == BLIT_ARG_SKIP && offsetof(struct blit_args, opaque) == BLIT_ARG_OPAQUE
+               && offsetof(struct blit_args, stride) == BLIT_ARG_STRIDE,
                "blit_rows_68k's offsets");
 #define BLIT_STR_(x) #x
 #define BLIT_STR(x) BLIT_STR_(x)
 #define BLIT_AT(field) BLIT_STR(BLIT_ARG_##field) "(%%a5)"
+/* a0 to the next row: the original's lea in the pinned builds, the target's stride in the release build */
+#ifndef FMP_PINNED
+#define BLIT_NEXT_ROW "adda.w " BLIT_AT(STRIDE) ",%%a0\n\t"
+#else
+#define BLIT_NEXT_ROW "lea " BLIT_STR(SCREEN_ROW_BYTES) "(%%a0),%%a0\n\t"
+#endif
 
 /* one plane word of a shifted group: the source word under the mask d6 shifted, the previous group's carry (the low
  * word of `reg` before) ORed in; afterwards the plane in the low word and its own carry in the high. By lsl + swap for
@@ -255,7 +285,7 @@ _Static_assert(offsetof(struct blit_args, dst) == BLIT_ARG_DST && offsetof(struc
     BLIT_STR(row) "1:\n\ttst.w %%d7\n\tbne.s " BLIT_STR(row) "2f\n\tmove.w " BLIT_AT(RIGHT) ",%%d6\n" \
     BLIT_STR(row) "2:\n\t" plane("d0") plane("d1") plane("d2") plane("d3") store \
     "swap %%d0\n\tswap %%d1\n\tswap %%d2\n\tswap %%d3\n\tmoveq #-1,%%d6\n\tdbf %%d7," BLIT_STR(row) "1b\n\t" \
-    BLIT_STORE_MASKED("d5") "lea " BLIT_STR(SCREEN_ROW_BYTES) "(%%a0),%%a0\n\tadda.w " BLIT_AT(SKIP) ",%%a1\n\t" \
+    BLIT_STORE_MASKED("d5") BLIT_NEXT_ROW "adda.w " BLIT_AT(SKIP) ",%%a1\n\t" \
     "move.w %%a6,%%d6\n\tdbf %%d6," BLIT_STR(row) "b\n\tbra.w 9f\n"
 
 /* blit_sprite's rows on the 68000: the original's loops ($2832A on), which keep the four planes and their carries in
@@ -283,14 +313,14 @@ static __attribute__((noinline)) void blit_rows_68k(const struct blit_args *args
         "43:\n\tmovem.w (%%a1)+,%%d0-%%d3\n\tand.w %%d6,%%d0\n\tand.w %%d6,%%d1\n\tand.w %%d6,%%d2\n\tand.w %%d6,%%d3\n\t"
         BLIT_STORE_MASKED("d4")
         "moveq #-1,%%d6\n\tdbf %%d7,42b\n\t"
-        "lea " BLIT_STR(SCREEN_ROW_BYTES) "(%%a0),%%a0\n\tadda.w " BLIT_AT(SKIP) ",%%a1\n\tdbf %%d5,41b\n\tbra.w 9f\n"
+        BLIT_NEXT_ROW "adda.w " BLIT_AT(SKIP) ",%%a1\n\tdbf %%d5,41b\n\tbra.w 9f\n"
         /* opaque */
         "5:\n\ttst.w %%d4\n\tbne.w 6f\n\t"
         /* opaque, unshifted: the groups copied as longs, masks ignored */
         "move.w " BLIT_AT(SKIP) ",%%d0\n"
         "51:\n\tmove.w %%a2,%%d7\n\tmove.l %%a0,%%a4\n"
         "52:\n\tmove.l (%%a1)+,(%%a4)+\n\tmove.l (%%a1)+,(%%a4)+\n\tdbf %%d7,52b\n\t"
-        "lea " BLIT_STR(SCREEN_ROW_BYTES) "(%%a0),%%a0\n\tadda.w %%d0,%%a1\n\tdbf %%d6,51b\n\tbra.w 9f\n"
+        BLIT_NEXT_ROW "adda.w %%d0,%%a1\n\tdbf %%d6,51b\n\tbra.w 9f\n"
         /* opaque, shifted: the planes stored as they are, the carry group masked */
         "6:\n"
         BLIT_SHIFTED(8, BLIT_PLANE_LSL, BLIT_STORE_OPAQUE)
@@ -319,11 +349,12 @@ static void blit_sprite(uint8_t *dst, const uint8_t *src, int16_t shift, int16_t
         return;                                  /* the release build on an STE */
 #endif
 #ifdef __m68k__
-    const struct blit_args args = {dst, src, last_group, last_row, shift, left, right, sprite_source_skip, opaque != 0};
+    const struct blit_args args = {dst, src, last_group, last_row, shift, left, right, sprite_source_skip, opaque != 0,
+                                   (int16_t)SCREEN_STRIDE};
     blit_rows_68k(&args);
 #else
     /* elsewhere: portable C, the same stores */
-    for (int16_t row = 0; row <= last_row; row++, dst += SCREEN_ROW_BYTES) {
+    for (int16_t row = 0; row <= last_row; row++, dst += SCREEN_STRIDE) {
         uint16_t carry[PLANES] = {0}, mask = left;
         uint8_t *at = dst;
         for (int16_t group = last_group; group >= 0; group--, at += GROUP_BYTES, mask = 0xffff) {
@@ -403,7 +434,7 @@ static void draw_sprite_at(int16_t index, int16_t x, int16_t y, uint8_t *screen,
         src += (uint32_t)((uint16_t)width >> 1) * (uint16_t)skipped;
         y = clip_y_min;
     }
-    dst += (int16_t)row_bytes(y);
+    dst += screen_row_offset(y);
     sprite_source_skip = 0;
     sprite_clip_spare = 0;
     sprite_left_mask = 0xffff;
@@ -466,7 +497,7 @@ static void fill_group(uint8_t *at, uint32_t mask, uint32_t planes01, uint32_t p
  * assumes none does.) The row offset is `mulu` then `adda.w`: a word, sign-extended. */
 static void fill_spans(int16_t x0, int16_t y, int16_t x1, uint16_t rows, int16_t colour)
 {
-    uint8_t *row = screen_back + (int16_t)row_bytes(y) + (int16_t)group_bytes((uint16_t)x0);
+    uint8_t *row = screen_back + screen_row_offset(y) + (int16_t)group_bytes((uint16_t)x0);
     int16_t span = (int16_t)(((uint16_t)x1 >> 4) - ((uint16_t)x0 >> 4));
     uint32_t left = fill_left_masks[x0 & (PIXEL_GROUP - 1)], right = fill_right_masks[x1 & (PIXEL_GROUP - 1)];
     /* the colour's planes: (colour << 3) a word offset into the 8-byte entries, as the original's `lsl.w; adda.w` */
@@ -475,7 +506,7 @@ static void fill_spans(int16_t x0, int16_t y, int16_t x1, uint16_t rows, int16_t
     uint32_t planes01 = planes[0], planes23 = planes[1];
     if (!span)
         left &= right;                                  /* one group: both masks on it */
-    for (; rows; rows--, row += SCREEN_ROW_BYTES) {
+    for (; rows; rows--, row += SCREEN_STRIDE) {
         fill_group(row, left, planes01, planes23);
         if (!span)
             continue;
@@ -602,10 +633,10 @@ void draw_line(int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_t colour)
         int16_t swap_x = x0, swap_y = y0;
         dx = (int16_t)-dx, x0 = x1, y0 = y1, x1 = swap_x, y1 = swap_y;
     }
-    int16_t dy = (int16_t)(y1 - y0), row_step = SCREEN_ROW_BYTES;
+    int16_t dy = (int16_t)(y1 - y0), row_step = (int16_t)SCREEN_STRIDE;
     if (dy < 0)
-        dy = (int16_t)-dy, row_step = -SCREEN_ROW_BYTES;
-    uint8_t *at = screen_back + (int16_t)(uint16_t)(row_bytes(y0) + group_bytes((uint16_t)x0));
+        dy = (int16_t)-dy, row_step = (int16_t)-row_step;
+    uint8_t *at = screen_back + pixel_offset(y0, group_bytes((uint16_t)x0));
     int16_t bit = (int16_t)(BYTE_TOP_BIT - (x0 & BYTE_TOP_BIT)), byte_step = TO_NEXT_GROUP;
     if (x0 & PIXELS_PER_BYTE)
         byte_step = TO_ODD_BYTE, at++;
@@ -651,7 +682,7 @@ static int tile_fits(int16_t x, int16_t y, int16_t width)
 /* the screen byte of a tile's top left */
 static uint8_t *tile_target(int16_t x, int16_t y, uint8_t *screen)
 {
-    return screen + group_offset(x) + (int16_t)row_bytes(y);
+    return screen + group_offset(x) + screen_row_offset(y);
 }
 
 
@@ -663,7 +694,7 @@ void draw_tile32_aligned(int16_t index, int16_t x, int16_t y, uint8_t *screen, u
         draw_sprite(index, x, y, screen, bank);
         return;
     }
-    draw_tile32_rows(bank_entry(bank, index) + TILE_HEADER_BYTES, tile_target(x, y, screen), SCREEN_ROW_BYTES);
+    draw_tile32_rows(bank_entry(bank, index) + TILE_HEADER_BYTES, tile_target(x, y, screen), SCREEN_STRIDE);
 }
 
 /* draw_tile32_aligned's stores: the tile at `source` (its 32 rows of two groups) over `target`, rows `row_bytes`
@@ -713,6 +744,6 @@ void draw_tile16_aligned(int16_t index, int16_t x, int16_t y, uint8_t *screen, u
     }
     const uint8_t *source = bank_entry(bank, index) + TILE_HEADER_BYTES;
     uint8_t *target = tile_target(x, y, screen);
-    for (uint32_t row = 0; row < TILE_ROWS; row++, source += GROUP_BYTES, target += SCREEN_ROW_BYTES)
+    for (uint32_t row = 0; row < TILE_ROWS; row++, source += GROUP_BYTES, target += SCREEN_STRIDE)
         tile_group(target, source, tile16_masks[row]);
 }

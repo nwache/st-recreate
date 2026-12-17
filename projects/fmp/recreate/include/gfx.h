@@ -17,6 +17,30 @@
 #define PIXEL_GROUP         16                   /* pixels per plane word */
 #define GROUP_BYTES         (PLANES * 2)         /* one 16-pixel group, four plane words */
 #define COLOURS             16
+
+/* THE DRAWING TARGET'S ROW STRIDE. The pinned builds draw on the original's 160-byte rows. The release build may draw
+ * the board into a picture wider than the screen (the STE's hardware scroll, include/playfield.h): screen_stride is
+ * the bytes between two rows of screen_back (160 unless such a picture is the target), and a row's offset is the
+ * whole product, not its low word (a picture's rows pass 32 KB). The routines drawing on screen_back -- sprites,
+ * fills, lines, pixels, tiles, glyphs and their clip rows -- take it; the screen copies, the cursor, the terrain
+ * buffer and the blitter's window keep their own strides. */
+#ifndef FMP_PINNED
+extern uint16_t screen_stride;
+#define SCREEN_STRIDE       screen_stride
+#else
+#define SCREEN_STRIDE       SCREEN_ROW_BYTES
+#endif
+
+/* row y's byte offset on the drawing target: the original's word product (mulu.w, its low word added by adda.w as a
+ * signed word) in the pinned builds, the whole product in the release build */
+static inline int32_t screen_row_offset(int16_t y)
+{
+#ifndef FMP_PINNED
+    return (int32_t)y * (int16_t)screen_stride;  /* muls.w: a stride below 32 KB */
+#else
+    return (int16_t)(uint16_t)((uint16_t)y * SCREEN_ROW_BYTES);
+#endif
+}
 #define COLOUR_MASK         0xf                  /* four planes' worth of colour */
 
 /* ---- the window: rows clip_y_min .. clip_y_max - 1 for draw_sprite, both ends inclusive for the fills and lines ---- */

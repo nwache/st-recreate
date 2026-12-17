@@ -404,7 +404,7 @@ int16_t count_combat_units_next_to_pair(int16_t player, int16_t col, int16_t row
  * The row and group offsets are words, as the original's adda.w adds them. */
 void plot_pixel(int16_t x, int16_t y, int16_t colour)
 {
-    uint16_t *group = (uint16_t *)(screen_back + (int16_t)(y * SCREEN_ROW_BYTES) + (int16_t)((x >> 1) & ~(GROUP_BYTES - 1)));
+    uint16_t *group = (uint16_t *)(screen_back + screen_row_offset(y) + (int16_t)((x >> 1) & ~(GROUP_BYTES - 1)));
     uint16_t bit = pixel_bits[x & (PIXEL_GROUP - 1)];
     colour &= COLOUR_MASK;
     for (int plane = 0; plane < PLANES; plane++)
