@@ -15,6 +15,9 @@
 #define COOKIE_ALIGN        1u                   /* a jar's address is even */
 #define COOKIE_SND          0x5f534e44u          /* "_SND": the sound hardware, a bit each */
 #define SND_DMA8            0x2u                 /* ...bit 1: the STE's 8-bit DMA sound */
+#define COOKIE_MCH          0x5f4d4348u          /* "_MCH": the machine, its family in the high word */
+#define MCH_STE             1u                   /* ...the STE and Mega STE (their video's fine scroll) */
+#define MCH_FAMILY_SHIFT    16
 #define TOS_HAS_BLITMODE    0x0102u              /* XBIOS Blitmode arrived with TOS 1.02 */
 #define XBIOS_BLITMODE      64
 #define BLITMODE_ASK        0xffffu              /* Blitmode(-1): the state, changing nothing */
@@ -22,6 +25,7 @@
 /* what read_system_sv answers */
 #define SYSTEM_DMA_SOUND    0x1u
 #define SYSTEM_BLITMODE     0x2u
+#define SYSTEM_STE_VIDEO    0x4u
 
 /* the flash: colour 0 (the border, and the picture's colour-0 pixels) for a few frames */
 #define PALETTE_0           ((volatile uint16_t *)0xffff8240u)
@@ -61,6 +65,8 @@ static int32_t read_system_sv(void)
     for (const uint32_t *cookie = (const uint32_t *)(uintptr_t)jar; cookie && cookie[0]; cookie += 2)
         if (cookie[0] == COOKIE_SND && (cookie[1] & SND_DMA8))
             found |= SYSTEM_DMA_SOUND;
+        else if (cookie[0] == COOKIE_MCH && cookie[1] >> MCH_FAMILY_SHIFT == MCH_STE)
+            found |= SYSTEM_STE_VIDEO;
     const uint8_t *os = (const uint8_t *)(uintptr_t)be32(LOW_MEMORY + SYSBASE);
     if (be16(os + OS_VERSION_AT) >= TOS_HAS_BLITMODE)
         found |= SYSTEM_BLITMODE;
@@ -76,10 +82,12 @@ void ste_detect(void)
         present |= STE_DMA_SOUND;
     if ((system & SYSTEM_BLITMODE) && (TOS_CALL(fmp_xbios, XBIOS_BLITMODE, BLITMODE_ASK) & BLITMODE_PRESENT))
         present |= STE_BLITTER;
+    if (system & SYSTEM_STE_VIDEO)
+        present |= STE_VIDEO;
     if (present & STE_DMA_SOUND)
         tos_supexec((uint32_t)(uintptr_t)ste_sound_init_sv);
     ste_present = present;
-    ste_enabled = present;
+    ste_enabled = present & STE_ALL;
 #ifdef FMP_STE_SELFTEST
     ste_selftest();                              /* the test build's: atari/release/blit_check.py */
 #endif

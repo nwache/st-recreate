@@ -317,6 +317,13 @@ static inline __attribute__((always_inline)) void copy_run(const uint8_t *from, 
 static uint8_t original_only;                    /* the self-test's: map_buffer_view answers 0, draw_terrain draws */
 #endif
 
+uint8_t *map_buffer_alloc(uint32_t bytes)
+{
+    if (gemdos_malloc_largest() < (int32_t)(bytes + MEMORY_RESERVE))
+        return 0;
+    return (uint8_t *)(uintptr_t)tos_malloc(bytes);
+}
+
 /* the buffer, once, when it leaves the game its reserve: 1 when there is one */
 static int take_buffer(void)
 {
@@ -325,8 +332,7 @@ static int take_buffer(void)
         return 0;
 #endif
     if (!buffer && !no_memory) {
-        if (gemdos_malloc_largest() >= (int32_t)(BUFFER_BYTES + MEMORY_RESERVE))
-            buffer = (uint8_t *)(uintptr_t)tos_malloc(BUFFER_BYTES);
+        buffer = map_buffer_alloc(BUFFER_BYTES);
         no_memory = buffer == 0;
     }
     return !no_memory;
@@ -424,6 +430,51 @@ int map_buffer_slide(const uint8_t *map, int16_t from_col, int16_t from_row, int
 #else
     return 0;                                    /* not reached: no blitter, no skew */
 #endif
+}
+
+int16_t map_view_x(int16_t first_row)
+{
+    return view_x0(first_row);
+}
+
+int16_t map_view_y(int16_t first_col)
+{
+    return view_y0(first_col);
+}
+
+/* `rows` rows of `groups` groups from `from` (BUFFER_ROW_BYTES apart) to `to` (`stride` apart): the blitter, else the
+ * 68000 */
+static void copy_rect(const uint8_t *from, uint8_t *to, uint16_t stride, uint16_t groups, uint16_t rows)
+{
+#ifdef FMP_STE
+    if (ste_blit_rect(from, BUFFER_ROW_BYTES, to, stride, groups, rows))
+        return;
+#endif
+    for (; rows; rows--, from += BUFFER_ROW_BYTES, to += stride)
+        copy_run(from, to, 0, (uint16_t)(groups * GROUP_BYTES), 0);
+}
+
+int map_buffer_picture(const uint8_t *map, int16_t x0, int16_t y0, uint16_t groups, uint16_t rows, uint8_t *dst,
+                       uint16_t stride)
+{
+    if (!take_buffer() || groups * PIXEL_GROUP > BUFFER_WIDTH || rows > BUFFER_HEIGHT || (x0 & (PIXEL_GROUP - 1)))
+        return 0;
+    const struct strip area = {x0, (int16_t)(x0 + groups * PIXEL_GROUP), y0, (int16_t)(y0 + rows)};
+    cover(map, &area);
+    uint16_t from_group = (uint16_t)wrap(x0, BUFFER_WIDTH) / PIXEL_GROUP;
+    for (uint16_t y = 0; y < rows;) {            /* runs of rows and of groups, where the buffer wraps */
+        int16_t top = wrap((int16_t)(y0 + y), BUFFER_HEIGHT);
+        uint16_t run_rows = (uint16_t)min16((int16_t)(rows - y), (int16_t)(BUFFER_HEIGHT - top));
+        const uint8_t *row = buffer + (uint16_t)top * BUFFER_ROW_BYTES;
+        uint8_t *to = dst + (uint32_t)y * stride;
+        for (uint16_t group = 0, from = from_group; group < groups; from = 0) {
+            uint16_t run = (uint16_t)min16((int16_t)(groups - group), (int16_t)(BUFFER_GROUPS - from));
+            copy_rect(row + from * GROUP_BYTES, to + group * GROUP_BYTES, stride, run, run_rows);
+            group = (uint16_t)(group + run);
+        }
+        y = (uint16_t)(y + run_rows);
+    }
+    return 1;
 }
 
 void map_buffer_forget(void)

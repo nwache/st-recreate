@@ -30,6 +30,16 @@ void map_buffer_forget(void);                    /* the next view rebuilt in ful
 int map_buffer_slide(const uint8_t *map, int16_t from_col, int16_t from_row, int16_t to_col, int16_t to_row, int16_t dx,
                      int16_t dy, uint8_t *dst);
 
+/* the view from (first_col, first_row): its window's world corner (the terrain buffer's coordinates) */
+int16_t map_view_x(int16_t first_row);
+int16_t map_view_y(int16_t first_col);
+/* the STE's playfield (src/playfield.c): `rows` rows of `groups` groups of the terrain from world (x0, y0), x0 a
+ * group's start, into dst (`stride` bytes a row); 1 when done, 0 when the buffer is not taken or the area larger */
+int map_buffer_picture(const uint8_t *map, int16_t x0, int16_t y0, uint16_t groups, uint16_t rows, uint8_t *dst,
+                       uint16_t stride);
+/* a block of `bytes` when it leaves the game the buffer's reserve (MEMORY_RESERVE), else 0 */
+uint8_t *map_buffer_alloc(uint32_t bytes);
+
 #ifdef FMP_MAP_SELFTEST
 void map_selftest(void);                         /* the test build's comparison with the full redraw (game_main) */
 void slide_selftest(void);                       /* ...and the smooth scroll's frames' (src/smooth_scroll.c) */

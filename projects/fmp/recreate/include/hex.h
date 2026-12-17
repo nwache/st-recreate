@@ -21,10 +21,11 @@
 #define VIEW_MAX_COL        28          /* the view's origin stays inside the board */
 #define VIEW_MAX_ROW        13
 
-/* THE SMOOTH SCROLL'S IN-BETWEEN FRAMES (the release build's src/smooth_scroll.c): the board drawn from the view it
- * leaves, every board position moved by (view_shift_x, view_shift_y) pixels, and the hexes drawn grown by a column
- * (view_grow_col) and a row (view_grow_row) toward where the view goes (-1, 0 or 1 each); all 0 outside a slide, and
- * constant 0 in the pinned builds (the original's drawing) */
+/* THE SMOOTH SCROLL'S IN-BETWEEN FRAMES (the release build's src/smooth_scroll.c) and the STE's playfield pictures
+ * (src/playfield.c): the board drawn from a view, every board position moved by (view_shift_x, view_shift_y) pixels,
+ * and the hexes drawn grown by view_grow_col columns and view_grow_row rows (negative: before the view's first, positive:
+ * past its last; a slide's one hex, a playfield's up to two) toward the other windows shown; all 0 outside, and constant
+ * 0 in the pinned builds (the original's drawing) */
 #ifndef FMP_PINNED
 extern int16_t view_shift_x, view_shift_y, view_grow_col, view_grow_row;
 #define VIEW_SHIFT_X        view_shift_x

@@ -55,17 +55,23 @@ static int draw_frame(int16_t from_col, int16_t from_row, int16_t step_col, int1
     if (!map_buffer_slide(map_current, from_col, from_row, (int16_t)(from_col + step_col), (int16_t)(from_row + step_row), dx, dy,
                           screen_back))
         return 0;
-    view_grow_col = step_col;
-    view_grow_row = step_row;
-    view_shift_x = (int16_t)-dx;
-    view_shift_y = (int16_t)-dy;
+    draw_shifted_board(from_col, from_row, step_col, step_row, (int16_t)-dx, (int16_t)-dy, extras, context);
+    return 1;
+}
+
+void draw_shifted_board(int16_t col, int16_t row, int16_t grow_col, int16_t grow_row, int16_t shift_x, int16_t shift_y,
+                        slide_extras *extras, void *context)
+{
+    view_grow_col = grow_col;
+    view_grow_row = grow_row;
+    view_shift_x = shift_x;
+    view_shift_y = shift_y;
     if (extras)
         extras(context, SLIDE_UNDER_UNITS);
-    draw_board_units(from_col, from_row);
+    draw_board_units(col, row);
     if (extras)
         extras(context, SLIDE_OVER_UNITS);
     view_shift_x = view_shift_y = view_grow_col = view_grow_row = 0;
-    return 1;
 }
 
 void smooth_scroll(int16_t from_col, int16_t from_row, int16_t to_col, int16_t to_row, slide_extras *extras, void *context)

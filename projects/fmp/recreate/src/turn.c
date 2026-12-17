@@ -21,6 +21,7 @@
 #include "ai_script.h"
 #include "ikbd.h"
 #include "menu.h"
+#include "playfield.h"
 #include "screen.h"
 #include "tos.h"
 #include "turn.h"
@@ -888,10 +889,10 @@ static void draw_shot(struct turn_loop *t)
 
 enum pass { PASS_ON, PASS_TURN_OVER, PASS_VOID };
 
-/* over the units: the path's step numbers (`path`), the target marks, a shot, the selected unit's panel and the item
- * it carries, the status panel. `slide`: a smooth scroll's in-between frame (the release build's), drawing only: the
- * marks' bob, the shot, the pointer and the mode left as they are (no frame of it is drawn during a shot) */
-static void draw_over_units(struct turn_loop *t, int path, int slide)
+/* over the units, on the board: the path's step numbers (`path`), the target marks, a shot. `slide`: a smooth
+ * scroll's in-between frame (the release build's), drawing only: the marks' bob and the shot left as they are (no
+ * frame of it is drawn during a shot) */
+static void draw_board_marks(struct turn_loop *t, int path, int slide)
 {
     if (path)
         draw_path_numbers(pending_move_cost);
@@ -904,6 +905,12 @@ static void draw_over_units(struct turn_loop *t, int path, int slide)
     }
     if (fire_active && !slide)
         draw_shot(t);
+}
+
+/* ...and where they stand on the screen: the selected unit's panel and the item it carries, the status panel; in a
+ * slide the pointer and the mode left as they are */
+static void draw_on_screen(struct turn_loop *t, int slide)
+{
     if ((action_mode == MODE_MOVE || action_mode == MODE_INFORMATION) && selected_unit) {
         if (status_panel_shown)
             draw_selected_unit_panel(t->panel_x, t->panel_y, selected_unit, t->scroll);
@@ -923,6 +930,13 @@ static void draw_over_units(struct turn_loop *t, int path, int slide)
         draw_status_panel(panel_x, panel_y, 1);
 }
 
+/* over the units, the board's marks then the screen's */
+static void draw_over_units(struct turn_loop *t, int path, int slide)
+{
+    draw_board_marks(t, path, slide);
+    draw_on_screen(t, slide);
+}
+
 /* the path mode with a unit selected: its step numbers drawn */
 static int path_shown(void)
 {
@@ -938,21 +952,68 @@ static void slide_over_units(void *context, enum slide_layer layer)
 }
 #endif
 
+#if !defined(FMP_PINNED) && defined(FMP_STE)
+struct playfield_turn { struct turn_loop *t; int path; };
+
+/* the STE playfield's pass (include/playfield.h): the board's marks, and the screen's own, the pass's state changed as
+ * the usual drawing changes it */
+/* the STE glide ended at once: the usual screens drawn with the view (their swap ends the playfield), the pass's
+ * drawing only (as a slide's frame) */
+static void settle_glide(struct turn_loop *t)
+{
+    draw_terrain(map_current, view_col, view_row, 1);
+    draw_board_units(view_col, view_row);
+    draw_over_units(t, path_shown(), 1);
+    swap_screens();
+}
+
+static void playfield_layers(void *context, enum slide_layer layer)
+{
+    const struct playfield_turn *frame = context;
+    if (layer == SLIDE_OVER_UNITS)
+        draw_board_marks(frame->t, frame->path, 0);
+    else if (layer == SLIDE_ON_SCREEN)
+        draw_on_screen(frame->t, 0);
+}
+#endif
+
 /* the pass's drawing: the board (the path and its step numbers in mode 0), the target marks, a shot, the selected
  * unit's panel and the item it carries, the status panel; then the turn's end (the timer, or a look that ended it) or
  * the screens swapped. In the release build a scroll step slides first (not during a shot, nor when the path's
- * refused step took it back) */
+ * refused step took it back); on an STE (include/playfield.h) the view glides instead: a pass with the display behind
+ * the view draws the next picture and returns, the edge scroll waiting while the display is more than a hex behind */
 static enum pass draw_pass(struct turn_loop *t)
 {
-    t->redraw = (int16_t)(t->redraw + edge_scroll(t->x, t->y));
+    int16_t moved = edge_scroll(t->x, t->y);
+#if !defined(FMP_PINNED) && defined(FMP_STE)
+    if (moved && playfield_behind()) {           /* the STE's glide still far from the view: the step waits */
+        moved = 0;
+        scroll_rows = scroll_cols = 0;
+    }
+#endif
+    t->redraw = (int16_t)(t->redraw + moved);
 #ifndef FMP_PINNED
     int16_t from_col = view_col, from_row = view_row;
 #endif
     view_row = (int16_t)(view_row + scroll_rows);
     view_col = (int16_t)(view_col + scroll_cols);
     int path = path_shown();
-    if (path)
+    if (path) {
+#if !defined(FMP_PINNED) && defined(FMP_STE)
+        int16_t lag_x, lag_y;                    /* the STE glide's display behind the view: the board the pointer is over */
+        playfield_lag(&lag_x, &lag_y);
+        t->x = (int16_t)(t->x + lag_x), t->y = (int16_t)(t->y + lag_y);
         drag_path(t);
+        t->x = (int16_t)(t->x - lag_x), t->y = (int16_t)(t->y - lag_y);
+#else
+        drag_path(t);
+#endif
+    }
+#if !defined(FMP_PINNED) && defined(FMP_STE)
+    struct playfield_turn frame = {t, path};
+    if (!timer_event && playfield_pass(from_col, from_row, playfield_layers, &frame))
+        return PASS_ON;                          /* (the usual screens' terrain left behind: panels.h's terrain_stale) */
+#endif
 #ifndef FMP_PINNED
     if (!fire_active)                            /* after drag_path, whose refused step takes the scroll back (snap_back) */
         smooth_scroll(from_col, from_row, view_col, view_row, slide_over_units, t);
@@ -1003,6 +1064,10 @@ void human_turn_loop(int16_t x, int16_t y)
     for (;;) {
         list_force_scroll_up = 0;
         list_force_scroll_down = 0;
+#if !defined(FMP_PINNED) && defined(FMP_STE)
+        if ((last_key || mouse_buttons) && playfield_gliding())
+            settle_glide(&t);                    /* a key or a click handled on the usual screens, the board where shown */
+#endif
         int16_t redraw;
         CALL_WITH_REG_WORD(fmp_regs.d4, t.x, redraw = (int16_t)handle_hotkeys());   /* the original's x is in d4 */
         t.redraw = redraw;

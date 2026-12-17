@@ -212,6 +212,38 @@ int ste_blit_copy(const uint8_t *src, uint8_t *dst, uint32_t bytes)
     return 1;
 }
 
+/* a rectangle of whole groups (the planes together) from src to dst, each with its own row stride */
+static struct {
+    const uint8_t *src;
+    uint8_t *dst;
+    uint16_t src_stride, dst_stride, groups, rows;
+} rect;
+
+/* (supervisor) */
+static int32_t rect_sv(void)
+{
+    uint16_t words = (uint16_t)(rect.groups * GROUP_BYTES / WORD_BYTES);
+    sprite_pass(rect.src, WORD_BYTES, (int16_t)(rect.src_stride - (words - 1) * WORD_BYTES), rect.dst, WORD_BYTES,
+                (int16_t)(rect.dst_stride - (words - 1) * WORD_BYTES), words, rect.rows, OP_SOURCE, 0, ALL_BITS, ALL_BITS);
+    return 0;
+}
+
+/* `rows` rows of `groups` groups from src (src_stride bytes a row) to dst (dst_stride): 1 when the blitter did it */
+int ste_blit_rect(const uint8_t *src, uint16_t src_stride, uint8_t *dst, uint16_t dst_stride, uint16_t groups,
+                  uint16_t rows)
+{
+    if (!ste_blitter_free() || !groups || !rows || (((uintptr_t)src | (uintptr_t)dst) & 1))
+        return 0;
+    rect.src = src;
+    rect.dst = dst;
+    rect.src_stride = src_stride;
+    rect.dst_stride = dst_stride;
+    rect.groups = groups;
+    rect.rows = rows;
+    tos_supexec((uint32_t)(uintptr_t)rect_sv);
+    return 1;
+}
+
 /* the smooth scroll's window (src/map_buffer.c's map_buffer_slide), always onto a screen (SCREEN_ROW_BYTES, not the
  * drawing target's stride, include/gfx.h): the view's 20 groups of each screen row from a
  * wrapping source row `skew` pixels past a group's start */

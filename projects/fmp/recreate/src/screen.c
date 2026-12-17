@@ -4,6 +4,7 @@
 #include "machine.h"
 #include "fmp_at.h"
 #include "screen.h"
+#include "playfield.h"
 #include "crt0.h"
 #include "gfx.h"
 #include "pak.h"
@@ -67,6 +68,9 @@ uint8_t *load_pak_resource(const char *name, uint8_t **entries)
 void swap_screens_trap5(void)
 {
     sr_write(SR_IPL7);
+#if !defined(FMP_PINNED) && defined(FMP_STE)
+    playfield_off_sv();                          /* the release build's STE glide ends (include/playfield.h) */
+#endif
     uint8_t *back = screen_front, *front = screen_back;
     screen_front = front;
     screen_back = back;

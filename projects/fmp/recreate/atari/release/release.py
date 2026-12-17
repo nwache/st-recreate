@@ -50,7 +50,7 @@ SELFTEST_FLAG = "-DFMP_STE_SELFTEST"             # --ste-selftest: the blitter's
 # the terrain buffer (include/map_buffer.h), the smooth scroll (include/smooth_scroll.h)
 RELEASE_SOURCES = [splice.RECREATE / "src" / f for f in ("map_buffer.c", "smooth_scroll.c")]
 MAP_SELFTEST_FLAG = "-DFMP_MAP_SELFTEST"         # --map-selftest: the terrain buffer's self-test (scroll_check.py)
-STE_SOURCES = [splice.RECREATE / "src" / f for f in ("ste.c", "ste_sound.c", "ste_blit.c")]
+STE_SOURCES = [splice.RECREATE / "src" / f for f in ("ste.c", "ste_sound.c", "ste_blit.c", "playfield.c")]
 # {symbol: (Ghidra address, length, what)}: the original's data the C points at through FMP_DATA (include/addrs.h)
 DATA = {"fmp_data_text_font": (0x272b2, 976, "the 8x8 font, its glyphs from FIRST_GLYPH (text.c's text_font)")}
 BYTES_PER_LINE = 16

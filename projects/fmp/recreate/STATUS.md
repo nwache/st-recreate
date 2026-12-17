@@ -4971,3 +4971,44 @@ yet (the stride stays 160 until the playfield draws):
   the slide's 76 / 66 and 76 frames, 0 bytes differ), the buffer's walk 1,955 and 1,964 ticks;
 - a stride other than 160 runs nowhere yet: the playfield's step checks it.
 The release build is 83 bytes larger.
+
+**Step 2, the playfield, its panels hidden while the board glides** (branch fmp/hwscroll-hidden: one of two versions
+the user is to compare; the other, fmp/hwscroll-sync, keeps the panels on screen). src/playfield.c, include/playfield.h.
+- **Detection:** ste_detect reads the cookie jar's _MCH too: the STE family (its high word 1, the STE and Mega STE)
+  sets ste_present's STE_VIDEO (4), which the keys do not switch (ste_enabled stays STE_ALL's bits). The playfield runs
+  with STE_VIDEO and the blitter on (the terrain's copies into a picture); otherwise the slide as before.
+- **The pictures:** two, 400 x 249 pixels (25 groups, 200 bytes a row: the screen's 320, a hex step and a lead),
+  100 KB taken at the first glide by the terrain buffer's memory rule (map_buffer_alloc: 128 KB left beside).
+  map_buffer_picture copies a picture's terrain from the terrain buffer (cover, then whole-group runs by the blitter,
+  ste_blit_rect); the units and the board's marks are drawn over it at screen_stride 200, the view shift placing the
+  target view in the picture and the grow drawing the hexes toward where the display stands.
+- **The VBL** (playfield_vbl, first in the cursor's VBL routine) takes up a pending picture, moves the display 4 pixels
+  across or 3 rows down toward its view and points the video at the window: base and counter (high, mid, low),
+  HSCROLL the window's pixels past its group, the line width the picture's extra words (four fewer with a shift).
+  Nothing else: a few register writes in the vertical blank.
+- **The turn** (draw_pass): the edge scroll steps again only once the display is within a hex (LEAD_X 32, LEAD_Y 24)
+  of the view; a pass with the display behind the view draws the next picture and shows it (the VBL takes it up),
+  instead of drawing the usual screens. What stays put on the screen (draw_on_screen: the panels, the carried unit) is
+  drawn on the usual back screen, unseen, so the pass's state changes as ever; the board's marks (draw_board_marks: the
+  path's numbers, the target marks, a shot) go into the picture. When the display has caught up, the usual pass draws
+  the usual screens and its swap ends the playfield (swap_screens_trap5 → playfield_off_sv; the VBL puts back the line
+  width 0, HSCROLL 0, the front screen's address). The pointer is drawn at the window (cursor.c's CURSOR_SCREEN /
+  CURSOR_STRIDE / CURSOR_DX, the stride a background was saved with kept for its restore).
+- **Found on the way:** the turn loop sets t->redraw afresh each pass (from handle_hotkeys), so the first usual pass
+  after a glide copied the terrain kept from before it (pak_screen_buffer) under the new view's units: a hex off at
+  each switch. panels.h's terrain_stale, set by a playfield pass, now makes the next draw_terrain redraw it, whoever
+  calls it (a panel dragged, the usual pass).
+- **Input during a glide:** a key or a click first ends the glide (turn.c's settle_glide: the usual screens drawn with
+  the view, their swap ending the playfield), so what it does and draws (a banner over the board, a dialog, a click's
+  hex) sees the board where it is shown; in path mode the pointer's hex is taken from the board as displayed
+  (playfield_lag). While a unit is carried the pointer and the carried unit are hidden with the panels during a glide.
+- **Not covered yet** (before this reaches fmp/dev): no committed check of the glide's frames (the recordings'
+  frame-by-frame check is a scratch script) nor a host test of map_buffer_picture (checked in the map self-test's
+  scratch run, 0 bytes off its view in the playfield's geometry); a view changed by another way than the edge scroll
+  (a view key) while the display is far behind may leave units undrawn at a picture's far side (one grow direction).
+- **Checked in Hatari** (a recording of every frame, three glides each way: each frame the last moved by exactly one
+  glide step, or not at all, the switches to and from the usual screens included): no frame otherwise.
+- **Measured** (frame_bench.py): an edge-scroll hex step on the STE 10.08 VBLs across and 8.48 down (the original's
+  jump: 10.00 and 10.07; the slide before: 26.25 and 21.96), the board gliding every VBL; the idle frame 5.00 as before.
+  The ST unchanged (7.00 / 17.33 / 24.56: the slide). make test 534 passed; scroll_check.py ST and STE, blit_check.py
+  and ste_check.py (STE_VIDEO found on the STE, not on the Mega ST) as before.
