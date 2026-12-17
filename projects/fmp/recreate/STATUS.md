@@ -4908,3 +4908,23 @@ deploy loops.
 
 Not done: the STE's hardware fine scroll (the display moved, nothing copied), which would make a frame nearly free but
 needs the game to draw into a wider screen.
+
+### Memory on a 512 KB machine (2026-12-17)
+
+Measured in Hatari (an ST, 1 MB, EmuTOS: no original TOS ROM here), the release program at the terrain buffer's
+request, a saved game on the board (a breakpoint after take_buffer's Malloc(-1), every GEMDOS call traced):
+
+- **The program holds 463,732 bytes** then: its TPA after crt0's Mshrink, 155,244 (text 126,630, data 1,808, BSS
+  18,358, the stack's 8,448), and the game's own Mallocs, about 308 KB (the back screen, the PAK blocks, the map, the
+  pathfinder's maps...). The Mallocs are the original's, call for call (no release-only Malloc but the buffer's); the
+  original's TPA is 117,204, so the original holds 425,692 at the same point. Those figures do not depend on the TOS.
+- **The buffer** asks for its 64 KB with 128 KB left beside it (MEMORY_RESERVE): 196,608 bytes free in one block
+  after the above. The 1 MB machine had 462,744 (EmuTOS's membot $15CF4): taken. A 520 ST has 491,520 bytes below
+  its screen in all, less the TOS's own: never taken, so there every view is the full redraw and nothing slides (by
+  design: smooth_scroll draws nothing without the buffer). The buffer needs about 0.75 MB of RAM.
+- **The program itself may not fit a 520 ST.** TOS 1.04 is reported to start an AUTO program at about $AA56 (43,606
+  bytes; a forum figure, not measured here), leaving about 447,900: the original then has some 22 KB to spare at this
+  point, the release program lacks some 16 KB. The release's 38,040 extra bytes of TPA: the STE's (ste_blit's 8 KB
+  mask, ste_sound's 4 KB ring, their code: about 16 KB), the terrain buffer and the slide's code (about 4.6 KB), and
+  the C's code larger than the original's asm (the rest). Not tried on a real TOS 1.x ROM; to settle it, run
+  build/release/FULL.PRG under an original TOS image with 512 KB. Not changed yet.
