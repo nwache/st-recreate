@@ -4912,14 +4912,19 @@ needs the game to draw into a wider screen.
 ### Memory on a 512 KB machine (2026-12-17)
 
 Measured in Hatari (an ST, 1 MB, EmuTOS: no original TOS ROM here), the release program at the terrain buffer's
-request, a saved game on the board (a breakpoint after take_buffer's Malloc(-1), every GEMDOS call traced):
+request, a saved game on the board (a breakpoint after take_buffer's Malloc(-1), every GEMDOS call traced;
+`python3 atari/release/memory_check.py` repeats it, and reads the buffer's Malloc: exit status 0 taken, 1 not, 2 no
+measurement):
 
-- **The program holds 463,732 bytes** then: its TPA after crt0's Mshrink, 155,244 (text 126,630, data 1,808, BSS
-  18,358, the stack's 8,448), and the game's own Mallocs, about 308 KB (the back screen, the PAK blocks, the map, the
-  pathfinder's maps...). The Mallocs are the original's, call for call (no release-only Malloc but the buffer's); the
-  original's TPA is 117,204, so the original holds 425,692 at the same point. Those figures do not depend on the TOS.
+- **The program holds at most 463,732 bytes** then (all between _membot and _memtop outside the largest free block:
+  any other free fragment, and the TOS's environment block for the process, count too): its TPA after crt0's
+  Mshrink, 155,244 (text 126,630, data 1,808, BSS 18,358, the stack and basepage's 8,448), and the game's own
+  Mallocs, about 308 KB (the back screen, the PAK blocks, the map, the pathfinder's maps...). By the source the C
+  makes the original's Mallocs (no release-only one but the buffer's; the original itself is not run to this point):
+  with its TPA of 117,204 the original then holds about 425,692. Neither figure depends on the TOS but for the
+  environment block.
 - **The buffer** asks for its 64 KB with 128 KB left beside it (MEMORY_RESERVE): 196,608 bytes free in one block
-  after the above. The 1 MB machine had 462,744 (EmuTOS's membot $15CF4): taken. A 520 ST has 491,520 bytes below
+  after the above. The 1 MB machine had 462,744 (EmuTOS's membot $15CF4): taken (at $87068). A 520 ST has 491,520 bytes below
   its screen in all, less the TOS's own: never taken, so there every view is the full redraw and nothing slides (by
   design: smooth_scroll draws nothing without the buffer). The buffer needs about 0.75 MB of RAM.
 - **The program itself may not fit a 520 ST.** TOS 1.04 is reported to start an AUTO program at about $AA56 (43,606

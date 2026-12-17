@@ -1,6 +1,7 @@
 # Full Metal Planète — C reconstruction
 
-The goal: readable C that rebuilds the same game, compiled for a 520 ST/STE (68000, 512 KB).
+The goal: readable C that rebuilds the same game, compiled for a 520 ST/STE (68000, 512 KB;
+the release program with its extras may now need more: STATUS.md "Memory on a 512 KB machine").
 Names come from `../names.txt`; each function's comment gives the original address it rebuilds.
 
 ## Build the game
@@ -55,6 +56,9 @@ STATUS.md "The terrain buffer"). Checked in Hatari against the full redraw by
 **The map slides** a hex step in two in-between frames (src/smooth_scroll.c, STATUS.md "The smooth scroll"): on an
 STE with the blitter at any pixel, on an ST by whole 16-pixel groups across. Checked by `scroll_check.py` (the frames at
 a step's ends against the plain views) and `blit_check.py` (the blitter's shifted window against C).
+Both need about 0.75 MB: on a 512 KB machine the buffer is never taken and the scroll is the full redraw.
+`python3 atari/release/memory_check.py` measures on a 1 MB machine what the program holds, and sets it against a
+520 ST (STATUS.md "Memory on a 512 KB machine").
 
 ## How a function is verified
 
@@ -124,7 +128,7 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
 | Path | What |
 |---|---|
 | `src/`, `include/` | the C, compiled for the 68000 only (the kit's host library, `build/libfmp.so`, holds the kit's sources alone) |
-| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`; `emblem_cancel.py`, a fix's Hatari check; `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's and the smooth scroll's) |
+| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`; `emblem_cancel.py`, a fix's Hatari check; `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's and the smooth scroll's; `memory_check.py`, the memory they leave) |
 | `atari/standalone/` | the standalone FULL.PRG, from the C and the program's data alone: build (`standalone.py`), the data (`data.S`, not committed: written by `extract_data.py` from `bin/`), checks against the splice (`test_standalone.py`) |
 | `atari/splice/` | the spliced FULL.PRG: build (`splice.py`), the inherited-register analysis (`inherited.py`), the proof no original code runs (`reach.py`), Musashi check (`test_splice.py`), Hatari smoke (`smoke.py`) |
 | `test/test_*.py` | the catalog's and the oracle patch's checks |

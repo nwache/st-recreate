@@ -68,6 +68,7 @@ standalone: $(CAND) $(ORACLE)
 # and its fixes of the original (README "Fixes of the original"): python3 atari/release/emblem_cancel.py
 # and its STE extras (README "On an STE"): python3 atari/release/ste_check.py
 # and its terrain buffer (README, STATUS.md "The terrain buffer"): python3 atari/release/scroll_check.py
+# and the memory it holds (STATUS.md "Memory on a 512 KB machine"): python3 atari/release/memory_check.py
 .PHONY: release
 release:
 	$(PY) atari/release/release.py
