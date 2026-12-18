@@ -39,6 +39,9 @@ int map_buffer_picture(const uint8_t *map, int16_t x0, int16_t y0, uint16_t grou
                        uint16_t stride);
 /* a block of `bytes` when it leaves the game the buffer's reserve (MEMORY_RESERVE), else 0 */
 uint8_t *map_buffer_alloc(uint32_t bytes);
+/* the buffer's rows (0 before it is taken): 256, or 512 on an STE that glides (playfield_memory: its pictures are
+ * up to 296 rows tall) when the largest free block leaves the taller buffer, the pictures and the reserve */
+int16_t map_buffer_rows(void);
 
 #ifdef FMP_MAP_SELFTEST
 void map_selftest(void);                         /* the test build's comparison with the full redraw (game_main) */

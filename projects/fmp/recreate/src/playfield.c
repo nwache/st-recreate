@@ -1,10 +1,19 @@
 /* The release build's STE hardware scroll (include/playfield.h), its panels hidden while the board glides.
  *
- * THE PICTURES. Two, PF_STRIDE bytes a row (PF_GROUPS groups, 400 pixels) and PF_ROWS rows, one shown while the pass
- * draws the other. A picture holds every window between the display's position when the pass began (and the view it
- * was gliding to) and the pass's view: x0 a group's start, the columns to the last window's right edge, the rows to its
- * bottom. The edge scroll steps the view again only once the display is within LEAD_X / LEAD_Y of it, so a picture
- * holds at most that and a hex step beyond the screen (a view further away -- a jump -- is shown at once, no glide).
+ * THE PICTURES. Two, PF_STRIDE bytes a row (PF_GROUPS groups, 464 pixels) and PF_ROWS rows (296), one shown while the
+ * pass draws the other. A picture holds every window between the display's position when the pass began (and the view
+ * it was gliding to) and the pass's view: x0 a group's start, the columns to the last window's right edge, the rows to
+ * its bottom. While the board glides the edge scroll steps STEP_HEXES hexes at a time (playfield_stride), and only once
+ * the display is within LEAD_HEXES of the view, so a picture holds at most SPAN_HEXES beyond the screen (a view further
+ * away -- a jump -- is shown at once, no glide). No more margin is needed: between the step's test and the pass the
+ * display only moves toward the view. The glide needs the terrain buffer's taller rows (map_buffer_rows: taken only
+ * when memory allows; else the view slides as on the ST).
+ *
+ * THE PACE. A pass takes 4 to 10 VBLs (the new strips of terrain, the picture's copy, the units: up, with the hex
+ * borders, the most), and draws two hexes' way: the display glides them in 12.8 VBLs across, 12 down, so it reaches
+ * the next picture before it runs out of the last one, and glides on without a stop. A step of one hex a pass (as at
+ * first) left the display waiting for each picture, 2 to 4 still frames a hex. A pass with nothing new to draw (the
+ * display not yet near enough to step again, no shot, target mark or path changing) draws nothing and waits a VBL.
  *
  * THE GLIDE. Each VBL moves the display's world position (at_x, at_y) GLIDE_X pixels across and GLIDE_Y rows down
  * toward the shown picture's view, then points the STE video at the window: the screen address at the window's first
@@ -14,9 +23,9 @@
  * vertical blank (playfield_vbl runs first in the cursor's VBL routine).
  *
  * THE PANELS are not drawn while the board glides: a picture holds the board alone (the terrain, the units, the board's
- * marks). The pass's own drawing of what stays put on the screen (the panels, the carried unit) goes to the usual back
- * screen, unseen, so its state changes as ever. The pointer stays: drawn by the cursor's VBL routine at the window
- * (playfield_cursor_*). When the glide ends, the usual screens come back with the panels.
+ * marks). The pass's own drawing of what stays put on the screen (the panels, the carried unit) is skipped, its state
+ * changed as ever (the pointer hidden or shown, the mode). The pointer stays: drawn by the cursor's VBL routine at the
+ * window (playfield_cursor_*). When the glide ends, the usual screens come back with the panels.
  *
  * THE END. When the display has reached the view and no step is pending, the pass draws the usual screens; their swap
  * (swap_screens_trap5, through playfield_off_sv) asks the VBL to put the usual display back: the line width and pixel
@@ -33,17 +42,22 @@
 #include "screen.h"
 #include "ste.h"
 #include "text.h"
+#include "tos.h"
 #include "world_state.h"
 
-#define PF_GROUPS           25                   /* a picture's row: 400 pixels (the screen's 320, a step and a lead) */
+#define STEP_HEXES          2                    /* the edge scroll's step while gliding: a pass draws two hexes' way */
+#define LEAD_HEXES          2                    /* the next step waits until the display is this close to the view */
+#define LEAD_X              (LEAD_HEXES * VIEW_HEX_X)
+#define LEAD_Y              (LEAD_HEXES * VIEW_HEX_Y)
+#define SPAN_HEXES          (LEAD_HEXES + STEP_HEXES)   /* a picture's windows: the display's to the view's */
+/* a picture's row: the screen's 320 pixels and SPAN_HEXES hexes, both ends rounded out to a group (464) ... */
+#define PF_GROUPS           ((SCREEN_PIXELS + SPAN_HEXES * VIEW_HEX_X + 2 * (PIXEL_GROUP - 1)) / PIXEL_GROUP)
 #define PF_STRIDE           (PF_GROUPS * GROUP_BYTES)
-#define PF_ROWS             249                  /* ...and its rows: the screen's 200, a step's 24 and a lead's (24),
-                                                  * and a glide step's 3 the display may already have moved */
+#define PF_ROWS             (SCREEN_ROWS + SPAN_HEXES * VIEW_HEX_Y)   /* ... and its rows (296) */
 #define PF_BYTES            ((uint32_t)PF_STRIDE * (PF_ROWS + 1))   /* + a row for a fill's inclusive bottom */
-#define GLIDE_X             4                    /* pixels a VBL: a hex in 8 VBLs (0.16 s) ... */
-#define GLIDE_Y             3                    /* ... and rows: a hex in 8 VBLs down (user, 2026-12-17) */
-#define LEAD_X              32                   /* the next step waits until the display is this close: a pass's */
-#define LEAD_Y              24                   /* glide meanwhile stays inside the picture shown */
+#define GLIDE_X             5                    /* pixels a VBL: a hex in 6.4 VBLs across ... */
+#define GLIDE_Y             4                    /* ... and rows: a hex in 6 VBLs down (a pass's two hexes, 12 VBLs: up
+                                                  * with the hex borders, a pass takes 10) */
 #define VIEW_W              SCREEN_PIXELS
 #define VIEW_H              SCREEN_ROWS
 #define WORD_BYTES          2
@@ -86,10 +100,39 @@ static int take_memory(void)
     return memory != 0;
 }
 
-/* the machine glides: an STE's video, its blitter in use (the terrain's copies), the pictures' memory */
+/* an STE's video and its blitter in use (the terrain's copies) */
+static int machine_glides(void)
+{
+    return (ste_present & STE_VIDEO) && STE_USING(STE_BLITTER);
+}
+
+/* the machine glides: the terrain buffer tall enough for a picture (a short one, taken when memory or the blitter
+ * was short, would refuse a vertical picture in mid-glide), the pictures' memory taken */
 static int available(void)
 {
-    return (ste_present & STE_VIDEO) && STE_USING(STE_BLITTER) && take_memory();
+    return machine_glides() && map_buffer_rows() >= PF_ROWS && take_memory();
+}
+
+int32_t playfield_memory(void)
+{
+    if (!machine_glides() || no_memory)
+        return -1;
+    return memory ? 0 : (int32_t)(2 * PF_BYTES);
+}
+
+/* one axis's step from `at`: STEP_HEXES times as far when the view stays inside 0 .. `last` */
+static int16_t stride(int16_t at, int16_t step, int16_t last)
+{
+    int16_t to = (int16_t)(at + step * STEP_HEXES);
+    return to >= 0 && to <= last ? (int16_t)(step * STEP_HEXES) : step;
+}
+
+void playfield_stride(int16_t *rows, int16_t *cols)
+{
+    if (!available())
+        return;
+    *rows = stride(view_row, *rows, VIEW_MAX_ROW);
+    *cols = stride(view_col, *cols, VIEW_MAX_COL);
 }
 
 static int16_t min3(int16_t a, int16_t b, int16_t c)
@@ -150,7 +193,7 @@ static void show(int8_t n, int jump)
         ;
 }
 
-int playfield_pass(int16_t from_col, int16_t from_row, slide_extras *draw, void *context)
+int playfield_pass(int16_t from_col, int16_t from_row, int marks_moving, slide_extras *draw, void *context)
 {
     if (!available())
         return 0;
@@ -168,6 +211,13 @@ int playfield_pass(int16_t from_col, int16_t from_row, slide_extras *draw, void 
         oty = pictures[on].ty;
         if (ax == tx && ay == ty && otx == tx && oty == ty)
             return 0;                            /* caught up: the usual drawing, whose swap ends the glide */
+        if (otx == tx && oty == ty && from_col == view_col && from_row == view_row && !marks_moving) {
+            if (draw)                            /* the picture shown goes to the view already: nothing new to draw */
+                draw(context, SLIDE_ON_SCREEN);
+            xbios_vsync();                       /* a pass a frame, as a swap would make it: the next step as soon as the
+                                                  * display comes near enough (playfield_behind) */
+            return 1;
+        }
     }
     int16_t lo_x = min3(ax, otx, tx), hi_x = max3(ax, otx, tx), lo_y = min3(ay, oty, ty), hi_y = max3(ay, oty, ty);
     int16_t x0 = (int16_t)(lo_x & ~(PIXEL_GROUP - 1)), x1 = (int16_t)((hi_x + VIEW_W + PIXEL_GROUP - 1) & ~(PIXEL_GROUP - 1));
@@ -202,7 +252,7 @@ int playfield_pass(int16_t from_col, int16_t from_row, slide_extras *draw, void 
     set_clip_y(clip[2], clip[3]);
     clip_top_offset = clip_rows[0];
     clip_bottom_offset = clip_rows[1];
-    if (draw)                                    /* what stays put on the screen: the usual back screen, unseen */
+    if (draw)                                    /* what stays put on the screen: its state alone (hidden) */
         draw(context, SLIDE_ON_SCREEN);
     terrain_stale = 1;                           /* the usual screens' terrain (pak_screen_buffer) left behind */
     if (on < 0)                                  /* the first picture: the glide starts at the usual screen's view */

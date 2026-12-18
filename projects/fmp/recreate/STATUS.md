@@ -5023,3 +5023,56 @@ the user is to compare; the other, fmp/hwscroll-sync, keeps the panels on screen
 | original, ST | 5.00 | 10.00 | 10.07 |
 | release, ST | 6.00 | 16.00 | 24.85 |
 | release, STE | 6.00 | 9.75 | 8.59 |
+
+**Step 2b, the user's test (2026-12-18): the glide's pace, the pointer, the tide's dissolve.** The user found the
+glide slower and hanging at each hex row with the hex borders on, jerky going up (smooth down), different left and
+right, and asked for it faster and the same every way; the pointer blinking as the mouse moves (not so in the
+original); the tide's dissolve slower than the original's, going on after its sound. This replaces step 2's speeds
+(4 pixels / 3 rows a VBL), picture size (400 x 249) and lead (a hex), and its panels drawn to the back screen.
+- **Why it stopped:** a trace build (a ring of the display's place each VBL and each pass's phases, not committed)
+  showed every pass taking about 10 VBLs (up 11-12, with the borders more) for a hex the display glides in 8: the
+  display then waited for the next picture, 2 to 4 still frames a hex. A pass: the terrain (new strips 1-2 VBLs a
+  hex, more with the borders' overlay tiles, the picture's copy 1-2), the units (2-2.5), 2.4 VBLs redrawing the
+  panels nobody sees during the glide, and the swap's VBL. A pass with the display not yet near enough to step drew
+  the same picture again.
+- **The fix:** the panels' state alone while gliding (turn.c's draw_on_screen `unseen`); a pass with nothing new to
+  draw draws nothing and waits a VBL (not while a shot, the target marks' bob or a changed path needs the picture
+  redrawn); and the edge scroll steps two hexes a pass while gliding (playfield_stride, one at the board's edge),
+  the next step once the display is within two hexes. A pass then has two hexes' glide to draw in (12 VBLs) and takes
+  4 to 10 (up with the borders the most: its first, after the borders switched on, 18, the buffer redrawn, absorbed
+  by the lead). The pictures: 464 x 296 (29 groups), 135 KB the two. The terrain buffer must hold 296 rows: 512 rows
+  (128 KB) on an STE that glides, when the largest free block leaves it, the pictures and the reserve (one query in
+  take_buffer), else 256 and no glide (playfield.c's available() wants map_buffer_rows() >= PF_ROWS).
+- **Speed:** 5 pixels a VBL across (a hex in 6.4 VBLs), 4 rows down (6 VBLs): the same hex rate both ways, a third
+  faster than step 2's 8. Traced in Hatari, every direction with the borders off and on: the display moves every
+  VBL from the first step to the last, its only still frames after the pointer leaves the edge.
+- **The pointer:** the VBL routine copied its background a byte at a time (cursor.c's copy_cursor_rows: 16,500
+  cycles a save, 15,000 a restore) and drew it through a long built and split per plane (9,400): about 41,000 cycles
+  a moving frame, past the top border, so the beam could show the background put back before the pointer was drawn
+  again. Now a long at a time (the original's four `move.l` a row; cursor_background aligned) and the draw word by
+  word: 5,900, 5,000 and 8,900 cycles (Hatari's profiler, during a glide). The pinned build's cases (gen_batch9,
+  gen_batch50) run the same C.
+- **The tide's dissolve** (board_view.c's dissolve_screen, the release build's): Hatari, _frclock at its entry and
+  return and when sample_playing falls: the original's 427 VBLs on an STE and 439 on an ST, ending 11 to 100 VBLs
+  before its sound (which of the two tide sounds sets it); the release's 765 and 807, its get_pixel and plot_pixel
+  about 1,900 cycles a pixel. Now each pixel's four plane bits are copied at once and the 256 steps paced to 433 VBLs
+  on _frclock (Supexec): 432 on the STE, 456 on the ST, each ending before its sound. Paced on the 200 Hz clock first,
+  it took 519: Timer C loses a sixth of its ticks under the sound (docs/gotchas.md).
+- **Checked:** make test 536 passed; scroll_check.py ST and STE (the buffer's rows now asserted: 512 on the STE, 256 on
+  the ST); blit_check.py, ste_check.py, memory_check.py (take_buffer's one query and one Malloc); recordings of every
+  frame, three glides each way (scratch frame check, widened to the new steps): every frame one glide step from the
+  last or still, no garbage. Reviewed (my-code-review, high): the short buffer on a gliding machine, marks frozen by
+  the idle pass, the timer's last pass doubling its step, fixed.
+- **frame_bench.py** now times from the view's first step (to 1, or to 2 when gliding) to its last value, divided by
+  the hexes between: VBLs a hex, comparable with the rows above.
+
+| VBLs a hex (50 a second) | idle frame | across | down |
+|---|---|---|---|
+| original, STE | 5.00 | 10.00 | 10.07 |
+| release, ST (the slide) | 6.00 | 16.00 | 24.89 |
+| release, STE (the glide) | 6.00 | 6.18 | 5.73 |
+
+- **Not covered yet:** no committed glide frame check (the scratch recording check; the 2-hex step and the idle pass
+  are covered by it alone), no check that the release dissolve's last screen equals the pinned one's (read equal in
+  review), the pointer's draw in a picture (its stride, CURSOR_DX) compared with nothing, the dissolve's pace measured
+  by hand (a scratch tide_bench).

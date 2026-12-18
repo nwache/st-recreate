@@ -23,7 +23,7 @@ FMP_AT(0x2a270) int16_t cursor_y;
 FMP_AT(0x2a272) uint8_t *cursor_drawn_screen;
 FMP_AT(0x2a276) volatile uint8_t cursor_visible;
 FMP_AT(0x2a278) uint8_t *cursor_screen_addr;
-FMP_AT(0x2a27c) uint8_t cursor_background[CURSOR_ROWS][CURSOR_ROW_BYTES];
+FMP_AT(0x2a27c) uint8_t cursor_background[CURSOR_ROWS][CURSOR_ROW_BYTES] __attribute__((aligned(2)));   /* copied by longs */
 /* the cursor shapes, in their order in memory (shape_slots below picks them, not in this order) */
 FMP_AT(0x2a3c4) const uint16_t cursor_shape_data[CURSOR_SHAPE_COUNT][CURSOR_SHAPE_WORDS] = {
     {0x0000, 0x6000, 0x7000, 0x7800, 0x7c00, 0x7e00, 0x7f00, 0x7f80,
@@ -158,12 +158,14 @@ static uint8_t *cursor_at(uint8_t *screen)
 #endif
 }
 
-/* height + 1 rows of CURSOR_ROW_BYTES from `from` to `to`, the screen side stepping a whole row */
+/* height + 1 rows of CURSOR_ROW_BYTES from `from` to `to`, the screen side stepping a whole row: a long at a time, as
+ * the original's four move.l a row (a byte at a time took the VBL routine 16,000 cycles a copy, long enough for the
+ * beam to show the pointer gone) */
 static void copy_cursor_rows(const uint8_t *from, uint32_t from_step, uint8_t *to, uint32_t to_step, int16_t height)
 {
     for (int16_t row = 0; row <= height; row++, from += from_step, to += to_step)
-        for (uint32_t at = 0; at < CURSOR_ROW_BYTES; at++)
-            to[at] = from[at];
+        for (uint32_t at = 0; at < CURSOR_ROW_BYTES; at += sizeof(uint32_t))
+            wr32(to + at, be32(from + at));
 }
 
 /* $26B16 (asm): the block under the cursor on the front screen saved to cursor_background, and where it was taken from
@@ -275,14 +277,16 @@ void draw_cursor_sprite(uint32_t plane_mask)
     uint8_t *at = cursor_screen_addr;
     unsigned shift = (uint16_t)(cursor_x + CURSOR_DX) & (PIXEL_GROUP - 1);
     uint16_t mask = (uint16_t)plane_mask;
-    for (int16_t row = rows; row >= 0; row--, shape++, at += SAVED_STRIDE - PLANES * 2) {
+    for (int16_t row = rows; row >= 0; row--, shape++, at += SAVED_STRIDE) {
         uint32_t data = ((uint32_t)(shape[0] & mask) << 16) >> shift;
         uint32_t keep = ~(((uint32_t)(shape[CURSOR_MASK_OFFSET / 2] & mask) << 16) >> shift);
-        for (int plane = 0; plane < PLANES; plane++, at += 2) {
-            uint32_t pair = ((uint32_t)be16(at) << 16 | be16(at + PLANES * 2)) & keep;
-            pair |= data;
-            wr16(at + PLANES * 2, (uint16_t)pair);
-            wr16(at, (uint16_t)(pair >> 16));
+        /* the shifted row's two groups, word by word (a long built and split per plane took the VBL 9,000 cycles) */
+        uint16_t data_left = (uint16_t)(data >> 16), data_right = (uint16_t)data;
+        uint16_t keep_left = (uint16_t)(keep >> 16), keep_right = (uint16_t)keep;
+        for (int plane = 0; plane < PLANES; plane++) {
+            uint8_t *left = at + plane * 2, *right = left + PLANES * 2;
+            wr16(right, (uint16_t)((be16(right) & keep_right) | data_right));
+            wr16(left, (uint16_t)((be16(left) & keep_left) | data_left));
         }
     }
 }

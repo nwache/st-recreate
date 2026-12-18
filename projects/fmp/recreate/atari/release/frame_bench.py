@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""How fast the board feels, measured in Hatari: the human turn's frame and the edge scroll's hex step, in VBLs.
+"""How fast the board feels, measured in Hatari: the human turn's frame and the edge scroll's VBLs a hex.
 
     python3 atari/release/frame_bench.py [SIDE:MACHINE ...]     # default: release:st release:ste
                                                                 # SIDE original or release, MACHINE st or ste
@@ -12,7 +12,8 @@ smoke.py loads it (the original from its .stx in drive A, which its load asks fo
   board, _frclock at a screen swap and IDLE_SWAPS swaps later (breakpoints on swap_screens, then on its trap handler);
 - the edge scroll, across then down: the pointer first held at the opposite edge until the view is at 0, then at the
   edge, every POKE_EVERY_SECONDS (a poke the IKBD's packets would overwrite; none come here); _frclock when the view
-  first reaches 1 and when it reaches its last value, so a step's VBLs are the difference over the steps between.
+  first leaves 0 (to 1, or to 2 where the STE's glide steps two hexes at a time) and when it reaches its last value,
+  so a hex's VBLs are the difference over the hexes between.
   "First reaches": the release build's slide sets the view back to the step's start for its in-between frames, never
   past the step, so the first time the variable holds a value is the step's own.
 Each breakpoint saves _frclock to a file itself: Hatari's breakpoint output reaches the log late, or not at all
@@ -75,10 +76,11 @@ def save_frclock(session, name):
     return f"savebin {saved} ${FRCLOCK:x} ${LONG:x}", saved
 
 
-def frclock_at(session, name, condition):
-    """_frclock when the breakpoint `condition` first triggers: the file's path"""
+def frclock_at(session, name, condition, *more):
+    """_frclock when the breakpoint `condition` first triggers (`more` debugger commands run then too): the file's
+    path"""
     command, saved = save_frclock(session, name)
-    session.arm(f"b {condition} :once :quiet " + action_file(session.work, f"{name}.txt", command))
+    session.arm(f"b {condition} :once :quiet " + action_file(session.work, f"{name}.txt", command, *more))
     return saved
 
 
@@ -125,18 +127,21 @@ def idle_frame(session, at):
 
 
 def scroll_step(session, at, variable, last_value, edge, opposite):
-    """VBLs per hex step of the edge scroll, from the view at 1 to the view at `last_value`"""
+    """VBLs per hex of the edge scroll, from the view's first step (to 1, or to 2 where the STE's glide steps two
+    hexes at a time: include/playfield.h) to the view at `last_value`"""
     address = at(variable)
     deadline = time.monotonic() + SCROLL_DEADLINE_SECONDS
     scroll_home(session, at, variable, opposite, deadline)
     point(session, at, BOARD_MIDDLE)
     session.wait(SETTLE_SECONDS)
-    first = frclock_at(session, f"{variable}_first", f"(${address:x}).w = $1")
+    first_value = session.work / f"{variable}_first_value.bin"
+    first_value.unlink(missing_ok=True)
+    first = frclock_at(session, f"{variable}_first", f"(${address:x}).w > 0", f"savebin {first_value} ${address:x} ${WORD:x}")
     last = frclock_at(session, f"{variable}_last", f"(${address:x}).w = ${last_value:x}")
     a, b = wait_for(session, [first, last], deadline, f"scrolling {variable}", lambda: point(session, at, edge))
     point(session, at, BOARD_MIDDLE)
     session.wait(SETTLE_SECONDS)
-    return (b - a) / (last_value - 1)
+    return (b - a) / (last_value - int.from_bytes(first_value.read_bytes(), "big"))
 
 
 def measure(side, machine):

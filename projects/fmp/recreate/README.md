@@ -58,9 +58,10 @@ STE with the blitter at any pixel, on an ST by whole 16-pixel groups across. Che
 a step's ends against the plain views) and `blit_check.py` (the blitter's shifted window against C).
 Both need about 0.75 MB: on a 512 KB machine the buffer is never taken and the scroll is the full redraw.
 On an STE the board glides instead (src/playfield.c, STATUS.md "The STE's hardware scroll"): the video's fine scroll
-moves the display every VBL while the game draws the next picture; 100 KB more, taken at the first glide, else the
-slide. `python3 atari/release/frame_bench.py [original:st release:ste ...]` measures the human turn's frame and the edge
-scroll's hex step in VBLs, the release build's on ST and STE by default (STATUS.md "The STE's hardware scroll").
+moves the display every VBL while the game draws the next picture, two hexes ahead; 135 KB of pictures, taken at the
+first glide, and a terrain buffer 64 KB taller, taken at the game's start, else the slide.
+`python3 atari/release/frame_bench.py [original:st release:ste ...]` measures the human turn's frame and the edge
+scroll's VBLs a hex, the release build's on ST and STE by default (STATUS.md "The STE's hardware scroll").
 `python3 atari/release/memory_check.py` measures on a 1 MB machine what the program holds, and sets it against a
 520 ST (STATUS.md "Memory on a 512 KB machine").
 

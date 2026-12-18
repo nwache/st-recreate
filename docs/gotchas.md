@@ -255,9 +255,21 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   fetched gave whole frames of garbage. Write the registers first; log the counter against the base at the write
   (`$FF8205/07/09` against `$FF8201/03/0D`) to see how late a routine is.
 - **Hatari's profile is reset by any debugger command.** Between `profile on` and its read, a `savebin`, a `loadbin`
-  (a poke) or a breakpoint's arming each enter the debugger and start the profile afresh (an empty `profile symbols`).
-  Set everything up first, then `profile on`, then read it from a breakpoint's `:file` action.
+  (a poke) or a breakpoint's arming each enter the debugger and start the profile afresh (an empty `profile symbols`),
+  and so does another breakpoint's hit. Set everything up first, then `profile on`, then read it from a breakpoint's
+  `:file` action, with no other breakpoint due before it.
 - **A benchmark's scene can depend on the build's speed.** frame_bench.py measured FMP's idle frame wherever the edge
   scroll had taken the view since the load, at each build's own scroll pace: two builds measured different scenes
   (5 against 7 VBLs) with the same drawing code. The profiler showed twice the units drawn; the bench now brings the
   view to a fixed place first.
+- **A VBL routine's cycles decide what the beam shows.** FMP's release build copied the pointer's background a byte at
+  a time (16,000 cycles a copy, against the original's four `move.l` a row) and drew it through longs built and split
+  per plane (9,000): about 41,000 cycles a moving frame, longer than the top border, so near the top of the screen the
+  beam showed the background put back before the pointer was drawn again, and the pointer blinked. Profile the VBL
+  routine itself (calls and cycles per call), not just the frame.
+- **The 200 Hz clock loses ticks under a sampled sound.** Paced on the game's Timer C count (as TOS's `_hz_200`, the
+  same interrupt), FMP's tide dissolve meant to last 1,730 ticks took 519 VBLs in Hatari, the clock a sixth slow while
+  the sound played. Pace on `_frclock` (the VBL count; Supexec from user mode) when it must keep time.
+- **A program's user-mode read of low memory is a bus error.** A trace build reading `_frclock` ($466) from the turn
+  loop stopped the game at its first pass with nothing in the log but a still screen. Read system variables through
+  Supexec (or in an interrupt).
