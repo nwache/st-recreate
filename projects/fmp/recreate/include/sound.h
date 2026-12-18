@@ -82,7 +82,11 @@ void save_mfp_state(void);                                                      
 #define MFP_PRESCALE_4      4                    /* MFP_TIMER_DIV_4's divisor */
 #define MFP_PRESCALE_16     16                   /* MFP_TIMER_DIV_16's */
 #define MFP_DATA_ZERO_COUNT 256                  /* a timer's data byte 0 counts 256 */
-uint32_t timer_a_hz(uint16_t rate);              /* set_timer_a_rate's word as Hz (the release build's DMA sound) */
+uint32_t timer_a_period(uint16_t rate);          /* set_timer_a_rate's word as MFP clocks a tick (release build) */
+uint32_t timer_a_hz(uint16_t rate);              /* ...and as Hz (the release build's DMA sound) */
+#ifndef FMP_PINNED
+uint32_t sample_clocks_left(void);               /* the playing sample's time left, MFP clocks; 0 none or looping */
+#endif
 #define TIMER_A_VECTOR      0x134u               /* the MFP Timer A interrupt's vector (LOW_MEMORY) */
 void set_timer_a_rate(uint32_t rate);                                                  /* $25470 (glue) */
 void set_timer_a_vector(uint32_t handler);                                             /* $25462 (glue) */

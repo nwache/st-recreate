@@ -957,16 +957,6 @@ static void slide_over_units(void *context, enum slide_layer layer)
 #if !defined(FMP_PINNED) && defined(FMP_STE)
 struct playfield_turn { struct turn_loop *t; int path; };
 
-/* the STE glide ended at once: the usual screens drawn with the view (their swap ends the playfield), the pass's
- * drawing only (as a slide's frame) */
-static void settle_glide(struct turn_loop *t)
-{
-    draw_terrain(map_current, view_col, view_row, 1);
-    draw_board_units(view_col, view_row);
-    draw_over_units(t, path_shown(), 1);
-    swap_screens();
-}
-
 /* the STE playfield's pass (include/playfield.h): the board's marks, and the screen's own state changed as the usual
  * drawing changes it (the panels themselves hidden while the board glides) */
 static void playfield_layers(void *context, enum slide_layer layer)
@@ -989,12 +979,7 @@ static enum pass draw_pass(struct turn_loop *t)
 {
     int16_t moved = edge_scroll(t->x, t->y);
 #if !defined(FMP_PINNED) && defined(FMP_STE)
-    if (moved && playfield_behind()) {           /* the STE's glide still far from the view: the step waits */
-        moved = 0;
-        scroll_rows = scroll_cols = 0;
-    }
-    if (moved && !timer_event)                   /* (the turn's last pass draws as usual: no glide) */
-        playfield_stride(&scroll_rows, &scroll_cols);   /* gliding: two hexes a step */
+    moved = playfield_edge_step(moved);          /* the STE's glide: the step waits, or takes two hexes */
 #endif
     t->redraw = (int16_t)(t->redraw + moved);
 #ifndef FMP_PINNED
@@ -1074,8 +1059,7 @@ void human_turn_loop(int16_t x, int16_t y)
         list_force_scroll_up = 0;
         list_force_scroll_down = 0;
 #if !defined(FMP_PINNED) && defined(FMP_STE)
-        if ((last_key || mouse_buttons) && playfield_gliding())
-            settle_glide(&t);                    /* a key or a click handled on the usual screens, the board where shown */
+        playfield_settle_on_input(slide_over_units, &t);   /* a key or a click acts on the board shown */
 #endif
         int16_t redraw;
         CALL_WITH_REG_WORD(fmp_regs.d4, t.x, redraw = (int16_t)handle_hotkeys());   /* the original's x is in d4 */

@@ -25,18 +25,26 @@
 #include "smooth_scroll.h"
 
 /* the pass's drawing in the playfield: the step from the view at (from_col, from_row) to view_col / view_row (or none:
- * the glide going on), `draw` called for the board marks (SLIDE_OVER_UNITS) and the screen's own drawing
- * (SLIDE_ON_SCREEN), then the picture shown (a view too far to glide to shown at once). With no step, the picture
- * shown already going to the view and the marks not `marks_moving` (a shot, the target marks' bob, the path changed),
- * nothing is drawn: SLIDE_ON_SCREEN's state alone, then a VBL waited. 1 when done so (the caller skips its own drawing
- * and swap); 0 when the pass draws as before (no glide going on and no step, the display caught up, or the machine
- * without) */
+ * the glide going on), `draw` called under the units (SLIDE_UNDER_UNITS: a zone overlay), for the board marks over
+ * them (SLIDE_OVER_UNITS) and for the screen's own drawing (SLIDE_ON_SCREEN), then the picture shown (a view too far
+ * to glide to shown at once). With no step, the picture shown already going to the view and the marks not
+ * `marks_moving` (a shot, the target marks' bob, the path changed), nothing is drawn: SLIDE_ON_SCREEN's state alone,
+ * then a VBL waited. 1 when done so (the caller skips its own drawing and swap); 0 when the pass draws as before (no
+ * glide going on and no step, the display caught up, or the machine without) */
 int playfield_pass(int16_t from_col, int16_t from_row, int marks_moving, slide_extras *draw, void *context);
 /* 1 while the display is further from the view than two hexes: the edge scroll's next step waits */
 int playfield_behind(void);
 /* the edge scroll's step (scroll_rows, scroll_cols: a hex) made two hexes while the machine glides, where the view
  * stays on the board: the pass then has two hexes' glide to draw the next picture in */
 void playfield_stride(int16_t *rows, int16_t *cols);
+/* the edge scroll's step (edge_scroll's result `moved`, scroll_rows / scroll_cols) as the glide takes it: none while
+ * the display is too far behind (playfield_behind: the step waits), two hexes while gliding (playfield_stride; the
+ * pass that ends the turn, timer_event set, draws as usual). The step's `moved` returned (0 when it waits) */
+int16_t playfield_edge_step(int16_t moved);
+/* a key or a click (last_key, mouse_buttons) while the board glides: the usual screens drawn with the view -- the
+ * terrain, `draw`'s SLIDE_UNDER_UNITS, the units, its SLIDE_OVER_UNITS (drawing only, as a slide's frame) -- and
+ * swapped, which ends the playfield: the input then acts on the board shown */
+void playfield_settle_on_input(slide_extras *draw, void *context);
 /* the pictures' bytes still to take on a machine that glides (0 once taken; -1 on a machine that does not glide, or
  * when they could not be had): the terrain buffer takes its taller rows only when it leaves them (map_buffer_rows) */
 int32_t playfield_memory(void);

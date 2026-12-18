@@ -62,6 +62,8 @@ moves the display every VBL while the game draws the next picture, two hexes ahe
 first glide, and a terrain buffer 64 KB taller, taken at the game's start, else the slide.
 `python3 atari/release/frame_bench.py [original:st release:ste ...]` measures the human turn's frame and the edge
 scroll's VBLs a hex, the release build's on ST and STE by default (STATUS.md "The STE's hardware scroll").
+`python3 atari/release/tide_bench.py [original:st release:ste ...]` measures the tide's dissolve against its sound,
+which the release build's dissolve now follows (STATUS.md "The STE's hardware scroll", step 2c).
 `python3 atari/release/memory_check.py` measures on a 1 MB machine what the program holds, and sets it against a
 520 ST (STATUS.md "Memory on a 512 KB machine").
 

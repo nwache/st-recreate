@@ -5085,3 +5085,35 @@ pointer no longer blinks. Two points remain, not started:
   (456 against 473), and the no-sound case.
 - **The panels stay shown in the deployment round (round 2) while the map scrolls.** The deployment's scroll does
   not go through the hidden-panel glide of the human turn (phase 4 of the plan: scroll_view_to, landing, deploy).
+
+**Step 2c, the two open points (2026-12-18).**
+- **The tide's dissolve ends with its sound** (board_view.c, the release build's): each of the 256 steps now waits
+  until step + 1 of 256 parts of the sound's time have played: sound.c's sample_clocks_left (new, release only) reads
+  the player's own words -- the read pointer to the pass's end at the current rate, then the passes still to come at
+  their bent rates (sample_repeat_end's), in MFP clocks (timer_a_period, which timer_a_hz now divides into) -- read
+  again while the interrupt (the STE: the VBL's refill) changes them in between. With no sound (none playing, a loop,
+  or the music, whose end these words do not tell) the dissolve keeps the fixed 433 VBLs on _frclock. Hatari,
+  PROBLEM2's first tide (atari/release/tide_bench.py, new: the scratch bench of step 2b, committed): dissolve 539 VBLs
+  and sound 538 on the STE (every run); on the ST 542 and 541 in one run, 599 and 597 in the next. Before: 432 and
+  538 on the STE, 456 and 473 on the ST. The STE's DMA plays the sound in 538 VBLs each run (step 2b's "448" was not
+  this run's sound); the ST's sound varies from run to run (473, 541, 597), cause not found (the Timer A interrupt's
+  lost ticks would lengthen it; which of the two tide sounds plays was not logged): pacing on the sample's own words
+  follows it either way. So the dissolve now lasts about 10.8 s (12 on a slow ST run), against the original's 427 to
+  439 VBLs (which ended before its sound).
+- **The deployment round glides** (landing.c's human_deploy, the release build on an STE): its pass goes through the
+  playfield as the human turn's does, through two helpers now shared with turn.c (playfield.c): playfield_edge_step
+  (the edge scroll's step waits while the display is more than two hexes behind, and is made two hexes) and
+  playfield_settle_on_input (a key or a click first ends the glide on the usual screens, drawn with the caller's
+  slide layers: turn.c's settle_glide gone); playfield_pass draws the zones (SLIDE_UNDER_UNITS) and the units into the picture; the
+  astronef's panel, the status panel and the carried unit hidden while the board glides (draw_deploy_over_units'
+  new `unseen`: the pointer's state alone), so a click picks or drops on the hex shown. The smooth scroll (the ST, or
+  an STE that does not glide) now takes (from, to) after the view's update, as the turn's does (same frames). The
+  pinned path unchanged: `unseen` is 0 there, so a mutant of its two guards is equivalent on the pinned build.
+- **Checked:** make test passed (with atari/release/test_sample_time_host.py, new: sample_clocks_left against a
+  tick-by-tick model of the Timer A interrupt, timer_a_hz against its old formula for every rate word; three mutants
+  of the pass count, the end's tick and the music guard each caught); tide_bench.py on the final build; reviewed
+  (my-code-review, high: the duplicated glide code, the music case, stale comments, fixed).
+- **Not checked / deferred:** the deployment glide in Hatari (no harness reaches round 2: a new game and its
+  landing), left to the user's STE test; a press that comes after the settle test and before select_poll is handled
+  with the display still behind (the human turn's too: a narrow window); choose_landing (round 1) and scroll_view_to
+  still jump or slide (phase 4); the no-sound dissolve (433 VBLs on _frclock) not run.

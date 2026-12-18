@@ -37,7 +37,9 @@
 #include "cursor.h"
 #include "gfx.h"
 #include "hex.h"
+#include "ikbd.h"
 #include "map_buffer.h"
+#include "misc.h"
 #include "panels.h"
 #include "screen.h"
 #include "ste.h"
@@ -133,6 +135,17 @@ void playfield_stride(int16_t *rows, int16_t *cols)
         return;
     *rows = stride(view_row, *rows, VIEW_MAX_ROW);
     *cols = stride(view_col, *cols, VIEW_MAX_COL);
+}
+
+int16_t playfield_edge_step(int16_t moved)
+{
+    if (moved && playfield_behind()) {
+        scroll_rows = scroll_cols = 0;
+        return 0;
+    }
+    if (moved && !timer_event)
+        playfield_stride(&scroll_rows, &scroll_cols);
+    return moved;
 }
 
 static int16_t min3(int16_t a, int16_t b, int16_t c)
@@ -322,6 +335,17 @@ void playfield_vbl(void)
 int playfield_gliding(void)
 {
     return shown >= 0 || pending >= 0;
+}
+
+void playfield_settle_on_input(slide_extras *draw, void *context)
+{
+    if (!(last_key || mouse_buttons) || !playfield_gliding())
+        return;
+    draw_terrain(map_current, view_col, view_row, 1);
+    draw(context, SLIDE_UNDER_UNITS);
+    draw_board_units(view_col, view_row);
+    draw(context, SLIDE_OVER_UNITS);
+    swap_screens();
 }
 
 void playfield_lag(int16_t *dx, int16_t *dy)

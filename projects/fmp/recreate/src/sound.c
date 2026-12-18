@@ -264,15 +264,51 @@ void set_timer_a_rate(uint32_t rate)
     }
 }
 
-/* the rate set_timer_a_rate's word gives Timer A, in Hz: its data byte (0 counts 256) under its prescaler. Not the
- * original's: the release build's DMA sound (src/ste_sound.c) resamples at it. */
-uint32_t timer_a_hz(uint16_t rate)
+/* the MFP clocks between two of Timer A's ticks at set_timer_a_rate's word: its data byte (0 counts 256) times its
+ * prescaler. Not the original's: the release build's DMA sound and the tide's dissolve read it. */
+uint32_t timer_a_period(uint16_t rate)
 {
     int16_t word = (int16_t)rate;
     int slow = word >= TIMER_A_SLOW_RATE;
     uint8_t data = slow ? (uint8_t)((uint16_t)word << TIMER_A_SLOW_SHIFT) : (uint8_t)word;
-    return MFP_CLOCK_HZ / (slow ? MFP_PRESCALE_16 : MFP_PRESCALE_4) / (data ? data : MFP_DATA_ZERO_COUNT);
+    return (uint32_t)(slow ? MFP_PRESCALE_16 : MFP_PRESCALE_4) * (data ? data : MFP_DATA_ZERO_COUNT);
 }
+
+/* the same rate in Hz (src/ste_sound.c resamples at it) */
+uint32_t timer_a_hz(uint16_t rate)
+{
+    return MFP_CLOCK_HZ / timer_a_period(rate);
+}
+
+#ifndef FMP_PINNED
+/* THE SAMPLE'S TIME LEFT, in MFP clocks (the release build's tide dissolve paces on it): the current pass's bytes from
+ * the read pointer (and the end's own tick) at the current rate, then each pass still to come at its bent rate (the
+ * repeating handler's sample_repeat_end: sample_repeats passes, sample_pitch_step added at each). 0 when nothing
+ * plays, the sample loops until stopped, or the music plays (music_irq's steps: none of these words tell its end).
+ * The interrupt (on an STE, the VBL's refill) moves these words between two reads: read again until the passes and
+ * the rate are the same on both sides of the pointer's read. */
+uint32_t sample_clocks_left(void)
+{
+    uint16_t repeats, rate;
+    const uint8_t *at, *end;
+    do {
+        repeats = sample_repeats;
+        rate = sample_rate;
+        at = sample_read_ptr;
+        end = sample_end_ptr;
+    } while (repeats != sample_repeats || rate != sample_rate);
+    if (!sample_playing || music_mode || (sample_mode && repeats == SAMPLE_LOOPING))
+        return 0;
+    int32_t bytes = (int32_t)(end - at) + 1;
+    uint32_t left = bytes > 0 ? (uint32_t)bytes * timer_a_period(rate) : 0;
+    uint32_t pass = (uint32_t)(sample_end - sample_start) + 1;
+    for (uint16_t more = sample_mode && repeats ? (uint16_t)(repeats - 1) : 0; more; more--) {
+        rate = (uint16_t)(rate + sample_pitch_step);
+        left += pass * timer_a_period(rate);
+    }
+    return left;
+}
+#endif
 
 /* $25462 (supervisor; glue: a0 the handler): the Timer A vector set, interrupts masked meanwhile (the caller's SR
  * is d0 back, which no C caller reads) */
