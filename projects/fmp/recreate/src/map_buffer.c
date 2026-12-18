@@ -4,7 +4,8 @@
  * (first_col, first_row) is the 320 x 200 window at x0 = 32 first_row + 16, y0 = 24 first_col + 8 (draw_terrain's
  * x = 32 (row - first_row) - 16 (odd col), y = 24 (col - first_col) - 8 seen from there).
  *
- * THE BUFFER is BUFFER_WIDTH x BUFFER_HEIGHT pixels holding a world rectangle (`held`) of at most that size, wrapping:
+ * THE BUFFER is BUFFER_WIDTH x buffer_height pixels (BUFFER_HEIGHT; BUFFER_TALL_HEIGHT on an STE that glides, for its
+ * pictures, when the largest free block leaves them and MEMORY_RESERVE beside it) holding a world rectangle (`held`) of at most that size, wrapping:
  * a world pixel lives at (x mod W, y mod H), so moving the rectangle never moves memory. A jump (or a new map) draws
  * the view alone; each move after it grows the rectangle by the strips the view reaches into, trimmed on the far side
  * once it would pass the buffer's size, and only those strips are drawn.
@@ -20,7 +21,8 @@
  * THE WINDOW is copied to both the buffer the game redraws frames from (pak_screen_buffer) and the back screen in one
  * pass: draw_terrain's own copy between the two is skipped. A smooth scroll's in-between frame (map_buffer_slide) takes a window
  * anywhere between two views a step apart, the buffer first made to hold both, into the back screen alone: by the
- * blitter when free (at any pixel), else by the 68000 at whole groups. STATUS.md "The terrain buffer" has the measurements. */
+ * blitter when free (at any pixel), else by the 68000 at whole groups (only the self-test's step ends: without the
+ * blitter the game draws no frame between). STATUS.md "The terrain buffer" has the measurements. */
 #include "map_buffer.h"
 
 #ifndef FMP_PINNED
@@ -33,14 +35,17 @@
 #include "text.h"
 #include "tos.h"
 #include "ste.h"
+#include "playfield.h"
 
 #define BUFFER_GROUPS       32
 #define BUFFER_WIDTH        (BUFFER_GROUPS * PIXEL_GROUP)        /* 512: the view's 320 and three hexes each side */
 #define BUFFER_ROW_BYTES    (BUFFER_GROUPS * GROUP_BYTES)
 #define BUFFER_HEIGHT       256                  /* the view's 200 and more than a hex's 24 rows each side */
-_Static_assert((BUFFER_WIDTH & (BUFFER_WIDTH - 1)) == 0 && (BUFFER_HEIGHT & (BUFFER_HEIGHT - 1)) == 0,
+#define BUFFER_TALL_HEIGHT  512                  /* an STE gliding: its pictures' rows (include/playfield.h) */
+_Static_assert((BUFFER_WIDTH & (BUFFER_WIDTH - 1)) == 0 && (BUFFER_HEIGHT & (BUFFER_HEIGHT - 1)) == 0
+               && (BUFFER_TALL_HEIGHT & (BUFFER_TALL_HEIGHT - 1)) == 0,
                "powers of two: a world coordinate wraps by a mask, not a divide (a runtime call on the 68000)");
-#define BUFFER_BYTES        ((uint32_t)BUFFER_ROW_BYTES * BUFFER_HEIGHT)
+#define BUFFER_BYTES(rows)  ((uint32_t)BUFFER_ROW_BYTES * (rows))
 #define VIEW_WIDTH          SCREEN_PIXELS
 #define VIEW_HEIGHT         SCREEN_ROWS
 #define TILE_SIDE           TILE_ROWS            /* a hex's tile: 32 x 32 */
@@ -53,9 +58,10 @@ _Static_assert((BUFFER_WIDTH & (BUFFER_WIDTH - 1)) == 0 && (BUFFER_HEIGHT & (BUF
 #define WORLD_Y0            (-VIEW_TOP_Y)        /* the view's y0 past 24 first_col */
 
 static uint8_t *buffer;
+static int16_t buffer_height = BUFFER_HEIGHT;   /* its rows: BUFFER_HEIGHT, or BUFFER_TALL_HEIGHT (take_buffer) */
 static uint8_t no_memory, valid;
 struct strip { int16_t x0, x1, y0, y1; };        /* a world rectangle, [x0, x1) x [y0, y1), x0 and x1 multiples of 16 */
-static struct strip held;                        /* what the buffer holds, at most BUFFER_WIDTH x BUFFER_HEIGHT */
+static struct strip held;                        /* what the buffer holds, at most BUFFER_WIDTH x buffer_height */
 static uint8_t built_bytes[BOARD_HEXES] __attribute__((aligned(2)));
 static int16_t built_overlay;
 
@@ -83,7 +89,7 @@ static uint32_t mul16(uint16_t a, uint16_t b)
 /* the buffer's bytes for the group at world (x, y) (x a multiple of 16) */
 static uint8_t *at(int16_t x, int16_t y)
 {
-    return buffer + (uint16_t)wrap(y, BUFFER_HEIGHT) * BUFFER_ROW_BYTES
+    return buffer + (uint16_t)wrap(y, buffer_height) * BUFFER_ROW_BYTES
            + (uint16_t)wrap(x, BUFFER_WIDTH) / PIXEL_GROUP * GROUP_BYTES;
 }
 
@@ -123,7 +129,8 @@ static void put_band(const uint8_t *column, uint16_t step, uint16_t offset, int1
                      const uint32_t *masks, int16_t mask_row, uint16_t mask_step)
 {
     while (row0 < row1) {
-        int16_t top = wrap((int16_t)(y + row0), BUFFER_HEIGHT), rows = min16((int16_t)(row1 - row0), (int16_t)(BUFFER_HEIGHT - top));
+        int16_t top = wrap((int16_t)(y + row0), buffer_height);
+        int16_t rows = min16((int16_t)(row1 - row0), (int16_t)(buffer_height - top));
         put_rows(column + mul16((uint16_t)row0, step), step, buffer + (uint16_t)top * BUFFER_ROW_BYTES + offset, rows,
                  masks ? (const uint32_t *)((const uint8_t *)masks + mul16((uint16_t)(row0 - mask_row), mask_step)) : 0, mask_step);
         row0 = (int16_t)(row0 + rows);
@@ -143,7 +150,7 @@ static void put_tile(uint8_t *bank, int16_t index, int16_t x, int16_t y, int16_t
     const uint8_t *source = bank_entry(bank, index) + TILE_HEADER_BYTES;
     int16_t straight = wrap(x, BUFFER_WIDTH) + groups * PIXEL_GROUP <= BUFFER_WIDTH;   /* the groups side by side */
     if (straight && groups == TILE_GROUPS && row0 == 0 && row1 == TILE_ROWS && group0 == 0 && group1 == groups
-        && wrap(y, BUFFER_HEIGHT) + TILE_ROWS <= BUFFER_HEIGHT) {
+        && wrap(y, buffer_height) + TILE_ROWS <= buffer_height) {
         draw_tile32_rows(source, at(x, y), BUFFER_ROW_BYTES);
         return;
     }
@@ -249,11 +256,11 @@ static void cover(const uint8_t *map, const struct strip *at)
         else
             now.x1 = (int16_t)(now.x0 + BUFFER_WIDTH);
     }
-    if (now.y1 - now.y0 > BUFFER_HEIGHT) {
+    if (now.y1 - now.y0 > buffer_height) {
         if (view.y1 > held.y1)
-            now.y0 = (int16_t)(now.y1 - BUFFER_HEIGHT);
+            now.y0 = (int16_t)(now.y1 - buffer_height);
         else
-            now.y1 = (int16_t)(now.y0 + BUFFER_HEIGHT);
+            now.y1 = (int16_t)(now.y0 + buffer_height);
     }
     const struct strip kept = {max16(now.x0, held.x0), min16(now.x1, held.x1), max16(now.y0, held.y0), min16(now.y1, held.y1)};
     if (kept.x0 >= kept.x1 || kept.y0 >= kept.y1) {   /* nothing in common: the view alone */
@@ -317,6 +324,19 @@ static inline __attribute__((always_inline)) void copy_run(const uint8_t *from, 
 static uint8_t original_only;                    /* the self-test's: map_buffer_view answers 0, draw_terrain draws */
 #endif
 
+/* a block of `bytes` when `largest` (the largest free block) leaves the reserve beside it, else 0 */
+static uint8_t *alloc_leaving_reserve(int32_t largest, uint32_t bytes)
+{
+    if (largest < (int32_t)(bytes + MEMORY_RESERVE))
+        return 0;
+    return (uint8_t *)(uintptr_t)tos_malloc(bytes);
+}
+
+uint8_t *map_buffer_alloc(uint32_t bytes)
+{
+    return alloc_leaving_reserve(gemdos_malloc_largest(), bytes);
+}
+
 /* the buffer, once, when it leaves the game its reserve: 1 when there is one */
 static int take_buffer(void)
 {
@@ -325,8 +345,15 @@ static int take_buffer(void)
         return 0;
 #endif
     if (!buffer && !no_memory) {
-        if (gemdos_malloc_largest() >= (int32_t)(BUFFER_BYTES + MEMORY_RESERVE))
-            buffer = (uint8_t *)(uintptr_t)tos_malloc(BUFFER_BYTES);
+        int32_t largest = gemdos_malloc_largest();
+        buffer_height = BUFFER_HEIGHT;
+#if defined(FMP_STE)
+        /* an STE that glides (include/playfield.h): the taller buffer, when it leaves the pictures and the reserve */
+        int32_t pictures = playfield_memory();
+        if (pictures >= 0 && largest >= (int32_t)(BUFFER_BYTES(BUFFER_TALL_HEIGHT) + MEMORY_RESERVE) + pictures)
+            buffer_height = BUFFER_TALL_HEIGHT;
+#endif
+        buffer = alloc_leaving_reserve(largest, BUFFER_BYTES(buffer_height));
         no_memory = buffer == 0;
     }
     return !no_memory;
@@ -352,7 +379,7 @@ static inline __attribute__((always_inline)) void copy_window(int16_t x0, int16_
                          ? (uint16_t)(BUFFER_GROUPS - from_group) : VIEW_WIDTH / PIXEL_GROUP;
     uint16_t first_bytes = (uint16_t)(first_run * GROUP_BYTES);
     for (int16_t y = 0; y < VIEW_HEIGHT; y++, dst += SCREEN_ROW_BYTES, also = both ? also + SCREEN_ROW_BYTES : also) {
-        const uint8_t *row = buffer + (uint16_t)wrap((int16_t)(y0 + y), BUFFER_HEIGHT) * BUFFER_ROW_BYTES;
+        const uint8_t *row = buffer + (uint16_t)wrap((int16_t)(y0 + y), buffer_height) * BUFFER_ROW_BYTES;
         copy_run(row + from_group * GROUP_BYTES, dst, also, first_bytes, both);
         if (first_bytes < SCREEN_ROW_BYTES)
             copy_run(row, dst + first_bytes, both ? also + first_bytes : 0, (uint16_t)(SCREEN_ROW_BYTES - first_bytes), both);
@@ -405,7 +432,8 @@ int map_buffer_slide(const uint8_t *map, int16_t from_col, int16_t from_row, int
      * rows wrap) */
     uint16_t from_group = (uint16_t)wrap(x0, BUFFER_WIDTH) / PIXEL_GROUP;
     for (int16_t y = 0; y < VIEW_HEIGHT;) {
-        int16_t top = wrap((int16_t)(y0 + y), BUFFER_HEIGHT), rows = min16((int16_t)(VIEW_HEIGHT - y), (int16_t)(BUFFER_HEIGHT - top));
+        int16_t top = wrap((int16_t)(y0 + y), buffer_height);
+        int16_t rows = min16((int16_t)(VIEW_HEIGHT - y), (int16_t)(buffer_height - top));
         const uint8_t *source = buffer + (uint16_t)top * BUFFER_ROW_BYTES;
         uint8_t *to = dst + mul16((uint16_t)y, SCREEN_ROW_BYTES);
 #ifdef FMP_MAP_SELFTEST
@@ -426,9 +454,59 @@ int map_buffer_slide(const uint8_t *map, int16_t from_col, int16_t from_row, int
 #endif
 }
 
+int16_t map_view_x(int16_t first_row)
+{
+    return view_x0(first_row);
+}
+
+int16_t map_view_y(int16_t first_col)
+{
+    return view_y0(first_col);
+}
+
+/* `rows` rows of `groups` groups from `from` (BUFFER_ROW_BYTES apart) to `to` (`stride` apart): the blitter, else the
+ * 68000 */
+static void copy_rect(const uint8_t *from, uint8_t *to, uint16_t stride, uint16_t groups, uint16_t rows)
+{
+#ifdef FMP_STE
+    if (ste_blit_rect(from, BUFFER_ROW_BYTES, to, stride, groups, rows))
+        return;
+#endif
+    for (; rows; rows--, from += BUFFER_ROW_BYTES, to += stride)
+        copy_run(from, to, 0, (uint16_t)(groups * GROUP_BYTES), 0);
+}
+
+int map_buffer_picture(const uint8_t *map, int16_t x0, int16_t y0, uint16_t groups, uint16_t rows, uint8_t *dst,
+                       uint16_t stride)
+{
+    if (!take_buffer() || groups * PIXEL_GROUP > BUFFER_WIDTH || rows > buffer_height || (x0 & (PIXEL_GROUP - 1)))
+        return 0;
+    const struct strip area = {x0, (int16_t)(x0 + groups * PIXEL_GROUP), y0, (int16_t)(y0 + rows)};
+    cover(map, &area);
+    uint16_t from_group = (uint16_t)wrap(x0, BUFFER_WIDTH) / PIXEL_GROUP;
+    for (uint16_t y = 0; y < rows;) {            /* runs of rows and of groups, where the buffer wraps */
+        int16_t top = wrap((int16_t)(y0 + y), buffer_height);
+        uint16_t run_rows = (uint16_t)min16((int16_t)(rows - y), (int16_t)(buffer_height - top));
+        const uint8_t *row = buffer + (uint16_t)top * BUFFER_ROW_BYTES;
+        uint8_t *to = dst + (uint32_t)y * stride;
+        for (uint16_t group = 0, from = from_group; group < groups; from = 0) {
+            uint16_t run = (uint16_t)min16((int16_t)(groups - group), (int16_t)(BUFFER_GROUPS - from));
+            copy_rect(row + from * GROUP_BYTES, to + group * GROUP_BYTES, stride, run, run_rows);
+            group = (uint16_t)(group + run);
+        }
+        y = (uint16_t)(y + run_rows);
+    }
+    return 1;
+}
+
 void map_buffer_forget(void)
 {
     valid = 0;
+}
+
+int16_t map_buffer_rows(void)
+{
+    return buffer ? buffer_height : 0;
 }
 #endif
 
@@ -467,6 +545,7 @@ volatile uint32_t map_selftest_edge_diff;        /* differences in the view's ed
 volatile uint32_t map_selftest_copies_diff;      /* the buffer's two copies apart */
 volatile uint32_t map_selftest_ticks[2], map_selftest_done;   /* [0] the full redraw, [1] the buffer */
 volatile uint32_t map_selftest_buffer_taken;     /* the buffer was Malloc'd (else every view was the full redraw's) */
+volatile uint32_t map_selftest_buffer_rows;      /* ...and its rows (BUFFER_TALL_HEIGHT on an STE that glides) */
 volatile uint16_t map_selftest_first[7];         /* the first difference: map, overlay, col, row, offset, full, buffer */
 static uint32_t random_state;
 static uint8_t *full_a, *full_b, *buffered;      /* the three drawings of a view */
@@ -589,6 +668,7 @@ void map_selftest(void)
         }
     check_changes(map_normal, map_low, col, row);
     map_selftest_buffer_taken = buffer != 0;
+    map_selftest_buffer_rows = (uint32_t)map_buffer_rows();
     for (int full = 1; full >= 0; full--) {      /* the same walk, timed */
         random_state = SELFTEST_SEED;
         map_buffer_forget();

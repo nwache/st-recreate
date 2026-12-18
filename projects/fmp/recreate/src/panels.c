@@ -176,6 +176,11 @@ void draw_barge_panel(int16_t x, int16_t y, const uint8_t *unit)
  * `top`: as they stand, or in a smooth scroll's frame grown by a column / row toward where the view goes and shifted
  * (include/hex.h). x0 is an even column's first hex's x (an odd one's is VIEW_ODD_SHIFT left), y0 the first column's
  * y; a column walks its usual hexes plus rows_extra */
+#ifndef FMP_PINNED
+int16_t board_clip_bottom = VIEW_CLIP_BOTTOM;   /* include/panels.h */
+uint8_t terrain_stale;
+#endif
+
 struct view_span { int16_t first_col, first_row, end_col, rows_extra, x0, y0; };
 
 static struct view_span view_span(int16_t first_col, int16_t first_row, int16_t columns, int16_t top)
@@ -415,7 +420,7 @@ void draw_board_units(int16_t first_col, int16_t first_row)
     struct view_span span = view_span(first_col, first_row, VIEW_COLUMNS, VIEW_TOP_Y);
     first_row = span.first_row;
     int16_t held_unit[MAX_PLAYERS], held_x[MAX_PLAYERS], held_y[MAX_PLAYERS], held = 0, y = span.y0;
-    set_clip_y(0, VIEW_CLIP_BOTTOM);
+    set_clip_y(0, BOARD_CLIP_BOTTOM);
     int32_t hex = board_index(span.first_col, first_row);   /* muls: the whole product */
     for (int16_t col = span.first_col; col < span.end_col; col++, y = (int16_t)(y + VIEW_HEX_Y)) {
         int16_t rows = (int16_t)(VIEW_ROWS_EVEN + (col & 1) + span.rows_extra), x = (int16_t)(span.x0 + (col & 1 ? -VIEW_ODD_SHIFT : 0));
@@ -448,6 +453,8 @@ void draw_board_units(int16_t first_col, int16_t first_row)
 void draw_terrain(const uint8_t *map, int16_t first_col, int16_t first_row, int16_t to_buffer)
 {
 #ifndef FMP_PINNED
+    if (terrain_stale)
+        to_buffer = 1, terrain_stale = 0;
     if (to_buffer && map_buffer_view(map, first_col, first_row, pak_screen_buffer, screen_back)) {   /* the release build's */
         set_clip_y(0, VIEW_CLIP_BOTTOM);         /* the window the loop below leaves, for what is drawn next */
         return;                                  /* both copies made */

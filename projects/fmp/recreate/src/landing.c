@@ -22,6 +22,7 @@
 #include "fmp_at.h"
 #include "regs.h"
 #include "smooth_scroll.h"
+#include "playfield.h"
 
 /* the landing marker's path in from (0, DEPLOY_PATH_Y), pixel steps ended by PATH_STEP_END in the x list */
 FMP_AT(0x2979e) const int16_t deploy_path_xs[DEPLOY_PATH_WORDS] = {
@@ -358,10 +359,11 @@ struct deploy_frame { int16_t astronef_no, panel_x, panel_y, scroll, carried, sh
 
 /* human_deploy's pass over the units: the astronef's panel (unless the turn's time is up) and the status panel when
  * shown, the carried unit at the pointer (the pointer hidden while one is carried). `slide`: a smooth scroll's
- * in-between frame (the release build's), drawing only, the pointer left as it is */
-static void draw_deploy_over_units(const struct deploy_frame *frame, int slide)
+ * in-between frame (the release build's), drawing only, the pointer left as it is. `unseen` (the STE's glide, which
+ * hides them: include/playfield.h): the pointer as ever, nothing drawn -- the usual screens draw it all after */
+static void draw_deploy_over_units(const struct deploy_frame *frame, int slide, int unseen)
 {
-    if (status_panel_shown) {
+    if (status_panel_shown && !unseen) {
         if (!timer_event)
             draw_astronef_panel(frame->panel_x, frame->panel_y, unit_record_at(frame->astronef_no), frame->scroll);
         draw_status_panel(panel_x, panel_y, 1);
@@ -369,8 +371,9 @@ static void draw_deploy_over_units(const struct deploy_frame *frame, int slide)
     if (frame->carried) {
         if (!slide && !frame->shown)
             set_mouse_hidden(1);
-        draw_unit_icon(frame->carried, (int16_t)(frame->x - DEPLOY_ICON_OFFSET - board_scroll_x),
-                       (int16_t)(frame->y - DEPLOY_ICON_OFFSET - board_scroll_y), screen_back);
+        if (!unseen)
+            draw_unit_icon(frame->carried, (int16_t)(frame->x - DEPLOY_ICON_OFFSET - board_scroll_x),
+                           (int16_t)(frame->y - DEPLOY_ICON_OFFSET - board_scroll_y), screen_back);
     } else if (!slide && frame->shown) {
         set_mouse_hidden(0);
     }
@@ -384,7 +387,19 @@ static void slide_deploy(void *context, enum slide_layer layer)
     if (layer == SLIDE_UNDER_UNITS)
         draw_zone_overlay(view_col, view_row);
     else
-        draw_deploy_over_units((const struct deploy_frame *)context, 1);
+        draw_deploy_over_units((const struct deploy_frame *)context, 1, 0);
+}
+#endif
+
+#if !defined(FMP_PINNED) && defined(FMP_STE)
+/* the STE playfield's pass (include/playfield.h): the zones under the units, and the panels' and the carried unit's
+ * state changed as the usual drawing changes it (themselves hidden while the board glides) */
+static void deploy_layers(void *context, enum slide_layer layer)
+{
+    if (layer == SLIDE_UNDER_UNITS)
+        draw_zone_overlay(view_col, view_row);
+    else if (layer == SLIDE_ON_SCREEN)
+        draw_deploy_over_units((const struct deploy_frame *)context, 0, 1);
 }
 #endif
 
@@ -420,6 +435,10 @@ void human_deploy(int16_t player, int16_t zone)
     timer_event = 0;
     for (;;) {
         int16_t x = (int16_t)(mouse_x + board_scroll_x), y = (int16_t)(mouse_y + board_scroll_y);
+#if !defined(FMP_PINNED) && defined(FMP_STE)
+        struct deploy_frame now = {astronef_no, panel[0], panel[1], scroll, carried, shown, x, y};
+        playfield_settle_on_input(slide_deploy, &now);   /* a key or a click acts on the board shown */
+#endif
         int16_t redraw;
         CALL_WITH_REG_WORD(fmp_regs.d4, x, redraw = (int16_t)handle_hotkeys());   /* the original's x is in d4 */
         uint16_t polled;
@@ -474,19 +493,32 @@ void human_deploy(int16_t player, int16_t zone)
         }
         scroll_cols = 0;
         scroll_rows = 0;
-        redraw = (int16_t)(redraw + edge_scroll(x, y));
+        int16_t moved = edge_scroll(x, y);
+#if !defined(FMP_PINNED) && defined(FMP_STE)
+        moved = playfield_edge_step(moved);          /* the STE's glide: the step waits, or takes two hexes */
+#endif
+        redraw = (int16_t)(redraw + moved);
         struct deploy_frame frame = {astronef_no, panel[0], panel[1], scroll, carried, shown, x, y};
 #ifndef FMP_PINNED
-        slide_by_scroll(slide_deploy, &frame);
+        int16_t from_col = view_col, from_row = view_row;
 #endif
         view_col = (int16_t)(view_col + scroll_cols);
         view_row = (int16_t)(view_row + scroll_rows);
+#if !defined(FMP_PINNED) && defined(FMP_STE)
+        if (!timer_event && playfield_pass(from_col, from_row, 0, deploy_layers, &frame)) {
+            shown = carried;                         /* the pointer's state as the usual pass leaves it */
+            continue;                                /* (the usual screens' terrain left behind: panels.h's terrain_stale) */
+        }
+#endif
+#ifndef FMP_PINNED
+        smooth_scroll(from_col, from_row, view_col, view_row, slide_deploy, &frame);   /* the release build's slide */
+#endif
         col = view_col;
         row = view_row;
         draw_terrain(map_current, col, row, redraw);
         draw_zone_overlay(col, row);
         draw_board_units(col, row);
-        draw_deploy_over_units(&frame, 0);
+        draw_deploy_over_units(&frame, 0, 0);
         shown = carried;
         swap_screens();
         if (timer_event) {

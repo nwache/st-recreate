@@ -11,7 +11,7 @@ scroll's self-test (src/smooth_scroll.c, slide_selftest: its comment says what i
 
 Passing:
 - every view checked (the walks' and the changes changed() must see), the buffer taken (else every view is the full
-  redraw's and nothing is compared);
+  redraw's and nothing is compared), 512 rows tall on the STE (its glide's pictures) and 256 on the ST;
 - no history: the full redraw's view does not depend on the buffer's last contents (src/map_buffer.c's rebuild does
   not clear a strip on that ground);
 - the buffer's two copies (pak_screen_buffer, the back screen) identical;
@@ -23,8 +23,8 @@ Passing:
 - the smooth scroll: every step's two ends (SLIDE_CASES frames) equal to the plain views, every frame between
   (SLIDE_PAIRS[machine]) equal to the same frame drawn from the step's other end; the offsets smooth_scroll drew for a
   step across and a step down the machine's (SLIDE_OFFSETS); on the STE windows done by the blitter (and each frame
-  between equal to itself drawn with the window in C), on the ST none;
-  the walk slower with the slide than without (the frames were drawn).
+  between equal to itself drawn with the window in C), on the ST none; on the STE the walk slower with the slide
+  than without (the frames were drawn); on the ST no frame at all (its scroll is the original's jump).
 """
 import argparse
 import sys
@@ -41,7 +41,9 @@ from hatari_headless import HeadlessSession                         # noqa: E402
 
 RESULTS = ("map_selftest_views", "map_selftest_diff", "map_selftest_history", "map_selftest_incremental_diff",
            "map_selftest_copies_diff", "map_selftest_buffer_taken",
-           "map_selftest_edge_diff")
+           "map_selftest_edge_diff", "map_selftest_buffer_rows")
+# the buffer's rows: the STE's glide needs the taller buffer for its pictures (include/map_buffer.h, map_buffer_rows)
+BUFFER_ROWS = {"ste": 512, "st": 256}
 LONG = 4
 VIEWS = 3 * 2 * 40 + 5                  # the walks (maps x overlay x WALK_STEPS) and check_changes' views
 EDGE_ALLOWANCE = 8                      # the walk is seeded: its count is 1 (tiles 17, 23, 89 on the edge)
@@ -53,11 +55,10 @@ SELFTEST_DONE, SELFTEST_NO_MEMORY = 1, 2
 DONE_DEADLINE_SECONDS = 600.0
 SLIDE_CASES = 2 * (3 + 8 * 4 + 3)       # slide_selftest: its views' steps on the board (corners 3, others 8), both ends
 SLIDE_FIRST_LONGS = 6                   # slide_selftest_first: col, row, steps, kind | dx | dy, offset, frame << 8 | expected
-SLIDE_STEPS_ACROSS = 10                 # of the 38 steps, those with no column step: an ST draws one frame for them
-SLIDE_PAIRS = {"ste": 2 * 38, "st": 2 * 38 - SLIDE_STEPS_ACROSS}
+SLIDE_PAIRS = {"ste": 2 * 38, "st": 0}     # the ST: no frame between (src/smooth_scroll.c, WITHOUT THE BLITTER)
 SLIDE_OFFSETS = {                       # (frames, dx, dy, dx, dy) for the step across, then down (src/smooth_scroll.c)
     "ste": [[2, 11, 0, 21, 0], [2, 0, 8, 0, 16]],
-    "st": [[1, 16, 0, 0, 0], [2, 0, 8, 0, 16]],
+    "st": [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]],
 }
 RECORD_LONGS = 5
 SLIDE_WALK_STEPS = 5 * 10               # its timed walk
@@ -89,7 +90,7 @@ def report_slide(slide, machine):
     blits_right = (slide["blits"] > 0 and slide["references"] == pairs if machine == "ste"
                    else slide["blits"] == 0 and slide["references"] == 0)
     return (slide["cases"] == SLIDE_CASES and slide["pairs"] == pairs and slide["diff"] == 0 and blits_right
-            and offsets == SLIDE_OFFSETS[machine] and with_slide > without)
+            and offsets == SLIDE_OFFSETS[machine] and (machine != "ste" or with_slide > without))
 
 
 def main():
@@ -127,7 +128,7 @@ def main():
             session.require_alive("waiting for the terrain buffer's self-test")
             session.wait(POLL_SECONDS)
         done = long_at("map_selftest_done")
-        views, diff, history, incremental, copies, taken, edge = (long_at(name) for name in RESULTS)
+        views, diff, history, incremental, copies, taken, edge, rows = (long_at(name) for name in RESULTS)
         full_ticks, buffer_ticks = long_at("map_selftest_ticks", 0), long_at("map_selftest_ticks", 1)
         raw = session.savebin("first.bin", at("map_selftest_first"), 2 * FIRST_WORDS)
         first = [int.from_bytes(raw[n:n + 2], "big") for n in range(0, 2 * FIRST_WORDS, 2)]
@@ -145,7 +146,8 @@ def main():
     if done != SELFTEST_DONE:
         print("the self-test " + ("had no memory for its screens" if done == SELFTEST_NO_MEMORY else "never finished"))
         return 1
-    print(f"{machine}: {views} views checked (of {VIEWS}), the buffer {'taken' if taken else 'NOT taken'}; {history}"
+    print(f"{machine}: {views} views checked (of {VIEWS}), the buffer {'taken' if taken else 'NOT taken'}, {rows} rows"
+          f" (want {BUFFER_ROWS[machine]}); {history}"
           f" history bytes; the two copies {copies} bytes apart; outside the edge band {diff} bytes differ, in it {edge};"
           f" incremental against fresh: {incremental} bytes differ")
     if diff:
@@ -157,7 +159,8 @@ def main():
     print(f"the same walk of {TIMED_STEPS} views: full redraw {full_ticks} ticks, the buffer {buffer_ticks} ticks:"
           f" {speed_up:.2f} times as fast")
     slide_passed = report_slide(slide, machine)
-    passed = (slide_passed and views == VIEWS and taken and history == 0 and copies == 0 and diff == 0 and edge <= EDGE_ALLOWANCE
+    passed = (slide_passed and views == VIEWS and taken and rows == BUFFER_ROWS[machine] and history == 0 and copies == 0
+              and diff == 0 and edge <= EDGE_ALLOWANCE
               and incremental == 0 and speed_up >= MIN_SPEED_UP)
     return 0 if passed else 1
 

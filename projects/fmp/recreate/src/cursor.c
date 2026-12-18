@@ -4,6 +4,7 @@
 #include "machine.h"
 #include "fmp_at.h"
 #include "cursor.h"
+#include "playfield.h"
 #include "gfx.h"
 #include "ikbd.h"
 #include "screen.h"
@@ -22,7 +23,7 @@ FMP_AT(0x2a270) int16_t cursor_y;
 FMP_AT(0x2a272) uint8_t *cursor_drawn_screen;
 FMP_AT(0x2a276) volatile uint8_t cursor_visible;
 FMP_AT(0x2a278) uint8_t *cursor_screen_addr;
-FMP_AT(0x2a27c) uint8_t cursor_background[CURSOR_ROWS][CURSOR_ROW_BYTES];
+FMP_AT(0x2a27c) uint8_t cursor_background[CURSOR_ROWS][CURSOR_ROW_BYTES] __attribute__((aligned(2)));   /* copied by longs */
 /* the cursor shapes, in their order in memory (shape_slots below picks them, not in this order) */
 FMP_AT(0x2a3c4) const uint16_t cursor_shape_data[CURSOR_SHAPE_COUNT][CURSOR_SHAPE_WORDS] = {
     {0x0000, 0x6000, 0x7000, 0x7800, 0x7c00, 0x7e00, 0x7f00, 0x7f80,
@@ -129,19 +130,42 @@ FMP_AT(0x2a3a4) const uint16_t cursor_edge_masks[CURSOR_EDGE_PIXELS] = {
 FMP_AT(0x26770) const int16_t key_mouse_dx[KEY_MOUSE_STEPS] = {0, 0, 0, 0, -1, -1, -1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0};
 FMP_AT(0x26792) const int16_t key_mouse_dy[KEY_MOUSE_STEPS] = {0, -1, 1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, 0, 0, 0, 0};
 
-/* the screen byte of the cursor's top-left group: x's group (a byte offset, as a word: `adda.w`) on row y */
+/* THE SCREEN THE CURSOR IS DRAWN ON. The front screen, 160 bytes a row; in the release build on an STE, while the
+ * board glides (include/playfield.h), the window's place in the picture shown: its row stride, and the pixel shift
+ * its x is drawn further right by. The stride a background was saved with is kept for putting it back. */
+#if !defined(FMP_PINNED) && defined(FMP_STE)
+#define CURSOR_SCREEN       playfield_cursor_screen(screen_front)
+#define CURSOR_STRIDE       playfield_cursor_stride()
+#define CURSOR_DX           playfield_cursor_dx()
+static uint16_t saved_stride = SCREEN_ROW_BYTES;
+#define SAVED_STRIDE        saved_stride
+#else
+#define CURSOR_SCREEN       screen_front
+#define CURSOR_STRIDE       SCREEN_ROW_BYTES
+#define CURSOR_DX           0
+#define SAVED_STRIDE        SCREEN_ROW_BYTES
+#endif
+
+/* the screen byte of the cursor's top-left group: x's group (a byte offset, as a word: `adda.w`) on row y (the
+ * release build's playfield rows passing 32 KB: the whole product) */
 static uint8_t *cursor_at(uint8_t *screen)
 {
-    screen += (int16_t)(uint16_t)(((uint16_t)cursor_x & ~(PIXEL_GROUP - 1)) >> 1);
+    screen += (int16_t)(uint16_t)(((uint16_t)(cursor_x + CURSOR_DX) & ~(PIXEL_GROUP - 1)) >> 1);
+#if !defined(FMP_PINNED) && defined(FMP_STE)
+    return screen + (int32_t)cursor_y * CURSOR_STRIDE;
+#else
     return screen + (int16_t)(uint16_t)(cursor_y * SCREEN_ROW_BYTES);
+#endif
 }
 
-/* height + 1 rows of CURSOR_ROW_BYTES from `from` to `to`, the screen side stepping a whole row */
+/* height + 1 rows of CURSOR_ROW_BYTES from `from` to `to`, the screen side stepping a whole row: a long at a time, as
+ * the original's four move.l a row (a byte at a time took the VBL routine 16,000 cycles a copy, long enough for the
+ * beam to show the pointer gone) */
 static void copy_cursor_rows(const uint8_t *from, uint32_t from_step, uint8_t *to, uint32_t to_step, int16_t height)
 {
     for (int16_t row = 0; row <= height; row++, from += from_step, to += to_step)
-        for (uint32_t at = 0; at < CURSOR_ROW_BYTES; at++)
-            to[at] = from[at];
+        for (uint32_t at = 0; at < CURSOR_ROW_BYTES; at += sizeof(uint32_t))
+            wr32(to + at, be32(from + at));
 }
 
 /* $26B16 (asm): the block under the cursor on the front screen saved to cursor_background, and where it was taken from
@@ -151,9 +175,12 @@ void save_cursor_background(void)
     int16_t height = cursor_height;
     if (height < 0)
         return;
-    uint8_t *at = cursor_at(screen_front);
+    uint8_t *at = cursor_at(CURSOR_SCREEN);
     cursor_screen_addr = at;
-    copy_cursor_rows(at, SCREEN_ROW_BYTES, cursor_background[0], CURSOR_ROW_BYTES, height);
+#if !defined(FMP_PINNED) && defined(FMP_STE)
+    saved_stride = CURSOR_STRIDE;
+#endif
+    copy_cursor_rows(at, SAVED_STRIDE, cursor_background[0], CURSOR_ROW_BYTES, height);
 }
 
 /* $26B5E (asm): cursor_background put back where it was saved from */
@@ -162,7 +189,7 @@ void restore_cursor_background(void)
     int16_t height = cursor_height;
     if (height < 0)
         return;
-    copy_cursor_rows(cursor_background[0], CURSOR_ROW_BYTES, cursor_screen_addr, SCREEN_ROW_BYTES, height);
+    copy_cursor_rows(cursor_background[0], CURSOR_ROW_BYTES, cursor_screen_addr, SAVED_STRIDE, height);
 }
 
 /* $26C3C (asm): 0 shows the cursor (once: the drawn position and screen are forgotten so the next VBL draws it
@@ -182,7 +209,7 @@ void set_mouse_hidden(int16_t hide)
     if (!cursor_visible)
         return;
     cursor_visible = 0;
-    if (screen_front == cursor_drawn_screen)
+    if (CURSOR_SCREEN == cursor_drawn_screen)
         restore_cursor_background();
 }
 
@@ -248,34 +275,33 @@ void draw_cursor_sprite(uint32_t plane_mask)
         return;
     const uint16_t *shape = cursor_shape;
     uint8_t *at = cursor_screen_addr;
-    unsigned shift = (uint16_t)cursor_x & (PIXEL_GROUP - 1);
+    unsigned shift = (uint16_t)(cursor_x + CURSOR_DX) & (PIXEL_GROUP - 1);
     uint16_t mask = (uint16_t)plane_mask;
-    for (int16_t row = rows; row >= 0; row--, shape++, at += SCREEN_ROW_BYTES - PLANES * 2) {
+    for (int16_t row = rows; row >= 0; row--, shape++, at += SAVED_STRIDE) {
         uint32_t data = ((uint32_t)(shape[0] & mask) << 16) >> shift;
         uint32_t keep = ~(((uint32_t)(shape[CURSOR_MASK_OFFSET / 2] & mask) << 16) >> shift);
-        for (int plane = 0; plane < PLANES; plane++, at += 2) {
-            uint32_t pair = ((uint32_t)be16(at) << 16 | be16(at + PLANES * 2)) & keep;
-            pair |= data;
-            wr16(at + PLANES * 2, (uint16_t)pair);
-            wr16(at, (uint16_t)(pair >> 16));
+        /* the shifted row's two groups, word by word (a long built and split per plane took the VBL 9,000 cycles) */
+        uint16_t data_left = (uint16_t)(data >> 16), data_right = (uint16_t)data;
+        uint16_t keep_left = (uint16_t)(keep >> 16), keep_right = (uint16_t)keep;
+        for (int plane = 0; plane < PLANES; plane++) {
+            uint8_t *left = at + plane * 2, *right = left + PLANES * 2;
+            wr16(right, (uint16_t)((be16(right) & keep_right) | data_right));
+            wr16(left, (uint16_t)((be16(left) & keep_left) | data_left));
         }
     }
 }
 
-/* $26C88 (a VBL routine): while the cursor is shown, at the mouse -- unless neither it nor the front screen moved
- * -- the old background put back (only on the same screen), the right edge's plane mask and the bottom's row
- * count worked out, the new background saved and the cursor drawn; where and on which screen noted */
-void mouse_cursor_vbl(void)
+/* mouse_cursor_vbl's cursor: while shown, at the mouse -- unless neither it nor the front screen moved -- the old
+ * background put back (only on the same screen), the right edge's plane mask and the bottom's row count worked out,
+ * the new background saved and the cursor drawn; where and on which screen noted */
+static void cursor_vbl(void)
 {
-#ifdef FMP_STE
-    ste_vbl();                                   /* the release build's key flash (include/ste.h) */
-#endif
     if (!cursor_visible)
         return;
     int16_t x = mouse_x, y = mouse_y;
     cursor_x = x;
     cursor_y = y;
-    if (screen_front == cursor_drawn_screen) {
+    if (CURSOR_SCREEN == cursor_drawn_screen) {
         if (x == cursor_drawn_x && y == cursor_drawn_y)
             return;
         restore_cursor_background();
@@ -292,7 +318,20 @@ void mouse_cursor_vbl(void)
     draw_cursor_sprite(plane_mask);
     cursor_drawn_x = cursor_x;
     cursor_drawn_y = cursor_y;
-    cursor_drawn_screen = screen_front;
+    cursor_drawn_screen = CURSOR_SCREEN;
+}
+
+/* $26C88 (a VBL routine): the cursor (cursor_vbl); in the release build the STE's glide first and its extras */
+void mouse_cursor_vbl(void)
+{
+#if !defined(FMP_PINNED) && defined(FMP_STE)
+    playfield_vbl();                             /* the release build's STE glide first: the video set before the frame
+                                                  * shows (include/playfield.h) */
+#endif
+#ifdef FMP_STE
+    ste_vbl();                                   /* the release build's key flash and DMA sound (include/ste.h) */
+#endif
+    cursor_vbl();
 }
 
 /* `value` added to the word in one `add.w` to memory, as the original adds: an interrupt cannot fall between the read

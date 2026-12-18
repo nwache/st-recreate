@@ -19,7 +19,8 @@
 
 #define STE_BLITTER         1                    /* ste_present / ste_enabled bits */
 #define STE_DMA_SOUND       2
-#define STE_ALL             (STE_BLITTER | STE_DMA_SOUND)
+#define STE_ALL             (STE_BLITTER | STE_DMA_SOUND)   /* what the keys switch */
+#define STE_VIDEO           4                    /* ste_present: the STE's video (its fine scroll: src/playfield.c) */
 
 /* the keys (Atari scancodes: the same keys on QWERTY and AZERTY, which keyboard_remap leaves alone) */
 #define STE_KEY_BLITTER     0x2f                 /* V */
@@ -43,6 +44,8 @@ int ste_blitter_free(void);                      /* 1: the blitter on, and no PS
 int ste_blit_window(const uint8_t *source, uint16_t row_bytes, uint16_t groups, uint16_t from, uint16_t skew, uint16_t rows,
                     uint8_t *dst);
 int ste_blit_copy(const uint8_t *src, uint8_t *dst, uint32_t bytes);
+int ste_blit_rect(const uint8_t *src, uint16_t src_stride, uint8_t *dst, uint16_t dst_stride, uint16_t groups,
+                  uint16_t rows);
 int ste_blit_sprite(uint8_t *dst, const uint8_t *src, int16_t shift, int16_t last_group, int16_t last_row, int opaque,
                     uint16_t left, uint16_t right, int16_t source_skip);
 #if defined(FMP_STE_SELFTEST) || defined(FMP_MAP_SELFTEST)

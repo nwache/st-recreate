@@ -4933,3 +4933,208 @@ measurement):
   mask, ste_sound's 4 KB ring, their code: about 16 KB), the terrain buffer and the slide's code (about 4.6 KB), and
   the C's code larger than the original's asm (the rest). Not tried on a real TOS 1.x ROM; to settle it, run
   build/release/FULL.PRG under an original TOS image with 512 KB. Not changed yet.
+
+### The STE's hardware scroll (2026-12-17, under way)
+
+The smooth scroll above made a hex step slower than the original's jump on an STE. Its replacement there (user's
+choice, 2026-12-17): the STE video's fine scroll. The board is drawn into a picture larger than the screen and the
+screen shows a window of it, moved every VBL by the video's registers alone, while the game draws the next picture.
+The panels, the name and timer line and the pointer stay put on screen (redrawn by the VBL at the window's place), the
+view glides a hex in about 0.16 s (4 pixels a VBL across, 3 rows down). The ST keeps the blitter-window slide. With
+1 MB the memory rule is relaxed (the 512 KB machine dropped as a target for the release program's extras).
+
+**The measure** (atari/release/frame_bench.py; not a pass/fail check). Each run loads PROBLEM2 at real speed and
+measures, on the human's turn, the frame with the pointer still (_frclock across 40 screen swaps) and a hex step of
+the edge scroll (_frclock when the view first reaches 1 and its last value, across and down). Every breakpoint saves
+_frclock to a file itself: Hatari's breakpoint output reaches its log late, or not at all before the session closes
+(found on the way: the evaluations of the last breakpoints were lost). The original runs from its .stx in drive A.
+
+| VBLs (50 a second) | idle frame | step across | step down |
+|---|---|---|---|
+| original, ST | 5.00 | 10.00 | 10.07 |
+| release, ST | 7.00 | 18.00 | 24.22 |
+| release, STE | 5.00 | 26.25 | 21.96 |
+
+A step of the original is 0.2 s; the release's slide makes it 1.8 to 2.6 times that.
+
+**Step 1, the drawing target's stride.** Drawing into a picture wider than the screen needs every board drawing
+routine to take the row stride as a variable: include/gfx.h's screen_stride (SCREEN_STRIDE; 160 in the pinned
+builds, a constant) and screen_row_offset (the pinned builds' word product, the original's `mulu.w` / `adda.w`; the
+release build's whole product, a picture's rows passing 32 KB). The sprite rows' asm steps by a struct field
+(`adda.w d16(a5)`, 16 cycles against the `lea`'s 8, a row; the pinned builds keep the `lea`), and the fills, lines,
+pixels, tiles, glyphs, the glyphs' clip rows (set_clip_rows) and the blitter's sprite passes take the variable. The
+cursor, the screens' own copies, the terrain buffer and the blitter's window keep theirs. Nothing changes on screen
+yet (the stride stays 160 until the playfield draws):
+- make test: 534 passed (the pinned builds unchanged; the count moves with how the suite packs its cases by cost);
+- the release asm at 160: blit_check.py's self-test draws 1,368 sprites by the 68000 (the release loops) and by the
+  blitter, identical, and the set-up screen both ways, identical; scroll_check.py on ST and STE as before (245 views,
+  the slide's 76 / 66 and 76 frames, 0 bytes differ), the buffer's walk 1,955 and 1,964 ticks;
+- a stride other than 160 runs nowhere yet: the playfield's step checks it.
+The release build is 83 bytes larger.
+
+**Step 2, the playfield, its panels hidden while the board glides** (branch fmp/hwscroll-hidden: one of two versions
+the user is to compare; the other, fmp/hwscroll-sync, keeps the panels on screen). src/playfield.c, include/playfield.h.
+- **Detection:** ste_detect reads the cookie jar's _MCH too: the STE family (its high word 1, the STE and Mega STE)
+  sets ste_present's STE_VIDEO (4), which the keys do not switch (ste_enabled stays STE_ALL's bits). The playfield runs
+  with STE_VIDEO and the blitter on (the terrain's copies into a picture); otherwise the slide as before.
+- **The pictures:** two, 400 x 249 pixels (25 groups, 200 bytes a row: the screen's 320, a hex step and a lead),
+  100 KB taken at the first glide by the terrain buffer's memory rule (map_buffer_alloc: 128 KB left beside).
+  map_buffer_picture copies a picture's terrain from the terrain buffer (cover, then whole-group runs by the blitter,
+  ste_blit_rect); the units and the board's marks are drawn over it at screen_stride 200, the view shift placing the
+  target view in the picture and the grow drawing the hexes toward where the display stands.
+- **The VBL** (playfield_vbl, first in the cursor's VBL routine) takes up a pending picture, moves the display 4 pixels
+  across or 3 rows down toward its view and points the video at the window: base and counter (high, mid, low),
+  HSCROLL the window's pixels past its group, the line width the picture's extra words (four fewer with a shift).
+  Nothing else: a few register writes in the vertical blank.
+- **The turn** (draw_pass): the edge scroll steps again only once the display is within a hex (LEAD_X 32, LEAD_Y 24)
+  of the view; a pass with the display behind the view draws the next picture and shows it (the VBL takes it up),
+  instead of drawing the usual screens. What stays put on the screen (draw_on_screen: the panels, the carried unit) is
+  drawn on the usual back screen, unseen, so the pass's state changes as ever; the board's marks (draw_board_marks: the
+  path's numbers, the target marks, a shot) go into the picture. When the display has caught up, the usual pass draws
+  the usual screens and its swap ends the playfield (swap_screens_trap5 → playfield_off_sv; the VBL puts back the line
+  width 0, HSCROLL 0, the front screen's address). The pointer is drawn at the window (cursor.c's CURSOR_SCREEN /
+  CURSOR_STRIDE / CURSOR_DX, the stride a background was saved with kept for its restore).
+- **Found on the way:** the turn loop sets t->redraw afresh each pass (from handle_hotkeys), so the first usual pass
+  after a glide copied the terrain kept from before it (pak_screen_buffer) under the new view's units: a hex off at
+  each switch. panels.h's terrain_stale, set by a playfield pass, now makes the next draw_terrain redraw it, whoever
+  calls it (a panel dragged, the usual pass).
+- **Input during a glide:** a key or a click first ends the glide (turn.c's settle_glide: the usual screens drawn with
+  the view, their swap ending the playfield), so what it does and draws (a banner over the board, a dialog, a click's
+  hex) sees the board where it is shown; in path mode the pointer's hex is taken from the board as displayed
+  (playfield_lag). While a unit is carried the pointer and the carried unit are hidden with the panels during a glide.
+- **Not covered yet** (before this reaches fmp/dev): no committed check of the glide's frames (the recordings'
+  frame-by-frame check is a scratch script) nor a host test of map_buffer_picture (checked in the map self-test's
+  scratch run, 0 bytes off its view in the playfield's geometry); a view changed by another way than the edge scroll
+  (a view key) while the display is far behind may leave units undrawn at a picture's far side (one grow direction).
+- **Checked in Hatari** (a recording of every frame, three glides each way: each frame the last moved by exactly one
+  glide step, or not at all, the switches to and from the usual screens included): no frame otherwise.
+- **Measured** (frame_bench.py): an edge-scroll hex step on the STE 10.08 VBLs across and 8.48 down (the original's
+  jump: 10.00 and 10.07; the slide before: 26.25 and 21.96), the board gliding every VBL; the idle frame 5.00 as before.
+  The ST unchanged (7.00 / 17.33 / 24.56: the slide). make test 534 passed; scroll_check.py ST and STE, blit_check.py
+  and ste_check.py (STE_VIDEO found on the STE, not on the Mega ST) as before.
+- **frame_bench.py's idle frame fixed** (ported from fmp/hwscroll-sync, kept as an archive): it was measured wherever
+  the view stood after the load, and the load leaves the pointer where the file selector's click was, at an edge: the
+  edge scroll moved the view meanwhile at the build's own pace, so two builds measured different scenes (5.00 against
+  7.00 VBLs, twice the unit icons drawn in Hatari's CPU profile). The view is now brought to (0, 0) by the pointer
+  held at the left and top edges first. With the fixed tool (the table above stands as measured then):
+
+| VBLs (50 a second) | idle frame | step across | step down |
+|---|---|---|---|
+| original, ST | 5.00 | 10.00 | 10.07 |
+| release, ST | 6.00 | 16.00 | 24.85 |
+| release, STE | 6.00 | 9.75 | 8.59 |
+
+**Step 2b, the user's test (2026-12-18): the glide's pace, the pointer, the tide's dissolve.** The user found the
+glide slower and hanging at each hex row with the hex borders on, jerky going up (smooth down), different left and
+right, and asked for it faster and the same every way; the pointer blinking as the mouse moves (not so in the
+original); the tide's dissolve slower than the original's, going on after its sound. This replaces step 2's speeds
+(4 pixels / 3 rows a VBL), picture size (400 x 249) and lead (a hex), and its panels drawn to the back screen.
+- **Why it stopped:** a trace build (a ring of the display's place each VBL and each pass's phases, not committed)
+  showed every pass taking about 10 VBLs (up 11-12, with the borders more) for a hex the display glides in 8: the
+  display then waited for the next picture, 2 to 4 still frames a hex. A pass: the terrain (new strips 1-2 VBLs a
+  hex, more with the borders' overlay tiles, the picture's copy 1-2), the units (2-2.5), 2.4 VBLs redrawing the
+  panels nobody sees during the glide, and the swap's VBL. A pass with the display not yet near enough to step drew
+  the same picture again.
+- **The fix:** the panels' state alone while gliding (turn.c's draw_on_screen `unseen`); a pass with nothing new to
+  draw draws nothing and waits a VBL (not while a shot, the target marks' bob or a changed path needs the picture
+  redrawn); and the edge scroll steps two hexes a pass while gliding (playfield_stride, one at the board's edge),
+  the next step once the display is within two hexes. A pass then has two hexes' glide to draw in (12 VBLs) and takes
+  4 to 10 (up with the borders the most: its first, after the borders switched on, 18, the buffer redrawn, absorbed
+  by the lead). The pictures: 464 x 296 (29 groups), 135 KB the two. The terrain buffer must hold 296 rows: 512 rows
+  (128 KB) on an STE that glides, when the largest free block leaves it, the pictures and the reserve (one query in
+  take_buffer), else 256 and no glide (playfield.c's available() wants map_buffer_rows() >= PF_ROWS).
+- **Speed:** 5 pixels a VBL across (a hex in 6.4 VBLs), 4 rows down (6 VBLs): the same hex rate both ways, a third
+  faster than step 2's 8. Traced in Hatari, every direction with the borders off and on: the display moves every
+  VBL from the first step to the last, its only still frames after the pointer leaves the edge.
+- **The pointer:** the VBL routine copied its background a byte at a time (cursor.c's copy_cursor_rows: 16,500
+  cycles a save, 15,000 a restore) and drew it through a long built and split per plane (9,400): about 41,000 cycles
+  a moving frame, past the top border, so the beam could show the background put back before the pointer was drawn
+  again. Now a long at a time (the original's four `move.l` a row; cursor_background aligned) and the draw word by
+  word: 5,900, 5,000 and 8,900 cycles (Hatari's profiler, during a glide). The pinned build's cases (gen_batch9,
+  gen_batch50) run the same C.
+- **The tide's dissolve** (board_view.c's dissolve_screen, the release build's): Hatari, _frclock at its entry and
+  return and when sample_playing falls: the original's 427 VBLs on an STE and 439 on an ST, ending 11 to 100 VBLs
+  before its sound (which of the two tide sounds sets it); the release's 765 and 807, its get_pixel and plot_pixel
+  about 1,900 cycles a pixel. Now each pixel's four plane bits are copied at once and the 256 steps paced to 433 VBLs
+  on _frclock (Supexec): 432 on the STE, 456 on the ST, each ending before its sound. Paced on the 200 Hz clock first,
+  it took 519: Timer C loses a sixth of its ticks under the sound (docs/gotchas.md).
+- **Checked:** make test 536 passed; scroll_check.py ST and STE (the buffer's rows now asserted: 512 on the STE, 256 on
+  the ST); blit_check.py, ste_check.py, memory_check.py (take_buffer's one query and one Malloc); recordings of every
+  frame, three glides each way (scratch frame check, widened to the new steps): every frame one glide step from the
+  last or still, no garbage. Reviewed (my-code-review, high): the short buffer on a gliding machine, marks frozen by
+  the idle pass, the timer's last pass doubling its step, fixed.
+- **frame_bench.py** now times from the view's first step (to 1, or to 2 when gliding) to its last value, divided by
+  the hexes between: VBLs a hex, comparable with the rows above.
+
+| VBLs a hex (50 a second) | idle frame | across | down |
+|---|---|---|---|
+| original, STE | 5.00 | 10.00 | 10.07 |
+| release, ST (the slide) | 6.00 | 16.00 | 24.89 |
+| release, STE (the glide) | 6.00 | 6.18 | 5.73 |
+
+- **Not covered yet:** no committed glide frame check (the scratch recording check; the 2-hex step and the idle pass
+  are covered by it alone), no check that the release dissolve's last screen equals the pinned one's (read equal in
+  review), the pointer's draw in a picture (its stride, CURSOR_DX) compared with nothing, the dissolve's pace measured
+  by hand (a scratch tide_bench).
+
+**Step 2b, the user's second test (2026-12-18): open points.** On STE, 620a748's glide is smooth and fast and the
+pointer no longer blinks. Two points remain, not started:
+- **The tide's dissolve now ends before its sound** (measured 432 VBLs against the sound's 448 on STE): the game
+  moves on while the sound still plays. The user wants both to end together. Candidate: pace the dissolve on the
+  sample's own end (`sample_playing`, or the sample's length in VBLs) rather than the fixed 433 VBLs; check ST too
+  (456 against 473), and the no-sound case.
+- **The panels stay shown in the deployment round (round 2) while the map scrolls.** The deployment's scroll does
+  not go through the hidden-panel glide of the human turn (phase 4 of the plan: scroll_view_to, landing, deploy).
+
+**Step 2c, the two open points (2026-12-18).**
+- **The tide's dissolve ends with its sound** (board_view.c, the release build's): each of the 256 steps now waits
+  until step + 1 of 256 parts of the sound's time have played: sound.c's sample_clocks_left (new, release only) reads
+  the player's own words -- the read pointer to the pass's end at the current rate, then the passes still to come at
+  their bent rates (sample_repeat_end's), in MFP clocks (timer_a_period, which timer_a_hz now divides into) -- read
+  again while the interrupt (the STE: the VBL's refill) changes them in between. With no sound (none playing, a loop,
+  or the music, whose end these words do not tell) the dissolve keeps the fixed 433 VBLs on _frclock. Hatari,
+  PROBLEM2's first tide (atari/release/tide_bench.py, new: the scratch bench of step 2b, committed): dissolve 539 VBLs
+  and sound 538 on the STE (every run); on the ST 542 and 541 in one run, 599 and 597 in the next. Before: 432 and
+  538 on the STE, 456 and 473 on the ST. The STE's DMA plays the sound in 538 VBLs each run (step 2b's "448" was not
+  this run's sound); the ST's sound varies from run to run (473, 541, 597), cause not found (the Timer A interrupt's
+  lost ticks would lengthen it; which of the two tide sounds plays was not logged): pacing on the sample's own words
+  follows it either way. So the dissolve now lasts about 10.8 s (12 on a slow ST run), against the original's 427 to
+  439 VBLs (which ended before its sound).
+- **The deployment round glides** (landing.c's human_deploy, the release build on an STE): its pass goes through the
+  playfield as the human turn's does, through two helpers now shared with turn.c (playfield.c): playfield_edge_step
+  (the edge scroll's step waits while the display is more than two hexes behind, and is made two hexes) and
+  playfield_settle_on_input (a key or a click first ends the glide on the usual screens, drawn with the caller's
+  slide layers: turn.c's settle_glide gone); playfield_pass draws the zones (SLIDE_UNDER_UNITS) and the units into the picture; the
+  astronef's panel, the status panel and the carried unit hidden while the board glides (draw_deploy_over_units'
+  new `unseen`: the pointer's state alone), so a click picks or drops on the hex shown. The smooth scroll (the ST, or
+  an STE that does not glide) now takes (from, to) after the view's update, as the turn's does (same frames). The
+  pinned path unchanged: `unseen` is 0 there, so a mutant of its two guards is equivalent on the pinned build.
+- **Checked:** make test passed (with atari/release/test_sample_time_host.py, new: sample_clocks_left against a
+  tick-by-tick model of the Timer A interrupt, timer_a_hz against its old formula for every rate word; three mutants
+  of the pass count, the end's tick and the music guard each caught); tide_bench.py on the final build; reviewed
+  (my-code-review, high: the duplicated glide code, the music case, stale comments, fixed).
+- **Not checked / deferred:** the deployment glide in Hatari (no harness reaches round 2: a new game and its
+  landing), left to the user's STE test; a press that comes after the settle test and before select_poll is handled
+  with the display still behind (the human turn's too: a narrow window); choose_landing (round 1) and scroll_view_to
+  still jump or slide (phase 4); the no-sound dissolve (433 VBLs on _frclock) not run.
+
+**Step 2d, the ST's scroll back to the original's jump (2026-12-18).** The user found the ST's slide too slow (16 VBLs
+a hex across, 25 down: one frame between across, two down, the 68000 moving the window by whole groups only) and
+wanted every direction at the same speed. Chosen: the original's hex jump wherever the blitter is not free (an ST,
+the blitter off, a PSG sample playing): smooth_scroll draws no frame there (its whole_groups rounding gone); an STE
+with the blitter keeps its slide (landing, scroll_view_to) and its glide (the human turn, the deployment).
+- **frame_bench.py** now times all four directions (right, left, down, up: the view brought to the board's other end
+  first). Hatari, PROBLEM2, VBLs a hex:
+
+| VBLs (50 a second) | idle frame | right | left | down | up |
+|---|---|---|---|---|---|
+| original, ST | 5.00 | 10.00 | 10.00 | 9.74 | 9.93 |
+| release, ST (the jump) | 6.00 | 9.00 | 8.50 | 9.52 | 9.33 |
+| release, STE (the glide) | 6.00 | 6.18 | 6.09 | 5.73 | 5.69 |
+
+- **Checked:** scroll_check.py on the ST (its expectations now no frame between: SLIDE_PAIRS 0, the offsets 0, the
+  timed walk's "slower with the slide" asked of the STE alone): passed, every step's ends equal to the plain views;
+  make test passed; scroll_check.py on the STE passed too (its slide unchanged: 76 frames between, the offsets 11/21
+  across and 8/16 down). Reviewed: smooth_scroll's skip of a frame equal to the last, dead without the rounding,
+  removed; stale comments (README, map_buffer.h, map_buffer.c) fixed.
+- map_buffer_slide's 68000 branch (whole groups) is now reached only by the self-test's step ends (0 or a whole hex).

@@ -117,6 +117,14 @@ void draw_unit_icon(int16_t unit_no, int16_t x, int16_t y, uint8_t *screen);   /
 #define VIEW_HEX_Y          24                   /* ... and per board column */
 #define VIEW_TOP_Y          (-8)                 /* the first column's y */
 #define VIEW_CLIP_BOTTOM    200
+#ifndef FMP_PINNED
+extern uint8_t terrain_stale;                    /* pak_screen_buffer's terrain not the view's: the next draw_terrain
+                                                  * redraws it (the STE playfield drew the last views elsewhere) */
+extern int16_t board_clip_bottom;                /* draw_board_units' bottom: VIEW_CLIP_BOTTOM, or a playfield picture's */
+#define BOARD_CLIP_BOTTOM   board_clip_bottom
+#else
+#define BOARD_CLIP_BOTTOM   VIEW_CLIP_BOTTOM
+#endif
 #define BARGE_LAST          (BARGE_FIRST + MAX_PLAYERS - 1)
 #define ASTRONEF_LAST       (ASTRONEF_FIRST + MAX_PLAYERS - 1)
 void draw_board_units(int16_t first_col, int16_t first_row);           /* $1490E */

@@ -28,6 +28,7 @@ from hatari_headless import HeadlessSession, sound_capture_arguments   # noqa: E
 KEY_V, KEY_C, KEY_X = 0x2f, 0x2e, 0x2d          # STE_KEY_BLITTER, STE_KEY_DMA_SOUND, STE_KEY_BOTH
 F1, RETURN, BACKSPACE, KEYPAD_1 = 0x3b, 0x1c, 0x0e, 0x6d
 BLITTER, DMA_SOUND, BOTH = 1, 2, 3               # STE_BLITTER, STE_DMA_SOUND, STE_ALL
+VIDEO = 4                                        # STE_VIDEO: present on an STE (its fine scroll), not switched by keys
 # the state logic, from both on: (key, state after)
 KEY_STEPS = ((KEY_V, DMA_SOUND), (KEY_V, BOTH), (KEY_C, BLITTER), (KEY_X, BOTH), (KEY_X, 0), (KEY_X, BOTH))
 NAME_SLOT_BYTES = 32                             # player_names: a 32-byte name per player, slot 1 the second
@@ -100,10 +101,12 @@ def check_mega_st(problems):
     session, at = boot("megast", "megast")
     try:
         to_menu(session, at)
-        state = byte_at(session, at("ste_enabled"))
-        print(f"Mega ST: present {byte_at(session, at('ste_present'))}, enabled {state}")
+        state, present = byte_at(session, at("ste_enabled")), byte_at(session, at("ste_present"))
+        print(f"Mega ST: present {present}, enabled {state}")
         if state != BLITTER:
             problems.append(f"a Mega ST started with {state}, not the blitter alone")
+        if present & VIDEO:
+            problems.append("a Mega ST found the STE's video")
         for key, want in MEGA_ST_STEPS:
             session.key(key)
             got = byte_at(session, at("ste_enabled"))
@@ -122,10 +125,12 @@ def check_keys_and_typing(problems):
     session, at = boot("ste_keys", "ste", real_time=True)
     try:
         to_menu(session, at)
-        state = byte_at(session, at("ste_enabled"))
-        print(f"STE: present {byte_at(session, at('ste_present'))}, enabled {state}")
+        state, present = byte_at(session, at("ste_enabled")), byte_at(session, at("ste_present"))
+        print(f"STE: present {present}, enabled {state}")
         if state != BOTH:
             problems.append(f"an STE started with {state}, not both on")
+        if present != BOTH | VIDEO:
+            problems.append(f"an STE found {present}, not the blitter, the DMA sound and the video")
         before = palette_0(session)
         for number, (key, want) in enumerate(KEY_STEPS):
             if number == 0:                                       # V, the blitter off: colour 0 red while it is down

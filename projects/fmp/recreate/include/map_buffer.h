@@ -26,9 +26,23 @@ void map_buffer_forget(void);                    /* the next view rebuilt in ful
 /* a smooth scroll's in-between frame (src/smooth_scroll.c): the window (dx, dy) pixels from the view at (from_col,
  * from_row) toward the view at (to_col, to_row), a hex step away, into dst alone; the buffer made to hold both views.
  * 1 when done; 0 when the buffer is not taken, the window not between the two, or dx not a multiple of 16 and the
- * blitter not free (the ST's frames: whole groups) */
+ * blitter not free (the 68000 copies whole groups: only the self-test's step ends, a frame between being the
+ * blitter's alone) */
 int map_buffer_slide(const uint8_t *map, int16_t from_col, int16_t from_row, int16_t to_col, int16_t to_row, int16_t dx,
                      int16_t dy, uint8_t *dst);
+
+/* the view from (first_col, first_row): its window's world corner (the terrain buffer's coordinates) */
+int16_t map_view_x(int16_t first_row);
+int16_t map_view_y(int16_t first_col);
+/* the STE's playfield (src/playfield.c): `rows` rows of `groups` groups of the terrain from world (x0, y0), x0 a
+ * group's start, into dst (`stride` bytes a row); 1 when done, 0 when the buffer is not taken or the area larger */
+int map_buffer_picture(const uint8_t *map, int16_t x0, int16_t y0, uint16_t groups, uint16_t rows, uint8_t *dst,
+                       uint16_t stride);
+/* a block of `bytes` when it leaves the game the buffer's reserve (MEMORY_RESERVE), else 0 */
+uint8_t *map_buffer_alloc(uint32_t bytes);
+/* the buffer's rows (0 before it is taken): 256, or 512 on an STE that glides (playfield_memory: its pictures are
+ * up to 296 rows tall) when the largest free block leaves the taller buffer, the pictures and the reserve */
+int16_t map_buffer_rows(void);
 
 #ifdef FMP_MAP_SELFTEST
 void map_selftest(void);                         /* the test build's comparison with the full redraw (game_main) */
