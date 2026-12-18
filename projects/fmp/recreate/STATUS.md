@@ -5138,3 +5138,8 @@ with the blitter keeps its slide (landing, scroll_view_to) and its glide (the hu
   across and 8/16 down). Reviewed: smooth_scroll's skip of a frame equal to the last, dead without the rounding,
   removed; stale comments (README, map_buffer.h, map_buffer.c) fixed.
 - map_buffer_slide's 68000 branch (whole groups) is now reached only by the self-test's step ends (0 or a whole hex).
+
+**The user's third test (2026-12-18).** On STE: the deployment round's glide good (step 2c). Next, phase 4 (not
+started): choose_landing's edge scroll on the glide (round 1; its landing marker follows the mouse, so it is drawn
+in each picture instead of hidden), and scroll_view_to's landing pan (human and computer landings) on the glide. The
+ST keeps the original's jump.
