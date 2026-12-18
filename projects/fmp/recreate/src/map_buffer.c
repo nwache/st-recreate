@@ -21,7 +21,8 @@
  * THE WINDOW is copied to both the buffer the game redraws frames from (pak_screen_buffer) and the back screen in one
  * pass: draw_terrain's own copy between the two is skipped. A smooth scroll's in-between frame (map_buffer_slide) takes a window
  * anywhere between two views a step apart, the buffer first made to hold both, into the back screen alone: by the
- * blitter when free (at any pixel), else by the 68000 at whole groups. STATUS.md "The terrain buffer" has the measurements. */
+ * blitter when free (at any pixel), else by the 68000 at whole groups (only the self-test's step ends: without the
+ * blitter the game draws no frame between). STATUS.md "The terrain buffer" has the measurements. */
 #include "map_buffer.h"
 
 #ifndef FMP_PINNED

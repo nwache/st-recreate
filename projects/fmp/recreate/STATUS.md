@@ -5117,3 +5117,24 @@ pointer no longer blinks. Two points remain, not started:
   landing), left to the user's STE test; a press that comes after the settle test and before select_poll is handled
   with the display still behind (the human turn's too: a narrow window); choose_landing (round 1) and scroll_view_to
   still jump or slide (phase 4); the no-sound dissolve (433 VBLs on _frclock) not run.
+
+**Step 2d, the ST's scroll back to the original's jump (2026-12-18).** The user found the ST's slide too slow (16 VBLs
+a hex across, 25 down: one frame between across, two down, the 68000 moving the window by whole groups only) and
+wanted every direction at the same speed. Chosen: the original's hex jump wherever the blitter is not free (an ST,
+the blitter off, a PSG sample playing): smooth_scroll draws no frame there (its whole_groups rounding gone); an STE
+with the blitter keeps its slide (landing, scroll_view_to) and its glide (the human turn, the deployment).
+- **frame_bench.py** now times all four directions (right, left, down, up: the view brought to the board's other end
+  first). Hatari, PROBLEM2, VBLs a hex:
+
+| VBLs (50 a second) | idle frame | right | left | down | up |
+|---|---|---|---|---|---|
+| original, ST | 5.00 | 10.00 | 10.00 | 9.74 | 9.93 |
+| release, ST (the jump) | 6.00 | 9.00 | 8.50 | 9.52 | 9.33 |
+| release, STE (the glide) | 6.00 | 6.18 | 6.09 | 5.73 | 5.69 |
+
+- **Checked:** scroll_check.py on the ST (its expectations now no frame between: SLIDE_PAIRS 0, the offsets 0, the
+  timed walk's "slower with the slide" asked of the STE alone): passed, every step's ends equal to the plain views;
+  make test passed; scroll_check.py on the STE passed too (its slide unchanged: 76 frames between, the offsets 11/21
+  across and 8/16 down). Reviewed: smooth_scroll's skip of a frame equal to the last, dead without the rounding,
+  removed; stale comments (README, map_buffer.h, map_buffer.c) fixed.
+- map_buffer_slide's 68000 branch (whole groups) is now reached only by the self-test's step ends (0 or a whole hex).

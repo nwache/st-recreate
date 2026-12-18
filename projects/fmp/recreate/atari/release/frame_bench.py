@@ -10,10 +10,10 @@ smoke.py loads it (the original from its .stx in drive A, which its load asks fo
   every run: the load leaves the pointer at the file selector's click, the edge scroll moving the view meanwhile at
   the build's own pace, so the scene, and with it the frame, depended on the build), then the pointer still on the
   board, _frclock at a screen swap and IDLE_SWAPS swaps later (breakpoints on swap_screens, then on its trap handler);
-- the edge scroll, across then down: the pointer first held at the opposite edge until the view is at 0, then at the
-  edge, every POKE_EVERY_SECONDS (a poke the IKBD's packets would overwrite; none come here); _frclock when the view
-  first leaves 0 (to 1, or to 2 where the STE's glide steps two hexes at a time) and when it reaches its last value,
-  so a hex's VBLs are the difference over the hexes between.
+- the edge scroll in each direction (right, left, down, up): the pointer first held at the opposite edge until the
+  view is at the board's other end, then at the edge, every POKE_EVERY_SECONDS (a poke the IKBD's packets would
+  overwrite; none come here); _frclock when the view first leaves that end (by one hex, or two where the STE's glide
+  steps two at a time) and when it reaches this end, so a hex's VBLs are the difference over the hexes between.
   "First reaches": the release build's slide sets the view back to the step's start for its in-between frames, never
   past the step, so the first time the variable holds a value is the step's own.
 Each breakpoint saves _frclock to a file itself: Hatari's breakpoint output reaches the log late, or not at all
@@ -37,9 +37,12 @@ ORIGINAL_AT = {"select_poll": smoke.MAIN_MENU_LOOP, "file_selector": smoke.FILE_
                "mouse_x": smoke.MOUSE_X, "mouse_y": smoke.MOUSE_Y, "mouse_buttons": smoke.MOUSE_BUTTONS,
                "swap_screens": 0x26a4a, "swap_screens_trap5": 0x26a7e, "view_row": 0x2ab6c, "view_col": 0x2ab6e}
 BOARD_MIDDLE = (160, 100)                        # the pointer away from every edge
-# (axis, the view's variable, its last value (VIEW_MAX_ROW, VIEW_MAX_COL: include/hex.h), the edge it scrolls by,
-# the opposite edge): x past EDGE_RIGHT scrolls the rows, y past EDGE_BOTTOM the columns (include/misc.h)
-SCROLLS = (("across", "view_row", 13, (319, 100), (0, 100)), ("down", "view_col", 28, (160, 199), (160, 0)))
+# (direction, the view's variable, the value it starts from and the one it ends at (VIEW_MAX_ROW, VIEW_MAX_COL:
+# include/hex.h), the edge it scrolls by, the opposite edge): x past EDGE_RIGHT scrolls the rows, y past EDGE_BOTTOM
+# the columns (include/misc.h)
+RIGHT_EDGE, LEFT_EDGE, BOTTOM_EDGE, TOP_EDGE = (319, 100), (0, 100), (160, 199), (160, 0)
+SCROLLS = (("right", "view_row", 0, 13, RIGHT_EDGE, LEFT_EDGE), ("left", "view_row", 13, 0, LEFT_EDGE, RIGHT_EDGE),
+           ("down", "view_col", 0, 28, BOTTOM_EDGE, TOP_EDGE), ("up", "view_col", 28, 0, TOP_EDGE, BOTTOM_EDGE))
 IDLE_SWAPS = 40
 SIDES, MACHINES = ("original", "release"), ("st", "ste")
 IDLE_DEADLINE_SECONDS = 120
@@ -96,12 +99,12 @@ def wait_for(session, paths, deadline, doing, between=None):
     return [int.from_bytes(path.read_bytes(), "big") for path in paths]
 
 
-def scroll_home(session, at, variable, opposite, deadline):
-    """the view's `variable` brought to 0 by the pointer held at the `opposite` edge"""
+def scroll_home(session, at, variable, value, opposite, deadline):
+    """the view's `variable` brought to `value` by the pointer held at the `opposite` edge"""
     address = at(variable)
-    while int.from_bytes(session.savebin("view.bin", address, WORD), "big") != 0:
+    while int.from_bytes(session.savebin("view.bin", address, WORD), "big") != value:
         if time.monotonic() > deadline:
-            raise SystemExit(f"{variable} never came back to 0")
+            raise SystemExit(f"{variable} never came to {value}")
         point(session, at, opposite)
         session.wait(POKE_EVERY_SECONDS)
 
@@ -110,8 +113,9 @@ def idle_frame(session, at):
     """VBLs per screen swap with the pointer still, at the view (0, 0): _frclock at a swap and IDLE_SWAPS swaps
     later"""
     deadline = time.monotonic() + SCROLL_DEADLINE_SECONDS
-    for _, variable, _, _, opposite in SCROLLS:
-        scroll_home(session, at, variable, opposite, deadline)
+    for _, variable, start, _, _, opposite in SCROLLS:
+        if start == 0:
+            scroll_home(session, at, variable, 0, opposite, deadline)
     point(session, at, BOARD_MIDDLE)
     session.wait(SETTLE_SECONDS)
     # the second breakpoint armed by the first's hit, on the swap's trap handler (another address: the swap the first
@@ -126,22 +130,23 @@ def idle_frame(session, at):
     return (b - a) / IDLE_SWAPS
 
 
-def scroll_step(session, at, variable, last_value, edge, opposite):
-    """VBLs per hex of the edge scroll, from the view's first step (to 1, or to 2 where the STE's glide steps two
-    hexes at a time: include/playfield.h) to the view at `last_value`"""
+def scroll_step(session, at, variable, start, end, edge, opposite):
+    """VBLs per hex of the edge scroll from the view's `variable` at `start`: from its first step (one hex, or two
+    where the STE's glide steps two hexes at a time: include/playfield.h) to the view at `end`"""
     address = at(variable)
     deadline = time.monotonic() + SCROLL_DEADLINE_SECONDS
-    scroll_home(session, at, variable, opposite, deadline)
+    scroll_home(session, at, variable, start, opposite, deadline)
     point(session, at, BOARD_MIDDLE)
     session.wait(SETTLE_SECONDS)
     first_value = session.work / f"{variable}_first_value.bin"
     first_value.unlink(missing_ok=True)
-    first = frclock_at(session, f"{variable}_first", f"(${address:x}).w > 0", f"savebin {first_value} ${address:x} ${WORD:x}")
-    last = frclock_at(session, f"{variable}_last", f"(${address:x}).w = ${last_value:x}")
+    leaves = f"(${address:x}).w > ${start:x}" if end > start else f"(${address:x}).w < ${start:x}"
+    first = frclock_at(session, f"{variable}_first", leaves, f"savebin {first_value} ${address:x} ${WORD:x}")
+    last = frclock_at(session, f"{variable}_last", f"(${address:x}).w = ${end:x}")
     a, b = wait_for(session, [first, last], deadline, f"scrolling {variable}", lambda: point(session, at, edge))
     point(session, at, BOARD_MIDDLE)
     session.wait(SETTLE_SECONDS)
-    return (b - a) / (last_value - int.from_bytes(first_value.read_bytes(), "big"))
+    return (b - a) / abs(end - int.from_bytes(first_value.read_bytes(), "big"))
 
 
 def measure(side, machine):
@@ -173,8 +178,8 @@ def measure(side, machine):
         session.wait(smoke.MENU_SETTLE_SECONDS)
         load_problem2(session, at, base, symbols)
         result = {"idle": idle_frame(session, at)}
-        for axis, variable, last_value, edge, opposite in SCROLLS:
-            result[axis] = scroll_step(session, at, variable, last_value, edge, opposite)
+        for direction, variable, start, end, edge, opposite in SCROLLS:
+            result[direction] = scroll_step(session, at, variable, start, end, edge, opposite)
         session.screenshot(work / "end.png")
     finally:
         session.close()
@@ -192,10 +197,10 @@ def main():
     if not smoke.RELEASE_PRG.exists() and any(side == "release" for side, _ in runs):
         print(f"no {smoke.RELEASE_PRG}: make release first")
         return 1
-    print(f"{'':16} {'idle frame':>12} {'step across':>12} {'step down':>12}   (VBLs; 50 a second)")
+    print(f"{'':16} {'idle frame':>10}" + "".join(f" {d[0]:>8}" for d in SCROLLS) + "   (VBLs, a frame or a hex; 50 a second)")
     for side, machine in runs:
         result = measure(side, machine)
-        cells = " ".join(f"{result[k]:12.2f}" for k in ("idle", "across", "down"))
+        cells = f"{result['idle']:10.2f}" + "".join(f" {result[d[0]]:8.2f}" for d in SCROLLS)
         print(f"{side + ' ' + machine:16} {cells}", flush=True)
     return 0
 

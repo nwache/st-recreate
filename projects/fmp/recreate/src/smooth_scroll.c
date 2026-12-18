@@ -7,9 +7,12 @@
  * (include/hex.h); the panels and what follows the pointer are drawn where they stand.
  *
  * THE FRAMES: SLIDE_FRAMES steps a hex, the last of them the caller's own drawing of the new view: 11 then 21 pixels
- * across, 8 then 16 rows down. Without the blitter the window moves by whole groups across (a 16-pixel multiple,
- * rounded toward the old view) and a frame equal to the one before (or to the old view) is left out: a step across
- * has one in-between frame (16 pixels), a step down two. */
+ * across, 8 then 16 rows down.
+ *
+ * WITHOUT THE BLITTER (an ST, the blitter off, or a PSG sample playing): no frame, the original's hex jump. The 68000
+ * could only move the window by whole groups across: one frame between across, two down, about three VBLs each, so a
+ * hex took 16 VBLs across and 25 down against the original's jump's 10 either way. The user chose the jump on the ST
+ * (STATUS.md "The STE's hardware scroll", step 2d): as fast as the original, the same in every direction. */
 #include "smooth_scroll.h"
 
 #ifndef FMP_PINNED
@@ -38,12 +41,6 @@ static int16_t share(int16_t step, int16_t span, int16_t frame)
 static int16_t unit_step(int16_t from, int16_t to)
 {
     return from < to ? 1 : from > to ? -1 : 0;
-}
-
-/* dx rounded toward 0 to whole groups (the window's x without the blitter) */
-static int16_t whole_groups(int16_t dx)
-{
-    return dx < 0 ? (int16_t)-((-dx) & ~(PIXEL_GROUP - 1)) : (int16_t)(dx & ~(PIXEL_GROUP - 1));
 }
 
 /* one frame into the back screen, (dx, dy) pixels from the view at (from_col, from_row) toward (to_col, to_row), a
@@ -77,19 +74,13 @@ void draw_shifted_board(int16_t col, int16_t row, int16_t grow_col, int16_t grow
 void smooth_scroll(int16_t from_col, int16_t from_row, int16_t to_col, int16_t to_row, slide_extras *extras, void *context)
 {
     int16_t step_col = unit_step(from_col, to_col), step_row = unit_step(from_row, to_row);
-    if ((!step_col && !step_row) || from_col + step_col != to_col || from_row + step_row != to_row)
-        return;                                  /* no step, or a jump */
+    if ((!step_col && !step_row) || from_col + step_col != to_col || from_row + step_row != to_row || !STE_BLITTER_FREE())
+        return;                                  /* no step, a jump, or no blitter (the jump: THE FRAMES) */
     int16_t kept_col = view_col, kept_row = view_row;
     view_col = from_col;
     view_row = from_row;
-    int16_t last_dx = 0, last_dy = 0;
     for (int16_t frame = 1; frame < SLIDE_FRAMES; frame++) {
         int16_t dx = share(step_row, VIEW_HEX_X, frame), dy = share(step_col, VIEW_HEX_Y, frame);
-        if (!STE_BLITTER_FREE())
-            dx = whole_groups(dx);
-        if (dx == last_dx && dy == last_dy)
-            continue;
-        last_dx = dx, last_dy = dy;
         if (!draw_frame(from_col, from_row, step_col, step_row, dx, dy, extras, context))
             break;
         swap_screens();

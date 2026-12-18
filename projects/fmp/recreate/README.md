@@ -53,8 +53,8 @@ STATUS.md "The terrain buffer"). Checked in Hatari against the full redraw by
 `python3 atari/release/scroll_check.py [--machine ste]`; its portable C on the host by
 `atari/release/test_map_buffer_host.py` (in `make test`).
 
-**The map slides** a hex step in two in-between frames (src/smooth_scroll.c, STATUS.md "The smooth scroll"): on an
-STE with the blitter at any pixel, on an ST by whole 16-pixel groups across. Checked by `scroll_check.py` (the frames at
+**The map slides** a hex step in two in-between frames on an STE with the blitter, at any pixel (src/smooth_scroll.c,
+STATUS.md "The smooth scroll"); on an ST (or the blitter off) it jumps a hex, as the original (step 2d). Checked by `scroll_check.py` (the frames at
 a step's ends against the plain views) and `blit_check.py` (the blitter's shifted window against C).
 Both need about 0.75 MB: on a 512 KB machine the buffer is never taken and the scroll is the full redraw.
 On an STE the board glides instead (src/playfield.c, STATUS.md "The STE's hardware scroll"): the video's fine scroll

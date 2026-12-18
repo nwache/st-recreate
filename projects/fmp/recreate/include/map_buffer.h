@@ -26,7 +26,8 @@ void map_buffer_forget(void);                    /* the next view rebuilt in ful
 /* a smooth scroll's in-between frame (src/smooth_scroll.c): the window (dx, dy) pixels from the view at (from_col,
  * from_row) toward the view at (to_col, to_row), a hex step away, into dst alone; the buffer made to hold both views.
  * 1 when done; 0 when the buffer is not taken, the window not between the two, or dx not a multiple of 16 and the
- * blitter not free (the ST's frames: whole groups) */
+ * blitter not free (the 68000 copies whole groups: only the self-test's step ends, a frame between being the
+ * blitter's alone) */
 int map_buffer_slide(const uint8_t *map, int16_t from_col, int16_t from_row, int16_t to_col, int16_t to_row, int16_t dx,
                      int16_t dy, uint8_t *dst);
 

@@ -23,8 +23,8 @@ Passing:
 - the smooth scroll: every step's two ends (SLIDE_CASES frames) equal to the plain views, every frame between
   (SLIDE_PAIRS[machine]) equal to the same frame drawn from the step's other end; the offsets smooth_scroll drew for a
   step across and a step down the machine's (SLIDE_OFFSETS); on the STE windows done by the blitter (and each frame
-  between equal to itself drawn with the window in C), on the ST none;
-  the walk slower with the slide than without (the frames were drawn).
+  between equal to itself drawn with the window in C), on the ST none; on the STE the walk slower with the slide
+  than without (the frames were drawn); on the ST no frame at all (its scroll is the original's jump).
 """
 import argparse
 import sys
@@ -55,11 +55,10 @@ SELFTEST_DONE, SELFTEST_NO_MEMORY = 1, 2
 DONE_DEADLINE_SECONDS = 600.0
 SLIDE_CASES = 2 * (3 + 8 * 4 + 3)       # slide_selftest: its views' steps on the board (corners 3, others 8), both ends
 SLIDE_FIRST_LONGS = 6                   # slide_selftest_first: col, row, steps, kind | dx | dy, offset, frame << 8 | expected
-SLIDE_STEPS_ACROSS = 10                 # of the 38 steps, those with no column step: an ST draws one frame for them
-SLIDE_PAIRS = {"ste": 2 * 38, "st": 2 * 38 - SLIDE_STEPS_ACROSS}
+SLIDE_PAIRS = {"ste": 2 * 38, "st": 0}     # the ST: no frame between (src/smooth_scroll.c, WITHOUT THE BLITTER)
 SLIDE_OFFSETS = {                       # (frames, dx, dy, dx, dy) for the step across, then down (src/smooth_scroll.c)
     "ste": [[2, 11, 0, 21, 0], [2, 0, 8, 0, 16]],
-    "st": [[1, 16, 0, 0, 0], [2, 0, 8, 0, 16]],
+    "st": [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]],
 }
 RECORD_LONGS = 5
 SLIDE_WALK_STEPS = 5 * 10               # its timed walk
@@ -91,7 +90,7 @@ def report_slide(slide, machine):
     blits_right = (slide["blits"] > 0 and slide["references"] == pairs if machine == "ste"
                    else slide["blits"] == 0 and slide["references"] == 0)
     return (slide["cases"] == SLIDE_CASES and slide["pairs"] == pairs and slide["diff"] == 0 and blits_right
-            and offsets == SLIDE_OFFSETS[machine] and with_slide > without)
+            and offsets == SLIDE_OFFSETS[machine] and (machine != "ste" or with_slide > without))
 
 
 def main():
