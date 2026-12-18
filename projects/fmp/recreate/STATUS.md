@@ -5076,3 +5076,12 @@ original); the tide's dissolve slower than the original's, going on after its so
   are covered by it alone), no check that the release dissolve's last screen equals the pinned one's (read equal in
   review), the pointer's draw in a picture (its stride, CURSOR_DX) compared with nothing, the dissolve's pace measured
   by hand (a scratch tide_bench).
+
+**Step 2b, the user's second test (2026-12-18): open points.** On STE, 620a748's glide is smooth and fast and the
+pointer no longer blinks. Two points remain, not started:
+- **The tide's dissolve now ends before its sound** (measured 432 VBLs against the sound's 448 on STE): the game
+  moves on while the sound still plays. The user wants both to end together. Candidate: pace the dissolve on the
+  sample's own end (`sample_playing`, or the sample's length in VBLs) rather than the fixed 433 VBLs; check ST too
+  (456 against 473), and the no-sound case.
+- **The panels stay shown in the deployment round (round 2) while the map scrolls.** The deployment's scroll does
+  not go through the hidden-panel glide of the human turn (phase 4 of the plan: scroll_view_to, landing, deploy).
