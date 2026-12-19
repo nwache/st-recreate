@@ -133,7 +133,8 @@ EMBLEMES = Profile(
     a4=0x1cca2,                            # crt0_set_a4: DATA + 0x7ffe
     globals_end=0x15760,                   # file_dta's long at $1575C, the highest (emblemes/names.txt)
     build=RECREATE / "build" / "splice_emblemes", program_name="EMBLEMES.TOS",
-    self_modified={0x144e4: (14, "plot_pixel_patched's four bit instructions, set_plot_colour's colour copied over them")},
+    # plot_pixel_patched's four bit instructions ($144E4) are no sink: the C writes and reads them as the original does
+    self_modified={},
     whole_program=False, mapped_from=FULL, defines=("FMP_SPLICE_EDITOR",))
 
 

@@ -5366,3 +5366,24 @@ from a three-sprite bar bank.
 
 Mutation: 22/27 killed (2 did not compile). Survivors: editor_prompt_insert_disk's `return 1 -> 2` and its
 set_mouse_hidden(1 -> 2) (only zero or not counts), equivalent; the header's three fill constants, batch 3's.
+
+## Editor batch 5 -- the patched plot, the file helpers (`src/emblem.c`)
+
+- **set_plot_colour / plot_pixel_patched.** The original copies a colour's four bit instructions (bset / bclr on each
+  plane's byte) from plot_colour_code ($144F4, 16 rows) over plot_pixel_patched's own ($144E4, 14 bytes), which then
+  runs them. The C keeps those 14 bytes where the original does -- in the editor's splice, the original's dead code
+  there, pinned with its initial bytes (EMB_AT) -- writes them as set_plot_colour does and reads each plane's set or
+  clear from them (bit 6 of each opcode). So both are compared byte for byte, no longer a self-modified sink (target.py:
+  the editor's self_modified holds only draw_line's, draw_hline's and fill_rect's, moved from FULL.PRG's). The byte at
+  the original's arithmetic: mulu (y unsigned), the group's word added as a word, the sum added sign-extended (adda.w):
+  the cases' screen sits in the middle of 64 KB of noise.
+- **file_size, load_whole_file, save_whole_file** (Fsfirst and the DTA's d_length words, file_dta at $1575C; the
+  whole-file read, -1 when missing or empty, Fopen's own answer when it will not open; Fcreate / Fwrite / Fclose).
+
+Mutation: 54/66 killed (8 did not compile). Survivors, equivalent or unreachable: a handle compared `<= 0` / `< 1`
+for `< 0` (three: TOS's file handles, and the model's, start above 0); the attribute or mode 0 -> 1 of Fsfirst, Fopen
+and Fcreate (three: the kit's GEMDOS model ignores them); save_whole_file's two `return -1 -> -2` (the model refuses
+a failing Fcreate or Fwrite as unmodeled -- it has no basis for a disk error -- so those paths have no case and rest
+on reading the lines); the header's three fill constants (batch 3). The first run's survivors that were the cases'
+fault -- no file past 64 KB (d_length's high word), none of one byte, no empty save, and an empty file never drawn
+(a length of 0 read as false in the generator) -- are cases now.

@@ -36,6 +36,12 @@ FUNCTIONS = (
     Function("prompt_game_disk", 0x1150a, (), "emblem.c", symbol="editor_prompt_game_disk", native=True),
     Function("prompt_save_disk", 0x11340, (), "emblem.c", symbol="editor_prompt_save_disk", native=True),
     Function("quit_confirmed", 0x10fb4, (), "emblem.c", result="w", native=True),
+    # the patched plot, the files
+    Function("set_plot_colour", 0x14498, ("w",), "emblem.c", native=True),
+    Function("plot_pixel_patched", 0x144b6, ("w", "w"), "emblem.c", native=True),
+    Function("file_size", 0x14880, ("l",), "emblem.c", result="l", native=True),
+    Function("load_whole_file", 0x11f42, ("l",), "emblem.c", result="l", native=True),
+    Function("save_whole_file", 0x11262, ("l", "l", "l"), "emblem.c", result="l", native=True),
 )
 
 BY_NAME = {f.name: f for f in FUNCTIONS}

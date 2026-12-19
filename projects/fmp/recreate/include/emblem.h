@@ -79,4 +79,30 @@ int editor_prompt_game_disk(void);                                              
 int editor_prompt_save_disk(void);                                                             /* $11340 */
 int16_t quit_confirmed(void);                                                           /* $10FB4 */
 
+/* THE PATCHED PLOT. The original's set_plot_colour copies a colour's four bit instructions (bset / bclr d1 on each
+ * plane's byte: PLOT_PATCH_BYTES) from plot_colour_code over plot_pixel_patched's own, which then runs them. The C
+ * keeps those 14 bytes where the original does (plot_pixel_bits: in the editor's splice the original's dead code there)
+ * and plot_pixel_patched reads each plane's set or clear from them, so both write and read what the original's do */
+#define PLOT_PATCH_BYTES    14                   /* a word, then three longs: four instructions */
+#define PLOT_COLOUR_ROW     16                   /* plot_colour_code: a colour's patch, padded with a nop */
+#define PLOT_COLOURS        16
+#define PLOT_TABLE_BYTES    (PLOT_COLOUR_ROW * (PLOT_COLOURS - 1) + PLOT_PATCH_BYTES)   /* the last row unpadded */
+#define PLOT_BSET_BIT       0x40                 /* in each instruction's opcode: bset 0x03c0.., bclr 0x0380.. */
+#define SCREEN_ROW_BYTES    160
+#define PIXEL_IN_BYTE       7
+#define PIXEL_ODD_BYTE      8                    /* x & 8: the plane word's low byte */
+extern uint8_t plot_pixel_bits[PLOT_PATCH_BYTES];                                       /* $144E4 */
+extern const uint8_t plot_colour_code[PLOT_TABLE_BYTES];                                /* $144F4 */
+void set_plot_colour(int16_t colour);                                                   /* $14498 */
+void plot_pixel_patched(int16_t x, int16_t y);                                          /* $144B6 */
+
+/* the files: Fsfirst's DTA, the length at d_length (two words) */
+#define DTA_LENGTH_HIGH     0x1a
+#define DTA_LENGTH_LOW      0x1c
+#define FILE_NOT_FOUND      (-1)
+extern uint8_t *file_dta;                                                               /* $1575C */
+int32_t file_size(const char *name);                                                    /* $14880 */
+int32_t load_whole_file(const char *name);                                              /* $11F42 */
+int32_t save_whole_file(const char *name, const void *buffer, uint32_t length);         /* $11262 */
+
 #endif
