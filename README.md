@@ -26,8 +26,7 @@ rest.
 
 | Project | Program | State |
 |---|---|---|
-| [`projects/fmp`](projects/fmp/README.md) | Full Metal Planète (1989), `FULL.PRG` | all 482 functions named; 476 reconstructed and verified (the copy protection's 6 removed), 452 spliced ([STATUS](projects/fmp/recreate/STATUS.md)) |
-| [`projects/fmp-emblemes`](projects/fmp/README.md) | its emblem editor, `EMBLEMES.TOS` | all 157 functions named |
+| [`projects/fmp`](projects/fmp/README.md) | Full Metal Planète (1989): the game, `FULL.PRG`, and its emblem editor, `EMBLEMES.TOS` | `FULL.PRG`: all 482 functions named; 476 reconstructed and verified (the copy protection's 6 removed), 452 spliced ([STATUS](projects/fmp/recreate/STATUS.md)). `EMBLEMES.TOS`: not yet analysed |
 
 ## Layout
 

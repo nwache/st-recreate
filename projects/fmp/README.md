@@ -5,26 +5,23 @@ inferred from context, not a full body read), split into 39 source modules (`mod
 
 ## One application, two executables
 
-| Project | Binary | Role |
+Both belong to this project:
+
+| Binary | Role | State |
 |---|---|---|
-| `projects/fmp` | `AUTO\FULL.PRG` (110,812 bytes) | the game; auto-runs at boot |
-| `projects/fmp-emblemes` | `EMBLEMES.TOS` (22,588 bytes) | the emblem editor, started from the main menu: players draw a 25x21 emblem in a zoomed grid (pen, flood fill, undo) and save it as `*.EMB`; all 157 functions named, 15 modules |
+| `AUTO\FULL.PRG` (110,812 bytes) | the game; auto-runs at boot | named, reconstructed (below) |
+| `EMBLEMES.TOS` (22,588 bytes) | the emblem editor, started from the main menu: players draw a 25x21 emblem in a zoomed grid (pen, flood fill, undo) and save it as `*.EMB` | not yet analysed here |
 
 `FULL.PRG` launches `EMBLEMES.TOS` as a child from the main menu (case 3):
 `run_emblemes` (`0x1192a`) calls `set_trap6_vector`, then
 `Pexec(0, "emblemes.tos", A4-0x7f79, A4-0x7f7a)` through `gemdos_trap`.
 
-They are two Ghidra projects because they are two load images with their own addresses. The code
-they share (the OS-binding library, the AmigaDOS-style file layer, the `.PAK` loader) is named in
-`fmp` and ported to `fmp-emblemes` with `tools/port_names.py`:
-```bash
-python3 tools/port_names.py projects/fmp/bin/FULL.PRG projects/fmp/names.txt projects/fmp/decomp.c \
-    projects/fmp-emblemes/bin/EMBLEMES.TOS projects/fmp-emblemes/names.txt --shared
-```
-`port_names.py` carries `fn`/`var` only; the `proto` signatures of the ported names were copied by
-name from `fmp/names.txt` (the last block of `fmp-emblemes/names.txt`).
-`--shared` also lists the unnamed functions both binaries share byte-for-byte (50 at the first
-port, ~5.8 KB) — name those once in `fmp` and re-run.
+An earlier, separate project (`projects/fmp-emblemes`, never committed) has been removed: the
+editor is part of this project. Its analysis is still to be set up here. It is a second load image
+with its own addresses, so it needs its own Ghidra program and its own names file. The code the two
+share (the OS-binding library, the AmigaDOS-style file layer, the `.PAK` loader) is named once for
+`FULL.PRG` and carried over with `tools/port_names.py` (`fn`/`var` only; `--shared` also lists the
+unnamed functions both binaries share byte-for-byte, about 50, ~5.8 KB).
 
 ## Findings so far
 

@@ -64,6 +64,8 @@ first glide, and a terrain buffer 64 KB taller, taken at the game's start, else 
 scroll's VBLs a hex, the release build's on ST and STE by default (STATUS.md "The STE's hardware scroll").
 `python3 atari/release/tide_bench.py [original:st release:ste ...]` measures the tide's dissolve against its sound,
 which the release build's dissolve now follows (STATUS.md "The STE's hardware scroll", step 2c).
+`python3 atari/release/landing_check.py [ste|st]` plays a new game to round 1's landing and screenshots its edge
+scroll (STATUS.md "The STE's hardware scroll", phase 4).
 `python3 atari/release/memory_check.py` measures on a 1 MB machine what the program holds, and sets it against a
 520 ST (STATUS.md "Memory on a 512 KB machine").
 
