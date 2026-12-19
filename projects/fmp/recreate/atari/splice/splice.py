@@ -38,6 +38,14 @@ function at least six bytes long, with no branch from outside the function into 
 (callsites.entry_problems). An original fixup under them (an opening `move.w $abs.l,d0`) is dropped: it
 relocated bytes that are dead once the entry jumps away, and would corrupt the jmp's operand.
 
+THE EDITOR (FMP_SPLICE_TARGET=emblemes, atari/splice/target.py): the same build from EMBLEMES.TOS, with the editor's
+catalog (emblemes/catalog.py) and every source in src/ (its C calls the game's library C; --gc-sections keeps what it
+reaches). The C's FULL.PRG addresses move through the profile's address map: a pinned definition to the global of the
+same name in emblemes/names.txt, or the same offset in a routine both share (its bytes checked there as above), else
+discarded so the link refuses what reaches it; an address the C names to the same name only. EMB_AT pins the
+editor's own globals at their EMBLEMES.TOS address. The undeclared globals end at $15760 there, and original code
+keeps running (only the editor's rows are spliced), so reach.py's proof is FULL.PRG's alone.
+
 What is verified HERE is static: the new file against the original, byte by byte and fixup by fixup
 (`verify`). The program running on an ST is atari/splice/smoke.py's job.
 """
@@ -57,10 +65,13 @@ import prg                                   # noqa: E402  the one PRG header / 
 from prg_relayout import encode_reloc_table      # noqa: E402  ...and its inverse
 sys.path.insert(0, str(RECREATE))
 sys.path.insert(0, str(HERE))
-import catalog                                   # noqa: E402  what is reconstructed, and how it is called
+from target import PROFILE                       # noqa: E402  FULL.PRG or EMBLEMES.TOS (FMP_SPLICE_TARGET); first,
+import catalog                                   # noqa: E402  so this is the program's catalog
 import callsites                                 # noqa: E402  can its callers live with GCC code?
-ORIGINAL_PRG = PROJECT / "bin" / "FULL.PRG"
-BUILD = RECREATE / "build" / "splice"
+ORIGINAL_PRG = PROFILE.original
+NAMES = PROFILE.names
+BUILD = PROFILE.build
+ADDRESS_MAP = PROFILE.address_map()              # the C's FULL.PRG addresses -> this program's; None for FULL.PRG
 
 CROSS = "m68k-linux-gnu-"
 # -Os, not -O2: the C must end below the generators' scratch at 0x50000 when test_splice loads it 0x4000 up (-O2 ran
@@ -75,7 +86,7 @@ CFLAGS = ["-mcpu=68000", "-Os", *ALIGNMENT_FLAGS, "-fomit-frame-pointer", "-ffre
           "-ffunction-sections", "-fdata-sections"]   # a section per function, so --gc-sections drops the unreached ones
 
 GHIDRA_TEXT = 0x10000            # names.txt / Ghidra addresses = text offset + this
-GLOBALS_END = 0x2bb50            # end of the undeclared globals (module docstring, point 1)
+GLOBALS_END = PROFILE.globals_end   # end of the undeclared globals (module docstring, point 1)
 SPLICE_BASE = GLOBALS_END        # where the compiled code starts
 ADDRESS_BASE_SYMBOL = "fmp_ghidra_zero"   # FMP_ADDR's symbol at 0 (include/addrs.h)
 JMP_ABS_L = 0x4ef9               # jmp (xxx).l
@@ -96,7 +107,9 @@ SPLICES = tuple(f for f in catalog.FUNCTIONS if f.splice)
 STUBBED = tuple(catalog.FUNCTIONS)
 # spliced C calls unspliced C too; DATA_SOURCES hold native data and no catalog function (include/world_state.h)
 DATA_SOURCES = [RECREATE / "src" / "world_state.c"]
-C_SOURCES = sorted({RECREATE / "src" / f.source for f in catalog.FUNCTIONS} | set(DATA_SOURCES))
+# the editor's C calls the game's library C, in any source: all of them, --gc-sections keeping what it reaches
+C_SOURCES = sorted({RECREATE / "src" / f.source for f in catalog.FUNCTIONS} | set(DATA_SOURCES)) if ADDRESS_MAP is None \
+    else sorted((RECREATE / "src").glob("*.c"))
 ARG_BYTES = catalog.ARG_BYTES
 # the target's own C and assembler beside the cores: the runtime helpers, the doorbell, the hardware doors, TOS traps
 TARGET_SOURCES = [HERE / "runtime.c", HERE / "sched_target.c", HERE / "hw_target.c", HERE / "tos_trap.S"]
@@ -128,14 +141,7 @@ SHADOW_LONGS = 4
 # THE ORIGINAL'S SELF-MODIFYING CODE: {address: (bytes, why)}, what the original writes into its own code. Nothing else
 # reads it back, and the native C does not run that code, so it no longer writes them (batch 137): test_splice leaves
 # these bytes out of the comparison, the standalone program keeps zeros there.
-SELF_MODIFIED = {
-    0x27cc8: (14, "draw_line's up-steep plotting loop: the colour's four instructions copied over it"),
-    0x27d04: (14, "...down-steep"),
-    0x27d46: (14, "...up-flat"),
-    0x27d80: (14, "...down-flat"),
-    0x27f6d: (1, "draw_hline's bra.s displacement, the span's branch patched in"),
-    0x287bd: (1, "fill_rect's bra.s displacement, likewise"),
-}
+SELF_MODIFIED = PROFILE.self_modified
 
 # THE START-UP: _start's and crt0's entries take one stub that does what C cannot, the original crt0's stack move
 # (basepage + text + data + BSS + CRT0_STACK_BYTES, even), a4 set to the small-data base as crt0_set_a4 does (no
@@ -145,7 +151,7 @@ START_STUBS = {"_start", "crt0"}
 START_C = "crt0"
 BASEPAGE_LENGTHS = (0x0c, 0x14, 0x1c)            # the basepage's text, data and BSS lengths
 CRT0_STACK_BYTES = 0x2100
-FMP_A4 = 0x30e6e                                 # include/addrs.h
+FMP_A4 = PROFILE.c_a4                            # include/addrs.h: FULL.PRG's, as the C spells it (the map moves it)
 # AN INTERRUPT HANDLER (catalog irq=True) is entered through an exception frame and must keep every register: its
 # stub keeps the ones GCC may change (d0-d1/a0-a1; GCC keeps the rest), calls the C, and ends as the original
 # does -- `rte`, or for a handler that chains to the vector it replaced, a jump through that saved vector (whose own
@@ -280,27 +286,42 @@ def _call_stub(splice, shadowed):
 # linked AT its original address, where the original's code finds it too. Its bytes are the original's there (checked:
 # pinned_problems), so the program file already holds them and nothing is added.
 PINNED_PREFIX = ".fmp.at."
+# EMB_AT (include/fmp_at.h): the editor's own globals, pinned at their EMBLEMES.TOS address as it is (no map)
+EDITOR_PINNED_PREFIX = ".emb.at."
 
 
 def pinned_sections(objects):
-    """{section name: its address} for every pinned definition the objects hold (include/fmp_at.h)"""
+    """{section name: its address in this program, None when it has none} for every pinned definition the objects
+    hold (include/fmp_at.h): FMP_AT's FULL.PRG address through the address map (EMBLEMES.TOS: the global of the same
+    name), EMB_AT's as it is"""
     found = {}
     for obj in objects:
         for name, _ in elf_sections(obj)[1]:
-            if name.startswith(PINNED_PREFIX):
-                spelled = name[len(PINNED_PREFIX):]
-                if spelled != spelled.lower() or not spelled.startswith("0x"):
-                    raise SystemExit(f"{obj.name}: FMP_AT({spelled}): write the address as names.txt does, 0x and "
-                                     f"lower-case hex (include/fmp_at.h)")
-                found[name] = int(spelled, 16)
+            prefix = next((p for p in (PINNED_PREFIX, EDITOR_PINNED_PREFIX) if name.startswith(p)), None)
+            if prefix is None:
+                continue
+            spelled = name[len(prefix):]
+            if spelled != spelled.lower() or not spelled.startswith("0x"):
+                raise SystemExit(f"{obj.name}: {prefix}{spelled}: write the address as names.txt does, 0x and "
+                                 f"lower-case hex (include/fmp_at.h)")
+            address = int(spelled, 16)
+            if prefix == EDITOR_PINNED_PREFIX and ADDRESS_MAP is None:
+                raise SystemExit(f"{obj.name}: EMB_AT({spelled}) in {PROFILE.program_name}'s splice: the editor's alone")
+            found[name] = address if ADDRESS_MAP is None or prefix == EDITOR_PINNED_PREFIX else ADDRESS_MAP.placed(address)
     return found
 
 
 def pinned_script(pinned):
-    """the linker script's lines placing each pinned section at its address (KEEP: every definition is checked
-    against the original, used or not)"""
-    return "".join(f"  {name} {address:#x} : {{ KEEP(*({name})) }}\n" for name, address in sorted(pinned.items(),
-                                                                                                 key=lambda p: p[1]))
+    """the linker script's lines placing each pinned section at its address. FULL.PRG's: KEEP, every definition is
+    checked against the original, used or not. The editor's: only what its C reaches stays (the game's C holds
+    definitions EMBLEMES.TOS has no counterpart for); one with no address there is discarded, and the link refuses
+    the C that reaches it"""
+    keep = ADDRESS_MAP is None
+    placed = sorted(((name, address) for name, address in pinned.items() if address is not None), key=lambda p: p[1])
+    lines = "".join(f"  {name} {address:#x} : {{ {'KEEP(' if keep else ''}*({name}){')' if keep else ''} }}\n"
+                    for name, address in placed)
+    unplaced = [name for name, address in pinned.items() if address is None]
+    return lines + (f"  /DISCARD/ : {{ {' '.join(f'*({name})' for name in sorted(unplaced))} }}\n" if unplaced else "")
 
 
 def linker_script(base, pinned=None):
@@ -393,18 +414,19 @@ SHT_NOBITS = 8
 
 
 def read_pinned(path):
-    """[(section name, address, bytes, the relocated longwords' addresses)] of a linked ELF's pinned sections"""
+    """[(section name, address, bytes, {relocated longword's address: its symbol})] of a linked ELF's pinned sections,
+    FMP_AT's and EMB_AT's"""
     data, named = elf_sections(path)
     sections = [s for _, s in named]
     names, _ = _symbols(data, sections)
     pinned = []
     for index, (name, s) in enumerate(named):
-        if name.startswith(PINNED_PREFIX):
+        if name.startswith((PINNED_PREFIX, EDITOR_PINNED_PREFIX)):
             blob = bytes(s[5]) if s[1] == SHT_NOBITS else data[s[4]:s[4] + s[5]]
             relocations = _relocations(data, sections, names, index)
             if any(kind != R_68K_32 for _, kind, _ in relocations):
                 raise SystemExit(f"{name}: a relocation other than an absolute longword in pinned data")
-            pinned.append((name, s[3], blob, {address for address, _, _ in relocations}))
+            pinned.append((name, s[3], blob, {address: symbol for address, _, symbol in relocations}))
     return pinned
 
 
@@ -419,9 +441,15 @@ def pinned_problems(body, fixups, pinned, end):
         if address < GHIDRA_TEXT or address + len(blob) > end:
             problems.append(f"{name}: {len(blob)} B at ${address:X} is outside the program (${GHIDRA_TEXT:X}..${end:X})")
             continue
-        pointers = {a - address for a in relocated}
+        relocated = relocated if isinstance(relocated, dict) else dict.fromkeys(relocated)   # {address: symbol}, or a set
+        pointers = {a - address: symbol for a, symbol in relocated.items()}
         for offset in sorted(pointers):
             linked, = struct.unpack_from(">I", blob, offset)
+            if pointers[offset] == ADDRESS_BASE_SYMBOL and ADDRESS_MAP is not None:
+                linked = ADDRESS_MAP.named(linked)    # a FULL.PRG address the table names (FMP_DATA): the editor's
+                if linked is None:
+                    problems.append(f"{name}+{offset:#x}: a FULL.PRG address {PROFILE.names} has no name for")
+                    continue
             filed, = struct.unpack_from(">I", body, at + offset)
             if at + offset not in fixups or (linked - GHIDRA_TEXT) & 0xffffffff != filed:
                 problems.append(f"{name}+{offset:#x}: the C's pointer to ${linked:X} is not the original's "
@@ -469,6 +497,15 @@ def make_fixups(body, relocations, program_end):
         # and relocating it by the load shift is still right, because the code stays linear in the base.
         if symbol != ADDRESS_BASE_SYMBOL and not GHIDRA_TEXT <= value < program_end:
             raise SystemExit(f"absolute longword {value:#x} at {address:#x} ({symbol}) points outside the program")
+        if symbol == ADDRESS_BASE_SYMBOL and ADDRESS_MAP is not None:
+            # a FULL.PRG address the C names (FMP_ADDR, FMP_ENTRY): this program's of the same name, or refused. By
+            # name alone: nothing checks the bytes at an address the code holds (target.py), and a split
+            # `base + offset` has no name to go by
+            mapped = ADDRESS_MAP.named(value)
+            if mapped is None:
+                raise SystemExit(f"the C names FULL.PRG's {value:#x} at {address:#x}: {PROFILE.names} has no "
+                                 f"routine or global of that name")
+            value = mapped
         struct.pack_into(">I", body, at, (value - GHIDRA_TEXT) & 0xffffffff)   # text-relative, wrapping
         fixups.append(at)
     return fixups
@@ -553,7 +590,7 @@ def main():
                         help="a header folder searched before include/ (a header mutant's copy of it)")
     options = parser.parse_args()
     if options.out is None:
-        options.out = options.build / "FULL.PRG"
+        options.out = options.build / PROFILE.program_name
     CFLAGS.extend(f"-D{define}" for define in options.define)
     CFLAGS[:0] = [f"-I{folder.resolve()}" for folder in options.include]
     replaced = {}
@@ -562,7 +599,7 @@ def main():
         if (RECREATE / source).resolve() not in [*C_SOURCES, *TARGET_SOURCES] or not file:
             parser.error(f"--source {pair}: SOURCE=FILE, SOURCE one of the build's sources")
         replaced[(RECREATE / source).resolve()] = Path(file).resolve()
-    ends = callsites.function_ends(PROJECT / "names.txt", text_end())
+    ends = callsites.function_ends(NAMES, text_end())
     refused = {name: found for name, found in callsites.check_all(ORIGINAL_PRG.read_bytes(), SPLICES, GHIDRA_TEXT,
                                                                   ends).items() if found}
     targets = callsites.branch_targets(ORIGINAL_PRG.read_bytes(), ends, GHIDRA_TEXT)
@@ -582,10 +619,11 @@ def main():
     options.out.parent.mkdir(parents=True, exist_ok=True)
     options.out.write_bytes(image)
     new = verify(original, options.out, patched, blob_fixups)
-    import reach                                 # no original function left to run (reach.py)
-    unreached = reach.check(elf)
-    if unreached:
-        raise SystemExit("original code still reachable in the spliced program:\n" + "\n".join(unreached))
+    if PROFILE.whole_program:                    # no original function left to run (reach.py)
+        import reach
+        unreached = reach.check(elf)
+        if unreached:
+            raise SystemExit("original code still reachable in the spliced program:\n" + "\n".join(unreached))
     print(f"{options.out}: {len(image)} B (original {ORIGINAL_PRG.stat().st_size} B)")
     print(f"  TEXT {new['tlen']:#x} unchanged; DATA {original['dlen']:#x} -> {new['dlen']:#x} "
           f"(globals {GLOBALS_END - GHIDRA_TEXT - original['tlen'] - original['dlen']:#x} B + splice "

@@ -155,3 +155,66 @@ def test_the_cycle_profile_ranks_by_the_median_case(tmp_path):
     assert rows[0][:4] == ["3.00", "3", "100", "300"]
     assert "no original cycles (left out): empty" in text and "1 unreadable lines skipped" in text
     assert (tmp_path / "report.txt").read_text() == text
+
+
+# ---- the editor's splice (target.py's EMBLEMES profile): its address map and the paths only it takes ----------------
+# FULL.PRG's build never takes them (its map is None), so they are checked here, on FULL.PRG's suite, against the real
+# names.txt files: a regression would otherwise show only when an editor case happened to reach the global it broke.
+import target                        # noqa: E402
+
+EDITOR_MAP = target.EMBLEMES.address_map()
+MOUSE_BUTTONS, EDITOR_MOUSE_BUTTONS = 0x2a19c, 0x14e72      # a global both programs name
+FILL_LEFT_MASKS, EDITOR_FILL_LEFT_MASKS = 0x28820, 0x14736  # fill_rect's table, after its code: by routine offset
+FULL_MAIN = 0x1013a                                         # main: the same name, two different routines
+FONT_POINTER, FONT, EDITOR_FONT = 0x2a604, 0x272b2, 0x12ce6  # text_font, and the font it points to
+
+
+def test_the_editor_map_takes_a_shared_name_and_the_small_data_base():
+    assert EDITOR_MAP.named(MOUSE_BUTTONS) == EDITOR_MOUSE_BUTTONS
+    assert EDITOR_MAP.named(target.FULL.a4) == target.EMBLEMES.a4
+    assert EDITOR_MAP.named(FONT) == EDITOR_FONT
+
+
+def test_a_table_inside_a_shared_routine_is_placed_by_offset_but_not_named():
+    assert EDITOR_MAP.named(FILL_LEFT_MASKS) is None              # an address the C names goes by name alone
+    assert EDITOR_MAP.placed(FILL_LEFT_MASKS) == EDITOR_FILL_LEFT_MASKS
+
+
+def test_no_offset_in_a_routine_of_the_same_name_laid_out_otherwise():
+    assert EDITOR_MAP.routine_offset(FULL_MAIN + 4) is None        # main: 132 bytes against 604
+    assert EDITOR_MAP.routine_offset(0x100) is None                # below every routine
+    assert EDITOR_MAP.routine_offset(MOUSE_BUTTONS + 1) is None    # DATA, past TEXT's last routine
+
+
+def test_the_editor_script_keeps_only_what_is_reached_and_discards_the_unplaced(monkeypatch):
+    monkeypatch.setattr(splice, "ADDRESS_MAP", EDITOR_MAP)
+    script = splice.pinned_script({".fmp.at.0x2a19c": EDITOR_MOUSE_BUTTONS, ".fmp.at.0x2ae30": None})
+    assert ".fmp.at.0x2a19c 0x14e72 : { *(.fmp.at.0x2a19c) }" in script   # no KEEP: --gc-sections may drop it
+    assert "/DISCARD/ : { *(.fmp.at.0x2ae30) }" in script                  # the link refuses C that reaches it
+    assert "KEEP" not in script
+
+
+def test_an_address_the_c_names_moves_by_name_or_is_refused(monkeypatch):
+    monkeypatch.setattr(splice, "ADDRESS_MAP", EDITOR_MAP)
+    at = 0x15800
+    body = bytearray(at - splice.GHIDRA_TEXT + 4)
+    body[at - splice.GHIDRA_TEXT:] = MOUSE_BUTTONS.to_bytes(4, "big")
+    assert splice.make_fixups(body, [(at, splice.R_68K_32, splice.ADDRESS_BASE_SYMBOL)], at + 4) == [at - splice.GHIDRA_TEXT]
+    assert body[at - splice.GHIDRA_TEXT:] == (EDITOR_MOUSE_BUTTONS - splice.GHIDRA_TEXT).to_bytes(4, "big")
+    body[at - splice.GHIDRA_TEXT:] = FILL_LEFT_MASKS.to_bytes(4, "big")    # placed by offset only: no byte check here
+    with pytest.raises(SystemExit, match="has no routine or global of that name"):
+        splice.make_fixups(body, [(at, splice.R_68K_32, splice.ADDRESS_BASE_SYMBOL)], at + 4)
+
+
+def test_a_pinned_pointer_the_c_spells_in_full_prg_is_checked_against_the_editor_s(monkeypatch):
+    """text_font holds FMP_DATA(the font): the C's FULL.PRG address, moved through the map before the compare"""
+    monkeypatch.setattr(splice, "ADDRESS_MAP", EDITOR_MAP)
+    editor_pointer = 0x152da
+    body = bytearray(editor_pointer - splice.GHIDRA_TEXT + 4)
+    body[editor_pointer - splice.GHIDRA_TEXT:] = (EDITOR_FONT - splice.GHIDRA_TEXT).to_bytes(4, "big")
+    fixups = {editor_pointer - splice.GHIDRA_TEXT}
+    pinned = [(f".fmp.at.{FONT_POINTER:#x}", editor_pointer, FONT.to_bytes(4, "big"),
+               {editor_pointer: splice.ADDRESS_BASE_SYMBOL})]
+    assert splice.pinned_problems(body, fixups, pinned, len(body) + splice.GHIDRA_TEXT) == []
+    wrong = [(name, address, (FONT + 2).to_bytes(4, "big"), relocated) for name, address, _, relocated in pinned]
+    assert splice.pinned_problems(body, fixups, wrong, len(body) + splice.GHIDRA_TEXT)

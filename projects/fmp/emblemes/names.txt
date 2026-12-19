@@ -175,6 +175,8 @@ var 0x00015052 cursor_shapes  # ctx
 var 0x00015076 cursor_shape  # ctx
 var 0x0001507a cursor_edge_masks  # ctx
 var 0x000152da text_font  # ctx
+var 0x00012ce6 text_font_data
+cmt 0x00012ce6 The 8x8 font text_font points to, as FULL.PRG's text_font_data (the same bytes).
 var 0x000152de text_opaque  # ctx
 var 0x000152e2 trap_saved_a1  # ctx
 var 0x000152e6 trap_saved_a2  # ctx
@@ -381,3 +383,5 @@ var 0x00014d5e key_ascii
 var 0x00014dd6 selector_rect_template
 var 0x000155a8 stripped_name
 var 0x000155fc selector_typed_name
+var 0x0001575c file_dta
+cmt 0x0001575c file_size's DTA pointer (Fgetdta after the Fsfirst); the highest global, a long: the editor's splice starts at $15760.

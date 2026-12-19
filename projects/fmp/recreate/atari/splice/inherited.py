@@ -343,7 +343,7 @@ def analyse(data=None):
     data = data or splice.ORIGINAL_PRG.read_bytes()
     head = prg.parse_header(data)
     fixes = prg.parse_reloc(data, head)
-    ends = callsites.function_ends(splice.PROJECT / "names.txt", splice.text_end())
+    ends = callsites.function_ends(splice.NAMES, splice.text_end())
     code = {entry: _decode_function(data, fixes, entry, end) for entry, end in ends.items()}
     def word(address):                                     # a signed word of the TEXT at a Ghidra address
         return prg.s16(prg.rd16(data, address - splice.GHIDRA_TEXT + prg.HEADER_LEN))
@@ -477,7 +477,7 @@ def _walk(entry, insns, inherits, unknown, outs, word):
 
 def main():
     inherits, unknown, _, _ = analyse()
-    names = {int(line.split()[1], 16): line.split()[2] for line in open(splice.PROJECT / "names.txt") if line.startswith("fn ")}
+    names = {int(line.split()[1], 16): line.split()[2] for line in open(splice.NAMES) if line.startswith("fn ")}
     for entry in sorted(inherits):
         if inherits[entry]:
             print(f"${entry:05X} {names.get(entry, '?'):32s} " +

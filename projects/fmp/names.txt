@@ -420,6 +420,8 @@ fn 0x00026d66 gprintf
 cmt 0x00026d66 gprintf(x, y, screen, format, ...) with the font at text_font. Directives: %o word as 3 digits, %d word as 5, %l long as 6 (leading zeros blanked), %s string, %Cn / %Fn ink / paper colour (hex digit), %I transparent paper, %N opaque paper, %D double-height rows.
 proto 0x00026d66 x@4:2 y@6:2 screen@8:4 format@12:4
 var 0x0002a604 text_font
+var 0x000272b2 text_font_data
+cmt 0x000272b2 The 8x8 font text_font points to (8 bytes a character from 0x20), in TEXT after gprintf.
 var 0x0002a608 text_opaque
 var 0x00027292 text_double_height
 var 0x0002728a text_ink_planes

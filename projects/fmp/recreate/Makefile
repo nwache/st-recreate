@@ -35,6 +35,15 @@ splice: $(CAND) $(ORACLE)
 	$(call splice_suite,,atari/splice/test_splice.py atari/splice/test_pinned.py atari/splice/test_build_tools.py \
 	                    atari/release/test_release.py atari/release/test_map_buffer_host.py atari/release/test_sample_time_host.py \
 	                    test/test_catalog.py test/test_oracle_patches.py)
+	$(MAKE) --no-print-directory splice-emblemes
+
+# The emblem editor's C, spliced into EMBLEMES.TOS and run beside it (atari/splice/target.py's EMBLEMES profile,
+# emblemes/: its project.toml, catalog and generators). Apart from FULL.PRG's suite: the kit binds one program a process.
+.PHONY: splice-emblemes
+splice-emblemes: $(CAND) $(ORACLE)
+	FMP_SPLICE_TARGET=emblemes $(PY) atari/splice/splice.py
+	FMP_SPLICE_TARGET=emblemes $(PY) -m pytest -q -n auto atari/splice/test_splice.py
+	cd emblemes && $(CURDIR)/$(PY) -m pytest -q test/test_catalog.py
 
 calibrate: $(CAND) $(ORACLE)
 	$(PY) atari/splice/splice.py

@@ -1,0 +1,29 @@
+# Binds the shared differential harness (tools/recreate_kit) to EMBLEMES.TOS, the emblem editor, whose C is verified
+# spliced into it (atari/splice/target.py's EMBLEMES profile; recreate/STATUS.md, "The emblem editor in FULL.PRG").
+# The kit binds one program per process: the editor's suite runs apart from FULL.PRG's (the Makefile's `splice`).
+# Paths are relative to this file's directory.
+name       = "fmp-emblemes"
+prg        = "../../bin/EMBLEMES.TOS"
+names      = "../../emblemes/names.txt"
+lib        = "../build/libfmp.so"    # the kit's sources alone, as FULL.PRG's (../project.toml)
+load_base  = 0x10000                 # Ghidra addresses, as ../../emblemes/run.sh imports it
+image_size = 0x100000
+
+# As FULL.PRG's: the arena clear of the program (it ends at $15760, the spliced C after it) and of the generators'
+# buffers, which sit from 0x50000 up.
+heap_base  = 0x58000
+stack_scratch = 0x800
+
+# The TOS stubs (gemdos_trap $1381C, bios_trap $13844, xbios_trap $1386C) park a1, a2 and their return address at
+# trap_saved_a1..trap_saved_ret; gprintf ($1279A) keeps its argument cursor at gprintf_args ($12CDA), in TEXT. As
+# FULL.PRG's (../project.toml): the C reaches TOS through include/tos.h and never writes them.
+trap_save_bands = [[0x152e2, 12], [0x12cda, 4]]
+
+hw_mfp_registers = true
+hw_mfp_write_through = true
+
+[batch]
+functions_in_program = 26                    # the editor's own (STATUS.md, step 1): 25 routines and main
+spliced_program = "../build/splice_emblemes/EMBLEMES.TOS"
+entry_regs = { a4 = 0x1cca2 }                # crt0_set_a4's base, DATA + 0x7ffe
+case_cache = false

@@ -99,7 +99,8 @@ def test_a_pinned_object_end_to_end(tmp_path):
     script.write_text(splice.linker_script(splice.SPLICE_BASE, pinned).replace("KEEP(*stubs.o(.text)) ", ""))
     splice.run([splice.CROSS + "ld", "-q", "-nostdlib", "-T", script, "-o", elf, obj])
     found = {name: (address, blob, relocated) for name, address, blob, relocated in splice.read_pinned(elf)}
-    assert found[".fmp.at.0x2b004"] == (0x2b004, struct.pack(">I", 0x2b000), {0x2b004})
+    address, blob, relocated = found[".fmp.at.0x2b004"]
+    assert (address, blob, set(relocated)) == (0x2b004, struct.pack(">I", 0x2b000), {0x2b004})
     body = bytearray(splice.SPLICE_BASE - BASE)
     struct.pack_into(">HHI", body, 0x2b000 - BASE, 0x1234, 0, 0x2b000 - BASE)
     pointer_fixup = {0x2b004 - BASE}

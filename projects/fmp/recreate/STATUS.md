@@ -5241,3 +5241,64 @@ For step 4, from the review: editor_loop never puts the game's screen_back back 
 unreachable (the loop's flag, set at $10032, is never cleared), and Esc returns with screen_back still the shown
 screen, which is why the closing prompt_game_disk draws where it can be seen. In-process the release must hand the
 game its back screen itself.
+
+**Step 2: the design (2026-12-19).** FULL.PRG was rebuilt bottom-up, so its C only ever calls C: the splice has no
+stubs from C into the original's code, and needs none here either. The editor's C calls the game's library C, which
+step 1 found to be the editor's own library routine for routine. So the EMBLEMES.TOS splice links the editor's C with
+the library C it reaches (--gc-sections keeps only that), and moves the library's fixed addresses to EMBLEMES.TOS's:
+- **pinned data** (FMP_AT, 400 definitions): each `.fmp.at.<address>` section placed at the EMBLEMES.TOS address of
+  the same name (the two names.txt). 74 of them pair by name today, the IKBD driver's, the pointer's, the drawing
+  and text layers', the screens' and the file selector's: what the shared routines use. A definition the build
+  pulls in with no counterpart is refused -- named in emblemes/names.txt first, or a sign the routine is not shared;
+- **routine entries the C hands out** (FMP_ENTRY: the VBL routine, the Supexec routines): the same-named routine's
+  entry in the program being spliced, from its names.txt, instead of FULL.PRG's literal address;
+- **one profile per program** for atari/splice/splice.py and test_splice.py (the original PRG, names.txt, catalog,
+  a4, where the undeclared globals end and the C starts, the self-modified bytes, the oracle's patches, the load
+  shift), FULL.PRG's unchanged: its splice stays byte for byte what it is, and make test as it is;
+- **recreate/emblemes/**: the editor's project.toml (the kit binds one program per process), its catalog (rows at
+  EMBLEMES.TOS addresses, C sources in recreate/src/) and its generators; `make test` runs both programs' suites.
+
+**Step 2 done (2026-12-19): the editor's bench.** atari/splice/target.py holds a profile per program (the original
+PRG, names.txt, catalog, a4, where the undeclared globals end, the self-modified bytes, the build folder, whether
+every reachable function is spliced); splice.py and test_splice.py read it (FMP_SPLICE_TARGET=emblemes for the
+editor). FULL.PRG's splice is byte for byte what it was, and make test passed. For EMBLEMES.TOS:
+- the address map: each FULL.PRG address the C pins (FMP_AT) or names (FMP_ADDR, FMP_ENTRY) goes to the global or
+  routine of the same name in emblemes/names.txt, else -- a table inside a routine the two share (fill_rect's masks)
+  -- to the same offset in the editor's copy, FULL.PRG's a4 to the editor's. The build keeps only the pinned data
+  the C reaches, checked byte for byte against EMBLEMES.TOS at its new address as FULL.PRG's is; one the map cannot
+  place is discarded and the link refuses the C that reaches it (fill_rect's tables were, until the routine offset);
+- EMB_AT (include/fmp_at.h) pins the editor's own globals at their EMBLEMES.TOS address;
+- the self-modified bytes: plot_pixel_patched's 14, and draw_line's, draw_hline's and fill_rect's moved from
+  FULL.PRG's by routine offset;
+- recreate/emblemes/: project.toml (the kit bound to EMBLEMES.TOS: its trap stubs' and gprintf's bands), catalog.py,
+  test/ (harness binding, conftest, generators); `make splice-emblemes`, which make test now runs after FULL.PRG's;
+- test_splice.py: no oracle patch for the editor (no copy protection), the doorbell optional (C with no wait site),
+  the source lint and reach.py's proof FULL.PRG's alone.
+The bench's proof: save_undo, restore_undo and draw_grid_cell (src/emblem.c; emblemes/test/gen_emblem1.py), the last
+through the game's fill_rect C on the editor's screen_back and clip box. A mutant (restore_undo two bytes short) fails
+at the first byte it leaves. Not done yet for the editor: the kit's batch loop (make batch, mutate.py) is bound to
+FULL.PRG's project.toml; the editor's batches will need it (step 3).
+
+**Step 2's review (2026-12-19), three reviewers.** FULL.PRG's splice confirmed byte for byte against a clean checkout's.
+Fixed:
+- the map became a plain object (target.py's AddressMap): `named` (a name both names.txt give it, a4 too) for an
+  address the C names -- nothing checks the bytes the code then reaches -- and `placed` (that, else the routine
+  offset) for a pinned definition, whose bytes are checked where it lands. The offset needs the routine the same
+  size in both, so a routine of the same name laid out otherwise (main, draw_message_bar) gives no answer;
+- EMB_AT definitions were never checked against the original (a wrong initial value, one pinned over code, both
+  built): read_pinned now takes them with FMP_AT's;
+- a pinned table holding an FMP_DATA pointer (text_font's to the font) compared the C's FULL.PRG address with the
+  editor's pointer, refusing a correct definition: the pointer goes through the map first. The font is now named
+  in both names.txt (text_font_data, $272B2 / $12CE6), the map's only way to reach it;
+- the start stub's a4 is the C's (FULL.PRG's, which the map moves), and test_splice takes the program's own a4 for
+  its runs -- once the stub's changed, the editor's original had run on FULL.PRG's base;
+- tests of the editor's paths on FULL.PRG's suite (test_build_tools.py: the map's three answers, the script's
+  discard, an address the C names moved or refused, a pinned pointer mapped and a wrong one refused);
+  emblemes/test/test_catalog.py (catalog names against emblemes/names.txt, a generator for every row) in
+  make splice-emblemes; FMP_SPLICE_PROGRAM=standalone refused with the editor's target; $1575C named (file_dta).
+- Mutation, by hand for this batch (the kit's mutate.py is bound to FULL.PRG's project.toml): 15 mutants of
+  src/emblem.c, all killed -- save_undo's direction, size -2 / +2, source + 1; restore_undo's direction and size + 2;
+  draw_grid_cell's span 4 both ways, 4 down only, 2 across, x and y swapped, the colour 0, & 7 and ^ 15; emblem's
+  undo_bank pinned 4 bytes off. Two wrong maps (screen_back + 4, clip_y_min and clip_x_min swapped) were killed by
+  draw_grid_cell's cases; pinned_problems alone does not catch a misplaced global the original holds zero at, so
+  the map is verified by the cases that reach each global. Step 3 binds make batch / mutate.py to the editor first.

@@ -86,7 +86,8 @@ data cannot share the original's image on a 64-bit little-endian host.
 ```bash
 cd projects/fmp/recreate
 make venv        # once: .venv with pytest (requirements.txt)
-make test        # = make splice: build/splice/FULL.PRG, then every function's cases on it and on the original
+make test        # = make splice: build/splice/FULL.PRG, then every function's cases on it and on the original;
+                 # then make splice-emblemes, the same for the emblem editor's C in EMBLEMES.TOS
 make progress    # from another terminal: what a running make test is doing (each item's cases, an estimate)
 make calibrate   # a fresh checkout, before its first make test: three cases per function measure what each costs, so
                  # the full run splits the slow functions into ~90 s items across every core
@@ -144,6 +145,7 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
 | `catalog.py` | every reconstructed function: entry, the original's stack layout, result width, source (rows: the kit's `batch/schema.py`). `splice.py`, the catalog suite and `atari/splice/test_splice.py` all read it |
 | `test/gen_*.py`, `test/world.py` | a case generator per catalog function (`@case`), and a random but consistent game state to build cases from |
 | `project.toml`, `test/conftest.py`, `test/harness.py` | the binding to the kit (`[batch]`: the catalog suite's facts) |
+| `emblemes/` | the emblem editor's own: `project.toml`, `catalog.py` (rows at EMBLEMES.TOS's addresses; the C in `src/emblem.c`), `test/gen_*.py`. `make splice-emblemes` splices the C into EMBLEMES.TOS (`atari/splice/target.py`: the program profiles, the address map) and runs it beside the original |
 | `STATUS.md` | per-function state: what is reconstructed and what has verified it |
 
 ## No copy protection
