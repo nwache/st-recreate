@@ -10,18 +10,36 @@ Both belong to this project:
 | Binary | Role | State |
 |---|---|---|
 | `AUTO\FULL.PRG` (110,812 bytes) | the game; auto-runs at boot | named, reconstructed (below) |
-| `EMBLEMES.TOS` (22,588 bytes) | the emblem editor, started from the main menu: players draw a 25x21 emblem in a zoomed grid (pen, flood fill, undo) and save it as `*.EMB` | not yet analysed here |
+| `EMBLEMES.TOS` (22,588 bytes) | the emblem editor, started from the main menu: players draw a 21x25 emblem (wide x high) in a zoomed grid (pen, flood fill, undo) and save it as `*.EMB` | being named in `emblemes/` (below) |
 
 `FULL.PRG` launches `EMBLEMES.TOS` as a child from the main menu (case 3):
 `run_emblemes` (`0x1192a`) calls `set_trap6_vector`, then
 `Pexec(0, "emblemes.tos", A4-0x7f79, A4-0x7f7a)` through `gemdos_trap`.
 
 An earlier, separate project (`projects/fmp-emblemes`, never committed) has been removed: the
-editor is part of this project. Its analysis is still to be set up here. It is a second load image
-with its own addresses, so it needs its own Ghidra program and its own names file. The code the two
-share (the OS-binding library, the AmigaDOS-style file layer, the `.PAK` loader) is named once for
-`FULL.PRG` and carried over with `tools/port_names.py` (`fn`/`var` only; `--shared` also lists the
-unnamed functions both binaries share byte-for-byte, about 50, ~5.8 KB).
+editor is part of this project, in **`emblemes/`**. It is a second load image with its own
+addresses, so it is a second program, `EMBLEMES.TOS`, in the same Ghidra project (`ghidra_proj/`,
+beside `FULL.PRG`), with its own names file and exports:
+
+| `emblemes/` | What |
+|---|---|
+| `run.sh` | the import and analysis (once; re-running wipes the program's names). Same toolchain as `FULL.PRG`: small-model C, a4 pinned at `0x1cca2` (its crt0's `lea`) |
+| `reapply.sh` | `names.txt` applied, `decomp.c` and `listing.asm` exported here (both ignored by git, as `FULL.PRG`'s) |
+| `names.txt` | the editor's names, in Ghidra addresses of its own image (offset + `0x10000`) |
+
+The code the two programs share (the TOS bindings, the IKBD and mouse driver, the screens,
+sprites, text and file layers, the `.PAK` loader, crt0) is named once for `FULL.PRG` and carried
+over by `tools/port_names.py` (`fn`/`var` only; `# ctx` where a name is inferred through a pointer):
+```bash
+python3 tools/port_names.py projects/fmp/bin/FULL.PRG projects/fmp/names.txt projects/fmp/decomp.c \
+    projects/fmp/bin/EMBLEMES.TOS projects/fmp/emblemes/names.txt --shared
+```
+State (2026-12-19): the analysis found 125 functions; the ported `fn` lines create those it had
+missed, 159 in all. 112 matched `FULL.PRG`'s (190 names with the globals they reach), and a first
+pass names `main`'s own calls and the editor's globals: the command loop (`editor_loop`), the
+zoomed grid, filling and undo, the keyboard flag read back from `FULL.PRG` (the TRAP #6 vector
+slot), the disk prompt, the resources (`cadre`, `fmpalet`, `emblemes.spr`, `dir.spr`). 28 functions
+are still unnamed, and some code may not be reached yet (an earlier attempt named 157).
 
 ## Findings so far
 

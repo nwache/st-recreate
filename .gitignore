@@ -6,6 +6,12 @@ projects/*/listing.asm
 
 # the per-module split of decomp.c (tools/split_decomp.py), derived like it
 projects/*/decomp/
+# ...and the same for a project's second program, beside its own names.txt (projects/fmp/emblemes/)
+projects/*/*/decomp.c
+projects/*/*/listing.asm
+projects/*/*/decomp/
+projects/*/*/run.log
+projects/*/*/reapply.log
 **/.DS_Store
 **/__pycache__/
 *.pyc

@@ -1,0 +1,237 @@
+# EMBLEMES.TOS, the emblem editor FULL.PRG starts from its main menu (run_emblemes): Ghidra addresses (image offset
+# + 0x10000), the program's own -- not FULL.PRG's. Applied by reapply.sh here; the format is CLAUDE.md's.
+
+# Ported from FULL.PRG by tools/port_names.py (2026-12-19): the library code both programs link, byte for byte
+# (the TOS bindings, the IKBD and mouse driver, the screens, sprites, text and file layers, the .PAK loader, crt0).
+# `# ctx`: inferred through a pointer in a matched body (a call or a global it names), not from a body read.
+fn 0x00010004 pak_entry
+fn 0x00010f0a load_file
+fn 0x00010fbe main  # ctx
+fn 0x0001121a find_rect_at
+fn 0x000112c8 copy_sprite
+fn 0x000113cc show_message
+fn 0x000114ce game_disk_present
+fn 0x0001162c list_save_files
+fn 0x000116ca draw_file_list_page
+fn 0x00011e86 install_timer_c_etv_sv
+fn 0x00011e98 timer_c_etv_shim
+fn 0x00011eb4 remove_timer_c_etv_sv
+fn 0x00011ec0 init_screens
+fn 0x00011f26 free_screens
+fn 0x00011fb2 load_pak_resource
+fn 0x000120d6 ikbd_install_mode0
+fn 0x000120f6 ikbd_install_mode2
+fn 0x00012116 ikbd_install_mode3
+fn 0x00012136 ikbd_remove
+fn 0x0001214e ikbd_reset_install_sv
+fn 0x00012162 ikbd_mode0_install_sv
+fn 0x000121e8 ikbd_vbl
+fn 0x00012212 clamp_mouse_position
+fn 0x00012270 ikbd_remove_sv
+fn 0x0001229c ikbd_send_byte
+fn 0x000122b4 acia_interrupt
+fn 0x000122de ikbd_read_byte
+fn 0x00012482 install_swap_trap
+fn 0x0001249c remove_swap_trap
+fn 0x000124b2 swap_screens_trap5
+fn 0x00012510 set_mouse_cursor_shape
+fn 0x0001254a save_cursor_background
+fn 0x00012592 restore_cursor_background
+fn 0x000125ba draw_cursor_sprite
+fn 0x0001264c install_mouse_vbl_sv
+fn 0x00012670 set_mouse_hidden
+fn 0x000126bc mouse_cursor_vbl
+fn 0x00012762 init_mouse_cursor
+fn 0x00012786 remove_mouse_cursor
+fn 0x0001279a gprintf
+fn 0x000128d0 parse_hex_digit
+fn 0x000128e2 gprintf_long6
+fn 0x00012904 gprintf_word3
+fn 0x0001291e gprintf_word5
+fn 0x00012988 gprintf_string
+fn 0x000129a0 emit_decimal_digit
+fn 0x000129b0 set_text_colours
+fn 0x00012a00 draw_char_at
+fn 0x00012a2c colour_to_plane_masks
+fn 0x00012a5e draw_char
+var 0x00012cbe text_ink_planes  # ctx
+var 0x00012cc2 text_paper_planes  # ctx
+var 0x00012cc6 text_double_height  # ctx
+var 0x00012cc8 clip_top_offset  # ctx
+var 0x00012ccc clip_bottom_offset  # ctx
+var 0x00012cd0 digit_buffer  # ctx
+var 0x00012cda gprintf_args  # ctx
+var 0x00012cde text_shifts  # ctx
+fn 0x000130b6 decompress_pak_data
+fn 0x000131da xbios_initmous
+fn 0x000131fa xbios_physbase
+fn 0x0001320e xbios_logbase
+fn 0x00013222 xbios_getrez
+fn 0x00013236 xbios_setscreen
+fn 0x00013258 xbios_setpalette
+fn 0x00013270 xbios_setcolor
+fn 0x0001328c gemdos_malloc_largest
+fn 0x000132a4 gemdos_malloc
+fn 0x000132bc gemdos_mfree
+fn 0x000132d4 gemdos_mshrink
+fn 0x000132f4 xbios_vsync
+fn 0x00013308 gemdos_super
+fn 0x00013320 bios_setexc
+fn 0x0001333c xbios_random
+fn 0x00013350 xbios_supexec
+fn 0x00013368 xbios_xbtimer
+fn 0x0001338e gemdos_fdelete  # ctx
+fn 0x000133a6 gemdos_fseek
+fn 0x000133c8 gemdos_fattrib
+fn 0x000133ea gemdos_fdup
+fn 0x00013402 gemdos_fforce
+fn 0x0001341e gemdos_frename
+fn 0x0001381c gemdos_trap
+fn 0x00013844 bios_trap
+fn 0x0001386c xbios_trap
+fn 0x00013894 draw_rect
+fn 0x00013910 draw_line
+fn 0x00013ca2 draw_hline
+fn 0x00013f18 draw_sprite
+fn 0x00013f62 draw_sprite_bottom
+fn 0x00014136 blit_sprite_clipped
+fn 0x0001442c copy_32000_bytes
+fn 0x00014442 copy_160_byte_blocks
+fn 0x000145f2 fill_rect
+fn 0x000148da nop_stub  # ctx
+fn 0x000148e2 gemdos_fcreate  # ctx
+fn 0x000148fe gemdos_fopen  # ctx
+fn 0x0001491a gemdos_fclose  # ctx
+fn 0x00014932 gemdos_fread
+fn 0x00014954 gemdos_fwrite
+fn 0x00014976 gemdos_fcreate_alt  # ctx
+fn 0x00014992 gemdos_fopen_alt  # ctx
+fn 0x000149ae gemdos_fclose_alt  # ctx
+fn 0x000149c6 gemdos_fread_alt
+fn 0x000149e8 gemdos_fwrite_alt
+fn 0x00014a0a gemdos_fdelete_alt  # ctx
+fn 0x00014a22 xbios_floprd
+fn 0x00014a54 xbios_flopwr
+fn 0x00014a86 xbios_flopfmt
+fn 0x00014ac0 dos_open
+fn 0x00014b24 dos_close
+fn 0x00014b40 dos_read
+fn 0x00014b66 dos_write
+fn 0x00014b8c gemdos_fgetdta
+fn 0x00014ba0 gemdos_fsfirst
+fn 0x00014bbc gemdos_fsnext
+fn 0x00014bd0 crt0
+fn 0x00014c18 crt_memmove
+fn 0x00014c42 crt_memset
+fn 0x00014c56 crt_strcat  # ctx
+fn 0x00014c5c crt_strncat
+fn 0x00014c80 crt_strcpy
+fn 0x00014c90 crt_strlen
+var 0x00014e30 saved_timer_c_etv  # ctx
+var 0x00014e34 ikbd_packet_handlers  # ctx
+var 0x00014e5c saved_acia_vector  # ctx
+var 0x00014e60 key_bit_table  # ctx
+var 0x00014e64 keyboard_remap  # ctx
+var 0x00014e66 ikbd_installed  # ctx
+var 0x00014e68 ikbd_mode  # ctx
+var 0x00014e6a ikbd_packet_len  # ctx
+var 0x00014e6c ikbd_packet_index  # ctx
+var 0x00014e6e last_key  # ctx
+var 0x00014e70 arrow_key_bits  # ctx
+var 0x00014e72 mouse_buttons  # ctx
+var 0x00014e74 joystick0_state  # ctx
+var 0x00014e76 key_mouse_direction  # ctx
+var 0x00014e7a joystick1_state  # ctx
+var 0x00014e7e mouse_clamped  # ctx
+var 0x00014e80 key_mouse_speed  # ctx
+var 0x00014e82 mouse_x  # ctx
+var 0x00014e84 mouse_y  # ctx
+var 0x00014e86 ikbd_packet  # ctx
+var 0x00014e87 ikbd_packet_header  # ctx
+var 0x00014e88 ikbd_packet_data  # ctx
+var 0x00014e89 ikbd_packet_data2  # ctx
+var 0x00014e90 ikbd_packet_lengths  # ctx
+var 0x00014ea6 scancode_remap_table  # ctx
+var 0x00014f26 mouse_dx  # ctx
+var 0x00014f28 mouse_dy  # ctx
+var 0x00014f2a mouse_box  # ctx
+var 0x00014f2c mouse_box_min_y  # ctx
+var 0x00014f2e mouse_box_max_x  # ctx
+var 0x00014f30 mouse_box_max_y  # ctx
+var 0x00014f32 swap_wait_flag  # ctx
+var 0x00014f34 swap_wait_polls  # ctx
+var 0x00014f36 saved_trap5_vector  # ctx
+var 0x00014f3a mouse_vbl_slot  # ctx
+var 0x00014f3e cursor_height  # ctx
+var 0x00014f40 cursor_drawn_x  # ctx
+var 0x00014f42 cursor_drawn_y  # ctx
+var 0x00014f44 cursor_x  # ctx
+var 0x00014f46 cursor_y  # ctx
+var 0x00014f48 cursor_drawn_screen  # ctx
+var 0x00014f4c cursor_visible  # ctx
+var 0x00014f4e cursor_screen_addr  # ctx
+var 0x00014f52 cursor_background  # ctx
+var 0x00015052 cursor_shapes  # ctx
+var 0x00015076 cursor_shape  # ctx
+var 0x0001507a cursor_edge_masks  # ctx
+var 0x000152da text_font  # ctx
+var 0x000152de text_opaque  # ctx
+var 0x000152e2 trap_saved_a1  # ctx
+var 0x000152e6 trap_saved_a2  # ctx
+var 0x000152ea trap_saved_ret  # ctx
+var 0x000153b6 clip_y_min  # ctx
+var 0x000153b8 clip_y_max  # ctx
+var 0x000153ba clip_x_min  # ctx
+var 0x000153bc clip_x_max  # ctx
+var 0x000153be sprite_source_skip  # ctx
+var 0x000153c0 sprite_clip_spare  # ctx
+var 0x000153c2 sprite_left_mask  # ctx
+var 0x000153c4 sprite_right_mask  # ctx
+var 0x000153c6 right_clip_masks  # ctx
+var 0x000153e6 left_clip_masks  # ctx
+var 0x00015406 bit_reverse_table  # ctx
+var 0x00015506 mirror_row_buffer  # ctx
+var 0x00015734 screen_front  # ctx
+var 0x00015738 screen_back  # ctx
+var 0x00015744 screen_back_alloc  # ctx
+
+# First pass (2026-12-19): main and what it calls, each read from its body.
+fn 0x0001002a editor_loop
+cmt 0x0001002a The editor's command loop, drawing on the front screen (screen_back pointed at it, the two kept in 0x15716 / 0x1571a): Esc (case 0) leaves; F1-F10 (0x3b-0x44) and Space (0x39) or mouse_buttons == 2 pick the button under the pointer (find_rect_at on the button rects), dispatched by a switch.
+fn 0x000112b0 hide_text_cursor
+cmt 0x000112b0 Cconws of the escape string at 0x14d5a (FULL.PRG's hide_text_cursor's role; not byte-identical: its a4 offsets differ).
+fn 0x00011310 read_parent_keyboard_remap
+cmt 0x00011310 Setexc(0x26, -1): reads back the TRAP #6 vector slot where FULL.PRG's set_trap6_vector parked its keyboard_remap before the Pexec; its low byte becomes this program's keyboard_remap.
+fn 0x0001153e fixup_font_glyphs
+cmt 0x0001153e Thins text_font's capitals and digits (bit 4 of each row cleared), with T (row 1) and Z, 1 (row 5) patched instead and I left as it is: FULL.PRG's fixup_font_glyphs's role.
+fn 0x00011f42 load_whole_file
+cmt 0x00011f42 The file's size (file_size), then Fopen, Malloc(size), Fread, Fclose: the buffer; -1 when the file is missing or empty, Fopen's error when it will not open (emblemes.spr, dir.spr).
+fn 0x00014880 file_size
+cmt 0x00014880 Fsfirst(name, 0), then the DTA's 32-bit length (d_length, words 0x1a and 0x1c); -1 when not found.
+fn 0x00010858 fill_emblem
+cmt 0x00010858 (colour): every pixel of the emblem's area in emblem_bank's sprite (x 6..26, y 3..27: 21 wide, 25 high) set to colour (set_emblem_pixel); nothing drawn on screen. main passes 0: a blank emblem.
+fn 0x000109d2 set_emblem_pixel
+cmt 0x000109d2 (sprite bank, x, y, colour): the pixel's bit set in each plane where colour has that plane's bit, cleared in the others (the bit masks at 0x14d30).
+fn 0x0001089c draw_zoom_grid
+cmt 0x0001089c (x, y): the zoomed grid, the emblem's 21 x 25 pixels (wide x high), each read by FUN_00010a6c and drawn as a cell by FUN_00010942, cells 5 pixels apart from (x, y).
+fn 0x00010906 save_undo
+cmt 0x00010906 The emblem's 0x202 bytes (emblem_bank) copied into undo_bank.
+fn 0x00010924 restore_undo
+cmt 0x00010924 undo_bank's 0x202 bytes copied back over the emblem.
+fn 0x0001247e swap_screens
+cmt 0x0001247e TRAP #5: the screen swap install_swap_trap hooked (swap_screens_trap5).
+fn 0x0001136a prompt_insert_disk
+cmt 0x0001136a (text, prompt_while), FULL.PRG's prompt_insert_disk: the pointer hidden; while game_disk_present answers prompt_while, shows text until a press, then asks again; returns once the answer differs.
+fn 0x0001150a prompt_game_disk
+cmt 0x0001150a prompt_insert_disk("INSERT FULL METAL PLANETE DISK", 0): shown while the game disk is absent, before going back to FULL.PRG.
+fn 0x000134a8 gemdos_pterm
+cmt 0x000134a8 Pterm(code): GEMDOS 0x4c.
+var 0x0001571e emblem_bank
+cmt 0x0001571e The emblem being edited: a 600-byte sprite bank (its offset word, then the one entry at bank + 4), set up by main; undo copies its first 0x202 bytes, header included.
+var 0x00015722 undo_bank
+var 0x00015710 cadre_pak
+var 0x00015726 fmpalet_pak
+cmt 0x00015726 fmpalet.pak: the editor's background picture (+0x22) and its palette (+2).
+var 0x0001572a emblem_choice_sprites
+cmt 0x0001572a emblemes.spr, loaded whole (load_whole_file): the stock emblems.
+var 0x00015730 dir_sprites
