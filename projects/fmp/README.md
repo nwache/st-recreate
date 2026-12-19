@@ -40,11 +40,16 @@ The rest was read from the bodies:
 - **The editor's own code:** the command loop (`editor_loop`) and its 13 buttons (`editor_buttons`: load, save,
   the palette, pen and fill tools, the zoomed grid, the stock emblems, undo, clear, the name), the grid's pixels,
   the scan-line `flood_fill`, the `*.EMB` load and save, and the disk prompts.
-- **Library code whose a4 offsets differ from `FULL.PRG`'s:** the file selector, the message bar, the text field
-  and the IKBD packet handlers; these carry `FULL.PRG`'s names.
+- **Library code laid out apart from `FULL.PRG`'s, under its names:** the file selector, the text fields and the
+  font fix-up (other a4 offsets), the message bar (its arguments copied into registers), the IKBD packet handlers
+  (functions of their own here; code inside `ikbd_read_byte` in `FULL.PRG`'s listing).
 - **Code the analysis did not reach:** the file selector's button cases (`code` lines, as in `FULL.PRG`) and
   `strip_extension`, which they call; two routines nothing calls (as in `FULL.PRG`); and 36 TOS bindings that
   `FULL.PRG`'s link left out. Where a body stopped short, a `code` line resumes it (`docs/ghidra-pipeline.md`).
+
+`tools/compare_routines.py bin/FULL.PRG listing.asm 0x30e6e bin/EMBLEMES.TOS emblemes/listing.asm 0x1cca2` compares
+the routines the two programs share by name: equal bytes, or bytes that differ only in addresses that pair one to one
+(the merge's step 1, `recreate/STATUS.md`, "The emblem editor in FULL.PRG").
 
 One quirk of the original: the flood fill's bounds reach one column and one row past the 21 x 25 grid, so a fill
 can colour pixels the grid never shows (`flood_fill_emblem`'s comment).

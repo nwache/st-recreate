@@ -5174,3 +5174,70 @@ here, in src/, the tests and names.txt follows. So: a left click picks a menu or
 opens the shutter, steps a path and picks on the overview's legend; a right click turns the astronef, carries a
 path out at once, rotates a carried barge and previews a legend kind. The release FULL.PRG's code and data are
 byte-identical; make test passed.
+
+## The emblem editor in FULL.PRG (plan, 2026-12-19)
+
+The user's call: once EMBLEMES.TOS was named (projects/fmp/emblemes/), fold the editor into the rebuilt FULL.PRG as
+a function, since most of it is FULL.PRG's own library. Decided with the user: the editor's C is verified as the
+game's is, spliced into EMBLEMES.TOS and run beside the original on Musashi; in the release the editor reuses the
+game's screens (and its cadre.pak) instead of allocating its own.
+
+1. **What needs new C** (done, below).
+2. **A splice bench bound to EMBLEMES.TOS**: atari/splice/splice.py and test_splice.py take the program, its a4
+   (0x1cca2), its catalog and names.txt as settings instead of FULL.PRG's; the editor's C reads the shared globals
+   (mouse, keys, screens, text) at EMBLEMES.TOS's addresses through a generated table, and calls its library
+   routines in the original's code through the usual stubs.
+3. **The editor's C**, in batches, each against EMBLEMES.TOS and reviewed: the pixels and the grid; flood_fill,
+   undo and the screen copies; the *.EMB load and save; the command loop and main. The original's quirks are kept
+   (flood_fill reaches one column and one row past the 21 x 25 grid).
+4. **In the release**, the menu calls the editor (run_emblemes' Pexec stays in the pinned builds): no child
+   program, no keyboard flag through TRAP #6's vector (the editor reads the game's own), no EMBLEMES.TOS on the
+   disk. The editor draws on the shown screen and keeps its copy behind a dialog in the game's back screen, which
+   the menu redraws on return (draw_main_menu reloads ecran1.pak and its palette); the swap trap, IKBD driver,
+   pointer, font and cadre.pak's sprites are the game's, already set up. It still loads fmpalet, emblemes.spr and
+   dir.spr, and both disk prompts stay (the player may have swapped in a save disk). Memory: the editor's code stays resident (some
+   5-7 KB), but editing needs neither the 22 KB program nor a 32 KB screen.
+5. **A Hatari check**: the editor from the menu (draw, fill, undo, save, load, quit), screenshots against the
+   original's two programs on the same inputs.
+
+**Step 1: what needs new C (2026-12-19).** tools/compare_routines.py compares the routines the two programs share
+by name, line by line from the listings with each PRG's own bytes: equal bytes, or bytes that differ only in an
+address the instruction holds (a fixup, an a4 or PC displacement, a branch), every such address paired one to one
+over the whole run and not named differently by the two names.txt; data inside a routine compared as bytes (data it
+reaches outside itself only paired); a call and a jump kept apart; and a routine whose lines are the same still
+flagged when a routine it reaches (a call, a jump, a pea, a vector) differs. Two reviews drove it there: the first
+version wildcarded unnamed operands, hardware addresses and constants, the second paired first-come, named only
+routines and let a call become a jump; each kind of difference they found slipping through is caught now, tried on
+mutated copies of EMBLEMES.TOS. Of the 134 names both programs have:
+- **120 the same, what they reach included**: 108 of the 115 functions ported from FULL.PRG, and 12 whose a4 offsets or
+  call reach differ -- file_selector, input_text_field, draw_blank_field, draw_text_cells, strip_extension,
+  fixup_font_glyphs, hide_text_cursor, wait_input_released, swap_screens, remove_mouse_vbl_sv, crt0_set_a4 (its
+  a4 base aside) and draw_text_transparent (unused). The game's C serves all of them.
+- **ikbd_read_byte**: its first 69 lines the same; the rest of FULL.PRG's listing is the packet handlers, separate
+  functions in the editor's listing, equal byte for byte with relocations masked (138 bytes). acia_interrupt and the
+  two routines that install it (ikbd_install_mode0, ikbd_mode0_install_sv), the same themselves, are flagged only
+  for reaching it. The game's C serves them.
+- **draw_message_bar**: the same steps, its stacked arguments copied into d4-d6 first: the game's C serves it, and
+  with it show_message, show_message_at and show_message_wait (the same, flagged only for calling it). It draws from
+  cadre.pak's first entry, the editor's cadre_data as the game's (load_cadre at start-up): the editor can use the
+  game's.
+- **prompt_insert_disk**: a different routine. The editor's draws the prompt on the screen it shows (saved and put
+  back around it) and waits inline; the game's draws on its back screen and swaps. The editor gets its own C, and so
+  do prompt_game_disk and prompt_save_disk, the same as the game's but calling it.
+- **main** (with _start and crt0, flagged for calling it): the editor's start-up and exit, rewritten for step 4.
+
+The editor's own (none in FULL.PRG under another name, each compared with every FULL.PRG routine): editor_loop
+(2,064 bytes), flood_fill (502), save_emblem, load_emblem, set_emblem_pixel, get_emblem_pixel, load_whole_file,
+draw_zoom_grid, file_size, save_whole_file, fill_emblem_span, fill_emblem, flood_fill_emblem, draw_grid_cell,
+plot_emblem_pixel, save_undo, restore_undo, save_editor_screen, restore_editor_screen, quit_confirmed, and
+set_plot_colour with plot_pixel_patched (self-modifying: set_plot_colour writes plot_pixel_patched's bit
+instructions; the C keeps the colour in a variable, and the bench must leave those 14 code bytes out of the compare,
+as trap_save_bands does for FULL.PRG). With prompt_insert_disk, prompt_game_disk and prompt_save_disk: 25 routines,
+about 4.3 KB of 68000 code, and main. Not needed: read_parent_keyboard_remap (the TRAP #6 hand-over: in-process the
+flag is the game's), get_current_path, draw_text_transparent and the 36 TOS bindings nothing calls (gemdos_pterm,
+the 37th, only main calls).
+
+For step 4, from the review: editor_loop never puts the game's screen_back back -- its restore at $1084A is
+unreachable (the loop's flag, set at $10032, is never cleared), and Esc returns with screen_back still the shown
+screen, which is why the closing prompt_game_disk draws where it can be seen. In-process the release must hand the
+game its back screen itself.

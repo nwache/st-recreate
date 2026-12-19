@@ -221,7 +221,7 @@ cmt 0x00010924 undo_bank's 0x202 bytes copied back over the emblem.
 fn 0x0001247e swap_screens
 cmt 0x0001247e TRAP #5: the screen swap install_swap_trap hooked (swap_screens_trap5).
 fn 0x0001136a prompt_insert_disk
-cmt 0x0001136a (text, prompt_while), FULL.PRG's prompt_insert_disk: the pointer hidden; while game_disk_present answers prompt_while, shows text until a press, then asks again; returns once the answer differs.
+cmt 0x0001136a (text, prompt_while): the pointer hidden, a VSync, the screen saved (save_editor_screen); while game_disk_present answers prompt_while, a VSync, text shown on the screen on display, a release then a press waited for (mouse_buttons, last_key), and the disk asked again; at last the screen put back. FULL.PRG's routine of the same name differs: it draws on the back screen and swaps (the editor draws on the one it shows).
 fn 0x0001150a prompt_game_disk
 cmt 0x0001150a prompt_insert_disk("INSERT FULL METAL PLANETE DISK", 0): shown while the game disk is absent, before going back to FULL.PRG.
 fn 0x000134a8 gemdos_pterm
@@ -229,7 +229,8 @@ cmt 0x000134a8 Pterm(code): GEMDOS 0x4c.
 var 0x0001571e emblem_bank
 cmt 0x0001571e The emblem being edited: a 600-byte sprite bank (its offset word, then the one entry at bank + 4), set up by main; undo copies its first 0x202 bytes, header included.
 var 0x00015722 undo_bank
-var 0x00015710 cadre_pak
+var 0x00015710 cadre_data
+cmt 0x00015710 cadre.pak's first entry (load_pak_resource's entries[0]): the message bar's sprites, as FULL.PRG's cadre_data.
 var 0x00015726 fmpalet_pak
 cmt 0x00015726 fmpalet.pak: the editor's background picture (+0x22) and its palette (+2).
 var 0x0001572a emblem_choice_sprites
@@ -283,9 +284,9 @@ cmt 0x0001132a Waits until no mouse button and no key is down (FULL.PRG's wait_i
 fn 0x00011340 prompt_save_disk
 cmt 0x00011340 prompt_insert_disk("INSERT SAVE GAME DISK", 1): shown while the game disk is in, before a save.
 fn 0x000113e0 show_message_at
-cmt 0x000113e0 (text, y): a message bar (draw_message_bar) strlen + 4 characters wide, centred on the 320-px screen, the text at (bar x + 16, y + 0x15) by gprintf("%I%CA%s"): FULL.PRG's show_message_at's role.
+cmt 0x000113e0 (text, y): a message bar (draw_message_bar) strlen + 4 characters wide, centred on the 320-px screen, the text at (bar x + 16, y + 0x15) by gprintf("%I%CA%s"): FULL.PRG's show_message_at, instruction for instruction.
 fn 0x00011450 draw_message_bar
-cmt 0x00011450 (x, y, width_chars): a bar from cadre.pak sprites 0 (left), 2 (middle), 1 (right): FULL.PRG's draw_message_bar.
+cmt 0x00011450 (x, y, width_chars): a bar from cadre.pak sprites 0 (left), 2 (middle), 1 (right): FULL.PRG's draw_message_bar, the same steps with its stacked arguments copied into d4-d6 first.
 fn 0x00011740 file_selector
 cmt 0x00011740 FULL.PRG's file_selector (col8, y, names, saving, extension, default_name, attr, pattern): the editor's two calls pass (5, 0x18, a 3000-byte Malloc, 0 for load_emblem or 1 for save_emblem, "EMB", 0L, 0, "*.EMB"); the chosen name, or 0. Saving, a typed name gets its extension from strip_extension.
 fn 0x00011b94 draw_text_cells
@@ -373,3 +374,10 @@ var 0x00011624 default_save_name
 cmt 0x00011624 "sansnom" (no name): strip_extension's name when the typed one is empty.
 code 0x0001345a 0x00013456   # gemdos_cconin after its link: the pointer typed at 0x1345c
 code 0x000134de 0x000134d6   # bios_bconstat, likewise
+
+# Data the shared routines name in FULL.PRG (tools/compare_routines.py matched each routine, 2026-12-19).
+var 0x00014d5a cursor_off_sequence
+var 0x00014d5e key_ascii
+var 0x00014dd6 selector_rect_template
+var 0x000155a8 stripped_name
+var 0x000155fc selector_typed_name
