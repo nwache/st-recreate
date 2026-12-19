@@ -19,6 +19,16 @@ FUNCTIONS = (
     Function("restore_undo", 0x10924, (), "emblem.c", native=True),
     # the zoomed grid
     Function("draw_grid_cell", 0x10942, ("w", "w", "w"), "emblem.c", native=True),
+    Function("draw_zoom_grid", 0x1089c, ("w", "w"), "emblem.c", native=True),
+    # the emblem's pixels
+    Function("set_emblem_pixel", 0x109d2, ("l", "w", "w", "w"), "emblem.c", native=True),
+    Function("get_emblem_pixel", 0x10a6c, ("l", "w", "w"), "emblem.c", result="w", native=True),
+    Function("plot_emblem_pixel", 0x10970, ("w", "w", "w"), "emblem.c", native=True),
+    Function("fill_emblem_span", 0x10cdc, ("l", "w", "w", "w", "w"), "emblem.c", native=True),
+    Function("fill_emblem", 0x10858, ("w",), "emblem.c", native=True),
+    # the fill tool
+    Function("flood_fill", 0x10ae6, ("l", "w", "w", "w", "w", "w", "w", "w"), "emblem.c", native=True),
+    Function("flood_fill_emblem", 0x10998, ("w", "w", "w"), "emblem.c", native=True),
 )
 
 BY_NAME = {f.name: f for f in FUNCTIONS}

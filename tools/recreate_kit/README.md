@@ -695,7 +695,7 @@ Then, from recreate/:
 | Command | Does |
 |---|---|
 | `make status` | renders STATUS.md's catalog table from catalog.py |
-| `make mutate ARGS="src/x.c --functions a,b [--jobs N]"` | flips one comparison, literal or condition at a time in those bodies, builds each mutant in a slot of its own (`build/mutate/<slot>/`, one mutant per core at once; the project's sources are never written), and runs their cases: a survivor is a branch no case reaches. The unmutated files are built and run first and must pass; each pass's timeout is 4x their time (20 s at least). A header mutant is judged by the whole catalog, one at a time over every core |
+| `make mutate ARGS="src/x.c --functions a,b [--jobs N]"` | flips one comparison, literal or condition at a time in those bodies, builds each mutant in a slot of its own (`build/mutate/<slot>/`, one mutant per core at once; the project's sources are never written), and runs their cases: a survivor is a branch no case reaches. The unmutated files are built and run first and must pass; each pass's timeout is 4x their time (20 s at least). A header mutant is judged by the whole catalog, one at a time over every core. `--project DIR` (here and in `make batch`) binds another project.toml and catalog than recreate/'s own -- a second program verified from the same sources (FMP's emblem editor) -- while sources, builds and suites stay recreate/'s |
 | `make batch ARGS="src/x.c:a,b [--smoke]"` | status, `make test`, `make splice` (if the project has it and `make test` is not already its target), the mutation test (and the smoke), with a one-screen summary; the full log in `build/batch_check.log` |
 | `make host` | the host differential (`test/`), which is also `make test` unless the project sets `TARGET_TEST` |
 

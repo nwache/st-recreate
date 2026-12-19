@@ -27,3 +27,12 @@ functions_in_program = 26                    # the editor's own (STATUS.md, step
 spliced_program = "../build/splice_emblemes/EMBLEMES.TOS"
 entry_regs = { a4 = 0x1cca2 }                # crt0_set_a4's base, DATA + 0x7ffe
 case_cache = false
+
+# The kit's batch loop on the editor: make batch-emblemes ARGS="src/emblem.c:fn_a,fn_b" (../Makefile) runs the kit's
+# batch_check.py from recreate/ with --project emblemes; each mutant is spliced into EMBLEMES.TOS in its slot and
+# judged by test_splice.py there (FMP_SPLICE_TARGET=emblemes, from the environment).
+[batch.target]
+build = "atari/splice/splice.py"
+suite = "atari/splice/test_splice.py"
+test = "test_spliced_function"
+dir_variable = "FMP_SPLICE_DIR"

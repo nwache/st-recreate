@@ -8,7 +8,44 @@
 #include <stdint.h>
 
 #define EMBLEM_UNDO_BYTES   0x202                /* the bank's offset word and its one sprite: what undo copies */
-#define GRID_CELL_SPAN      3                    /* a zoomed cell's far corner from its near one (cells 5 px apart) */
+#define GRID_CELL_SPAN      3                    /* a zoomed cell's far corner from its near one */
+#define GRID_CELL_PITCH     5                    /* ...and from the next cell's, across and down */
+#define GRID_COLUMNS        21                   /* the emblem: 21 pixels wide */
+#define GRID_ROWS           25                   /* ...25 high */
+#define EMBLEM_LEFT         6                    /* its first column in the sprite */
+#define EMBLEM_TOP          3                    /* ...and row */
+
+/* An emblem sprite (pak_entry's): its width in 16-pixel groups, its height, then rows of groups, each group four
+ * plane words (8 bytes) */
+#define SPRITE_PIXELS       2                    /* the pixels after the width and height bytes */
+#define GROUP_SHIFT         4                    /* x >> 4: the 16-pixel group */
+#define GROUP_BYTES_SHIFT   3                    /* a group's four plane words: 8 bytes */
+#define PIXEL_IN_GROUP      0xf
+#define SPRITE_PLANES       4
+#define PIXEL_MASKS         16
+extern const uint16_t pixel_bit_masks[PIXEL_MASKS];   /* $14D30: 0x8000 >> n, a pixel's bit in its plane word */
+
+/* flood_fill_emblem's bounds, both included: one column and one row past the grid (the original's; STATUS.md) */
+#define FILL_X_MIN          EMBLEM_LEFT
+#define FILL_Y_MIN          EMBLEM_TOP
+#define FILL_X_MAX          (EMBLEM_LEFT + GRID_COLUMNS)
+#define FILL_Y_MAX          (EMBLEM_TOP + GRID_ROWS)
+
+/* flood_fill's frame, as the original lays it out below a5 (link -0xce), in words from its bottom: the seeds' rows
+ * (index n at word n), their columns (at word 50 + n), then the seed count and the span's two ends (Ghidra's
+ * local_a / local_8 / local_6 are -6 / -4 / -2). The seed arrays are never bound-checked: seed 50's column lands on
+ * the count, so the push stores its row at the column's index, and the fill carries on from that count, skipping or
+ * repeating seeds -- the C keeps the same words, so it does what the original does. Within the editor's bounds a
+ * column is at most FILL_X_MAX, so the count never climbs past 50 again: seeds 51 and 52 (on the span's ends) and
+ * 53 on (the saved frame pointer, a crash on return) are out of reach. flood_fill takes its bounds as arguments, so
+ * the C still refuses a store past the frame (the fill stops there) where the original would write on */
+#define FILL_FRAME_WORDS    103                  /* 0xce bytes */
+#define FILL_SEED_ROWS      0
+#define FILL_SEED_COLUMNS   50
+#define FILL_SEED_COUNT     100                  /* -0x6(a5) */
+#define FILL_SPAN_LEFT      101                  /* -0x4(a5) */
+#define FILL_SPAN_RIGHT     102                  /* -0x2(a5) */
+#define FILL_SEEDS_IN_FRAME 52                   /* the last seed whose column still lies in the frame */
 
 extern uint8_t *emblem_bank;                     /* $1571E: the emblem being edited, a 600-byte sprite bank */
 extern uint8_t *undo_bank;                       /* $15722: its copy for undo */
@@ -16,5 +53,14 @@ extern uint8_t *undo_bank;                       /* $15722: its copy for undo */
 void save_undo(void);                                                                   /* $10906 */
 void restore_undo(void);                                                                /* $10924 */
 void draw_grid_cell(int16_t x, int16_t y, int16_t colour);                              /* $10942 */
+void set_emblem_pixel(uint8_t *sprite, int16_t x, int16_t y, int16_t colour);           /* $109D2 */
+uint16_t get_emblem_pixel(const uint8_t *sprite, int16_t x, int16_t y);                 /* $10A6C */
+void plot_emblem_pixel(int16_t x, int16_t y, int16_t colour);                           /* $10970 */
+void fill_emblem_span(uint8_t *sprite, int16_t x0, int16_t x1, int16_t y, int16_t colour);  /* $10CDC */
+void fill_emblem(int16_t colour);                                                       /* $10858 */
+void draw_zoom_grid(int16_t x, int16_t y);                                              /* $1089C */
+void flood_fill(uint8_t *sprite, int16_t x, int16_t y, int16_t x_min, int16_t y_min, int16_t x_max, int16_t y_max,
+                int16_t colour);                                                        /* $10AE6 */
+void flood_fill_emblem(int16_t x, int16_t y, int16_t colour);                           /* $10998 */
 
 #endif

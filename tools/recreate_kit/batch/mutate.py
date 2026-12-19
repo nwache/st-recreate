@@ -30,6 +30,10 @@ mutants are judged that way: a slot runs the project's build script with the mut
 header: a copy of include/ searched first) into the slot's directory, and the target suite runs against what it left
 there (its dir_variable naming the slot). The host library is not built for a mutant at all.
 
+`--project DIR` binds another project.toml than this directory's (with its catalog.py): a second program verified
+from the same recreate/, its C in this src/ (FMP's emblem editor, emblemes/). Its [batch.target] commands run from
+here as usual; whatever selects the program for them (FMP: FMP_SPLICE_TARGET) comes from the environment.
+
 Before any mutant, each named file is built the variant way unchanged and must build (a variant build that
 cannot succeed would make every mutant a "did not compile" kill), and the unmutated cases are run on the same
 two passes as a mutant (the first FIRST_PASS_CASES cases of each function, then all of them): they must pass,
@@ -270,14 +274,18 @@ def main():
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--functions", help="comma-separated: mutate only these functions' bodies")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="mutants run at once")
+    parser.add_argument("--project", type=Path, help="the folder of the project.toml (and catalog.py) to bind, when "
+                        "it is not this one: a second program verified from the same recreate/ (FMP's emblemes/); "
+                        "sources, builds and suites stay relative to this directory")
     options = parser.parse_args()
     jobs = max(1, options.jobs)
 
     recreate = Path.cwd()
-    sys.path[:0] = [str(KIT_PARENT), str(recreate)]
+    bound = (recreate / options.project).resolve() if options.project else recreate
+    sys.path[:0] = [str(KIT_PARENT), str(bound), str(recreate)]
     from recreate_kit import project
-    project.load(recreate)
-    import catalog                                     # the project's
+    project.load(bound)
+    import catalog                                     # the bound project's
 
     paths = [(recreate / source).resolve() for source in options.sources]
     names = {path.name for path in paths}

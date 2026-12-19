@@ -6,9 +6,13 @@
 #include "emblem.h"
 #include "crt0.h"
 #include "gfx.h"
+#include "misc.h"
 
 EMB_AT(0x1571e) uint8_t *emblem_bank;
 EMB_AT(0x15722) uint8_t *undo_bank;
+EMB_AT(0x14d30) const uint16_t pixel_bit_masks[PIXEL_MASKS] = {
+    0x8000, 0x4000, 0x2000, 0x1000, 0x0800, 0x0400, 0x0200, 0x0100,
+    0x0080, 0x0040, 0x0020, 0x0010, 0x0008, 0x0004, 0x0002, 0x0001};
 
 /* $10906: the emblem's first EMBLEM_UNDO_BYTES copied into undo_bank (crt_memmove: source first) */
 void save_undo(void)
@@ -26,4 +30,160 @@ void restore_undo(void)
 void draw_grid_cell(int16_t x, int16_t y, int16_t colour)
 {
     fill_rect(x, y, (int16_t)(x + GRID_CELL_SPAN), (int16_t)(y + GRID_CELL_SPAN), colour);
+}
+
+/* the first plane word of pixel (x, y)'s group: the row at width * y groups -- the original's word arithmetic (muls,
+ * then asl.w and addq.w on the low word, ext.l), so a row past 4 KB wraps as its does -- then the group (x >> 4,
+ * arithmetic) */
+static uint16_t *pixel_group(const uint8_t *sprite, int16_t x, int16_t y)
+{
+    int16_t row = (int16_t)(uint16_t)(((uint32_t)(sprite[0] * y) << GROUP_BYTES_SHIFT) + SPRITE_PIXELS);
+    int16_t group = (int16_t)(uint16_t)((uint32_t)(x >> GROUP_SHIFT) << GROUP_BYTES_SHIFT);
+    return (uint16_t *)(uintptr_t)(sprite + row + group);
+}
+
+/* $109D2: pixel (x, y) of the sprite set to colour: its bit set in each plane whose bit colour has, cleared in
+ * the others */
+void set_emblem_pixel(uint8_t *sprite, int16_t x, int16_t y, int16_t colour)
+{
+    uint16_t *plane = pixel_group(sprite, x, y);
+    uint16_t bit = pixel_bit_masks[x & PIXEL_IN_GROUP];
+    for (int16_t n = 0; n < SPRITE_PLANES; n++, plane++) {
+        if (colour & (1 << n))
+            *plane |= bit;
+        else
+            *plane &= (uint16_t)~bit;
+    }
+}
+
+/* $10A6C: pixel (x, y)'s colour 0-15, a bit from each plane */
+uint16_t get_emblem_pixel(const uint8_t *sprite, int16_t x, int16_t y)
+{
+    const uint16_t *plane = pixel_group(sprite, x, y);
+    uint16_t bit = pixel_bit_masks[x & PIXEL_IN_GROUP];
+    uint16_t colour = 0;
+    for (int16_t n = 0; n < SPRITE_PLANES; n++, plane++)
+        if (*plane & bit)
+            colour = (uint16_t)(colour + (1 << n));
+    return colour;
+}
+
+/* $10970: set_emblem_pixel on the emblem (emblem_bank's sprite) */
+void plot_emblem_pixel(int16_t x, int16_t y, int16_t colour)
+{
+    set_emblem_pixel(pak_entry(emblem_bank, 0), x, y, colour);
+}
+
+/* $10CDC: row y set to colour from the smaller x to the larger, both included */
+void fill_emblem_span(uint8_t *sprite, int16_t x0, int16_t x1, int16_t y, int16_t colour)
+{
+    if (x1 < x0) {
+        int16_t swap = x0;
+        x0 = x1;
+        x1 = swap;
+    }
+    for (int16_t x = x0; x <= x1; x = (int16_t)(x + 1))
+        set_emblem_pixel(sprite, x, y, colour);
+}
+
+/* $10858: the emblem's whole area (GRID_COLUMNS x GRID_ROWS from EMBLEM_LEFT, EMBLEM_TOP) set to colour; nothing drawn */
+void fill_emblem(int16_t colour)
+{
+    uint8_t *sprite = pak_entry(emblem_bank, 0);
+    for (int16_t y = EMBLEM_TOP; y < EMBLEM_TOP + GRID_ROWS; y++)
+        for (int16_t x = EMBLEM_LEFT; x < EMBLEM_LEFT + GRID_COLUMNS; x++)
+            set_emblem_pixel(sprite, x, y, colour);
+}
+
+/* $1089C: the zoomed grid from (x, y): each of the emblem's pixels a cell, GRID_CELL_PITCH pixels apart */
+void draw_zoom_grid(int16_t x, int16_t y)
+{
+    const uint8_t *sprite = pak_entry(emblem_bank, 0);
+    int16_t cell_y = y;
+    for (int16_t row = 0; row < GRID_ROWS; row++, cell_y = (int16_t)(cell_y + GRID_CELL_PITCH)) {
+        int16_t cell_x = x;
+        for (int16_t column = 0; column < GRID_COLUMNS; column++, cell_x = (int16_t)(cell_x + GRID_CELL_PITCH))
+            draw_grid_cell(cell_x, cell_y, (int16_t)get_emblem_pixel(sprite, (int16_t)(column + EMBLEM_LEFT),
+                                                                     (int16_t)(row + EMBLEM_TOP)));
+    }
+}
+
+/* a seed pushed: the count raised, the column stored at it, then the row at the count read again (as the original
+ * does: seed 50's column has just overwritten the count); 0 when a store would reach past the frame */
+static int push_seed(int16_t *frame, int16_t x, int16_t y)
+{
+    int16_t n = (int16_t)(frame[FILL_SEED_COUNT] + 1);
+    frame[FILL_SEED_COUNT] = n;
+    if (n < 0 || n > FILL_SEEDS_IN_FRAME)
+        return 0;
+    frame[FILL_SEED_COLUMNS + n] = x;
+    n = frame[FILL_SEED_COUNT];
+    if (n < 0 || FILL_SEED_ROWS + n >= FILL_FRAME_WORDS)
+        return 0;
+    frame[FILL_SEED_ROWS + n] = y;
+    return 1;
+}
+
+/* the runs of `target` along row y from the span's left end to its right (read each time: a push may land on it),
+ * one seed each; 0 when a push would reach past the frame */
+static int seed_row(int16_t *frame, const uint8_t *sprite, int16_t y, uint16_t target)
+{
+    int16_t x = frame[FILL_SPAN_LEFT];
+    while (x <= frame[FILL_SPAN_RIGHT]) {
+        while (get_emblem_pixel(sprite, x, y) != target && x <= frame[FILL_SPAN_RIGHT])
+            x = (int16_t)(x + 1);
+        if (x > frame[FILL_SPAN_RIGHT])
+            break;
+        if (!push_seed(frame, x, y))
+            return 0;
+        while (get_emblem_pixel(sprite, x, y) == target && x <= frame[FILL_SPAN_RIGHT])
+            x = (int16_t)(x + 1);
+    }
+    return 1;
+}
+
+/* $10AE6: a scan-line flood fill of the region of (x, y)'s colour with colour, within x_min..x_max and
+ * y_min..y_max (included); nothing when (x, y) is that colour already. Each seed popped is widened to its run
+ * (fill_emblem_span), then the runs of the old colour in the rows above and below it are pushed. The seeds live in
+ * the original's frame layout (FILL_FRAME_WORDS) */
+void flood_fill(uint8_t *sprite, int16_t x, int16_t y, int16_t x_min, int16_t y_min, int16_t x_max, int16_t y_max,
+                int16_t colour)
+{
+    int16_t frame[FILL_FRAME_WORDS];
+    uint16_t target = get_emblem_pixel(sprite, x, y);
+    if (target == (uint16_t)colour)
+        return;
+    frame[FILL_SEED_COUNT] = 0;
+    if (!push_seed(frame, x, y))
+        return;
+    while (frame[FILL_SEED_COUNT] != 0) {
+        int16_t n = frame[FILL_SEED_COUNT];
+        if (n < 0 || n > FILL_SEEDS_IN_FRAME)
+            return;
+        x = frame[FILL_SEED_COLUMNS + n];
+        frame[FILL_SEED_COUNT] = (int16_t)(n - 1);
+        y = frame[FILL_SEED_ROWS + n];
+        if (get_emblem_pixel(sprite, x, y) != target)
+            continue;
+        int16_t start = x;
+        while (get_emblem_pixel(sprite, x, y) == target && x <= x_max)
+            x = (int16_t)(x + 1);
+        frame[FILL_SPAN_RIGHT] = (int16_t)(x - 1);
+        x = (int16_t)(start - 1);
+        while (get_emblem_pixel(sprite, x, y) == target && x >= x_min)
+            x = (int16_t)(x - 1);
+        frame[FILL_SPAN_LEFT] = (int16_t)(x + 1);
+        fill_emblem_span(sprite, frame[FILL_SPAN_LEFT], frame[FILL_SPAN_RIGHT], y, colour);
+        if (y < y_max && !seed_row(frame, sprite, (int16_t)(y + 1), target))
+            return;
+        if (y > y_min && !seed_row(frame, sprite, (int16_t)(y - 1), target))
+            return;
+    }
+}
+
+/* $10998: flood_fill on the emblem (emblem_bank's sprite) from (x, y), within FILL_X_MIN..FILL_X_MAX and
+ * FILL_Y_MIN..FILL_Y_MAX */
+void flood_fill_emblem(int16_t x, int16_t y, int16_t colour)
+{
+    flood_fill(pak_entry(emblem_bank, 0), x, y, FILL_X_MIN, FILL_Y_MIN, FILL_X_MAX, FILL_Y_MAX, colour);
 }

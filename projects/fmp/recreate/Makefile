@@ -30,9 +30,10 @@ $(CAND): $(SRC)
 # $(call splice_suite,ENVIRONMENT,TEST FILES): the run's progress cleared, then the suite over every core
 splice_suite = rm -rf $(PROGRESS_DIR)/items && $(1) $(PROGRESS_ENV) $(PY) -m pytest -q -n auto --dist worksteal $(2)
 .PHONY: splice calibrate
+# FMP_SPLICE_TARGET named on each line: make batch-emblemes runs make test with the editor's in its environment
 splice: $(CAND) $(ORACLE)
-	$(PY) atari/splice/splice.py
-	$(call splice_suite,,atari/splice/test_splice.py atari/splice/test_pinned.py atari/splice/test_build_tools.py \
+	FMP_SPLICE_TARGET=full $(PY) atari/splice/splice.py
+	$(call splice_suite,FMP_SPLICE_TARGET=full,atari/splice/test_splice.py atari/splice/test_pinned.py atari/splice/test_build_tools.py \
 	                    atari/release/test_release.py atari/release/test_map_buffer_host.py atari/release/test_sample_time_host.py \
 	                    test/test_catalog.py test/test_oracle_patches.py)
 	$(MAKE) --no-print-directory splice-emblemes
@@ -44,6 +45,12 @@ splice-emblemes: $(CAND) $(ORACLE)
 	FMP_SPLICE_TARGET=emblemes $(PY) atari/splice/splice.py
 	FMP_SPLICE_TARGET=emblemes $(PY) -m pytest -q -n auto atari/splice/test_splice.py
 	cd emblemes && $(CURDIR)/$(PY) -m pytest -q test/test_catalog.py
+
+# The kit's batch loop for the editor's C: make test, then each group's mutants spliced into EMBLEMES.TOS and judged
+# there, e.g. make batch-emblemes ARGS="src/emblem.c:save_undo,restore_undo"
+.PHONY: batch-emblemes
+batch-emblemes: $(ORACLE)
+	FMP_SPLICE_TARGET=emblemes $(PY) $(KIT)/batch/batch_check.py --project emblemes $(ARGS)
 
 calibrate: $(CAND) $(ORACLE)
 	$(PY) atari/splice/splice.py

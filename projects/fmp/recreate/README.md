@@ -88,6 +88,8 @@ cd projects/fmp/recreate
 make venv        # once: .venv with pytest (requirements.txt)
 make test        # = make splice: build/splice/FULL.PRG, then every function's cases on it and on the original;
                  # then make splice-emblemes, the same for the emblem editor's C in EMBLEMES.TOS
+make batch-emblemes ARGS="src/emblem.c:fn_a,fn_b"   # the editor's batch loop: make test, then those functions'
+                 # mutants spliced into EMBLEMES.TOS (name include/emblem.h to make mutate too: STATUS.md)
 make progress    # from another terminal: what a running make test is doing (each item's cases, an estimate)
 make calibrate   # a fresh checkout, before its first make test: three cases per function measure what each costs, so
                  # the full run splits the slow functions into ~90 s items across every core

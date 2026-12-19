@@ -5302,3 +5302,41 @@ Fixed:
   undo_bank pinned 4 bytes off. Two wrong maps (screen_back + 4, clip_y_min and clip_x_min swapped) were killed by
   draw_grid_cell's cases; pinned_problems alone does not catch a misplaced global the original holds zero at, so
   the map is verified by the cases that reach each global. Step 3 binds make batch / mutate.py to the editor first.
+
+## Editor batches 1-3 -- undo, the emblem's pixels and grid, the fill tool (`src/emblem.c`)
+
+Verified spliced into EMBLEMES.TOS (make splice-emblemes; emblemes/catalog.py, emblemes/test/gen_emblem1..3.py), each
+function against the editor's original on its cases:
+- **batch 1** (in step 2's commit): save_undo, restore_undo, draw_grid_cell;
+- **batch 2**: set_emblem_pixel, get_emblem_pixel (a pixel's plane bits; the row offset in the original's word
+  arithmetic: muls, then asl.w / addq.w / ext.l, so a row past 4 KB wraps as its does), plot_emblem_pixel,
+  fill_emblem_span (the ends swapped when x1 < x0), fill_emblem, draw_zoom_grid (21 x 25 cells through
+  draw_grid_cell, from (x, y), 5 pixels apart), pixel_bit_masks pinned at $14D30 (EMB_AT);
+- **batch 3**: flood_fill and flood_fill_emblem (bounds 6..27 x 3..28, the original's: one past the grid).
+
+**flood_fill's seed stack, a bug of the original kept.** The seeds live in two 50-word arrays in its frame (link
+-0xce), never bound-checked. Seed 50's column lands on the seed count (-6(a5); Ghidra's local_a is -6, not -0xa: the
+instruction bytes say so), and the push then stores the row at the count it reads back -- the column's value. The
+fill carries on from there, skipping or repeating seeds. Within the editor's bounds a column is at most 27, so the
+count never climbs past 50 again: seeds 51-52 (on the span's ends) and 53 on (the saved frame pointer) are out of
+reach, and the original cannot crash this way. The C keeps the frame's words in one array laid out as the original's
+(FILL_* in include/emblem.h), so it overflows the same way; for flood_fill's own arguments, where a column can exceed
+50, it refuses a store past the frame (the fill stops) where the original writes on. The generator models the fill
+(seeds, frame words) to keep cases inside the frame, and draws 30% of flood_fill's as combs until they reach seed 50:
+61 of its 200 cases overflow into the count, and 2 of flood_fill_emblem's 100.
+
+Mutation (the kit's mutate.py, bound to the editor: `--project emblemes`, below): 82/103 killed (2 did not compile).
+The 21 survivors: 18 in the C's own guards against a store past the frame (push_seed, the pop, seed_row's early
+return), unreachable from the cases as from the editor (no count above 50, none negative); the guard constants'
+FILL_FRAME_WORDS 103 -> 104 and FILL_SEEDS_IN_FRAME 52 -> 53, likewise; equivalent: fill_emblem_span's `x1 <= x0`
+(swapping equal ends), push_seed's and seed_row's `return 1 -> 2` (truth only), and FILL_SEED_ROWS 0 -> 1 (every
+row store and read moves with it; the one overlap it changes, row 49 on the unused column 0, is never read).
+A mutant the first run let through, draw_zoom_grid's `pak_entry(emblem_bank, 1)`, was a generator's fault: the bank
+sat inside the 32000-byte screen poked after it, so the grid read noise either way; moved to $8C000, it is killed.
+
+**The batch loop on the editor.** The kit's mutate.py and batch_check.py take `--project DIR`: the project.toml (and
+catalog) bound, while sources, builds and suites stay those of recreate/. emblemes/project.toml has FULL.PRG's
+[batch.target] (splice.py, test_splice.py), the editor's program chosen by FMP_SPLICE_TARGET from the environment;
+`make batch-emblemes ARGS="src/emblem.c:fn_a,fn_b"` runs it. Name include/emblem.h to the mutate step too (its
+constants are the editor's sizes; mutate.py mutates a header only when named). The Makefile's FULL.PRG lines name
+FMP_SPLICE_TARGET=full, so make test under the editor's environment still builds FULL.PRG.
