@@ -251,7 +251,7 @@ static int input_up(uint32_t site)
 }
 
 /* $1D81E: the player set-up screen: select3.pak unpacked and shown (colour 0 black), emblemes.spr loaded, the slots'
- * emblem bank cleared, every slot unused and human, the turn time 3. Each pass reads the input: a right click on a
+ * emblem bank cleared, every slot unused and human, the turn time 3. Each pass reads the input: a left click on a
  * button (find_rect_at), else a key (setup_key_button; any other polled again at once). A button picks one of the
  * page's six emblems for the slot (pick_computer_opponent; a computer of that kind on the computers' page), chooses
  * a slot (choosing it again frees it), turns the page, takes an emblem file, renames the slot, steps the turn time
@@ -297,7 +297,7 @@ void player_setup_screen(void)
         if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), SETUP_INPUT_PC, &buttons))
             return;
         int16_t button;
-        if ((buttons >> 8) == SELECT_RIGHT) {
+        if ((buttons >> 8) == SELECT_LEFT) {
             button = find_rect_at(mouse_x, mouse_y, setup_buttons[0]);
         } else {
             uint8_t key = last_key;

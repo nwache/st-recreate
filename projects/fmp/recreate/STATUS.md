@@ -1182,11 +1182,11 @@ swap each; the mouse stays put (a mouse move would need a poll site of its own).
 
 `overview_screen` (overview.c, host only): every poll of poll_select_input goes through `select_poll`, the tide
 key's release through `sched_wait8` (site $1BAB4). The second click dispatch subtracts 6 before its jump table
-(objdump desyncs there): a left click previews kinds 6-13 and the zones. Kept from the original: the end
+(objdump desyncs there): a right click previews kinds 6-13 and the zones. Kept from the original: the end
 rederives the view row with the parity offsets the other way round from the frame's, and the redraw flag (d4)
 is read before the first choice sets it -- the caller's register on the machine, 0 under the harness and in the
 C. Cases (gen_batch43.py) predict each pass's polls and swaps exactly: a hotkey (or keypad Enter's tide cycle), a
-right click on any legend rect or off them, a left click (a preview held up to four frames), or nothing, each
+left click on any legend rect or off them, a right click (a preview held up to four frames), or nothing, each
 ended by the turn timer, Esc or the leave choice. Unpinned: a second pass (static input). Mutation (2026-11-20):
 60/60.
 
@@ -1530,7 +1530,7 @@ no neighbour (which leaves the facing alone). Mutation (2026-11-25): 30/30.
 `tide_forecast_screen` (dialogs.c; host only, since its waits poll poll_select_input's site, which the splice
 moves). It shows the forecast when the player has weather layers before the last turn:
 - the closed shutter waits for a press or the turn timer's event;
-- a right press opens the shutter in 33 frames with the shutter sound;
+- a left press opens the shutter in 33 frames with the shutter sound;
 - the open forecast waits for a release and a new press (or the timer); then the board is redrawn.
 
 Cases schedule the presses at SELECT_POLL_PC and declare that site even when nothing comes due (the timer path).
@@ -1544,8 +1544,8 @@ decompressor's tables) at 0x90000, above the music's block, which from 0x4c000 r
 
 ## Batch 73 — an alliance offered
 
-`propose_alliance` (dialogs.c; host only, as batch 72). Under the shutter (a right press opens it in 33 frames), F1-F4
-or a right click on a player's slot offers the alliance. An active computer player answers through xbios_random:
+`propose_alliance` (dialogs.c; host only, as batch 72). Under the shutter (a left press opens it in 33 frames), F1-F4
+or a left click on a player's slot offers the alliance. An active computer player answers through xbios_random:
 its side of ALLIANCE_MATRIX is set one time in 32, and half the time it accepts, with "OK" over its slot held until a
 press or 200 VBLs. wait_input_released is modelled as scheduled-write polls of its two reads (buttons, then key; a
 key starts it over). Cases cover left and right presses, key and click choices, an F5 that is no choice, and slot
@@ -1559,8 +1559,8 @@ callee ignores, truthy flags, the cursor hidden midway, the overdrawn closed fra
 
 ## Batch 74 — the astronefs chosen under the shutter
 
-`choose_owned_astronef` (dialogs.c; host only, as batch 72). F1-F4 or a right click on a slot marks that slot's
-astronef in ASTRONEF_CHOSEN when the player owns it (the open frame is redrawn), until a right click beside the slots;
+`choose_owned_astronef` (dialogs.c; host only, as batch 72). F1-F4 or a left click on a slot marks that slot's
+astronef in ASTRONEF_CHOSEN when the player owns it (the open frame is redrawn), until a left click beside the slots;
 it returns 1 when one was chosen. Its opening is the same instruction sequence as propose_alliance's, so both now use
 `open_shutter_dialog` / `close_shutter_dialog`; SLOT_KEY_FIRST (was ALLIANCE_KEY_FIRST) names the F1-F4 keys for both.
 
@@ -1656,14 +1656,14 @@ Hatari smoke PASS (2026-11-25, 352 spliced; the smoke due at batch 80).
 turn timer's event: the board with the zones, the astronef's panel with its hold list, and the carried unit at the
 mouse.
 - Panel buttons 0-3 take a hold entry: carrying nothing, the unit comes out; on an empty entry it is built back; a
-  left click carrying a unit loads the entry's unit into it.
+  right click carrying a unit loads the entry's unit into it.
 - Buttons 5 / 6 scroll the list (also Q / W), 7 drags the panel, and 8 (also Esc) looks at the board.
 - A board click picks a unit up or sets the carried one down (deploy_drop: the zone, the coast for pontoons and
-  boats, two clear hexes for a barge). Ctrl toggles the free mode. A left click off the panel rotates a carried
+  boats, two clear hexes for a barge). Ctrl toggles the free mode. A right click off the panel rotates a carried
   barge.
 
 Cases are scripted sessions on the kit's new repeating swap tick (`_flip(ticking=True)`: one entry for any number of
-frames), so the stores go to input: a right click on an entry, its release, then the unit put back, set down on an
+frames), so the stores go to input: a left click on an entry, its release, then the unit put back, set down on an
 open zone hex (computed with the C hex_at_screen on the case's image) or rotated, Ctrl, a held scroll key, the
 mouse at the left edge, then the timer's event.
 
@@ -1678,7 +1678,7 @@ the fix. Mutation (2026-11-25): 35/60 sampled (135 possible). The scripts do not
 Those need longer scripts. Hatari smoke PASS (2026-11-25, 352 spliced).
 
 Follow-up (same day): the scripts gained the scroll-down button (after a held scroll key), the alternate click (a
-left click on another entry while carrying), and a target hex flagged 0x4 alone (a heavy crab's mask bars it, a
+right click on another entry while carrying), and a target hex flagged 0x4 alone (a heavy crab's mask bars it, a
 crab's not). The entry's unit carries at most one ore: built back into the hold at the end, each ore plays sfx_01,
 and a second waits forever. Board set-downs skip pontoons, whose branch falls on to a second drop (unit 0) and a
 second sound that waits for the first. Mutation: 60/60 sampled (135 possible). The look button (Esc ->
@@ -1703,19 +1703,19 @@ human_deploy overrides at once), show_player_banner 4/4.
 
 `human_choose_landing` ($16ACE, landing.c; host only). The overview comes first. Then the astronef comes down: the
 looping sound plays, the view scrolls in from (0, 0) and the landing path runs. After that it follows the mouse as a
-landing marker, one frame per pass. A left click turns it (orientation 0 / 1), with the low loop held for six VBLs.
-A right click lands it on the hex under it when four things hold:
+landing marker, one frame per pass. A right click turns it (orientation 0 / 1), with the low loop held for six VBLs.
+A left click lands it on the hex under it when four things hold:
 - that hex is land or mountain;
 - its zone is one no player took (landing_site_taken);
 - the hexes of its three turrets (directions orientation, +2, +4) are on the board, in the same zone and off the
   board's rim (columns 1-35; rows 1-21 in even columns, 2-22 in odd ones);
 - those turret hexes are land or mountain too.
 
-The zones are drawn only on a pass whose right click failed. Once landed, the astronef and turrets go on the unit
-map, and the touchdown sound then the step sound play out (a left click cuts either short). It returns the zone.
+The zones are drawn only on a pass whose left click failed. Once landed, the astronef and turrets go on the unit
+map, and the touchdown sound then the step sound play out (a right click cuts either short). It returns the zone.
 
 Each case is a scripted session, following the user's plan. The overview is left after one pass (TIMER_EVENT set) and
-the descent's swaps run on the repeating tick. Then come idle passes, turns, now and then a failed right click (sea,
+the descent's swaps run on the repeating tick. Then come idle passes, turns, now and then a failed left click (sea,
 a taken zone, turrets out of the zone, turrets on sea), and finally a landing on a hex prepared for it (it and its
 six neighbours land in a free zone). Each sound start that cuts a playing one is a store at play_sample's
 CUT_WAIT_PC. The view starts near (0, 0) because at most 4 hexes of scroll keep the oracle's 4M-event write ledger
@@ -2540,7 +2540,7 @@ applied: the comment says main_menu drops d0).
 
 `main_menu` ($1165A, menu.c) never returns: the keyboard layout guessed, the menu's sprites loaded (icone.PAK) and the
 menu drawn, then for ever a choice from LAST_KEY (F1-F6, keypad 1-3 and 4-6: `menu_key_choice`) or, poll_select_input
-answering 2 (a right click, Return / Enter), the button under the pointer; a chosen button flashes. 0 the intro then a
+answering 2 (a left click, Return / Enter), the button under the pointer; a chosen button flashes. 0 the intro then a
 new game, 1 a new game, 2 the credits, 3 the emblem editor (run_emblemes), 4 a saved game, 5 the keyboard layout
 toggled and its sprite redrawn on the front screen (`draw_layout_button`, which draw_main_menu now uses too), then
 every input released. Helpers: `leave_menu` (the sprite bank freed, start_game).
@@ -2553,12 +2553,12 @@ Batch 123 converted it: cut.c is gone, and the cases now stop at game_main's ent
 too.
 
 The cases (gen_batch117.py): a script of menu rounds (the credits, the emblem editor on batch 116's declared Pexec, the
-layout, ignored inputs: a click off every button, a left click, a key that is no choice) ending in a new or saved game,
+layout, ignored inputs: a click off every button, a right click, a key that is no choice) ending in a new or saved game,
 and every eighth case the intro first on batch 99's setup. A Python model counts the arrivals at each wait site the
 rounds reach. The input methods are swept per case, and every third case holds a key that is no choice first (F1-F6's
 and the keypad rows' neighbours, space). Half the cases start with the pointer shown and drawn on the front screen, as
 the VBL leaves it. The reviewer found no defect in the C.
-- The first sweep's one failing case was the model's: a right click marked a key held from an ignored round as
+- The first sweep's one failing case was the model's: a left click marked a key held from an ignored round as
   released, so the layout's key-release store was missing and every later store landed a round early.
 - Mutation (2026-12-02): 28/32 after the key sweep; the four intro cases now take the four input methods in turn, so
   choice 0 is always reached by F1 (a reseeded run had lost it). Equivalent: keypad 4-6 `<` -> `<=` (0x6d is keypad 1,
@@ -2572,7 +2572,7 @@ the VBL leaves it. The reviewer found no defect in the C.
 `human_turn_loop` ($11C72, turn.c, 7 KB of asm) is a human's turn on the board until the turn timer's event: each pass
 a key (the turn-wide hotkeys through handle_hotkeys, the modes' keys, the view, 1-6 the pointer a hex), then a click
 on the status panel's buttons or the board, handled by the action mode -- 0 a path drawn hex by hex and carried out (a
-right click steps it, a left click animates it), 1 a unit's information panel, 2 a transporter's panel (load /
+left click steps it, a right click animates it), 1 a unit's information panel, 2 a transporter's panel (load /
 unload), 3 fire (a shooter, a target, a second target or shooter, the shot and its explosion drawn over the next
 passes), 4 a capture (a unit by two adjacent combat units, a barge by two next to its pair of hexes, an astronef by a
 unit next to it whose turrets are down: capture_astronef), 5 a turret rebuilt, 6 a step onto a mountain or reef, 7 a
@@ -2670,7 +2670,7 @@ round was just long). Coverage: play_turn's 225 instructions all visited. The re
 
 `player_setup_screen` ($1D81E, setup.c) is the screen before a new game: select3.pak unpacked and shown (colour 0
 black), emblemes.spr loaded, a block Malloc'd for an emblem file, the slots' emblem bank cleared, every slot unused and
-human, the turn time 3. Each pass polls MOUSE_BUTTONS (SETUP_INPUT_PC; LAST_KEY is read in the same pass): a right
+human, the turn time 3. Each pass polls MOUSE_BUTTONS (SETUP_INPUT_PC; LAST_KEY is read in the same pass): a left
 click on a button (find_rect_at over `setup_buttons`, $29C82), else a key (`setup_key_button`; a key that is no button
 is polled again at once, with no random draw). The buttons: one of the page's six emblems for the slot (a computer of
 that kind on the computers' page), a slot (chosen again, it is freed), the two pages (keypad 0 turns to the other),
@@ -2689,10 +2689,10 @@ bytes (the heap's first ones) with an emblem's sprite header (2 x 31, as embleme
 had copy_sprite run over the emblemes.spr bank behind it.
 
 The cases (gen_batch121.py, 60, host only): a script of passes (the Setup model: the slot, the page, the used slots,
-the redraw flag): emblem picks, slots, pages, the turn time, keys that are no button, left clicks and clicks off the
+the redraw flag): emblem picks, slots, pages, the turn time, keys that are no button, right clicks and clicks off the
 buttons, done with too few players; every fourth case an emblem file (batch 112's selector script, the pages
 alternating), at most one name typed (input_text_field as batch 37 drives it), now and then the pages round by keypad 0
-or the turn time round past 9; the release wait spinning on a press's input (now and then traded for the left button),
+or the turn time round past 9; the release wait spinning on a press's input (now and then traded for the right button),
 a button pressed again during the last redraw; the last picture left by a press some frames in, the done key still down, or the 1000 frames. The game's
 select3.pak and emblemes.spr are staged. Each script is run once by the original (the oracle, not the C: under
 mutate.py a C check let mutants shape their own cases, docs/gotchas.md): one it does not finish is dropped, a store
@@ -2700,7 +2700,7 @@ whose arrival never comes is taken out. Coverage:
 every instruction of player_setup_screen visited (388 of its listing's 390 lines; the other two are data: the switch
 table and the bytes after the rts).
 - Mutation (2026-12-03, the kit's parallel mutate.py, 76a5a2c): 102/113 killed (6 of them by a crash), in 6 min. The
-  left button held through the release wait was added for `buttons >> 9`. The 11 survivors are equivalent or out of
+  right button held through the release wait was added for `buttons >> 9`. The 11 survivors are equivalent or out of
   reach of the game: `compact = 2`, `choosing = 2`, edit_slot_name's and input_up's `return 2` and the last picture's
   draw flag 1 -> 2 (each only tested for nonzero); input_up's `return 1` when the kit's poll cap runs out (the next
   poll runs out too and the screen returns); set_mouse_cursor_shape's `custom` 0 -> 1 (read only for the custom
@@ -2960,7 +2960,7 @@ last frame (docs/gotchas.md).
   - fire_target on a pontoon under an empty hex;
   - a second fire target (same column, other row);
   - click_capture: own turret, enemy turret / astronef / barge, exactly CAPTURE_COST points, two vs three units;
-  - take-off with exactly the cost, and its refusal wait ended by the left button;
+  - take-off with exactly the cost, and its refusal wait ended by the right button;
   - the last-turn take-off button;
   - a status-panel click with no panel;
   - the path step's direction loop and its back-step at 0 steps;
@@ -3988,7 +3988,7 @@ FULL.PRG and each other, the call sites): no defect. Applied (binary identical):
 naming the removed macros.
 
 Results: `make batch` -- `make test` 530 passed (25:41), target mutation 35/40 (1 did not compile). Survivors, all
-equivalent: the right click's `choice >= 0 && < OV_CHOICES` as `||` (a -1 reaches overview_choose, which matches no
+equivalent: the left click's `choice >= 0 && < OV_CHOICES` as `||` (a -1 reaches overview_choose, which matches no
 case and returns the flag unchanged), draw_overview(2) for 1 (tested for nonzero), the second pass's first `kind` (set
 from each hex before it is read), the initial x and y (read only by the minimap click, which sets them first).
 
@@ -5160,6 +5160,17 @@ already looks smooth to the user, at about 15 VBLs a hex. All of it reverted on 
 keep the slide (the ST its jump). Phase 4 is closed.
 - **atari/release/landing_check.py** (kept): the release program at real speed to round 1 -- F2, the set-up keys
   (slot 1 a human, slot 2 a computer; sent once each, not checked), Return past the disk prompt, Esc until the landing
-  loop runs (Esc leaves the overview; a poked click would be a right-select, "land here" in the loop) -- then the edge
+  loop runs (Esc leaves the overview; a poked click would be a left-select, "land here" in the loop) -- then the edge
   scroll right and left, VBLs a hex (and the hexes they were taken over) and screenshots on the way. The first harness to reach round 1 (the
   deployment, round 2, still none). Not pass/fail: the screenshots are looked at.
+
+**The mouse's sides named right (2026-12-19).** mouse_buttons is the IKBD mouse header's low bits, `%LR`: 2 the left
+button, 1 the right (Hatari's ikbd.c the same: the left sets 0x02). poll_select_input returns it as it is, so the
+values were always the original's, and the same physical buttons do the same things; but the names had the sides
+the wrong way round outside the file selector (files.c's SELECTOR_CLICK and smoke.LEFT_BUTTON had them right).
+Renamed, values unchanged: SELECT_LEFT is 2 (also Return / Enter), SELECT_RIGHT 1 (also Tab); turn.c's left_click
+is right_click; the generators' LEFT / RIGHT constants and case labels swapped with their values; every comment
+here, in src/, the tests and names.txt follows. So: a left click picks a menu or set-up button, lands the astronef,
+opens the shutter, steps a path and picks on the overview's legend; a right click turns the astronef, carries a
+path out at once, rotates a carried barge and previews a legend kind. The release FULL.PRG's code and data are
+byte-identical; make test passed.

@@ -3,15 +3,15 @@ stores.
 
 Batch 92's move scene (batch 61's board, the path maps, the tide's hex flags), the status panel's button table laid out
 at the panel as game_main lays it out, the turn's points. A case is a short session: a few stories, each a key and the
-clicks that follow it -- a unit picked and a path drawn hex by hex then carried out (a right click steps it, a left
+clicks that follow it -- a unit picked and a path drawn hex by hex then carried out (a left click steps it, a right
 click animates it), a unit's information panel, a transporter's panel, a shooter / target / second shooter, a capture,
 a turret rebuilt, a mountain step, a stuck unit freed, a take-off on the last turn, the panel's buttons, the
 turn-wide hotkeys -- then the turn timer's event (TIMER_EVENT 1, or 2 the time-out and its sound), which ends the loop
 at that pass.
 
 Every input is a store at poll_select_input's site. A pass polls it twice when nothing else does (the click's poll,
-then the left button's), so an input HELD FOR TWO POLLS is seen by exactly one of each: a key by one pass's key
-switch, a right click by one click poll, a left click by one left-button poll, whichever poll it starts at. A key with
+then the right button's), so an input HELD FOR TWO POLLS is seen by exactly one of each: a key by one pass's key
+switch, a left click by one click poll, a right click by one right-button poll, whichever poll it starts at. A key with
 a release wait of its own (the original re-reads LAST_KEY at a site) also gets its release there, at that site's next
 arrival. The pointer moves a poll ahead of a press: a pass reads it before it polls. Where the stores land beyond that
 the original's own run of the case finds out (not the C's: under mutate.py the C is the mutant, which would drop the
@@ -63,7 +63,7 @@ STEP_TERRAIN = range(39, 60)                          # TERRAIN_CLASSES' reefs (
 BACKSTOP_POLLS = 12                                   # past the script's last poll: see _settle
 SETTLE_INSNS = 2_000_000_000                          # the settling run's cap: the case's own
 SCRIPT_ENTRIES_MAX = 56                               # a script's own entries; the tick, clears and backstop take the rest
-RIGHT, LEFT = 2, 1
+LEFT, RIGHT = 2, 1
 STUCK = 0x01
 HEX_OCCUPIED = 0x08                                   # hex_flags: a unit on the hex
 ASTRONEF_FIRST = ASTRONEF_UNITS.start
@@ -132,7 +132,7 @@ class Script:
         self.store(self.poll, MOUSE_X, 4, (x & 0xffff) << 16 | (y & 0xffff))
         self.poll += 2
 
-    def click(self, x, y, button=RIGHT):
+    def click(self, x, y, button=LEFT):
         self.point(x, y)
         self.store(self.poll, MOUSE_BUTTONS, 1, button)
         self.store(self.poll + 2, MOUSE_BUTTONS, 1, 0)
@@ -321,14 +321,14 @@ def _story(rng, script, pokes, shift, scratch, player):
             for _ in range(rng.choice((1, 2, 3))):
                 script.point(*_neighbour_point(rng, scratch, col, row))
                 script.idle(2)
-        end = rng.choice(("right", "left", "esc", "backspace"))
+        end = rng.choice(("left", "right", "esc", "backspace"))
         if end == "esc":
             script.named("esc")
         elif end == "backspace":
             script.named("backspace")
         else:
             x, y = _neighbour_point(rng, scratch, _record(pokes, unit, COL), _record(pokes, unit, ROW)) if unit else pick(anyone)
-            script.click(x, y, RIGHT if end == "right" else LEFT)
+            script.click(x, y, LEFT if end == "left" else RIGHT)
     elif kind == "info":
         mode_key("info")
         script.click(*pick(anyone))
@@ -347,7 +347,7 @@ def _story(rng, script, pokes, shift, scratch, player):
                 _ore_beside(rng, script, pokes, scratch, carrier)   # neighbour holding ore, which it takes
                 script.named(rng.choice(("q", "w")))
             else:
-                script.click(rng.randrange(0, 320), rng.randrange(0, 200), rng.choice((RIGHT, LEFT)))
+                script.click(rng.randrange(0, 320), rng.randrange(0, 200), rng.choice((LEFT, RIGHT)))
     elif kind == "fire":
         mode_key("fire")
         shooters = [u for u in mine if _record(pokes, u, TYPE) <= TURRET]
@@ -515,9 +515,9 @@ def _pin(rng, script, pokes, shift, scratch, player, kind):
         script.sites.add(TAKE_OFF_BUTTONS_WAIT_PC)
         script.named("space")
         script.click(*at(astronef))
-        if kind == "takeoff_short":                   # the refusal's press: the left button, or Esc (scancode 1)
+        if kind == "takeoff_short":                   # the refusal's press: the right button, or Esc (scancode 1)
             if rng.random() < 0.5:
-                script.store(1, MOUSE_BUTTONS, 1, LEFT, pc=TAKE_OFF_BUTTONS_WAIT_PC)
+                script.store(1, MOUSE_BUTTONS, 1, RIGHT, pc=TAKE_OFF_BUTTONS_WAIT_PC)
                 script.store(script.poll, MOUSE_BUTTONS, 1, 0)
             else:
                 script.store(1, LAST_KEY, 1, ESC_KEY, pc=TAKE_OFF_KEY_WAIT_PC)
@@ -652,7 +652,7 @@ def _pin(rng, script, pokes, shift, scratch, player, kind):
         for _ in range(rng.choice((1, 2, 3))):
             script.point(*_neighbour_point(rng, scratch, col, row))
             script.idle(2)
-        script.click(*_neighbour_point(rng, scratch, col, row), rng.choice((RIGHT, LEFT)))
+        script.click(*_neighbour_point(rng, scratch, col, row), rng.choice((LEFT, RIGHT)))
     return True
 
 

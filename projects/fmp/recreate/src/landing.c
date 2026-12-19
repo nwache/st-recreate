@@ -81,8 +81,8 @@ void draw_landing_marker(int16_t x, int16_t y, int16_t orientation, int16_t unit
 /* human_deploy's own wait: the Ctrl toggle's key release (a scheduled-write site) */
 #define DEPLOY_CTRL_UP_WAIT_PC  0x17384u
 
-/* a hold-list entry clicked while deploying: the carried unit built back into the hold at the list's end (a right
- * click on an empty entry), or the entry's unit loaded into the carried one (`alternate`: a left click carrying
+/* a hold-list entry clicked while deploying: the carried unit built back into the hold at the list's end (a left
+ * click on an empty entry), or the entry's unit loaded into the carried one (`alternate`: a right click carrying
  * something); carrying nothing, the entry's unit taken out of the hold (freed). The carried unit after. */
 static int16_t deploy_list_click(uint8_t *list, int16_t entry, int16_t carried, int16_t alternate, int16_t player)
 {
@@ -224,7 +224,7 @@ static void place_astronef(int16_t astronef_no, const int16_t *turrets, int16_t 
     }
 }
 
-/* sample_playing read at `site` until it is 0 (1) or a left click comes first (0); -1 when the kit's cap ran out */
+/* sample_playing read at `site` until it is 0 (1) or a right click comes first (0); -1 when the kit's cap ran out */
 static int landing_sound_ends(uint32_t site)
 {
     for (;;) {
@@ -235,18 +235,18 @@ static int landing_sound_ends(uint32_t site)
             return 1;
         if (!select_poll(&pressed))
             return -1;
-        if (pressed == SELECT_LEFT)
+        if (pressed == SELECT_RIGHT)
             return 0;
     }
 }
 
 /* $16ACE: a human player's landing site, chosen on the board: the overview first (minimap_show_zones set), then the
  * astronef descends (the looping sound, the view scrolled from (0, 0), the landing path) and follows the mouse as
- * its landing marker, a frame a pass, with the zones drawn while a right click fails. A left click turns it
- * (orientation 0 / 1, the low loop held a moment); a right click lands it on the hex under it when that hex is land or
+ * its landing marker, a frame a pass, with the zones drawn while a left click fails. A right click turns it
+ * (orientation 0 / 1, the low loop held a moment); a left click lands it on the hex under it when that hex is land or
  * mountain in a zone nobody took (landing_site_taken) and its turrets fit there (turrets_fit). Landed, it and its
  * turrets go on the unit map, the board is drawn once more, and the touchdown sound, then the step sound, are let
- * play out (a left click cuts either wait short). The zone landed in. Hotkeys and the edge scroll as on the board.
+ * play out (a right click cuts either wait short). The zone landed in. Hotkeys and the edge scroll as on the board.
  * The original leaves its caller's d4 untouched up to the overview, which reads it uncleared (include/regs.h), and
  * the hotkeys' overview reads it too: the caller's at first, then what the loop leaves in it -- the turn's delay
  * count, a failed landing's turret direction. */
@@ -309,7 +309,7 @@ static int16_t choose_landing(int16_t astronef_no, const int16_t *turrets)
         uint16_t pressed;
         if (!select_poll(&pressed))
             return zone;
-        if (pressed == SELECT_LEFT) {
+        if (pressed == SELECT_RIGHT) {
             orientation ^= 1;
             stop_looping_sample();
             sfx_12_b();
@@ -322,7 +322,7 @@ static int16_t choose_landing(int16_t astronef_no, const int16_t *turrets)
         if (!select_poll(&pressed))
             return zone;
         int16_t hide_zones = 1;
-        if (pressed == SELECT_RIGHT) {
+        if (pressed == SELECT_LEFT) {
             hide_zones = 0;
             int16_t col, row;
             hex_at_screen((int16_t)(x + LANDING_HOT_SPOT), (int16_t)(y + LANDING_HOT_SPOT), view_col, &col, &row);
@@ -408,7 +408,7 @@ static void deploy_layers(void *context, enum slide_layer layer)
  * hold list, scrolled) and the status panel; the carried unit drawn at the mouse. Panel buttons 0-3 take a list
  * entry (deploy_list_click), 5 / 6 scroll it, 7 drags the panel, 8 (or Esc) looks at the board; Tab and Return pick
  * rows 5 / 6 too. A board click picks a unit up (pick_up_at) or sets the carried one down (deploy_drop); Ctrl toggles
- * the free mode; a left click off the panel rotates a carried barge. At the end a carried unit goes back into the
+ * the free mode; a right click off the panel rotates a carried barge. At the end a carried unit goes back into the
  * hold. */
 void human_deploy(int16_t player, int16_t zone)
 {
@@ -457,9 +457,9 @@ void human_deploy(int16_t player, int16_t zone)
         }
         int16_t alternate = 0;
         if (!dispatch) {
-            if (input == SELECT_LEFT && carried)
-                input = SELECT_RIGHT, alternate = 1;
-            if (input != SELECT_RIGHT)
+            if (input == SELECT_RIGHT && carried)
+                input = SELECT_LEFT, alternate = 1;
+            if (input != SELECT_LEFT)
                 act = 0;
             else
                 input = find_rect_at(x, y, astronef_view_buttons[0]);
@@ -480,7 +480,7 @@ void human_deploy(int16_t player, int16_t zone)
                     if (look_at_board())
                         timer_event = 1;
                 }
-            } else if ((int16_t)polled == SELECT_LEFT) {
+            } else if ((int16_t)polled == SELECT_RIGHT) {
                 if (carried)
                     rotate_barge(carried);
             } else {

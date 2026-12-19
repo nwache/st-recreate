@@ -3,7 +3,7 @@
 main_menu never returns: a case is a script of menu rounds that ends in a choice reaching start_game, which makes its
 record and stops at game_main's entry, the case's own stop (batch 123; until then a cut, src/cut.c). Each pass of the menu
 reads LAST_KEY (F1-F6, keypad 1-6) and otherwise polls poll_select_input, so every input is a scheduled store at
-that poll's site, after a few idle polls: a key, a right click on a button (or off every button, or a left click,
+that poll's site, after a few idle polls: a key, a left click on a button (or off every button, or a right click,
 both ignored), or Return / Enter with the pointer on a button. A Python model counts the arrivals at each wait site
 the rounds reach, so each store lands where the original reads it:
 - the credits (2): credits.pak, the key or button released at show_credits' swap, wait_for_press (one poll sees
@@ -47,7 +47,7 @@ GAME_DISK_FILE = "toutspr.pak"
 INTRO, NEW_GAME, CREDITS, EMBLEMS, LOAD_GAME, LAYOUT = range(6)
 F1, KEYPAD = 0x3b, (0x6d, 0x6e, 0x6f, 0x6a, 0x6b, 0x6c)   # keypad 1-6 by choice
 RETURN, ENTER = 0x1c, 0x72
-RIGHT, LEFT = 2, 1
+LEFT, RIGHT = 2, 1
 # main_menu_buttons ($28EAE): each button's x0, x1, y0, y1 (find_rect_at's table, ids 0-5)
 BUTTONS = tuple((0x18 + 0x30 * n, 0x38 + 0x30 * n, 0xa3, 0xc1) for n in range(6))
 MISSES = ((5, 5), (0x40, 0xb0), (0x100, 0x20), (0x18, 0xc2))   # off every button
@@ -72,21 +72,21 @@ class Menu:
         self.arrivals[SELECT_POLL_PC] += 1 + (self.rng.choice((0, 0, 1, 3)) if idle is None else idle)
 
     def ignored(self, key=None):
-        """a click off every button, a left click, or a key that is no choice (`key`, else maybe one at random): polled
+        """a click off every button, a right click, or a key that is no choice (`key`, else maybe one at random): polled
         and dropped; it stays down"""
         self.next_poll()
-        kind = "key" if key is not None else self.rng.choice(("miss", "left", "key"))
+        kind = "key" if key is not None else self.rng.choice(("miss", "right", "key"))
         if kind == "key":
             self.store(SELECT_POLL_PC, LAST_KEY, 1, self.rng.choice(IGNORED_KEYS) if key is None else key)
             self.key_down = True
             return
         if kind == "miss":
             self.store(SELECT_POLL_PC, MOUSE_X, 4, _point(*self.rng.choice(MISSES)))
-        self.store(SELECT_POLL_PC, MOUSE_BUTTONS, 1, RIGHT if kind == "miss" else LEFT)
+        self.store(SELECT_POLL_PC, MOUSE_BUTTONS, 1, LEFT if kind == "miss" else RIGHT)
         self.button_down = True
 
     def choose(self, choice):
-        """the round's input at the next poll: a key (F-key or keypad), a right click on the button, or Return / Enter"""
+        """the round's input at the next poll: a key (F-key or keypad), a left click on the button, or Return / Enter"""
         self.next_poll()
         how = METHODS[self.method % len(METHODS)]
         self.method += 1
@@ -97,7 +97,7 @@ class Menu:
             return
         self.store(SELECT_POLL_PC, MOUSE_X, 4, _point(*_on_button(self.rng, choice)))
         if how == "click":
-            self.store(SELECT_POLL_PC, MOUSE_BUTTONS, 1, RIGHT)
+            self.store(SELECT_POLL_PC, MOUSE_BUTTONS, 1, LEFT)
             self.button_down = True                   # a key held from an ignored round stays down
         else:
             self.store(SELECT_POLL_PC, MOUSE_BUTTONS, 1, 0)
@@ -114,8 +114,8 @@ class Menu:
     def credits(self):
         self.release_at_swap()                        # show_credits' swap
         self.next_poll(idle=0)                        # wait_for_press: nothing down...
-        self.next_poll()                              # ... then a left press
-        self.store(SELECT_POLL_PC, MOUSE_BUTTONS, 1, LEFT)
+        self.next_poll()                              # ... then a right press
+        self.store(SELECT_POLL_PC, MOUSE_BUTTONS, 1, RIGHT)
         self.release_at_swap()                        # draw_main_menu's
 
     def layout(self):

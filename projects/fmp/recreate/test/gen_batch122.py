@@ -55,7 +55,7 @@ SAVED_TURN = 2                                        # the turn word's offset i
 # it walk_game_state's first variable, PLAYER_ACTIVE
 SAVED_KIND, SAVED_ACTIVE = 200, 210 + 0x820
 MAX_PLAYERS = 4
-LEFT = 1
+RIGHT = 1
 FIRST_PRESS_POLLS = 2                                 # the first wait_for_press's polls: nothing down, then the press
 RETRY_PROBE_INSNS = 60_000_000                        # a cancelled load's run, to the second wait_for_press's spin
 NEW_GAME_INSNS = 200_000_000                          # the loads, the set-up screen, the board (~30M used)
@@ -206,9 +206,9 @@ def _loaded_game(rng, shift, turn, alone=None, retry=False):
     pokes.update({LOADING_SAVED_GAME + shift: b"\0\1", LAST_KEY + shift: b"\0", MOUSE_BUTTONS + shift: b"\0",
                   MOUSE_X + shift: long(0), harness.OS_RANDOM_VALUE: long(rng.randrange(1 << 24))})
     dialog = selector_script(rng, shift, SAVE_COL8 * 8, DIALOG_Y, len(games), 0, ("cancel",) if retry else ("ok",))
-    # wait_for_press: nothing down at its first poll, a left press at its second, let go at the selector's first key
+    # wait_for_press: nothing down at its first poll, a right press at its second, let go at the selector's first key
     # poll (listed first, so a click the selector stores there wins)
-    press = [{"pc": SELECT_POLL_PC + shift, "nth": 2, "addr": MOUSE_BUTTONS + shift, "width": 1, "value": LEFT},
+    press = [{"pc": SELECT_POLL_PC + shift, "nth": 2, "addr": MOUSE_BUTTONS + shift, "width": 1, "value": RIGHT},
              {"pc": KEY_PC + shift, "nth": 1, "addr": MOUSE_BUTTONS + shift, "width": 1, "value": 0}]
     _flip(rng, shift, pokes, ticking=True, schedule=press + dialog[SCHEDULE])
     pokes[FRONT] = pokes.pop(FLIP_FRONT)
@@ -228,7 +228,7 @@ def _site_arrivals(pokes, insns):
 
 def _second_dialog(rng, shift, pokes, games):
     """after a cancelled selector, the save disk asked for again: its wait_for_press (whatever the cancel left down let
-    go at its first poll, a left press at its second) and a selector that loads, each store past the first dialog's
+    go at its first poll, a right press at its second) and a selector that loads, each store past the first dialog's
     arrivals at its site (the original's run, which then spins in that second wait_for_press)"""
     before = _site_arrivals(pokes, RETRY_PROBE_INSNS)
     press = FIRST_PRESS_POLLS                         # the selector polls only its own sites
@@ -238,7 +238,7 @@ def _second_dialog(rng, shift, pokes, games):
     pokes[SCHEDULE] = pokes[SCHEDULE] + [
         {"pc": SELECT_POLL_PC + shift, "nth": press + 1, "addr": MOUSE_BUTTONS + shift, "width": 1, "value": 0},
         {"pc": SELECT_POLL_PC + shift, "nth": press + 1, "addr": LAST_KEY + shift, "width": 1, "value": 0},
-        {"pc": SELECT_POLL_PC + shift, "nth": press + 2, "addr": MOUSE_BUTTONS + shift, "width": 1, "value": LEFT},
+        {"pc": SELECT_POLL_PC + shift, "nth": press + 2, "addr": MOUSE_BUTTONS + shift, "width": 1, "value": RIGHT},
         {"pc": KEY_PC + shift, "nth": before[KEY_PC + shift] + 1, "addr": MOUSE_BUTTONS + shift, "width": 1, "value": 0},
     ] + dialog[SCHEDULE]
 

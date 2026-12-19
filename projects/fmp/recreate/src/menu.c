@@ -234,7 +234,7 @@ static void leave_menu(uint8_t *block)
 }
 
 /* $1165A: the main menu, for ever. The keyboard layout guessed, the menu's sprites loaded (icone.PAK) and the menu
- * drawn. Each pass: a choice from last_key (menu_key_choice), else -- poll_select_input answering 2, a right click or
+ * drawn. Each pass: a choice from last_key (menu_key_choice), else -- poll_select_input answering 2, a left click or
  * Return / Enter -- the button under the pointer; a button chosen flashes. 0 the intro then a new game (intro_chosen
  * set), 1 a new game, 2 the credits, 3 the emblem editor (run_emblemes), 4 a saved game (loading_saved_game), 5 the
  * keyboard layout toggled and its sprite redrawn on the front screen, then every button and key released. The game
@@ -263,7 +263,7 @@ static void main_menu_loop(void)
             uint16_t pressed;
             if (!select_poll(&pressed))
                 return;
-            if (pressed != SELECT_RIGHT)
+            if (pressed != SELECT_LEFT)
                 continue;
             choice = find_rect_at(mouse_x, mouse_y, main_menu_buttons[0]);
             reg_word(&fmp_regs.d6, choice);

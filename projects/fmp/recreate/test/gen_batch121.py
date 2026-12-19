@@ -2,11 +2,11 @@
 
 A case is a script of the screen's passes. Each pass polls MOUSE_BUTTONS at SETUP_INPUT_PC (LAST_KEY is read in the
 same pass), so every input is a store at one of that site's arrivals: a key (keypad, F1, Esc / Enter / Control, or
-one that is no button) or a right click on a button (or off them all). A Setup model follows the slot, the page, the
+one that is no button) or a left click on a button (or off them all). A Setup model follows the slot, the page, the
 used slots and the redraw flag, which the original sets on most buttons and never clears: before it is set an input
 stays down into the next pass (it is let go there); once it is, every input is followed by the redraw and its release
 wait (SETUP_RELEASE_PC), the input let go at the wait's first poll or held a few polls (now and then traded for the
-left button, which the wait also spins on). At most one emblem file (choose_emblem_file:
+right button, which the wait also spins on). At most one emblem file (choose_emblem_file:
 batch 112's selector script, the button's input let go at the selector's first poll) and one name typed
 (input_text_field, as batch 37 drives it: the button's input let go at its first wait) per case. The script ends with
 done once two slots are used (or more), then the last picture's waits: the buttons let go, then a press some frames
@@ -40,7 +40,7 @@ PAK_SCREEN_BUFFER, PAK_BUFFER, EMBLEM_SPRITES = 0x2ab4c, 0xa0000, 0x2ad56
 SCREEN_FILES = (("select3.pak", "SELECT3.PAK"), ("emblemes.spr", "EMBLEMES.SPR"))   # as the program opens them
 SETUP_INPUT_PC, SETUP_RELEASE_PC, SETUP_LEFT_PC, SETUP_LEAVE_PC = 0x1d95c, 0x1dd16, 0x1dd3a, 0x1dd44
 LEAVE_FRAMES = 1000
-RIGHT, LEFT = 2, 1
+LEFT, RIGHT = 2, 1
 # the buttons ($29C82, find_rect_at's table): id -> x0, x1, y0, y1 (the first in the table wins on a shared edge)
 BUTTONS = {0: (0x10, 0x30, 0x50, 0x70), 1: (0x40, 0x60, 0x50, 0x70), 2: (0x70, 0x90, 0x50, 0x70), 3: (0xa0, 0xc0, 0x50, 0x70),
            4: (0x10, 0x30, 0x78, 0x98), 5: (0x40, 0x60, 0x78, 0x98), 6: (0x10, 0x30, 0x20, 0x40), 7: (0x40, 0x60, 0x20, 0x40),
@@ -83,7 +83,7 @@ class Setup:
         self.held_key, self.held_click = 0, False
 
     def press(self, button, how=None):
-        """the next pass's input for `button` (a key or a right click on it), after a few idle passes"""
+        """the next pass's input for `button` (a key or a left click on it), after a few idle passes"""
         self.arrivals[SETUP_INPUT_PC] += 1 + self.rng.choice((0, 0, 1, 3))
         toggles = button == (HUMANS if self.computers else COMPUTERS)   # keypad 0 turns to the other page
         if how is None:
@@ -91,7 +91,7 @@ class Setup:
             how = "key" if keyed and self.rng.random() < 0.6 else "click"
         if how == "click":
             self.store(SETUP_INPUT_PC, MOUSE_X, 4, _point(*_on_button(self.rng, button)))
-            self.store(SETUP_INPUT_PC, MOUSE_BUTTONS, 1, RIGHT)
+            self.store(SETUP_INPUT_PC, MOUSE_BUTTONS, 1, LEFT)
             self.held_click = True
             return
         key = {HUMANS: KP["0"], COMPUTERS: KP["0"], DONE: self.rng.choice((ESC, ENTER, CONTROL))}.get(button, KEYS.get(button))
@@ -100,17 +100,17 @@ class Setup:
         self.held_key, self.held_click = key, False
 
     def nothing(self, kind=None):
-        """an input that is no button: a key polled again at once, a left click (the key read instead), or a right
+        """an input that is no button: a key polled again at once, a right click (the key read instead), or a left
         click off every button (the random draws, and the redraw once the flag is set)"""
         self.arrivals[SETUP_INPUT_PC] += 1 + self.rng.choice((0, 0, 1))
-        kind = kind or self.rng.choice(("key", "left", "miss"))
+        kind = kind or self.rng.choice(("key", "right", "miss"))
         if kind == "miss":
             self.store(SETUP_INPUT_PC, MOUSE_X, 4, _point(*self.rng.choice(MISSES)))
         if kind == "key":
             self.store(SETUP_INPUT_PC, LAST_KEY, 1, self.rng.choice(NO_BUTTON_KEYS))
         else:
             self.store(SETUP_INPUT_PC, LAST_KEY, 1, 0)
-            self.store(SETUP_INPUT_PC, MOUSE_BUTTONS, 1, RIGHT if kind == "miss" else LEFT)
+            self.store(SETUP_INPUT_PC, MOUSE_BUTTONS, 1, LEFT if kind == "miss" else RIGHT)
         self.after(redraws=kind == "miss" and self.redraw)
 
     def after(self, redraws):
@@ -119,10 +119,10 @@ class Setup:
             self.redraw = True
             down = self.held_key or self.held_click
             spin = self.rng.choice((0, 1, 3)) if down else 0
-            if spin and self.rng.random() < 0.4:      # the press traded for the LEFT button during the wait: still down
+            if spin and self.rng.random() < 0.4:      # the press traded for the RIGHT button during the wait: still down
                 self.arrivals[SETUP_RELEASE_PC] += 1
                 self.store(SETUP_RELEASE_PC, LAST_KEY, 1, 0)
-                self.store(SETUP_RELEASE_PC, MOUSE_BUTTONS, 1, LEFT)
+                self.store(SETUP_RELEASE_PC, MOUSE_BUTTONS, 1, RIGHT)
                 spin -= 1
             self.let_go(SETUP_RELEASE_PC, spin)
         else:

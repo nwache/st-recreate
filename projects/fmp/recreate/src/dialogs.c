@@ -181,7 +181,7 @@ static int16_t press_or_timer(void)
 }
 
 /* $1C538: the tide forecast, when the player has weather layers (count_weather_layers) before the last turn: the
- * closed shutter over a copy of the screen until a press (or the timer), a right press opening it frame by frame
+ * closed shutter over a copy of the screen until a press (or the timer), a left press opening it frame by frame
  * with the shutter sound, then the forecast with the shutter open until a release and a new press (or the timer);
  * then the board redrawn */
 void tide_forecast_screen(void)
@@ -196,7 +196,7 @@ void tide_forecast_screen(void)
         int16_t pressed = press_or_timer();
         if (pressed < 0)
             return;
-        if (pressed == SELECT_RIGHT) {
+        if (pressed == SELECT_LEFT) {
             sfx_loop(SHUTTER_SFX);
             for (int16_t offset = 0; offset <= SHUTTER_OPEN; offset++)
                 forecast_frame(layers, offset);
@@ -237,7 +237,7 @@ static int wait_released(void)
     return 1;
 }
 
-/* the player the alliance is offered to: F1-F4 down, or a right click on a player's slot (its rect's id + 1, so 0 on
+/* the player the alliance is offered to: F1-F4 down, or a left click on a player's slot (its rect's id + 1, so 0 on
  * none); -1 when the kit's cap ran out */
 static int16_t alliance_choice(void)
 {
@@ -248,13 +248,13 @@ static int16_t alliance_choice(void)
         uint16_t pressed;
         if (!select_poll(&pressed))
             return -1;
-        if (pressed == SELECT_RIGHT)
+        if (pressed == SELECT_LEFT)
             return (int16_t)(find_rect_at(mouse_x, mouse_y, player_slot_rects[0]) + 1);
     }
 }
 
 /* the shutter dialogs' opening (propose_alliance, choose_owned_astronef): the cursor shape kept in `*cursor` and the
- * shutter's put up, a copy of the screen saved, the closed shutter until a press -- a right press opening it frame by
+ * shutter's put up, a copy of the screen saved, the closed shutter until a press -- a left press opening it frame by
  * frame (`frame`) with the shutter sound -- then the open frame until the release; 0 when the kit's cap ran out */
 static int open_shutter_dialog(const uint16_t **cursor, void (*frame)(int16_t))
 {
@@ -269,7 +269,7 @@ static int open_shutter_dialog(const uint16_t **cursor, void (*frame)(int16_t))
     uint16_t pressed = wait_press();
     if (!pressed)
         return 0;
-    if (pressed == SELECT_RIGHT) {
+    if (pressed == SELECT_LEFT) {
         sfx_loop(SHUTTER_SFX);
         for (int16_t offset = 0; offset <= SHUTTER_OPEN; offset++)
             frame(offset);
@@ -287,7 +287,7 @@ static void close_shutter_dialog(const uint16_t *cursor)
     redraw_board();
 }
 
-/* $1CCAE: an alliance offered to a computer player: the shutter over the players' slots (a right press opens it frame
+/* $1CCAE: an alliance offered to a computer player: the shutter over the players' slots (a left press opens it frame
  * by frame), a player chosen by F1-F4 or a click; an active computer one answers at random -- its side of the
  * alliance set one time in 32, and an "OK" over its slot half the time, held until a press or 200 VBLs. Then the
  * dialog closed. */
@@ -319,8 +319,8 @@ void propose_alliance(void)
     close_shutter_dialog(cursor);
 }
 
-/* $1D012: the player's astronefs chosen under the shutter (open_shutter_dialog) until a right click beside the slots:
- * F1-F4 or a right click on a slot marks that slot's astronef in astronef_chosen when the player owns it (the open
+/* $1D012: the player's astronefs chosen under the shutter (open_shutter_dialog) until a left click beside the slots:
+ * F1-F4 or a left click on a slot marks that slot's astronef in astronef_chosen when the player owns it (the open
  * frame redrawn). 1 when one was chosen. */
 int16_t choose_owned_astronef(void)
 {
@@ -337,7 +337,7 @@ int16_t choose_owned_astronef(void)
             uint16_t pressed;
             if (!select_poll(&pressed))
                 return chosen;
-            if (pressed != SELECT_RIGHT)
+            if (pressed != SELECT_LEFT)
                 continue;
             slot = find_rect_at(mouse_x, mouse_y, player_slot_rects[0]);
         }
@@ -366,7 +366,7 @@ static void take_off_frame(int16_t boxed, int16_t box_x, int16_t offset)
 }
 
 /* $1C8A6: the take-off question. A player owning more than one astronef picks them (choose_owned_astronef). Else
- * under the shutter (a right press opens it frame by frame) the two answers, take off (0) and stay (1): the
+ * under the shutter (a left press opens it frame by frame) the two answers, take off (0) and stay (1): the
  * current one's box blinks until an answer is clicked twice running (a click on another moves to it; a release
  * re-arms); then the board redrawn, the cursor left hidden, and on "take off" every slot whose astronef the player
  * owns marked in astronef_chosen. Returns 1 for "take off", 0 for "stay". */
@@ -387,7 +387,7 @@ int16_t astronef_dialog(void)
     uint16_t pressed = wait_press();
     if (!pressed)
         return 0;
-    if (pressed == SELECT_RIGHT)
+    if (pressed == SELECT_LEFT)
         for (int16_t offset = 0; offset <= SHUTTER_OPEN; offset++)
             take_off_frame(1, TAKE_OFF_BOX_X, offset);
     if (!wait_released())

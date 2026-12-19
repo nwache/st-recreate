@@ -2,13 +2,13 @@
 writes (the user's plan for the human screens, as batches 80-81).
 
 Polls of poll_select_input are counted across the run: the opening wait for a release (one), the overview's single
-pass (two: TIMER_EVENT is set, so it leaves after it), then two a pass of the landing loop (the left-click test, then
-the right-click one). The descent's swaps (the view scrolled from (0, 0), the landing path) go through the kit's
-repeating tick. A session is a few passes with the marker at the path's end, left clicks that turn the astronef (each
-cuts the looping sound twice), now and then a right click that fails (a sea hex, a zone already taken, or a turret's
-hex out of the zone), then a right click on a hex prepared to take it: the hex and its six neighbours land or mountain
+pass (two: TIMER_EVENT is set, so it leaves after it), then two a pass of the landing loop (the right-click test, then
+the left-click one). The descent's swaps (the view scrolled from (0, 0), the landing path) go through the kit's
+repeating tick. A session is a few passes with the marker at the path's end, right clicks that turn the astronef (each
+cuts the looping sound twice), now and then a left click that fails (a sea hex, a zone already taken, or a turret's
+hex out of the zone), then a left click on a hex prepared to take it: the hex and its six neighbours land or mountain
 in a free zone, far enough inside the board that every turret fits. Every sound start that cuts a playing one waits at
-play_sample's CUT_WAIT_PC; the touchdown and step sounds' own waits end by a store, or by a left click. Mouse moves are
+play_sample's CUT_WAIT_PC; the touchdown and step sounds' own waits end by a store, or by a right click. Mouse moves are
 stores a poll ahead, since a pass reads the mouse before it polls. Host only.
 """
 
@@ -35,7 +35,7 @@ OPENING_POLLS = 1 + 2                             # the release wait, the overvi
 TERRAIN_KINDS = 8                                 # the scene's terrain bank (batch 33): values 0-7 only
 SITES = range(1, 15)
 SITE_COLS, SITE_ROWS = range(3, 34), range(3, 21)   # a hex whose neighbours all sit inside the turrets' rim
-LEFT, RIGHT = 1, 2
+RIGHT, LEFT = 1, 2
 SCROLL_MAX = 4          # the view near (0, 0): the descent scrolls a frame a hex, and turn_landing chains two landings in one ledger
 
 _IMAGE = harness.make_image({})                       # the program's own tables
@@ -138,27 +138,27 @@ class Script:
         self.poll += OPENING_POLLS + (1 if entry_d4 else 0)
         for _ in range(rng.choice((1, 1, 2))):        # idle passes, the marker at the path's end
             self.poll += 2
-        for _ in range(rng.choice((0, 0, 1, 2))):     # a left click turns it, let go at the pass's second poll
-            self.select(self.poll + 1, MOUSE_BUTTONS, LEFT)
+        for _ in range(rng.choice((0, 0, 1, 2))):     # a right click turns it, let go at the pass's second poll
+            self.select(self.poll + 1, MOUSE_BUTTONS, RIGHT)
             self.select(self.poll + 2, MOUSE_BUTTONS, 0)
             self.cut(), self.cut()
             self.poll += 2
-        if fail:                                      # moved there, a right click that fails, let go, an idle pass
+        if fail:                                      # moved there, a left click that fails, let go, an idle pass
             self.stores += _mouse(shift, self.poll, bad_x, bad_y)
-            self.select(self.poll + 1, MOUSE_BUTTONS, RIGHT)
+            self.select(self.poll + 1, MOUSE_BUTTONS, LEFT)
             self.select(self.poll + 3, MOUSE_BUTTONS, 0)
             self.poll += 4
         self.stores += _mouse(shift, self.poll, x, y)
-        self.select(self.poll + 1, MOUSE_BUTTONS, RIGHT)
+        self.select(self.poll + 1, MOUSE_BUTTONS, LEFT)
         self.cut()
         self.poll += 2
         end = rng.choice(("sounds", "sounds", "touchdown_click", "step_click"))
-        if end == "touchdown_click":                  # a left click while the touchdown plays: its re-reads, one a poll
+        if end == "touchdown_click":                  # a right click while the touchdown plays: its re-reads, one a poll
             reads = rng.choice((1, 2))
             self.touchdowns += reads
-            self.select(self.poll + reads, MOUSE_BUTTONS, LEFT)
+            self.select(self.poll + reads, MOUSE_BUTTONS, RIGHT)
             self.poll += reads
-            return True, LEFT
+            return True, RIGHT
         waited = rng.choice((0, 0, 1, 2))             # passes of the touchdown's wait, each with its poll
         self.touchdowns += 1 + waited
         self.stores.append(_store(shift, TOUCHDOWN_WAIT_PC, self.touchdowns, SAMPLE_PLAYING, 0, 2))
@@ -166,13 +166,13 @@ class Script:
         reads = rng.choice((1, 2))
         if end == "step_click":
             self.steps += reads
-            self.select(self.poll + reads, MOUSE_BUTTONS, LEFT)
+            self.select(self.poll + reads, MOUSE_BUTTONS, RIGHT)
             self.poll += reads
-            return True, LEFT
+            return True, RIGHT
         self.steps += reads
         self.stores.append(_store(shift, STEP_WAIT_PC, self.steps, SAMPLE_PLAYING, 0, 2))
         self.poll += reads - 1
-        return False, RIGHT
+        return False, LEFT
 
     def finish(self, pokes, *more_sites):
         _flip(self.rng, self.shift, pokes, ticking=True, schedule=self.stores, polled=True)

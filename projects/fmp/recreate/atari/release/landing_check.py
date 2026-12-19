@@ -5,7 +5,7 @@
 
 The release program at real speed: F2 (a new game), on the set-up screen keypad 4 (slot 1 a human), keypad 8 and 0
 and 4 (slot 2 a computer) and Enter, Return past the game disk prompt; then Esc until human_choose_landing's loop
-runs (Esc leaves the overview; the loop has no use for it -- a poked click would be a right-select, which the loop
+runs (Esc leaves the overview; the loop has no use for it -- a poked click would be a left-select, which the loop
 takes as "land here"). It then holds the pointer at the right edge, then at the left,
 and in each direction counts the VBLs a hex (as frame_bench.py does) and takes a screenshot every SHOT_EVERY_SECONDS
 while the board moves: the pictures show whether the landing marker stayed under the pointer. No other harness reaches

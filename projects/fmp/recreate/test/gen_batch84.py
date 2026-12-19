@@ -4,7 +4,7 @@ poll count.
 
 Per active player, first round: the wait for a release (one poll; the previous answer's button let go there, the
 mouse moved onto this player's answer), begin_player_turn's banner (BANNER_FRAMES polls), then for a human the
-question: a press (a right one opens the shutter), its release, and a click on "take off" (ends it at once) or two on
+question: a press (a left one opens the shutter), its release, and a click on "take off" (ends it at once) or two on
 "stay" (a release between). A computer answers no without a poll. Second round, for the one player who said yes: the
 release wait, the banner again, and its astronef's take-off (batch 77: the departing path, its sample wait one store).
 At most one take-off a case: a second's sounds would cut the first's. Swaps go through the kit's repeating tick. Host
@@ -29,7 +29,7 @@ from world import ASTRONEF, G, OWNER, TYPE, long, word
 
 BANNER_FRAMES = 50
 LANDING_STATE = 0x2abbe                           # PLAYER_ASTRONEF's sixth word: the slot the decision walks past the players
-LEFT, RIGHT = 1, 2
+RIGHT, LEFT = 1, 2
 
 
 def _store(shift, pc, nth, addr, value, width=1):
@@ -41,14 +41,14 @@ def _question(rng, shift, stores, poll, take_off):
     first = poll + 1 + rng.choice((0, 1, 2))
     released = first + 1 + rng.choice((0, 1))
     click = released + 1 + rng.choice((0, 1, 2))
-    stores += [_store(shift, SELECT_POLL_PC, first, MOUSE_BUTTONS, rng.choice((LEFT, RIGHT))),
+    stores += [_store(shift, SELECT_POLL_PC, first, MOUSE_BUTTONS, rng.choice((RIGHT, LEFT))),
                _store(shift, SELECT_POLL_PC, released, MOUSE_BUTTONS, 0),
-               _store(shift, SELECT_POLL_PC, click, MOUSE_BUTTONS, RIGHT)]
+               _store(shift, SELECT_POLL_PC, click, MOUSE_BUTTONS, LEFT)]
     if take_off:
         return click
     release = click + 1 + rng.choice((0, 1))          # "stay": moved there; a release re-arms; the second click ends it
     last = release + 1 + rng.choice((0, 1))
-    stores += [_store(shift, SELECT_POLL_PC, release, MOUSE_BUTTONS, 0), _store(shift, SELECT_POLL_PC, last, MOUSE_BUTTONS, RIGHT)]
+    stores += [_store(shift, SELECT_POLL_PC, release, MOUSE_BUTTONS, 0), _store(shift, SELECT_POLL_PC, last, MOUSE_BUTTONS, LEFT)]
     return last
 
 

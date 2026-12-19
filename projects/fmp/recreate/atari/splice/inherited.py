@@ -65,7 +65,7 @@ NEVER_INHERITED = {
     (0x20D60, "d6"): "ai_rebuild_turrets: center_view_on(d5, d6) only when d5 >= 0, and d5 is set with d6 (from -1)",
     (0x19B14, "d6"): "place_item_at: d6 is the unit's barred mask, set when the item is a unit (< 0xf0); the hex tests "
                      "reading it are on the unit path ($19C62, the same test)",
-    (0x1B952, "d6"): "overview_screen: case 0x13 (the minimap click) passes the click's point, d6/d7; only a right click's "
+    (0x1B952, "d6"): "overview_screen: case 0x13 (the minimap click) passes the click's point, d6/d7; only a left click's "
                      "find_rect_at yields 0x13, after setting them (no hotkey maps to it)",
     (0x1B952, "d7"): "overview_screen: as its d6",
     (0x10A6E, "d4"): "game_main: turn_landing gets num_players + 1 (a player loop's end) on both paths: they part on "

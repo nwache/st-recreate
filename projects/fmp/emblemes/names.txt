@@ -197,7 +197,7 @@ var 0x00015744 screen_back_alloc  # ctx
 
 # First pass (2026-12-19): main and what it calls, each read from its body.
 fn 0x0001002a editor_loop
-cmt 0x0001002a The editor's command loop, drawing on the front screen (screen_back pointed at editor_screen; spare_screen holds the other): Esc or button 0 quits; the buttons (editor_buttons, picked by Space or mouse_buttons == 2 over them, or a function key): F4 1 load, F8 2 save, 3 the palette (no key), F5 4 the fill tool, F6 5 the pen, 6 the zoomed grid (draw with the tool), F3 7 copy the stock emblem shown, F7 8 undo, F1 9 / F2 10 the previous / next stock emblem, F9 11 clear to the current colour, F10 12 the name. The current colour is a local, 1..15.
+cmt 0x0001002a The editor's command loop, drawing on the front screen (screen_back pointed at editor_screen; spare_screen holds the other): Esc or button 0 quits; the buttons (editor_buttons, picked by Space or the left button (mouse_buttons == 2) over them, or a function key): F4 1 load, F8 2 save, 3 the palette (no key), F5 4 the fill tool, F6 5 the pen, 6 the zoomed grid (draw with the tool), F3 7 copy the stock emblem shown, F7 8 undo, F1 9 / F2 10 the previous / next stock emblem, F9 11 clear to the current colour, F10 12 the name. The current colour is a local, 1..15.
 fn 0x000112b0 hide_text_cursor
 cmt 0x000112b0 Cconws of the escape string at 0x14d5a (FULL.PRG's hide_text_cursor's role; not byte-identical: its a4 offsets differ).
 fn 0x00011310 read_parent_keyboard_remap
