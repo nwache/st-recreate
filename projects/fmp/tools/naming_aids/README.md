@@ -1,7 +1,7 @@
 # Naming aids (session helpers, 2026-11-16)
 
 Throwaway scripts used to name locals and write comments module by module. Run them from a
-project directory (`projects/fmp` or `projects/fmp-emblemes`); they read `decomp.c`,
+project directory (`projects/fmp`); they read `decomp.c`,
 `modules.txt` and `names.txt` there.
 
 | Script | Use |
