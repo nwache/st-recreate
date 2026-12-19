@@ -4934,7 +4934,7 @@ measurement):
   the C's code larger than the original's asm (the rest). Not tried on a real TOS 1.x ROM; to settle it, run
   build/release/FULL.PRG under an original TOS image with 512 KB. Not changed yet.
 
-### The STE's hardware scroll (2026-12-17, under way)
+### The STE's hardware scroll (2026-12-17 to 2026-12-19)
 
 The smooth scroll above made a hex step slower than the original's jump on an STE. Its replacement there (user's
 choice, 2026-12-17): the STE video's fine scroll. The board is drawn into a picture larger than the screen and the
@@ -5143,3 +5143,23 @@ with the blitter keeps its slide (landing, scroll_view_to) and its glide (the hu
 started): choose_landing's edge scroll on the glide (round 1; its landing marker follows the mouse, so it is drawn
 in each picture instead of hidden), and scroll_view_to's landing pan (human and computer landings) on the glide. The
 ST keeps the original's jump.
+
+**Phase 4 tried and dropped (2026-12-19).** The pan to the landing area (scroll_view_to) and choose_landing's edge
+scroll were put on the glide, the landing marker (the hull, its swatch and three turrets: four 32 x 32 sprites) drawn
+by the VBL under the pointer as the pointer is. Measured in Hatari on the STE, on the way to the new
+atari/release/landing_check.py (below):
+- the marker by the blitter, its registers kept around the VBL's own passes: about 100,000 cycles a VBL, the beam
+  showing it half drawn (planes missing);
+- by the 68000, from images shifted in advance (the 16 shifts of the hull and the turret, about 31 KB) in one sweep
+  down the picture (each row put back, kept and drawn at once): about 127,000 cycles a VBL on average, up to 174,000
+  (_hz_200 with Timer C's count: Timer C alone wraps every 192 counts and had read 16,000). The VBL then ran into the
+  next frame with the descent's looping sound to refill, and the next VBLs came late (50 of 511 taken after line 64,
+  none without the marker): a row costs about 1,600 cycles, and staying ahead of the beam needs under about 900.
+The gain was small: round 1 is one screen per player, and on an STE its slide (the marker in each in-between frame)
+already looks smooth to the user, at about 15 VBLs a hex. All of it reverted on the user's call; round 1 and the pan
+keep the slide (the ST its jump). Phase 4 is closed.
+- **atari/release/landing_check.py** (kept): the release program at real speed to round 1 -- F2, the set-up keys
+  (slot 1 a human, slot 2 a computer; sent once each, not checked), Return past the disk prompt, Esc until the landing
+  loop runs (Esc leaves the overview; a poked click would be a right-select, "land here" in the loop) -- then the edge
+  scroll right and left, VBLs a hex (and the hexes they were taken over) and screenshots on the way. The first harness to reach round 1 (the
+  deployment, round 2, still none). Not pass/fail: the screenshots are looked at.
