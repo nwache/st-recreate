@@ -33,7 +33,7 @@ PRG_TEXT_LENGTH = struct.Struct(">2xI")  # a GEMDOS header: the magic word, then
 
 class Profile:
     def __init__(self, *, key, original, names, catalog_dir, a4, globals_end, build, program_name, self_modified,
-                 whole_program, mapped_from=None):
+                 whole_program, mapped_from=None, defines=()):
         self.key = key
         self.original = original              # the PRG the splice starts from and the oracle runs
         self.names = names                    # its names.txt
@@ -45,6 +45,7 @@ class Profile:
         self.self_modified = self_modified    # {address: (bytes, why)}: what the original writes into its own code
         self.whole_program = whole_program    # every reachable function spliced (reach.py's proof applies)
         self.mapped_from = mapped_from        # the profile whose addresses the C names, when it is not this one's
+        self.defines = defines                # -D switches its build adds (the editor's: FMP_SPLICE_EDITOR)
 
     @property
     def c_a4(self):
@@ -92,6 +93,12 @@ class AddressMap:
         our_entry, our_end = self.our_routines[name]
         return our_entry + address - entry if our_end - our_entry == end - entry else None
 
+    def shared_routines(self):
+        """[(FULL.PRG entry, its end, the editor's entry)] for every routine both name at the same size: where a FULL.PRG
+        wait site the library C rings moves to (sched_target.c's editor_site, from the table splice.py writes)"""
+        return [(entry, end, self.our_routines[name][0]) for entry, end, name in self.their_routines
+                if name in self.our_routines and self.our_routines[name][1] - self.our_routines[name][0] == end - entry]
+
     def placed(self, address):
         named = self.named(address)
         return named if named is not None else self.routine_offset(address)
@@ -127,7 +134,7 @@ EMBLEMES = Profile(
     globals_end=0x15760,                   # file_dta's long at $1575C, the highest (emblemes/names.txt)
     build=RECREATE / "build" / "splice_emblemes", program_name="EMBLEMES.TOS",
     self_modified={0x144e4: (14, "plot_pixel_patched's four bit instructions, set_plot_colour's colour copied over them")},
-    whole_program=False, mapped_from=FULL)
+    whole_program=False, mapped_from=FULL, defines=("FMP_SPLICE_EDITOR",))
 
 
 def _moved(addresses):

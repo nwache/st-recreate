@@ -47,6 +47,8 @@ extern const uint16_t pixel_bit_masks[PIXEL_MASKS];   /* $14D30: 0x8000 >> n, a 
 #define FILL_SPAN_RIGHT     102                  /* -0x2(a5) */
 #define FILL_SEEDS_IN_FRAME 52                   /* the last seed whose column still lies in the frame */
 
+extern uint8_t *editor_screen;                   /* $15716: screen_front when the editor starts: the one it shows */
+extern uint8_t *spare_screen;                    /* $1571A: screen_back then: its copy behind a dialog */
 extern uint8_t *emblem_bank;                     /* $1571E: the emblem being edited, a 600-byte sprite bank */
 extern uint8_t *undo_bank;                       /* $15722: its copy for undo */
 
@@ -62,5 +64,19 @@ void draw_zoom_grid(int16_t x, int16_t y);                                      
 void flood_fill(uint8_t *sprite, int16_t x, int16_t y, int16_t x_min, int16_t y_min, int16_t x_max, int16_t y_max,
                 int16_t colour);                                                        /* $10AE6 */
 void flood_fill_emblem(int16_t x, int16_t y, int16_t colour);                           /* $10998 */
+
+/* prompt_insert_disk's waits: where the original re-reads each byte (the scheduled polls' sites, EMB_SITE) */
+#define PROMPT_RELEASE_BUTTONS_PC 0x1139cu       /* until no button... */
+#define PROMPT_RELEASE_KEY_PC     0x113a2u       /* ...and no key */
+#define PROMPT_PRESS_BUTTONS_PC   0x113aau       /* then until a button... */
+#define PROMPT_PRESS_KEY_PC       0x113b0u       /* ...or a key */
+#define PROMPT_WHILE_ABSENT       0              /* prompt_insert_disk's prompt_while: shown while the game disk is out */
+#define PROMPT_WHILE_PRESENT      1              /* ...while it is in (a save goes on another disk) */
+void save_editor_screen(void);                                                          /* $10ED4 */
+void restore_editor_screen(void);                                                       /* $10EEC */
+int editor_prompt_insert_disk(const char *text, int16_t prompt_while);                         /* $1136A */
+int editor_prompt_game_disk(void);                                                             /* $1150A */
+int editor_prompt_save_disk(void);                                                             /* $11340 */
+int16_t quit_confirmed(void);                                                           /* $10FB4 */
 
 #endif

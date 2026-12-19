@@ -7,7 +7,14 @@
 #include "crt0.h"
 #include "gfx.h"
 #include "misc.h"
+#include "cursor.h"
+#include "text.h"
+#include "tos.h"
+#include "ikbd.h"
+#include "sched.h"
 
+EMB_AT(0x15716) uint8_t *editor_screen;
+EMB_AT(0x1571a) uint8_t *spare_screen;
 EMB_AT(0x1571e) uint8_t *emblem_bank;
 EMB_AT(0x15722) uint8_t *undo_bank;
 EMB_AT(0x14d30) const uint16_t pixel_bit_masks[PIXEL_MASKS] = {
@@ -186,4 +193,62 @@ void flood_fill(uint8_t *sprite, int16_t x, int16_t y, int16_t x_min, int16_t y_
 void flood_fill_emblem(int16_t x, int16_t y, int16_t colour)
 {
     flood_fill(pak_entry(emblem_bank, 0), x, y, FILL_X_MIN, FILL_Y_MIN, FILL_X_MAX, FILL_Y_MAX, colour);
+}
+
+EMB_AT(0x1151e) const char game_disk_prompt[] = "INSERT FULL METAL PLANETE DISK";
+EMB_AT(0x11354) const char save_disk_prompt[] = "INSERT SAVE GAME DISK";
+
+/* $10ED4: the shown screen copied to spare_screen, before a dialog draws over it */
+void save_editor_screen(void)
+{
+    copy_32000_bytes(editor_screen, spare_screen);
+}
+
+/* $10EEC: a VSync, then spare_screen's copy put back */
+void restore_editor_screen(void)
+{
+    xbios_vsync();
+    copy_32000_bytes(spare_screen, editor_screen);
+}
+
+/* $1136A: the pointer hidden and the screen saved; while game_disk_present answers prompt_while, text shown on the
+ * screen on display (the editor draws on the one it shows: FULL.PRG's routine of the name draws on its back screen and
+ * swaps), a release and then a press waited for, and the disk asked again; at last the screen put back. The waits as
+ * scheduled polls of the original's reads (PROMPT_*_PC); 0 when the kit's cap ran out (the case is void) */
+int editor_prompt_insert_disk(const char *text, int16_t prompt_while)
+{
+    set_mouse_hidden(1);
+    xbios_vsync();
+    save_editor_screen();
+    while (game_disk_present() == prompt_while) {
+        xbios_vsync();
+        show_message(text);
+        while (sched_poll8(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), EMB_SITE(PROMPT_RELEASE_BUTTONS_PC))
+               || sched_poll8(LOW_MEMORY, ADDRESS_OF(&last_key), EMB_SITE(PROMPT_RELEASE_KEY_PC)))
+            ;
+        while (!sched_poll8(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), EMB_SITE(PROMPT_PRESS_BUTTONS_PC))
+               && !sched_poll8(LOW_MEMORY, ADDRESS_OF(&last_key), EMB_SITE(PROMPT_PRESS_KEY_PC)))
+            ;
+    }
+    restore_editor_screen();
+    set_mouse_hidden(0);
+    return 1;
+}
+
+/* $1150A: editor_prompt_insert_disk("INSERT FULL METAL PLANETE DISK") while the game disk is out: before going back */
+int editor_prompt_game_disk(void)
+{
+    return editor_prompt_insert_disk(game_disk_prompt, PROMPT_WHILE_ABSENT);
+}
+
+/* $11340: editor_prompt_insert_disk("INSERT SAVE GAME DISK") while the game disk is in: before a save */
+int editor_prompt_save_disk(void)
+{
+    return editor_prompt_insert_disk(save_disk_prompt, PROMPT_WHILE_PRESENT);
+}
+
+/* $10FB4: 1, Esc quits at once (editor_loop goes on for 0: a confirmation left out) */
+int16_t quit_confirmed(void)
+{
+    return 1;
 }

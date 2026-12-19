@@ -5340,3 +5340,28 @@ catalog) bound, while sources, builds and suites stay those of recreate/. emblem
 `make batch-emblemes ARGS="src/emblem.c:fn_a,fn_b"` runs it. Name include/emblem.h to the mutate step too (its
 constants are the editor's sizes; mutate.py mutates a header only when named). The Makefile's FULL.PRG lines name
 FMP_SPLICE_TARGET=full, so make test under the editor's environment still builds FULL.PRG.
+
+## Editor batch 4 -- the screen copies, the disk prompts, quit_confirmed (`src/emblem.c`)
+
+save_editor_screen, restore_editor_screen (a VSync, then the copy back), the editor's own prompt_insert_disk,
+prompt_game_disk and prompt_save_disk (C names editor_*: FULL.PRG's C has routines of those names, which differ --
+catalog `symbol`), quit_confirmed (1). The prompt's strings are pinned where the original keeps them, after each
+routine in TEXT (EMB_AT $1151E, $11354).
+
+**Wait sites in the editor's splice.** The editor's waits poll at its own sites (PROMPT_*_PC: the four reads of the
+release and press loops), the game's library C at FULL.PRG's (input_released_polled, the file selector's...). The
+spliced C rings a site's address in the doorbell (sched_target.c), and the oracle's schedule names the editor's:
+with FMP_SPLICE_EDITOR (the editor's build only), a site the editor's C tags (EMB_SITE: a high bit) is rung as it is,
+and any other is moved to the same offset in the editor's copy of its routine, from a table splice.py writes
+(fmp_editor_sites: the routines both name at the same size); one in none rings 0, which the harness refuses. The
+doorbell's base is its own symbol (fmp_site_zero), which the address map leaves alone. FULL.PRG's splice is byte for
+byte unchanged (its ring is the same code).
+
+The cases (emblemes/test/gen_emblem4.py): toutspr.pak staged present or declared absent (gen_batch115's method), and
+a plan of up to three rounds -- the last press still held for a few reads (a button or a key), idle reads, then a
+press by button or key, the disk swapped with the last -- turned into scheduled stores at the arrivals the four reads
+make (the key read only when no button is down). The message drawn by the game's show_message on the shown screen,
+from a three-sprite bar bank.
+
+Mutation: 22/27 killed (2 did not compile). Survivors: editor_prompt_insert_disk's `return 1 -> 2` and its
+set_mouse_hidden(1 -> 2) (only zero or not counts), equivalent; the header's three fill constants, batch 3's.

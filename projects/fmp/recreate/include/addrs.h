@@ -17,6 +17,12 @@
 
 #define FMP_A4  0x30e6eu                         /* the original's small-model data base (crt0_set_a4), DATA + 0x7ffe */
 
+/* EMB_SITE(pc): a wait site or stop the emblem editor's own C names (an EMBLEMES.TOS address), tagged apart from the
+ * FULL.PRG sites the game's library C names: the editor's splice rings it as it is and moves the others
+ * (atari/splice/sched_target.c). Only the doorbell reads the tag; FULL.PRG's C never uses it. */
+#define EMB_SITE_TAG        0x80000000u
+#define EMB_SITE(pc)        ((uint32_t)(pc) | EMB_SITE_TAG)
+
 #ifdef FMP_PINNED
 extern unsigned char fmp_ghidra_zero[];
 #define FMP_ADDR(ghidra_address)  ((uint32_t)(unsigned long)(fmp_ghidra_zero + (ghidra_address)))

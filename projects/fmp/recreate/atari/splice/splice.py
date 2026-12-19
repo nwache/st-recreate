@@ -72,6 +72,8 @@ ORIGINAL_PRG = PROFILE.original
 NAMES = PROFILE.names
 BUILD = PROFILE.build
 ADDRESS_MAP = PROFILE.address_map()              # the C's FULL.PRG addresses -> this program's; None for FULL.PRG
+SITE_BASE_SYMBOL = "fmp_site_zero"               # sched_target.c's doorbell base in the editor's build: 0, never mapped
+EDITOR_SITES_SYMBOL = "fmp_editor_sites"         # ...and its table of the shared routines (editor_sites_source)
 
 CROSS = "m68k-linux-gnu-"
 # -Os, not -O2: the C must end below the generators' scratch at 0x50000 when test_splice loads it 0x4000 up (-O2 ran
@@ -84,6 +86,7 @@ CFLAGS = ["-mcpu=68000", "-Os", *ALIGNMENT_FLAGS, "-fomit-frame-pointer", "-ffre
           "-fno-delete-null-pointer-checks", "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Werror",
           "-std=c99", "-DFMP_PINNED", f"-I{RECREATE / 'include'}", f"-I{KIT_INCLUDE}",
           "-ffunction-sections", "-fdata-sections"]   # a section per function, so --gc-sections drops the unreached ones
+CFLAGS += [f"-D{define}" for define in PROFILE.defines]
 
 GHIDRA_TEXT = 0x10000            # names.txt / Ghidra addresses = text offset + this
 GLOBALS_END = PROFILE.globals_end   # end of the undeclared globals (module docstring, point 1)
@@ -330,6 +333,7 @@ def linker_script(base, pinned=None):
    drops whatever they do not reach -- the host-only (splice=False) functions a source file also holds. The pinned
    definitions (include/fmp_at.h) each at its original address. */
 fmp_ghidra_zero = 0;
+{SITE_BASE_SYMBOL} = 0;
 SECTIONS
 {{
 {pinned_script(pinned or {})}  . = {base:#x};
@@ -346,11 +350,24 @@ def run(command):
     return result.stdout
 
 
+def editor_sites_source():
+    """GNU as source for the editor's build: the shared routines' (FULL.PRG entry, end, the editor's entry), count
+    first, as plain longs (Ghidra addresses: sched_target.c's editor_site moves a FULL.PRG wait site with them). None
+    for FULL.PRG's build"""
+    if ADDRESS_MAP is None:
+        return ""
+    rows = ADDRESS_MAP.shared_routines()
+    lines = ["", "\t.section .rodata.fmp_editor_sites", "\t.even", f"\t.globl {EDITOR_SITES_SYMBOL}",
+             f"{EDITOR_SITES_SYMBOL}:", f"\t.long {len(rows)}"]
+    lines += [f"\t.long {entry:#x}, {end:#x}, {ours:#x}" for entry, end, ours in rows]
+    return "\n".join(lines) + "\n"
+
+
 def compile_and_link(build, replaced=None):
     """the splice's ELF, built in `build`; `replaced` maps a source to the file compiled in its place (a mutant)"""
     replaced = replaced or {}
     build.mkdir(parents=True, exist_ok=True)
-    (build / "stubs.S").write_text(stub_source(STUBBED, shadowed_entries()))
+    (build / "stubs.S").write_text(stub_source(STUBBED, shadowed_entries()) + editor_sites_source())
     objects = []
     for source in [replaced.get(path, path) for path in [*C_SOURCES, *TARGET_SOURCES]] + [build / "stubs.S"]:
         obj = build / (source.stem + ".o")
@@ -495,7 +512,7 @@ def make_fixups(body, relocations, program_end):
         # Against the address-space base, GCC may split `base + offset` into a relocated base and a plain
         # offset (lea fmp_ghidra_zero,a4 ... then the offset added elsewhere): the value can be anything,
         # and relocating it by the load shift is still right, because the code stays linear in the base.
-        if symbol != ADDRESS_BASE_SYMBOL and not GHIDRA_TEXT <= value < program_end:
+        if symbol not in (ADDRESS_BASE_SYMBOL, SITE_BASE_SYMBOL) and not GHIDRA_TEXT <= value < program_end:
             raise SystemExit(f"absolute longword {value:#x} at {address:#x} ({symbol}) points outside the program")
         if symbol == ADDRESS_BASE_SYMBOL and ADDRESS_MAP is not None:
             # a FULL.PRG address the C names (FMP_ADDR, FMP_ENTRY): this program's of the same name, or refused. By

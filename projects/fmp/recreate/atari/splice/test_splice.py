@@ -284,7 +284,7 @@ def test_no_bare_program_addresses():
                 named_pc = re.match(r"\s*#define\s+\w+_PC\s", code)
                 # FMP_AT / EMB_AT: where a definition is pinned; FMP_ENTRY / FMP_TOKEN / FMP_DATA: FMP_ADDR's in the
                 # pinned build
-                if before.rstrip().endswith(("FMP_ADDR(", "FMP_AT(", "EMB_AT(", "FMP_ENTRY(", "FMP_TOKEN(", "FMP_DATA(")) \
+                if before.rstrip().endswith(("FMP_ADDR(", "FMP_AT(", "EMB_AT(", "EMB_SITE(", "FMP_ENTRY(", "FMP_TOKEN(", "FMP_DATA(")) \
                         or named_pc:
                     continue
                 if (f"src/{path.name}" if path.parent.name == "src" else f"include/{path.name}", match.group()) in NOT_ADDRESSES:

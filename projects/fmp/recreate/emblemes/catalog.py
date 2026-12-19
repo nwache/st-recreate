@@ -29,6 +29,13 @@ FUNCTIONS = (
     # the fill tool
     Function("flood_fill", 0x10ae6, ("l", "w", "w", "w", "w", "w", "w", "w"), "emblem.c", native=True),
     Function("flood_fill_emblem", 0x10998, ("w", "w", "w"), "emblem.c", native=True),
+    # the screens and the disk prompts (the editor's own: FULL.PRG's prompt routines of the same names differ)
+    Function("save_editor_screen", 0x10ed4, (), "emblem.c", native=True),
+    Function("restore_editor_screen", 0x10eec, (), "emblem.c", native=True),
+    Function("prompt_insert_disk", 0x1136a, ("l", "w"), "emblem.c", symbol="editor_prompt_insert_disk", native=True),
+    Function("prompt_game_disk", 0x1150a, (), "emblem.c", symbol="editor_prompt_game_disk", native=True),
+    Function("prompt_save_disk", 0x11340, (), "emblem.c", symbol="editor_prompt_save_disk", native=True),
+    Function("quit_confirmed", 0x10fb4, (), "emblem.c", result="w", native=True),
 )
 
 BY_NAME = {f.name: f for f in FUNCTIONS}

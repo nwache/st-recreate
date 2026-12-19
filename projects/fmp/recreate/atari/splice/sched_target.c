@@ -15,11 +15,36 @@
 
 volatile uint32_t fmp_sched_doorbell;
 
+#if defined(FMP_PINNED) && defined(FMP_SPLICE_EDITOR)
+/* THE EDITOR'S BUILD (atari/splice/target.py's EMBLEMES profile): a wait site is either the editor's own, tagged
+ * (EMB_SITE: its EMBLEMES.TOS address as it is), or a FULL.PRG one the game's library C names, moved to the same
+ * offset in the editor's copy of the routine (fmp_editor_sites, from splice.py: the routines both name at the same
+ * size); one in no such routine rings 0, a site no case declares, so the harness refuses it. The doorbell's base is
+ * fmp_site_zero, which the splice's address map leaves alone (fmp_ghidra_zero would be moved) */
+extern const uint32_t fmp_editor_sites[];        /* count, then (FULL.PRG entry, end, the editor's entry) */
+extern unsigned char fmp_site_zero[];
+
+static uint32_t editor_site(uint32_t ghidra_pc)
+{
+    if (ghidra_pc & EMB_SITE_TAG)
+        return ghidra_pc & ~EMB_SITE_TAG;
+    for (uint32_t row = 0; row < fmp_editor_sites[0]; row++) {
+        const uint32_t *routine = &fmp_editor_sites[1 + 3 * row];
+        if (routine[0] <= ghidra_pc && ghidra_pc < routine[1])
+            return routine[2] + (ghidra_pc - routine[0]);
+    }
+    return 0;
+}
+#endif
+
 /* the doorbell takes the original's PC, relocated: the pinned build alone has the original's map (addrs.h); the
  * release build rings nothing */
 static void ring(uint32_t ghidra_pc)
 {
-#ifdef FMP_PINNED
+#if defined(FMP_PINNED) && defined(FMP_SPLICE_EDITOR)
+    uint32_t site = editor_site(ghidra_pc);
+    fmp_sched_doorbell = site ? (uint32_t)(uintptr_t)(fmp_site_zero + site) : 0;
+#elif defined(FMP_PINNED)
     fmp_sched_doorbell = FMP_ADDR(ghidra_pc);
 #else
     (void)ghidra_pc;
