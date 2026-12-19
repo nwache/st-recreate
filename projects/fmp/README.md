@@ -10,7 +10,7 @@ Both belong to this project:
 | Binary | Role | State |
 |---|---|---|
 | `AUTO\FULL.PRG` (110,812 bytes) | the game; auto-runs at boot | named, reconstructed (below) |
-| `EMBLEMES.TOS` (22,588 bytes) | the emblem editor, started from the main menu: players draw a 21x25 emblem (wide x high) in a zoomed grid (pen, flood fill, undo) and save it as `*.EMB` | being named in `emblemes/` (below) |
+| `EMBLEMES.TOS` (22,588 bytes) | the emblem editor, started from the main menu: players draw a 21x25 emblem (wide x high) in a zoomed grid (pen, flood fill, undo) and save it as `*.EMB` | all named in `emblemes/` (below) |
 
 `FULL.PRG` launches `EMBLEMES.TOS` as a child from the main menu (case 3):
 `run_emblemes` (`0x1192a`) calls `set_trap6_vector`, then
@@ -34,12 +34,20 @@ over by `tools/port_names.py` (`fn`/`var` only; `# ctx` where a name is inferred
 python3 tools/port_names.py projects/fmp/bin/FULL.PRG projects/fmp/names.txt projects/fmp/decomp.c \
     projects/fmp/bin/EMBLEMES.TOS projects/fmp/emblemes/names.txt --shared
 ```
-State (2026-12-19): the analysis found 125 functions; the ported `fn` lines create those it had
-missed, 159 in all. 112 matched `FULL.PRG`'s (190 names with the globals they reach), and a first
-pass names `main`'s own calls and the editor's globals: the command loop (`editor_loop`), the
-zoomed grid, filling and undo, the keyboard flag read back from `FULL.PRG` (the TRAP #6 vector
-slot), the disk prompt, the resources (`cadre`, `fmpalet`, `emblemes.spr`, `dir.spr`). 28 functions
-are still unnamed, and some code may not be reached yet (an earlier attempt named 157).
+State (2026-12-19): every function is named, 198 in all (`_start` from the loader). The analysis found 125; the ported `fn` lines
+create those it had missed (159). 112 matched `FULL.PRG`'s byte for byte (190 names with the globals they reach).
+The rest was read from the bodies:
+- **The editor's own code:** the command loop (`editor_loop`) and its 13 buttons (`editor_buttons`: load, save,
+  the palette, pen and fill tools, the zoomed grid, the stock emblems, undo, clear, the name), the grid's pixels,
+  the scan-line `flood_fill`, the `*.EMB` load and save, and the disk prompts.
+- **Library code whose a4 offsets differ from `FULL.PRG`'s:** the file selector, the message bar, the text field
+  and the IKBD packet handlers; these carry `FULL.PRG`'s names.
+- **Code the analysis did not reach:** the file selector's button cases (`code` lines, as in `FULL.PRG`) and
+  `strip_extension`, which they call; two routines nothing calls (as in `FULL.PRG`); and 36 TOS bindings that
+  `FULL.PRG`'s link left out. Where a body stopped short, a `code` line resumes it (`docs/ghidra-pipeline.md`).
+
+One quirk of the original: the flood fill's bounds reach one column and one row past the 21 x 25 grid, so a fill
+can colour pixels the grid never shows (`flood_fill_emblem`'s comment).
 
 ## Findings so far
 

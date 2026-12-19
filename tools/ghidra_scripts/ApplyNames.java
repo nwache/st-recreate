@@ -93,6 +93,8 @@ import java.util.Map;
 import java.util.TreeMap;
 
 public class ApplyNames extends GhidraScript {
+    /** The longest 68000 instruction: an opcode word and two 32-bit extensions (move.l #imm,abs.l). */
+    private static final int MAX_INSTRUCTION_BYTES = 10;
 
     @Override
     public void run() throws Exception {
@@ -310,12 +312,23 @@ public class ApplyNames extends GhidraScript {
             return false;
         }
         if (getInstructionAt(addr) == null) {
-            Data stale = getDataContaining(addr);
-            if (stale != null && stale.isDefined()) {
-                clearListing(stale.getMinAddress(), stale.getMaxAddress());
-            }
             DisassembleCommand cmd = new DisassembleCommand(addr, null, true);
             cmd.applyTo(currentProgram, monitor);
+            if (cmd.getDisassembledAddressSet().isEmpty()) {
+                // Data typed under the first instruction makes the disassembler refuse it ("conflicting data"): a
+                // long auto-analysis read as a pointer because its bytes look like an image address. Clear what
+                // overlaps the instruction's longest span, say so, and try once more.
+                Address spanEnd = addr.add(MAX_INSTRUCTION_BYTES - 1);
+                for (Address at = addr; at.compareTo(spanEnd) <= 0; at = at.next()) {
+                    Data stale = getDataContaining(at);
+                    if (stale != null && stale.isDefined()) {
+                        println("code: " + addr + ": cleared " + stale.getDataType().getName() + " at " + stale.getMinAddress());
+                        clearListing(stale.getMinAddress(), stale.getMaxAddress());
+                    }
+                }
+                cmd = new DisassembleCommand(addr, null, true);
+                cmd.applyTo(currentProgram, monitor);
+            }
             AddressSetView added = cmd.getDisassembledAddressSet();
             for (Instruction insn : currentProgram.getListing().getInstructions(added, true)) {
                 if (insn.getFlowType().isCall()) {

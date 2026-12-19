@@ -186,6 +186,14 @@ as a return, so for those the listing is the source; label each handler with a `
 `code` leaves a subroutine the new block calls, if it was not code yet, as a function of its own; it reports
 (`code: ... is not in ...`) a block that is already another function's or orphan code instead of moving it; and
 `nofn` clears only what no other function owns. On a reapply both find their work done and change nothing.
+A body that stops short although it falls through ("Failed to disassemble at X due to conflicting data at X+2" in
+Ghidra's error bookmarks), under an `fn` line as under a `code` one, had data typed inside an instruction. In
+EMBLEMES.TOS it is `move.w #1,-(SP); jsr abs.l` (`3f3c 0001 4eb9 ...`): at the 0x10000 base the long in the middle,
+`0x00014eb9`, is an image address, and auto-analysis made it a pointer (`file_selector` at `$1197A` and `$11A8E`, two
+TOS bindings); `strip_extension`'s `unlk; rts` had become the start of the string `"N]Nusansnom"`. A `code` line at
+the stop point resumes it: when the disassembly fails, `code` clears the data under the instruction's longest span
+(10 bytes), prints what it cleared (`code: X: cleared ...` in the reapply log) and tries once more. A real item
+cleared that way (the string after the `rts`) keeps its label only if a `var` line gives it one.
 
 **Reading by module.** Put a `modules.txt` next to `names.txt` and `reapply.sh` also splits the
 export into one `.c`/`.h` per module under `decomp/` (`tools/split_decomp.py`). A compiler emits a

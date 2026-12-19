@@ -184,7 +184,9 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   earlier covers the address (a string decoded as code). Drop it with `nofn`; for "N bytes, not code" inside a
   function, look for a computed jump to it and use `code` (`ghidra-pipeline.md`, "Code the analysis missed") -- or
   it is unreached code or inline data (file_selector's $1E992: a dead call, then strings), which stays as it is.
-  `comm` the listing's `; <name> @` lines against the catalog to find both.
+  `comm` the listing's `; <name> @` lines against the catalog to find both. A body that stops short with no
+  computed jump in sight had data typed inside an instruction (a `move.w #1,-(SP); jsr abs.l` pair at the 0x10000
+  base): a `code` line at the stop point resumes it (`ghidra-pipeline.md`, same section).
 - **Verify before naming.** Several FMP names written from position or a hunch were wrong until the body was
   read; mark a context-only name `# ctx`.
 

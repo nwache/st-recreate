@@ -197,7 +197,7 @@ var 0x00015744 screen_back_alloc  # ctx
 
 # First pass (2026-12-19): main and what it calls, each read from its body.
 fn 0x0001002a editor_loop
-cmt 0x0001002a The editor's command loop, drawing on the front screen (screen_back pointed at it, the two kept in 0x15716 / 0x1571a): Esc (case 0) leaves; F1-F10 (0x3b-0x44) and Space (0x39) or mouse_buttons == 2 pick the button under the pointer (find_rect_at on the button rects), dispatched by a switch.
+cmt 0x0001002a The editor's command loop, drawing on the front screen (screen_back pointed at editor_screen; spare_screen holds the other): Esc or button 0 quits; the buttons (editor_buttons, picked by Space or mouse_buttons == 2 over them, or a function key): F4 1 load, F8 2 save, 3 the palette (no key), F5 4 the fill tool, F6 5 the pen, 6 the zoomed grid (draw with the tool), F3 7 copy the stock emblem shown, F7 8 undo, F1 9 / F2 10 the previous / next stock emblem, F9 11 clear to the current colour, F10 12 the name. The current colour is a local, 1..15.
 fn 0x000112b0 hide_text_cursor
 cmt 0x000112b0 Cconws of the escape string at 0x14d5a (FULL.PRG's hide_text_cursor's role; not byte-identical: its a4 offsets differ).
 fn 0x00011310 read_parent_keyboard_remap
@@ -213,7 +213,7 @@ cmt 0x00010858 (colour): every pixel of the emblem's area in emblem_bank's sprit
 fn 0x000109d2 set_emblem_pixel
 cmt 0x000109d2 (sprite bank, x, y, colour): the pixel's bit set in each plane where colour has that plane's bit, cleared in the others (the bit masks at 0x14d30).
 fn 0x0001089c draw_zoom_grid
-cmt 0x0001089c (x, y): the zoomed grid, the emblem's 21 x 25 pixels (wide x high), each read by FUN_00010a6c and drawn as a cell by FUN_00010942, cells 5 pixels apart from (x, y).
+cmt 0x0001089c (x, y): the zoomed grid, the emblem's 21 x 25 pixels (wide x high), each read by get_emblem_pixel and drawn by draw_grid_cell, cells 5 pixels apart from (x, y); editor_loop passes (69, 6).
 fn 0x00010906 save_undo
 cmt 0x00010906 The emblem's 0x202 bytes (emblem_bank) copied into undo_bank.
 fn 0x00010924 restore_undo
@@ -235,3 +235,141 @@ cmt 0x00015726 fmpalet.pak: the editor's background picture (+0x22) and its pale
 var 0x0001572a emblem_choice_sprites
 cmt 0x0001572a emblemes.spr, loaded whole (load_whole_file): the stock emblems.
 var 0x00015730 dir_sprites
+
+# Second pass (2026-12-19): the commands editor_loop dispatches and the helpers left, each read from its body; names
+# FULL.PRG gives the same routine (a4 offsets aside) reused where the body matches.
+var 0x00014ca4 editor_buttons
+cmt 0x00014ca4 find_rect_at's rects, {id, x0, x1, y0, y1} words, -1-terminated: 0 quit (23-46, 168-190), 1 load, 2 save, 3 the palette (227-311, 141-191: 5 x 3 swatches of 16 px), 4 fill, 5 pen, 6 the zoomed grid (69-178, 6-134), 7 the stock emblem (238-270, 20-50), 8 undo, 9 / 10 previous / next stock emblem, 11 clear (its face shows the current colour: clear_button_rect), 12 the name field (62-189, 153-163).
+var 0x00014d12 clear_button_rect
+cmt 0x00014d12 editor_buttons' entry 11, the clear button (199-214, 173-187): it shows the current colour, filled when a palette swatch is picked (colour = row * 5 + column + 1, clamped to 1..15), and clears the emblem to it.
+var 0x00014d30 pixel_bit_masks
+cmt 0x00014d30 Sixteen words 0x8000 >> n: a pixel's bit in its plane word (set_emblem_pixel, get_emblem_pixel).
+var 0x00015610 emblem_name
+cmt 0x00015610 The emblem's name, typed in the name field (input_text_field, at most 16 characters); stored after the emblem's 0x202 bytes when saved (save_emblem: 0x222 bytes in all) and read back from there by a load.
+var 0x00015714 fill_tool
+cmt 0x00015714 The grid's tool: 0 the pen (button 5, the default), 1 the flood fill (button 4); the chosen button is outlined in colour 11, the other in 10.
+var 0x00015716 editor_screen
+cmt 0x00015716 screen_front when the editor starts: the screen it draws on and shows.
+var 0x0001571a spare_screen
+cmt 0x0001571a screen_back when the editor starts: holds a copy of editor_screen while a dialog draws over it (save_editor_screen / restore_editor_screen).
+var 0x0001572e stock_emblem_index
+cmt 0x0001572e Which stock emblem (emblem_choice_sprites) is shown, 0..11 (F1 / F2); button 7 copies it into the emblem.
+fn 0x00010942 draw_grid_cell
+cmt 0x00010942 (x, y, colour): one cell of the zoomed grid, fill_rect(x, y, x + 3, y + 3, colour).
+fn 0x00010970 plot_emblem_pixel
+cmt 0x00010970 (x, y, colour): set_emblem_pixel on emblem_bank's sprite.
+fn 0x00010998 flood_fill_emblem
+cmt 0x00010998 (x, y, colour): flood_fill on emblem_bank's sprite, bounds x 6..27 and y 3..28, both inclusive: one column and one row past the 21 x 25 area fill_emblem and the grid cover, so a fill can colour pixels the grid never shows.
+fn 0x00010a6c get_emblem_pixel
+cmt 0x00010a6c (sprite bank, x, y): the pixel's colour 0-15, a bit from each plane (pixel_bit_masks).
+fn 0x00010ae6 flood_fill
+cmt 0x00010ae6 (sprite bank, x, y, x_min, y_min, x_max, y_max, colour; the bounds inclusive): a scan-line flood fill of the region of (x, y)'s colour with colour, nothing when it is that colour already: a 50-entry stack of seeds (x and y arrays on the stack frame), each span filled by fill_emblem_span, seeds pushed from the rows above and below.
+fn 0x00010cdc fill_emblem_span
+cmt 0x00010cdc (sprite bank, x0, x1, y, colour): set_emblem_pixel along the row from the smaller x to the larger.
+fn 0x00010d26 load_emblem
+cmt 0x00010d26 The *.EMB file selector over a copy of the screen (save_editor_screen), then the chosen file read whole into emblem_bank (load_file); "READ ERROR" (show_message_wait) and -1 when the read fails, else 0 (0 also when no file was chosen). editor_loop backs the emblem up in undo_bank first and puts it back on -1.
+fn 0x00010de6 save_emblem
+cmt 0x00010de6 prompt_save_disk, then the *.EMB file selector; emblem_name copied after the emblem's 0x202 bytes and the 0x222 bytes written (save_whole_file); "WRITE ERROR" and -1 when it fails, else 0.
+fn 0x00010ed4 save_editor_screen
+cmt 0x00010ed4 editor_screen copied to spare_screen (copy_32000_bytes), before a dialog.
+fn 0x00010eec restore_editor_screen
+cmt 0x00010eec A VSync, then spare_screen copied back to editor_screen.
+fn 0x00010fb4 quit_confirmed
+cmt 0x00010fb4 Returns 1: Esc quits at once (editor_loop would carry on for 0; a confirmation left out).
+fn 0x00011262 save_whole_file
+cmt 0x00011262 (name, buffer, length): Fcreate, Fwrite, Fclose; 0, or -1 when the file will not open or the write fails.
+fn 0x0001132a wait_input_released
+cmt 0x0001132a Waits until no mouse button and no key is down (FULL.PRG's wait_input_released).
+fn 0x00011340 prompt_save_disk
+cmt 0x00011340 prompt_insert_disk("INSERT SAVE GAME DISK", 1): shown while the game disk is in, before a save.
+fn 0x000113e0 show_message_at
+cmt 0x000113e0 (text, y): a message bar (draw_message_bar) strlen + 4 characters wide, centred on the 320-px screen, the text at (bar x + 16, y + 0x15) by gprintf("%I%CA%s"): FULL.PRG's show_message_at's role.
+fn 0x00011450 draw_message_bar
+cmt 0x00011450 (x, y, width_chars): a bar from cadre.pak sprites 0 (left), 2 (middle), 1 (right): FULL.PRG's draw_message_bar.
+fn 0x00011740 file_selector
+cmt 0x00011740 FULL.PRG's file_selector (col8, y, names, saving, extension, default_name, attr, pattern): the editor's two calls pass (5, 0x18, a 3000-byte Malloc, 0 for load_emblem or 1 for save_emblem, "EMB", 0L, 0, "*.EMB"); the chosen name, or 0. Saving, a typed name gets its extension from strip_extension.
+fn 0x00011b94 draw_text_cells
+cmt 0x00011b94 (col, row, ink, paper, text): text up to NUL or '.', one 8-px cell a char, opaque (FULL.PRG's draw_text_cells).
+fn 0x00011c3e draw_blank_field
+cmt 0x00011c3e (col, y, ink, paper, text): set_text_colours, then gprintf("%N%s") at x = col * 8: FULL.PRG's draw_blank_field (any text, the dots of an empty field included).
+fn 0x00011c90 input_text_field
+cmt 0x00011c90 (buffer, col, y, max_len): FULL.PRG's input_text_field: typed text into a dot-filled field up to max_len characters (letters, digits, space; Backspace), Return to finish (text cut at its first dot; 1 if not empty), Esc to give up.
+fn 0x00011e30 show_message_wait
+cmt 0x00011e30 (text): a message banner over a copy of the shown screen until a mouse button is released and pressed again (FULL.PRG's show_message_wait).
+fn 0x000123f4 ikbd_joystick0_packet
+cmt 0x000123f4 IKBD packet handler $fe (ikbd_read_byte's table): joystick 0's byte into joystick0_state, then the shared direction merge (FULL.PRG's label of the same name).
+fn 0x000123fc ikbd_joystick1_packet
+cmt 0x000123fc IKBD packet handler $ff: joystick 1's byte into joystick1_state, then the direction merge.
+fn 0x00012426 ikbd_mouse_packet
+cmt 0x00012426 IKBD packet handler $f8..$fb: the buttons (header & 3) into mouse_buttons and joystick1_state's fire bit, the relative move added to mouse_x / mouse_y and clamped.
+fn 0x00012666 remove_mouse_vbl_sv
+cmt 0x00012666 Supervisor: clears the VBL queue slot install_mouse_vbl_sv took (mouse_vbl_slot).
+fn 0x00014498 set_plot_colour
+cmt 0x00014498 (colour): self-modifying: copies colour's 14 bytes from plot_colour_code (0x144f4, 16 a colour) over plot_pixel_patched's four bit instructions, a bset or bclr per plane.
+fn 0x000144b6 plot_pixel_patched
+cmt 0x000144b6 (x, y): one pixel into screen_back in the colour set_plot_colour patched in (its four bclr.b are the colour-0 default; FULL.PRG's plot_pixel is another routine, which takes the colour); editor_loop's pen marks the emblem's actual-size copy with it.
+var 0x000144f4 plot_colour_code
+fn 0x00014c10 crt0_set_a4
+cmt 0x00014c10 Register glue: loads a4 with the small-data base (0x1cca2), called by crt0 (FULL.PRG's crt0_set_a4).
+
+# Third pass (2026-12-19): code the analysis did not reach. The file selector's button switch, as FULL.PRG's (the same
+# jump table, 13 word offsets from 0x11b66), and strip_extension, which its cases call; draw_text_transparent and
+# get_current_path, unreferenced as in FULL.PRG; and the library's TOS bindings FULL.PRG's link left out (none
+# called: each pushes its arguments and the function number, then the trap stub). Where a body stopped short, Ghidra
+# had typed `move.w #1,-(SP); jsr abs.l`'s middle long (0x0001_4eb9, an image address) as a pointer: the code lines
+# after the names resume it.
+code 0x00011964 0x00011740 0x00011b64   # button switch: jump table at 0x11b3c (FULL.PRG's 0x1e782 ... 0x1e982)
+code 0x000119e4 0x00011740 0x00011b64
+code 0x00011a0a 0x00011740 0x00011b64
+code 0x00011a40 0x00011740 0x00011b64
+code 0x00011a78 0x00011740 0x00011b64
+code 0x00011a84 0x00011740 0x00011b64
+code 0x0001197a 0x00011740   # falls through from 0x11976: the pointer Ghidra typed at 0x1197c had stopped the disassembly
+code 0x00011a8e 0x00011740   # likewise, after the bne at 0x11a8a
+fn 0x000115b8 strip_extension
+cmt 0x000115b8 (name, extension): FULL.PRG's strip_extension (the name up to its '.' into 0x155a8, "sansnom" when empty, then '.' and the extension); called by file_selector's name-entry case when saving (the typed name + ".EMB").
+fn 0x00011bec draw_text_transparent
+cmt 0x00011bec (x, y, colour, text): unreferenced, as FULL.PRG's: text in one colour over the screen, each char 1 px right of the last.
+fn 0x00013444 gemdos_pterm0
+fn 0x00013456 gemdos_cconin
+fn 0x0001346a gemdos_cconout
+fn 0x00013482 gemdos_pexec
+fn 0x000134c0 bios_getmpb
+fn 0x000134d6 bios_bconstat
+fn 0x000134ee bios_bconin
+fn 0x00013506 bios_bconout
+fn 0x00013522 bios_rwabs
+fn 0x0001354c bios_tickcal
+fn 0x00013560 bios_getbpb
+fn 0x00013578 bios_bcostat
+fn 0x00013590 bios_mediach
+fn 0x000135a8 bios_drvmap
+fn 0x000135bc bios_kbshift
+fn 0x000135d4 xbios_mfpint
+fn 0x000135f0 xbios_iorec
+fn 0x00013608 xbios_rsconf
+fn 0x00013636 xbios_keytbl
+fn 0x00013658 xbios_protobt
+fn 0x0001367e xbios_flopver
+fn 0x000136b0 xbios_scrdmp
+fn 0x000136c4 xbios_cursconf
+fn 0x000136e0 xbios_settime
+fn 0x000136f8 xbios_gettime
+fn 0x0001370c xbios_ikbdws
+fn 0x00013728 xbios_jdisint
+fn 0x00013740 xbios_jenabint
+fn 0x00013758 xbios_giaccess
+fn 0x00013778 xbios_offgibit
+fn 0x00013790 xbios_ongibit
+fn 0x000137a8 xbios_setprt
+fn 0x000137c0 xbios_kbdvbase
+fn 0x000137d4 xbios_kbrate
+fn 0x000137f0 xbios_prtblk
+fn 0x00013808 xbios_puntaes
+fn 0x000116aa get_current_path
+cmt 0x000116aa Unreferenced (FULL.PRG's 0x1e4c8 is the same, left as bytes): function 0x47 with (buffer 0x155bc, drive 0) through xbios_trap, then the buffer. 0x47 is GEMDOS Dgetpath; through TRAP #14 it is no ST XBIOS call: a slip the program never runs.
+code 0x00011620 0x000115b8   # strip_extension's unlk / rts, typed as the string "N]Nusansnom"
+var 0x00011624 default_save_name
+cmt 0x00011624 "sansnom" (no name): strip_extension's name when the typed one is empty.
+code 0x0001345a 0x00013456   # gemdos_cconin after its link: the pointer typed at 0x1345c
+code 0x000134de 0x000134d6   # bios_bconstat, likewise
