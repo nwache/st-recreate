@@ -218,3 +218,43 @@ def test_a_pinned_pointer_the_c_spells_in_full_prg_is_checked_against_the_editor
     assert splice.pinned_problems(body, fixups, pinned, len(body) + splice.GHIDRA_TEXT) == []
     wrong = [(name, address, (FONT + 2).to_bytes(4, "big"), relocated) for name, address, _, relocated in pinned]
     assert splice.pinned_problems(body, fixups, wrong, len(body) + splice.GHIDRA_TEXT)
+
+
+# ---- the editor's wait sites (sched_target.c's editor_site, splice.py's fmp_editor_sites) -------------------------
+SITE_DEFINE = re.compile(r"#define\s+(\w+_PC)\s+(0x[0-9a-f]+)u?\b")
+FULL_PRG, EDITOR_PRG = target.FULL.original.read_bytes(), target.EMBLEMES.original.read_bytes()
+PRG_HEADER_BYTES = 0x1c
+
+
+def _opcode(prg, address):
+    at = address - splice.GHIDRA_TEXT + PRG_HEADER_BYTES
+    return prg[at:at + 2]
+
+
+def test_every_full_prg_wait_site_in_a_shared_routine_moves_to_its_instruction():
+    """a site the game's library C rings (an *_PC of include/) inside a routine both programs share lands, moved by
+    the table, on the same opcode in the editor's copy -- else the editor's splice would ring the wrong place"""
+    rows = EDITOR_MAP.shared_routines()
+    checked = 0
+    for header in sorted((RECREATE / "include").glob("*.h")):
+        for name, value in SITE_DEFINE.findall(header.read_text()):
+            pc = int(value, 16)
+            row = next((r for r in rows if r[0] <= pc < r[1]), None)
+            if row is None:
+                continue
+            moved = row[2] + pc - row[0]
+            assert _opcode(EDITOR_PRG, moved) == _opcode(FULL_PRG, pc), f"{header.name}: {name} ${pc:X} -> ${moved:X}"
+            checked += 1
+    assert checked, "no FULL.PRG wait site in a shared routine: the check checks nothing"
+
+
+def test_the_sites_table_reads_back_as_the_c_reads_it(monkeypatch):
+    """fmp_editor_sites: the count, then (FULL.PRG entry, end, the editor's entry) longs -- sched_target.c's stride"""
+    monkeypatch.setattr(splice, "ADDRESS_MAP", EDITOR_MAP)
+    longs = [int(value, 16) if value.startswith("0x") else int(value) for line in splice.editor_sites_source().splitlines()
+             if line.strip().startswith(".long") for value in line.split(".long")[1].replace(",", " ").split()]
+    rows = EDITOR_MAP.shared_routines()
+    assert longs[0] == len(rows) and len(longs) == 1 + 3 * len(rows)
+    assert [tuple(longs[1 + 3 * n:4 + 3 * n]) for n in range(len(rows))] == rows
+    monkeypatch.setattr(splice, "ADDRESS_MAP", None)
+    assert splice.editor_sites_source() == ""                  # FULL.PRG's build: no table

@@ -5353,7 +5353,8 @@ release and press loops), the game's library C at FULL.PRG's (input_released_pol
 spliced C rings a site's address in the doorbell (sched_target.c), and the oracle's schedule names the editor's:
 with FMP_SPLICE_EDITOR (the editor's build only), a site the editor's C tags (EMB_SITE: a high bit) is rung as it is,
 and any other is moved to the same offset in the editor's copy of its routine, from a table splice.py writes
-(fmp_editor_sites: the routines both name at the same size); one in none rings 0, which the harness refuses. The
+(fmp_editor_sites: the routines both name at the same size); one in none rings 0, which nothing matches: the wait
+overruns the case (test_build_tools.py checks that every FULL.PRG site in a shared routine maps to its instruction). The
 doorbell's base is its own symbol (fmp_site_zero), which the address map leaves alone. FULL.PRG's splice is byte for
 byte unchanged (its ring is the same code).
 

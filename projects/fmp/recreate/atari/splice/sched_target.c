@@ -19,7 +19,9 @@ volatile uint32_t fmp_sched_doorbell;
 /* THE EDITOR'S BUILD (atari/splice/target.py's EMBLEMES profile): a wait site is either the editor's own, tagged
  * (EMB_SITE: its EMBLEMES.TOS address as it is), or a FULL.PRG one the game's library C names, moved to the same
  * offset in the editor's copy of the routine (fmp_editor_sites, from splice.py: the routines both name at the same
- * size); one in no such routine rings 0, a site no case declares, so the harness refuses it. The doorbell's base is
+ * size); one in no such routine rings 0, which no schedule entry or stop matches: the wait then never ends, and the case
+ * overruns its instruction cap (or misses its stop) -- a failure that names the schedule, not the site, so a site that
+ * does not map shows as an overrun. test_build_tools.py checks every FULL.PRG site in a shared routine. The doorbell's base is
  * fmp_site_zero, which the splice's address map leaves alone (fmp_ghidra_zero would be moved) */
 extern const uint32_t fmp_editor_sites[];        /* count, then (FULL.PRG entry, end, the editor's entry) */
 extern unsigned char fmp_site_zero[];
