@@ -335,3 +335,67 @@ int32_t save_whole_file(const char *name, const void *buffer, uint32_t length)
     gemdos_fclose((int16_t)created);
     return 0;
 }
+
+/* the *.EMB dialogs' strings, where the original keeps them after each routine */
+EMB_AT(0x10dd0) const char emblem_load_extension[] = "EMB";
+EMB_AT(0x10dd4) const char emblem_load_pattern[] = "*.EMB";
+EMB_AT(0x10dda) const char emblem_read_error[] = "READ ERROR";
+EMB_AT(0x10ebe) const char emblem_save_extension[] = "EMB";
+EMB_AT(0x10ec2) const char emblem_save_pattern[] = "*.EMB";
+EMB_AT(0x10ec8) const char emblem_write_error[] = "WRITE ERROR";
+EMB_AT(0x15610) char emblem_name[EMBLEM_NAME_BYTES];
+
+/* the *.EMB dialogs' opening: the pointer hidden, the shown screen saved, a block Malloc'd for the selector's names
+ * (load_emblem, save_emblem): returns the block */
+static char *begin_emblem_dialog(void)
+{
+    set_mouse_hidden(1);
+    xbios_vsync();
+    save_editor_screen();
+    return (char *)(uintptr_t)gemdos_malloc(SAVE_NAMES_BYTES);
+}
+
+/* ...and its close: the block freed, the pointer hidden (again), the screen put back */
+static void end_emblem_dialog(char *names)
+{
+    gemdos_mfree(names);
+    set_mouse_hidden(1);
+    xbios_vsync();
+    restore_editor_screen();
+}
+
+/* $10D26: the *.EMB file selector (not in save mode); the chosen file read whole into emblem_bank (load_file), READ
+ * ERROR shown when it will not open. EMBLEM_FILE_FAILED then, else 0 (no file chosen too). The pointer is left hidden
+ * (both of the original's calls hide it); editor_loop shows it again */
+int16_t load_emblem(void)
+{
+    char *names = begin_emblem_dialog();
+    const char *chosen = file_selector(EDITOR_DIALOG_COL8, EDITOR_DIALOG_Y, names, 0, emblem_load_extension, 0, 0, emblem_load_pattern);
+    int16_t result = 0;
+    if (chosen && !load_file(chosen, emblem_bank)) {
+        show_message_wait(emblem_read_error);
+        result = EMBLEM_FILE_FAILED;
+    }
+    end_emblem_dialog(names);
+    return result;
+}
+
+/* $10DE6: the save disk asked for, then the *.EMB file selector in save mode; emblem_name copied after the emblem
+ * (whether a file was chosen or not), and the emblem file (EMBLEM_SAVE_BYTES) written to the chosen one, WRITE ERROR
+ * shown when that fails (save_whole_file's low word, as the original tests it). EMBLEM_FILE_FAILED then, else 0; the
+ * pointer shown at last */
+int16_t save_emblem(void)
+{
+    editor_prompt_save_disk();
+    char *names = begin_emblem_dialog();
+    const char *chosen = file_selector(EDITOR_DIALOG_COL8, EDITOR_DIALOG_Y, names, 1, emblem_save_extension, 0, 0, emblem_save_pattern);
+    int16_t result = 0;
+    crt_memmove((const uint8_t *)emblem_name, emblem_bank + EMBLEM_UNDO_BYTES, EMBLEM_NAME_BYTES);
+    if (chosen && (int16_t)save_whole_file(chosen, emblem_bank, EMBLEM_SAVE_BYTES)) {
+        show_message_wait(emblem_write_error);
+        result = EMBLEM_FILE_FAILED;
+    }
+    end_emblem_dialog(names);
+    set_mouse_hidden(0);
+    return result;
+}

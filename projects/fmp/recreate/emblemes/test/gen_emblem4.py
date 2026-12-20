@@ -92,10 +92,12 @@ def _rounds(rng, shift, rounds, swap_flag):
     return entries, {address + shift: bytes((value,)) for address, value in initial.items()}
 
 
-def disk_prompt(rng, shift, prompt_while, rounds):
-    """the prompt run `rounds` rounds (prompt_while: 1 while the game disk is in), toutspr.pak staged to match"""
+def disk_prompt(rng, shift, prompt_while, rounds, files=()):
+    """the prompt run `rounds` rounds (prompt_while: 1 while the game disk is in), toutspr.pak staged to match;
+    `files` staged after it (save_emblem's)"""
     present = prompt_while == 1 if rounds else prompt_while == 0
-    staged, handles = harness.stage_files([(GAME_DISK_FILE, _noise(rng, 16))], absent=() if present else (GAME_DISK_FILE,))
+    staged, handles = harness.stage_files([(GAME_DISK_FILE, _noise(rng, 16))] + list(files),
+                                          absent=() if present else (GAME_DISK_FILE,))
     entries, held = _rounds(rng, shift, rounds, (harness.fs_absent_flag(handles[GAME_DISK_FILE]), int(present)))
     pokes = {**_screens(rng, shift), **staged, **held, SCHEDULE: entries,
              WAIT_SITES: sorted(site + shift for site in (RELEASE_BUTTONS, RELEASE_KEY, PRESS_BUTTONS, PRESS_KEY))}

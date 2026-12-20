@@ -105,4 +105,14 @@ int32_t file_size(const char *name);                                            
 int32_t load_whole_file(const char *name);                                              /* $11F42 */
 int32_t save_whole_file(const char *name, const void *buffer, uint32_t length);         /* $11262 */
 
+/* the *.EMB files: the emblem (EMBLEM_UNDO_BYTES), then its name as typed (input_text_field, at most 16 characters) */
+#define EMBLEM_NAME_BYTES   0x20
+#define EMBLEM_SAVE_BYTES   (EMBLEM_UNDO_BYTES + EMBLEM_NAME_BYTES)   /* 0x222: what save_emblem writes */
+#define EDITOR_DIALOG_COL8  5                    /* file_selector's window: cell column, row */
+#define EDITOR_DIALOG_Y     0x18
+#define EMBLEM_FILE_FAILED  (-1)                 /* load_emblem / save_emblem: the read or the write failed */
+extern char emblem_name[EMBLEM_NAME_BYTES];                                             /* $15610 */
+int16_t load_emblem(void);                                                              /* $10D26 */
+int16_t save_emblem(void);                                                              /* $10DE6 */
+
 #endif

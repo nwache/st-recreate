@@ -42,6 +42,9 @@ FUNCTIONS = (
     Function("file_size", 0x14880, ("l",), "emblem.c", result="l", native=True),
     Function("load_whole_file", 0x11f42, ("l",), "emblem.c", result="l", native=True),
     Function("save_whole_file", 0x11262, ("l", "l", "l"), "emblem.c", result="l", native=True),
+    # the *.EMB dialogs (over the game's file_selector)
+    Function("load_emblem", 0x10d26, (), "emblem.c", result="w", native=True),
+    Function("save_emblem", 0x10de6, (), "emblem.c", result="w", native=True),
 )
 
 BY_NAME = {f.name: f for f in FUNCTIONS}

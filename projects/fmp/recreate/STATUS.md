@@ -5387,3 +5387,36 @@ a failing Fcreate or Fwrite as unmodeled -- it has no basis for a disk error -- 
 on reading the lines); the header's three fill constants (batch 3). The first run's survivors that were the cases'
 fault -- no file past 64 KB (d_length's high word), none of one byte, no empty save, and an empty file never drawn
 (a length of 0 read as false in the generator) -- are cases now.
+
+## Editor batch 6 -- the *.EMB dialogs (`src/emblem.c`)
+
+- **load_emblem** ($10D26): the pointer hidden, the screen saved, the game's file_selector over *.EMB (window 5, $18;
+  not in save mode) in a 3000-byte Malloc; the picked file read into emblem_bank (load_file), READ ERROR
+  (show_message_wait) and -1 when it will not open, else 0. Its close hides the pointer a second time and leaves it
+  hidden: editor_loop shows it.
+- **save_emblem** ($10DE6): the editor's prompt_save_disk first, then the same dialog in save mode; emblem_name
+  copied after the emblem's 0x202 bytes whether a file was picked or not, the 0x222 bytes written (save_whole_file,
+  its low word tested), WRITE ERROR and -1 when that fails; the pointer shown at the end.
+- The strings pinned where the original keeps them after each routine (EMB_AT $10DD0.., $10EBE..), emblem_name at
+  $15610 (0x20 bytes, nothing else named there).
+
+**The selector's script, shared (test/input_script.py).** The game's file_selector cases (gen_batch112's script of
+rounds, gen_batch37's Schedule and input_text_field keys) moved into a module with no `@case`, which the editor's
+generators can import (a FULL.PRG generator module registers rows the editor's catalog lacks, so importing one
+fails). gen_batch112 and gen_batch37 re-export what they defined; the first 4 cases of all 249 FULL.PRG generators that
+import them hash the same before and after. `selector_run` also tells whether the run returns a listed name.
+emblemes/test/gen_emblem6.py runs that script at FULL.PRG's addresses and moves every site and input byte through the
+splice's address map (target.EMBLEMES.address_map(): a global by name, a site by routine offset), dir.spr the original's.
+
+The cases: load 100, save 60; files the original's FLAG001.EMB, noise of the file's length, shorter, longer, empty.
+READ ERROR is reached by taking the listed files away (fs_absent_flag) at the selector's last round, on runs that
+return a name: load_file's Fopen fails, and show_message_wait's swap, release and press are scheduled. WRITE ERROR is
+not reached: the OS model refuses a failing Fcreate or Fwrite as unmodeled, and the selector offers only staged
+files (a typed name would be a file the model never staged; "give up" types one and Esc's).
+
+Mutation (mutate.py, src/emblem.c with include/emblem.h): 34/40 killed (8 did not compile, 1 timed out). Survivors,
+equivalent: file_selector's attribute 0 -> 1, twice (the GEMDOS model ignores Fsfirst's attribute, as batch 5's);
+set_mouse_hidden(1 -> 2), twice (only zero or not counts, as batch 4's); the header's three fill constants (batch 3).
+Three hand mutants, all killed: load_file's pointer tested as a word (the block at $D0000, its low word 0, after the
+review found the first block's nonzero low word let it through), the name's copy moved under `if (chosen)`, READ
+ERROR's message dropped. Reviewed (Sonnet) against the asm: no difference found.
