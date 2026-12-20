@@ -6,7 +6,8 @@
  *     index kept it, reading a glyph 2 KB further on;
  *   "clipped: R rows match" -- 'A' drawn across the top clip (its first 3 rows above it): of the 5 rows below, how
  *     many show the glyph's own rows 3..7, as the unclipped draw does. The original moved the font on by the row's
- *     screen offset + 1 for each row cut, so the rows below came from elsewhere in the font. */
+ *     screen offset + 1 for each row cut, so the rows below came from elsewhere in the font;
+ *   "tall clipped: R rows match" -- the same at double height (each glyph row drawn twice): of the 13 rows below. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -57,5 +58,20 @@ int main(void)
     for (int row = CLIPPED_ROWS; row < GLYPH_ROWS; row++)
         match += drawn_row(row) == first[row];
     printf("clipped: %d rows match\n", match);
+
+    static uint8_t tall_first[TALL_GLYPH_ROWS];
+    text_double_height = 1;
+    memset(screen, 0, sizeof screen);
+    clip_top_offset = 0;
+    draw_char('A', screen, font, 0, DRAW_Y);
+    for (int row = 0; row < TALL_GLYPH_ROWS; row++)
+        tall_first[row] = drawn_row(row);
+    memset(screen, 0, sizeof screen);
+    clip_top_offset = (DRAW_Y + CLIPPED_ROWS - 1) * STRIDE;
+    draw_char('A', screen, font, 0, DRAW_Y);
+    match = 0;
+    for (int row = CLIPPED_ROWS; row < TALL_GLYPH_ROWS; row++)
+        match += drawn_row(row) == tall_first[row];
+    printf("tall clipped: %d rows match\n", match);
     return 0;
 }

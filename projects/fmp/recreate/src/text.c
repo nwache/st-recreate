@@ -57,10 +57,10 @@ void set_text_colours(int16_t ink, int16_t paper)
  * by text_shifts[x & 7] into the group's plane words (x & ODD_BYTE: from the group's low byte into the next
  * group's high byte), in the ink's planes over what is there, or opaque with the paper's behind. Rows are cut
  * at the clip rows (clip_top_offset / clip_bottom_offset from `screen`, compared as the unsigned addresses the
- * original compares). Two of the original's quirks are kept: the glyph index keeps ch's high byte (only the low
- * byte has FIRST_GLYPH taken off), and a row cut at the top moves the font pointer on by the row offset's low
- * word + 1 -- what its `lea 1(a1,d0.w)` finds in d0, not a glyph row -- so a character crossing the top clip shows
- * other bytes below it. Double height reads each glyph row for the counter's runs of TALL_STAY, so the rows come
+ * original compares). Two of the original's bugs, which the pinned builds keep and the release fixes (STATUS.md,
+ * "Known bugs fixed", 20): the glyph index keeps ch's high byte (only the low byte has FIRST_GLYPH taken off), and a
+ * row cut at the top moves the font pointer on by the row offset's low word + 1 -- what its `lea 1(a1,d0.w)` finds in
+ * d0, not a glyph row -- so a character crossing the top clip shows other bytes below it. Double height reads each glyph row for the counter's runs of TALL_STAY, so the rows come
  * out unevenly stretched. */
 void draw_char(uint16_t ch, uint8_t *screen, const uint8_t *font, int16_t x, int16_t y)
 {
@@ -246,8 +246,10 @@ uint32_t emit_decimal_digit(uint32_t value, uint32_t power, char *out)
 }
 
 /* gprintf_long6 / _word5 / _word3 ($26EAE..): the digits from `power` down by emit_decimal_digit, NUL-ended in
- * digit_buffer; the leading zeros become spaces, the last kept as '0' when all are; then drawn. A first digit that
- * wraps to NUL puts that '0' in the byte before the buffer (clip_bottom_offset's low byte), as the original. */
+ * digit_buffer; the leading zeros become spaces, the last kept as '0' when all are; then drawn. In the pinned builds,
+ * as the original, a value too wide for its digits draws the characters after '9', and a first digit that wraps to
+ * NUL puts that '0' in the byte before the buffer (clip_bottom_offset's low byte); the release shows the field's
+ * largest instead (STATUS.md, "Known bugs fixed", 8). */
 static void pen_number(struct pen *pen, uint32_t value, uint32_t power)
 {
 #ifndef FMP_PINNED

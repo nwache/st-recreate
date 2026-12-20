@@ -11,9 +11,10 @@ THE RUNS, on smoke.py's machine, each from its own copy of the game's files on C
   - BAD FILES: the release again, FLAG001.EMB rewritten on the host as a file longer than the editor's 600-byte block,
     then as one of the right length with a 127 x 127 sprite header: each load must answer READ ERROR (the original
     read the first past the block and trusted the second's header for every pixel), the editor and the menu alive;
-  - PAGING: the release again, five *.EMB on C:: in the load dialog F1 (the first file picked), keypad - twice, F2
-    (the second row of the page shown), Return: the picked file must load. The original paged down onto an empty page
-    (its test was `first < count`) and an empty row cleared the pick, so Return loaded nothing;
+  - PAGING: the release again, five *.EMB on C:: in the load dialog F1 (the first file picked), keypad - twice, then
+    F1 must pick the last page's file (its name drawn: the screen changes), F2 (an empty row of that page) keep the
+    pick, and Return load it. The original paged down onto an empty page (its test was `first < count`) and
+    an empty row cleared the pick, so Return loaded nothing;
   - QUIT HELD: the release again, the editor left by a click on its quit button held down for QUIT_HOLD_SECONDS: no
     menu button may flash (the quit button lies over the menu's first, the intro and a new game, which a click still
     down when the menu's loop starts would pick), before the click is let go or after.
@@ -352,8 +353,16 @@ class Run:
             return
         self.session.wait(smoke.MENU_SETTLE_SECONDS)
         loaded = self.marker("loaded", self.full_at(0, "load_file"))
-        self.keys(F1, KEYPAD_MINUS, KEYPAD_MINUS, F2)
-        self.step(RETURN, [loaded], "pressing Return (the file picked first must load)")
+        # keypad - (the selector reads it every pass, so a press pages down for as long as it is held): the release
+        # stops at the last page, with one file; the original steps on to an empty page past it. F1 then picks that
+        # page's first row -- a file, its name drawn in the field, or (the original) an empty row, nothing drawn
+        self.keys(F1, KEYPAD_MINUS, KEYPAD_MINUS)
+        self.screen("paged")
+        self.keys(F1)
+        self.screen("picked")
+        self.facts["picked_on_last_page"] = self.screens["picked"] != self.screens["paged"]
+        self.keys(F2)                                # an empty row of that page: the release keeps the pick
+        self.step(RETURN, [loaded], "pressing Return (the file picked must load)")
 
     def run(self, script=None):
         try:
@@ -429,6 +438,10 @@ def main():
     print(f"{paging.name}: {'the picked file loaded' if paging.failed is None else 'FAILED ' + paging.failed}"
           f"{'; faults: ' + str(paging.faults) if paging.faults else ''}")
     ok &= paging.failed is None and not paging.faults
+    if "picked_on_last_page" in paging.facts:
+        ok &= judge("paging: page down stops at the last page (F1 there picks a file)", paging.facts["picked_on_last_page"])
+    else:
+        ok = False
     held = Run("quit_held", smoke.RELEASE_PRG, False)
     held.run(held.script_quit_held)
     print(f"{held.name}: {'every step reached' if held.failed is None else 'FAILED ' + held.failed}"

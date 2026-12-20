@@ -232,8 +232,9 @@ static uint8_t scancode(uint8_t code)
 /* $268AA (registers d0-d2 / a0-a1 changed): one byte from the ACIA that interrupts. From the IKBD: a scancode, a
  * packet header (it opens the packet: the header, its length, index 2, the handler's offset) or the next byte of the
  * open packet, handled when the packet is complete. From the MIDI ACIA: read and dropped. Either way, when the status
- * byte -- or what has replaced it in d2, see scancode() and dispatch_packet() -- has its overrun bit, the data port
- * is read again; then key_mouse_direction from arrow_key_bits and joystick 0 (and 1 in mode 3), joystick 0 cleared */
+ * byte has its overrun bit, the data port is read again -- in the pinned builds, as the original, the byte that has
+ * replaced it in d2 by then (see scancode() and dispatch_packet()); in the release, the status as read (STATUS.md,
+ * "Known bugs fixed", 18); then key_mouse_direction from arrow_key_bits and joystick 0 (and 1 in mode 3), joystick 0 cleared */
 void ikbd_read_byte(void)
 {
     uint32_t data_port = ACIA_DATA;

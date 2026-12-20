@@ -167,8 +167,9 @@ void disable_keyclick_sv(void)
 }
 
 /* $19414: a whole file into `buffer`, or into a block Malloc'd for it when that is 0; the buffer, or 0 when the file
- * does not open or the read fails. The size is Fseek's to the end taken as a WORD and sign-extended (the original's
- * `ext.l`), so a file of 32 KB or more gets a wrong size. */
+ * does not open or the read fails. The size is Fseek's to the end: in the pinned builds taken as a WORD and
+ * sign-extended (the original's `ext.l`), so a file of 32 KB or more gets a wrong size; in the release, the whole long
+ * (STATUS.md, "Known bugs fixed", 6). */
 uint8_t *load_file(const char *name, uint8_t *buffer)
 {
     int16_t handle = (int16_t)gemdos_fopen(name, 0);

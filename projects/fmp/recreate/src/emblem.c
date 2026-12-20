@@ -17,6 +17,7 @@
 #include "menu.h"
 #include "turn.h"
 
+_Static_assert(EDITOR_BANK_BYTES <= EMBLEM_BLOCK_MAX, "load_emblem_bank's scratch block must hold the editor's bank");
 EMB_AT(0x15716) uint8_t *editor_screen;
 EMB_AT(0x1571a) uint8_t *spare_screen;
 EMB_AT(0x1571e) uint8_t *emblem_bank;
@@ -120,7 +121,8 @@ void draw_zoom_grid(int16_t x, int16_t y)
 }
 
 /* a seed pushed: the count raised, the column stored at it, then the row at the count read again (as the original
- * does: seed 50's column has just overwritten the count); 0 when a store would reach past the frame */
+ * does: in the pinned builds' frame seed 50's column has just overwritten the count; the release's never overlaps);
+ * 0 when a store would reach past the frame */
 static int push_seed(int16_t *frame, int16_t x, int16_t y)
 {
     int16_t n = (int16_t)(frame[FILL_SEED_COUNT] + 1);

@@ -5514,8 +5514,38 @@ missing-file guard came from it.
 
 ## Known bugs fixed (2026-12-20, the user's call: every bug fixed, none kept as fidelity)
 
-The user asked for bugs 4-10 and 16-21 of the known-bugs list (the conversation's; the list below keeps the numbers)
-fixed. Each fix is in the release build only (`#ifndef FMP_PINNED`): the pinned builds stay the original's, which the
+The known bugs, as listed for the user on 2026-12-20 (the numbers this section uses), and where each stands:
+
+| # | Where | Bug | Status |
+|---|---|---|---|
+| 1 | setup.c player_setup_screen | a cancelled emblem dialog copied a never-filled buffer over the program | fixed earlier ("The emblem dialog's freeze") |
+| 2 | emblem.c emblem_editor | a held F4 or click opened the editor's load dialog | fixed (merge steps 4-5) |
+| 3 | emblem.c emblem_editor | the key or click that left the editor picked a menu choice (the original's stale F4) | fixed (a8c4ada) |
+| 4 | emblem.c load_emblem | an *.EMB longer than the 600-byte block, or with a wrong header, written past it | fixed below |
+| 5 | files.c choose_emblem_file | the same on the set-up screen (a 127 x 127 header: some 64 KB) | fixed below |
+| 6 | platform.c load_file | a file of 32 KB or more sized wrong (Fseek's word) | fixed below |
+| 7 | ai_tactics.c ai_return_to_astronefs | four owned astronefs overran its 48-entry list and the frame | fixed below |
+| 8 | text.c pen_number | a value too wide drew past '9'; a NUL first digit wrote before the buffer | fixed below |
+| 9 | emblem.c flood_fill_emblem | the fill reached one column and one row past the grid | fixed below |
+| 10 | emblem.c flood_fill | the 50-seed list overflowed into its count, regions left unfilled | fixed below |
+| 11 | game.c check_coast_hex | its neighbour loop starts at direction 1 (direction 0 never tested) | open: game logic, to read first |
+| 12 | drop_unconnected_pontoons | its row loop starts at 1, its column loop runs one past the board | open: game logic |
+| 13 | count_adjacent_combat_units | re-tests the previous neighbour after an off-board step; stack garbage first | open: game logic |
+| 14 | orient_astronef, find_capturable_astronef | step without the on-board test; direction 6 past the table | open: game logic |
+| 15 | update_others_stuck_flags | passes its own player every time | open: game logic |
+| 16 | ai_tactics.c ai_return_to_astronefs | a refused boarding looped for ever | fixed below |
+| 17 | ai_tactics.c ai_return_to_astronefs | with no astronef listed, a frame word nothing wrote tested | fixed below |
+| 18 | ikbd.c ikbd_read_byte | a released arrow key re-read the data port, losing the next byte | fixed below |
+| 19 | overview.c overview_screen | the first pass took a stale register as its redraw flag | fixed below |
+| 20 | text.c draw_char | a high byte kept in the glyph index; a row cut at the top clip misread the font | fixed below |
+| 21 | files.c file_selector | page down onto an empty page; an empty row cleared the pick | fixed below |
+
+Also open, found on the way: copy_sprite's two words past a 32-row emblem; the editor's name saved over a 32-row
+sprite's last row (both below); file_selector's F10 relist resets the count and the page but not the pick, so a pick
+past the new count makes OK return a slot past the list; load_file with no buffer Mallocs and reads with a huge size
+when Fseek fails (a negative answer), and leaks the handle when the read fails. And the release's own: the 520 ST's memory, a real TOS ROM never tried, the ST tide sound.
+
+The user asked for bugs 4-10 and 16-21 fixed. Each fix is in the release build only (`#ifndef FMP_PINNED`): the pinned builds stay the original's, which the
 differential compares instruction for instruction, and are not shipped. Each has a check that fails without it --
 Hatari where a script reaches the bug, else atari/release/test_fixes_host.py, which cuts the function out of its
 source and runs it on the host twice: as the release (the right answer) and with -DFMP_PINNED (the original's wrong
@@ -5526,9 +5556,11 @@ editor's load_emblem (into the 600-byte emblem_bank) read the chosen file whole 
 the block; one of the right length but a wrong header -- the bank's first long (the sprite's offset), the sprite's
 width in groups and height -- set every later pixel access (the editor) and copy_sprite's length (the set-up screen:
 127 x 127 copies some 64 KB). load_emblem_bank (src/files.c) reads the file only when Fsfirst's length fits the block,
-keeps it only when the offset is 4, the width 2 groups and the height 29..32 rows (the editor's grid reaches row 28;
-FLAG001.EMB is 31 rows, the editor's own 32), and else leaves the block an empty emblem bank (a later cancel copies its
-sprite) and answers READ ERROR. Checked: `emblem_cancel.py`'s third boot (a 127 x 127 file from the set-up screen:
+into a scratch block, and copies it over the real one only when the offset is 4, the width 2 groups, the height
+29..32 rows (the original's fill reaches row 28; FLAG001.EMB and every stock emblem are 31 rows, the editor's own 32)
+and the file holds every row its header declares; else the block is left as it was -- a later cancel on the set-up
+screen copies the last good emblem, as the original would -- and the answer is READ ERROR. (The review caught the
+first version blanking the block on a refusal: a later cancel then copied a 0 x 0 sprite, an invisible emblem.) Checked: `emblem_cancel.py`'s third boot (a 127 x 127 file from the set-up screen:
 READ ERROR, the screen still answering) and `editor_check.py`'s BAD FILES run (a file four blocks long, then the
 127 x 127 one: READ ERROR for both). Both runs failed on the release built without the fix (the first hung waiting for
 READ ERROR while the original's load ran over its block).
@@ -5546,8 +5578,9 @@ Found on the way, not in the list: copy_sprite copies two words past a sprite, s
 the grid: a fill coloured column 27 and row 28, which the grid never shows and the game's emblem does. The release's
 stop at the grid's last column and row. flood_fill's seed list, two 50-word arrays in its frame, overflowed into its
 count (STATUS.md, editor batches 1-3, "flood_fill's seed stack"): the release keeps the same layout with room for
-2 x 21 x 25 + 1 seeds -- a scanline fill pushes a pixel at most twice before filling it -- in a static frame (not 4 KB
-of stack), the guard kept. Checked by test_fixes_host.py: a blank emblem filled from the middle, and 2,000 random
+2 x 21 x 25 + 1 seeds in a static frame (not 4 KB of stack), the guard kept. That is far past what a fill reaches --
+the review's search (20,000 random grids, then hill-climbed wall patterns) peaked at 122 seeds -- though not a proof
+that no pattern needs more; a full list stops the fill rather than overflow. Checked by test_fixes_host.py: a blank emblem filled from the middle, and 2,000 random
 patterns of walls (15-44 %) each filled and compared with a breadth-first fill of the same region within the
 variant's own bounds. Release: no pixel outside the grid, 0 of 2,000 wrong; pinned (the original): 47 pixels outside,
 22 of 2,000 wrong.
@@ -5600,7 +5633,17 @@ five rows of an 'A' below the clip as its own; the pinned build does neither.
 **21: the file selector's paging** (file_selector; batch 112: "quirks the C keeps"). Page down tested `first < count`,
 so it stepped onto an empty page past the last; an empty row cleared the pick while the field still showed the name,
 so OK did nothing. The release pages down only while files remain past the page, and an empty row keeps the pick.
-Checked by editor_check.py's PAGING run (five *.EMB on C:, the editor's load dialog: F1, keypad - twice, F2, Return:
-the picked file must load), which failed on the release built without the fix and passes with it.
+Checked by editor_check.py's PAGING run (five *.EMB on C:, the editor's load dialog: F1, keypad - twice, then F1
+must pick the last page's file, F2 an empty row keep it, Return load it), which fails on the release built without
+either half of the fix and passes with both.
 
-The Hatari checks after these fixes: editor_check.py (every run) and emblem_cancel.py rerun on the final release.
+**The review** (my-code-review, high: correctness, tests, readability). Fixed from it: load_emblem_bank's refusal
+blanking the block (above) and its missing row-length check; the test gaps -- the PAGING run did not pin bug 21's
+page-down half (after keypad -, F1 must now pick the last page's file, its name drawn; the selector reads the key every
+pass, so a held press pages down repeatedly and comparing two page-downs saw nothing: with only the page-down test put
+back, the run now fails, and passes on the release), bug 20's double-height
+branch (a tall case), load_emblem_bank's branches (a host table: the game's and the editor's emblems kept, rows 28 and
+33, 3 groups, offset 8, short, long, empty, missing, unopenable refused, the block left as it was); function headers
+that still called the fixed behaviour "kept" (draw_char, pen_number, ikbd_read_byte, load_file, overview_screen,
+file_selector, the fill's frame); this table; docs/gotchas.md "Host tests of a release fix". Checks after: make test,
+editor_check.py, emblem_cancel.py and the release smoke on the final build.

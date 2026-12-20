@@ -121,8 +121,11 @@ extern int16_t setup_slot;                       /* $2BAE0: the set-up slot 0..3
 #define SPRITE_GROUPS_BYTE  0                    /* a sprite's first byte: its width in 16-pixel groups */
 #define SPRITE_ROWS_BYTE    1                    /* ...its second: its height in rows */
 #define EMBLEM_SPRITE_GROUPS 2                   /* an emblem's sprite (a file's, the editor's): 32 pixels wide... */
-#define EMBLEM_ROWS_MIN     29                   /* ...and high enough for the editor's grid (rows 3..28: FILL_Y_MAX) */
+#define EMBLEM_ROWS_MIN     29                   /* ...and high enough for every row the editor reaches (to 28: the pinned FILL_Y_MAX) */
 #define EMBLEM_ROWS_MAX     32                   /* ...and no higher than the editor makes them (32) */
+#define SPRITE_HEADER_BYTES 2                    /* a sprite's width and height bytes, before its rows */
+#define SPRITE_GROUP_BYTES  8                    /* ...each row a group's four plane words */
+#define EMBLEM_BLOCK_MAX    0x258                /* the largest block an emblem file is read into (emblem.h EDITOR_BANK_BYTES) */
 #ifndef FMP_PINNED
 int load_emblem_bank(const char *name, uint8_t *block, uint32_t room);   /* the release's checked *.EMB load (files.c) */
 #endif

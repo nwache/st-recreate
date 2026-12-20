@@ -56,28 +56,32 @@ char *begin_file_dialog(void)
 #define EMBLEM_LOAD_FAILED  (-1)
 
 #ifndef FMP_PINNED
-/* A FIX OF THE ORIGINAL, in the release build only (README "Fixes of the original"). The original reads a chosen
- * *.EMB file whole into its block (emblem_file_buffer's 0x240 bytes here, the editor's 600-byte emblem_bank) and then
- * trusts it: a longer file writes past the block, and the emblem's own header -- the bank's first long, its sprite's
- * offset, then the sprite's width in groups and its height -- sizes every later pixel access and copy_sprite's copy,
- * so a file of the right length with a wrong header writes as far (STATUS.md, "Known bugs fixed"). Here the file is
- * read only when it fits, and kept only when it is an emblem bank as the game and the editor make them; else the
- * block is left an empty emblem bank (a cancel still copies its sprite) and the answer is 0. */
-static int emblem_bank_valid(const uint8_t *bank)
+/* A FIX OF THE ORIGINAL, in the release build only (README "Fixes of the original"; STATUS.md, "Known bugs fixed", 4
+ * and 5). The original reads a chosen *.EMB file whole into its block (emblem_file_buffer's 0x240 bytes here, the
+ * editor's 600-byte emblem_bank) and then trusts it: a longer file writes past the block, and the emblem's own header
+ * -- the bank's first long, its sprite's offset, then the sprite's width in groups and its height -- sizes every later
+ * pixel access and copy_sprite's copy, so a file of the right length with a wrong header writes as far. Here the file
+ * is read only when it fits, into a scratch block, and copied over the real one only when it is an emblem bank as the
+ * game and the editor make them, holding every row its header declares; else the block is left as it was (a later
+ * cancel on the set-up screen still copies the last good emblem, as the original would) and the answer is 0. */
+static int emblem_bank_valid(const uint8_t *bank, int32_t length)
 {
     const uint8_t *sprite = bank + EMBLEM_FILE_FIRST;
+    int32_t rows = sprite[SPRITE_ROWS_BYTE];
     return be32(bank) == EMBLEM_FILE_FIRST && sprite[SPRITE_GROUPS_BYTE] == EMBLEM_SPRITE_GROUPS
-        && sprite[SPRITE_ROWS_BYTE] >= EMBLEM_ROWS_MIN && sprite[SPRITE_ROWS_BYTE] <= EMBLEM_ROWS_MAX;
+        && rows >= EMBLEM_ROWS_MIN && rows <= EMBLEM_ROWS_MAX
+        && length >= EMBLEM_FILE_FIRST + SPRITE_HEADER_BYTES + EMBLEM_SPRITE_GROUPS * rows * SPRITE_GROUP_BYTES;
 }
 
 int load_emblem_bank(const char *name, uint8_t *block, uint32_t room)
 {
+    static uint8_t scratch[EMBLEM_BLOCK_MAX];
     int32_t length = file_size(name);
-    if (length > 0 && (uint32_t)length <= room && load_file(name, block) && emblem_bank_valid(block))
-        return 1;
-    crt_memset(block, (uint16_t)room, 0);
-    wr32(block, EMBLEM_FILE_FIRST);
-    return 0;
+    if (length <= 0 || (uint32_t)length > room || room > sizeof scratch || !load_file(name, scratch)
+        || !emblem_bank_valid(scratch, length))
+        return 0;
+    crt_memmove(scratch, block, (uint16_t)length);
+    return 1;
 }
 #endif
 
@@ -314,7 +318,10 @@ static void selector_redraw(int16_t col, int16_t y, int16_t first, int16_t count
 /* $1E55E: the file selector at cell column col8, row y: the names `pattern` matches (attribute `attr`) listed into
  * `names` and drawn four a page in dir.spr's window on the front screen (the back screen pointer borrowed until it
  * returns). Each round reads last_key and, with the left button down, the button under the mouse; F10 lists the files
- * again; a row picks its name into the field, OK returns the picked name's slot, cancel returns 0. In save mode (mode
+ * again; a row picks its name into the field, OK returns the picked name's slot, cancel returns 0. Page down: in the
+ * pinned builds, as the original, while `first < count` (one empty page past the last), and an empty row clears the
+ * pick; in the release only to a page with files, and an empty row keeps the pick (STATUS.md, "Known bugs fixed",
+ * 21). In save mode (mode
  * 1) F5 types a name over `default_name` (dots when 0): the name with `extension` (strip_extension), or 0. Every read of
  * last_key / mouse_buttons goes through the kit's scheduled-write model; a case whose schedule runs out is void (0). */
 char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const char *extension, const char *default_name,
@@ -380,7 +387,7 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
 #ifdef FMP_PINNED
             if (first < count) {
 #else
-            if (first + FILE_LIST_ROWS < count) {   /* a fix (21): only to a page with files; the original stepped past */
+            if (first + FILE_LIST_ROWS < count) {   /* the release's (see above) */
 #endif
                 first = (int16_t)(first + FILE_LIST_ROWS);
                 selector_redraw(col, y, first, count, names);

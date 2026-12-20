@@ -400,9 +400,10 @@ static void overview_preview(int16_t choice)
  * the legend's leave button or the turn timer: hotkeys and left clicks on the legend pick the players, kinds,
  * tide and zones shown (or, on the minimap, move the view there), right clicks preview while held. Then the
  * cursor, scroll and panel buttons are put back and the view follows the frame. Every poll of poll_select_input
- * and the hotkey's release go through the kit's scheduled-write model. The first pass's redraw flag is the original's
- * d4, which it never clears first: whatever its caller left there (include/regs.h). Nonzero, the first pass draws the
- * overview in full and then waits for a release. */
+ * and the hotkey's release go through the kit's scheduled-write model. In the pinned builds the first pass's redraw
+ * flag is the original's d4, which it never clears first: whatever its caller left there (include/regs.h); nonzero,
+ * the first pass draws the overview in full again and waits for a release. The release starts it clear (STATUS.md,
+ * "Known bugs fixed", 19). */
 void overview_screen(void)
 {
     const uint16_t *cursor = set_mouse_cursor_shape(CURSOR_SHAPE_KEEP, NULL);

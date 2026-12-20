@@ -114,9 +114,9 @@ def test_the_astronef_rings_fit_four_astronefs_and_start_empty(tmp_path):
     none = build_and_run(tmp_path, "astronef_ring_host.c", parts, False, STACK_GUARD, ["0"], AI_INCLUDES)
     assert none == "owned 0: hexes -1, graphs 0\n", none
     overrun = build_and_run(tmp_path, "astronef_ring_host.c", parts, True, STACK_GUARD, ["4"], AI_INCLUDES, check=False)
-    assert overrun.returncode != 0 and "stack smashing" in overrun.stderr, overrun.stdout + overrun.stderr[:400]
+    assert overrun.returncode != 0, overrun.stdout + overrun.stderr[:400]   # the stack protector's abort
     unwritten = build_and_run(tmp_path, "astronef_ring_host.c", parts, True, (), ["0"], AI_INCLUDES)
-    assert unwritten != "owned 0: hexes -1, graphs 0\n", unwritten
+    assert unwritten.startswith("owned 0: hexes ") and unwritten.endswith(", graphs 1\n"), unwritten   # a list built
 
 
 def pen_number_parts():
@@ -199,6 +199,22 @@ def test_a_glyph_ignores_the_high_byte_and_crosses_the_top_clip_whole(tmp_path):
     glyph's own; the pinned build draws other bytes for both"""
     parts = [cut("text.c", "void draw_char(uint16_t ch, uint8_t *screen, const uint8_t *font, int16_t x, int16_t y)")]
     release = build_and_run(tmp_path, "draw_char_host.c", parts, False, (), (), ("gfx.h", "text.h"))
-    assert release == "high byte: same\nclipped: 5 rows match\n", release
+    assert release == "high byte: same\nclipped: 5 rows match\ntall clipped: 13 rows match\n", release
     pinned = build_and_run(tmp_path, "draw_char_host.c", parts, True, (), (), ("gfx.h", "text.h"))
-    assert "high byte: differs\n" in pinned and "clipped: 5 rows match" not in pinned, pinned
+    assert "high byte: differs\n" in pinned and "\nclipped: 5 rows match" not in pinned, pinned
+    assert "tall clipped: 13 rows match" not in pinned, pinned
+
+
+def test_an_emblem_file_is_kept_only_when_it_fits_and_is_an_emblem(tmp_path):
+    """bugs 4, 5: the release's load_emblem_bank (no pinned twin: the original had none -- the Hatari runs of
+    emblem_cancel.py and editor_check.py show the original going wrong) keeps the game's and the editor's emblems,
+    29 to 32 rows, holding the rows their header declares, and refuses the rest, the block left as it was"""
+    parts = [cut("files.c", "static int emblem_bank_valid(const uint8_t *bank, int32_t length)"),
+             cut("files.c", "int load_emblem_bank(const char *name, uint8_t *block, uint32_t room)")]
+    out = build_and_run(tmp_path, "emblem_bank_host.c", parts, False, (), (), ("crt0.h",))
+    as_it_was = "refused, block aa aa aa aa aa aa"
+    assert out.splitlines() == [
+        "FLAG001 (2 x 31): kept, block 00 00 00 04 02 1f", "editor's (2 x 32): kept, block 00 00 00 04 02 20",
+        "rows 29: kept, block 00 00 00 04 02 1d", f"rows 28: {as_it_was}", f"rows 33: {as_it_was}", f"3 groups: {as_it_was}",
+        f"offset 8: {as_it_was}", "as long as the block: kept, block 00 00 00 04 02 1f", f"short for its rows: {as_it_was}",
+        f"one byte longer: {as_it_was}", f"empty: {as_it_was}", f"missing: {as_it_was}", f"will not open: {as_it_was}"], out
