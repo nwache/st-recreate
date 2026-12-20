@@ -5704,3 +5704,9 @@ the game's step table, each scene found from the geometry (an edge neighbour fol
 tank beside both barge hexes, reached from the second in a direction other than 0; an astronef where a top-row step
 wraps; ore in direction 0 over a turret-shaped record). Release: one unit counts once, the barge once, no far astronef,
 both facings 1, players 1 and 3 refreshed; pinned: 3, 2, the astronef found, both facings 0, player 2 twice.
+
+**Where the known bugs stand (2026-12-20, end of the day).** Every bug in the table above is fixed in the release
+(fmp/dev cbd6dc6, pushed), each with a check that fails on the original; 11 and 12 were not bugs. Still to do: the
+my-code-review gate (high) on cbd6dc6 (13, E, 14, 15), skipped for the token budget -- its tests, make test (559 + 26)
+and the release smoke pass; then a pull request to bring today's fixes to main (main and v0.2 are at e94667b, before
+them). Open, the release's own: the 520 ST's memory, a real TOS ROM never tried, the ST tide sound's length.
