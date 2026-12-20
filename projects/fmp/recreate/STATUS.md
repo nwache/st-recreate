@@ -5540,10 +5540,16 @@ The known bugs, as listed for the user on 2026-12-20 (the numbers this section u
 | 20 | text.c draw_char | a high byte kept in the glyph index; a row cut at the top clip misread the font | fixed below |
 | 21 | files.c file_selector | page down onto an empty page; an empty row cleared the pick | fixed below |
 
-Also open, found on the way: copy_sprite's two words past a 32-row emblem; the editor's name saved over a 32-row
-sprite's last row (both below); file_selector's F10 relist resets the count and the page but not the pick, so a pick
-past the new count makes OK return a slot past the list; load_file with no buffer Mallocs and reads with a huge size
-when Fseek fails (a negative answer), and leaks the handle when the read fails. And the release's own: the 520 ST's memory, a real TOS ROM never tried, the ST tide sound.
+Found on the way, and fixed after (the user's call, the same day; below, "A-D"):
+
+| # | Where | Bug | Status |
+|---|---|---|---|
+| A | setup.c take_emblem_file | a 32-row emblem copied into a set-up slot ran 2 bytes into the next slot (copy_sprite copies a word past) | fixed below |
+| B | emblem.c save_emblem | the name, saved at 0x202, covers a 32-row sprite's last 4 bytes: its bottom row in the game | fixed below |
+| C | files.c file_selector | F10's relist kept the pick: OK returned its slot, past the new list too | fixed below |
+| D | platform.c load_file | a failed Fseek sized the read; a failed Malloc read over low memory; a failed read left the file open | fixed below |
+
+And the release's own: the 520 ST's memory, a real TOS ROM never tried, the ST tide sound.
 
 The user asked for bugs 4-10 and 16-21 fixed. Each fix is in the release build only (`#ifndef FMP_PINNED`): the pinned builds stay the original's, which the
 differential compares instruction for instruction, and are not shipped. Each has a check that fails without it --
@@ -5557,7 +5563,9 @@ the block; one of the right length but a wrong header -- the bank's first long (
 width in groups and height -- set every later pixel access (the editor) and copy_sprite's length (the set-up screen:
 127 x 127 copies some 64 KB). load_emblem_bank (src/files.c) reads the file only when Fsfirst's length fits the block,
 into a scratch block, and copies it over the real one only when the offset is 4, the width 2 groups, the height
-29..32 rows (the original's fill reaches row 28; FLAG001.EMB and every stock emblem are 31 rows, the editor's own 32)
+29..31 rows (the original's fill reaches row 28; FLAG001.EMB and all twelve stock emblems are 31 rows, and so is every
+emblem the editor makes: main's 32-row header is replaced at once by the stock emblem copied in; 32 was allowed at
+first, then refused for A and B)
 and the file holds every row its header declares; else the block is left as it was -- a later cancel on the set-up
 screen copies the last good emblem, as the original would -- and the answer is READ ERROR. (The review caught the
 first version blanking the block on a refusal: a later cancel then copied a 0 x 0 sprite, an invisible emblem.) Checked: `emblem_cancel.py`'s third boot (a 127 x 127 file from the set-up screen:
@@ -5570,9 +5578,10 @@ more was read with a wrong, huge count. The release keeps the long. No game file
 check the length first now, so no Hatari script reaches it: test_fixes_host.py's load_file test (a 40,000-byte file:
 the release reads 40,000 bytes, the pinned build 4,294,941,760).
 
-Found on the way, not in the list: copy_sprite copies two words past a sprite, so a 32-row emblem (the editor's) is
-516 bytes into a 514-byte set-up slot -- two bytes into the next slot's header; and the editor saves the name at
-0x202, over a 32-row sprite's last four bytes, so the name's bytes are the emblem's bottom row in the game.
+Found on the way: copy_sprite copies a word past a sprite, so a 32-row emblem is 516 bytes into a 514-byte set-up
+slot -- two bytes into the next slot's header (A); and the editor saves the name at 0x202, over a 32-row sprite's last
+four bytes, so the name's bytes become the emblem's bottom row in the game (B). (This section first said the editor
+makes 32-row emblems: main writes a 32-row header, but the stock emblem it copies in next replaces it with 31 rows.)
 
 **9, 10: the editor's fill.** flood_fill_emblem's bounds (FILL_X_MAX / FILL_Y_MAX) were one column and one row past
 the grid: a fill coloured column 27 and row 28, which the grid never shows and the game's emblem does. The release's
@@ -5642,8 +5651,35 @@ blanking the block (above) and its missing row-length check; the test gaps -- th
 page-down half (after keypad -, F1 must now pick the last page's file, its name drawn; the selector reads the key every
 pass, so a held press pages down repeatedly and comparing two page-downs saw nothing: with only the page-down test put
 back, the run now fails, and passes on the release), bug 20's double-height
-branch (a tall case), load_emblem_bank's branches (a host table: the game's and the editor's emblems kept, rows 28 and
-33, 3 groups, offset 8, short, long, empty, missing, unopenable refused, the block left as it was); function headers
+branch (a tall case), load_emblem_bank's branches (a host table: FLAG001's 31 rows and 29 kept; 28, 33 -- and 32
+since A -- 3 groups, offset 8, short, long, empty, missing, unopenable refused, the block left as it was); function headers
 that still called the fixed behaviour "kept" (draw_char, pen_number, ikbd_read_byte, load_file, overview_screen,
 file_selector, the fill's frame); this table; docs/gotchas.md "Host tests of a release fix". Checks after: make test,
 editor_check.py, emblem_cancel.py and the release smoke on the final build.
+
+**A, B: 32-row emblem files** (the user's call after the review). Every emblem the game and the editor make is 31 rows
+(EMBLEMES.SPR's twelve, FLAG001.EMB, the editor's: above), so only a file made elsewhere can be 32 rows -- and the only
+emblems A and B harm. load_emblem_bank now accepts 29..31 rows (EMBLEM_ROWS_MAX): a 32-row file answers READ ERROR, so
+neither the slot overrun nor the name over the last row can happen. copy_sprite's extra word is left as the original
+has it: it lands in the destination's spare room for every 31-row emblem (and changing it would change the bytes the
+editor saves, which editor_check.py compares with the original's). Checked by test_fixes_host.py's emblem table (the
+32-row file refused; with the old limit it was kept).
+
+**C: the selector's F10** (file_selector). F10 lists the files again and resets the page, not the pick: OK then returned
+the picked slot, past the new list too (an empty name: READ ERROR). The release clears the pick and its field. Checked by
+editor_check.py's RELIST run (five *.EMB, F1, every *.EMB deleted on the host, F10, Return: no load may start), which
+fails on the release built without the fix (READ ERROR) and passes with it.
+
+**D: load_file's failures.** A failed Fseek's negative answer sized the Malloc and the read (some 4 GB); a failed Malloc
+(0 -- a 512 KB machine can run out) read the file over low memory; a failed read left the file open. The release
+returns 0 for each, the file closed. Checked by test_fixes_host.py (stub GEMDOS failing each way: the release returns
+0 with nothing read and no handle open; the pinned build reads 4,294,967,232 bytes, reads at address 0, and leaves a
+handle open).
+
+**A-D's review** (my-code-review: correctness and tests, readability and docs). No defect in A-D themselves; fixed from
+it: load_file's release body leaked the block it had Malloc'd when the second open or the read failed (now freed; the
+release's load_file is written as its own body, the pinned one kept line for line), its header comment, the
+selector's header for F10, the blank field's string shared, editor_check's two load-dialog runs sharing their staging.
+Noted, harmless, left as they are: copy_sprite's extra word reads 2 bytes past the last stock emblem in EMBLEMES.SPR
+(a read only), and draw_file_list_page draws up to slot `count` (one past the list: list_save_files cleared it, so an
+empty row).

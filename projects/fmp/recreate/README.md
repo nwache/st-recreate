@@ -173,8 +173,13 @@ says so where it is fixed, and has a Hatari check that fails without the fix:
   wrote past the block -- some 64 KB over the program for a 127 x 127 header. A file is now read only when it fits and
   kept only when it is an emblem as the game and the editor make them, else READ ERROR. Checked by the third boot of
   `emblem_cancel.py` and the BAD FILES run of `editor_check.py`.
-- **A file of 32 KB or more sized wrong** (src/platform.c, load_file): the size was Fseek's answer cut to a word and
-  sign-extended. Now the whole long. Checked on the host by `atari/release/test_fixes_host.py` (in `make test`).
+- **load_file** (src/platform.c): the size was Fseek's answer cut to a word and sign-extended (a file of 32 KB or more
+  sized wrong); a failed Fseek sized the read, a failed Malloc read the file over low memory, a failed read left the
+  file open. The release keeps the whole long and returns 0 on each failure. Checked on the host by
+  `atari/release/test_fixes_host.py` (in `make test`).
+- **32-row emblem files** (src/files.c): an emblem 32 rows high ran two bytes into the next set-up slot and lost its
+  bottom row to the name the editor saves after it. Every emblem the game and the editor make is 31 rows; the release
+  refuses 32 (READ ERROR). Checked on the host by `test_fixes_host.py`.
 - **The emblem editor's fill** (include/emblem.h, src/emblem.c flood_fill): it reached one column and one row past the
   21 x 25 grid, colouring pixels the grid never shows but the game's emblem does; and its 50-seed list overflowed into
   its own count on a busy pattern, so a fill skipped or repeated seeds and left parts of a region unfilled. The
@@ -198,9 +203,10 @@ says so where it is fixed, and has a Hatari check that fails without the fix:
 - **Text glitches** (src/text.c, draw_char): a character passed with a high byte drew a glyph 2 KB further on, and one
   crossing the top clip row showed other bytes below it. The release takes the low byte and keeps the glyph's rows.
   Checked on the host by `test_fixes_host.py`.
-- **The file selector's paging** (src/files.c, file_selector): page down stepped onto an empty page past the last, and
-  an empty row cleared the pick while the field still showed its name, so OK did nothing. The release stops at the
-  last page and keeps the pick. Checked by the PAGING run of `editor_check.py`.
+- **The file selector's paging and F10** (src/files.c, file_selector): page down stepped onto an empty page past the
+  last; an empty row cleared the pick while the field still showed its name, so OK did nothing; F10's relist kept the
+  pick, so OK returned a slot past the new list. The release stops at the last page, keeps the pick on an empty row,
+  and clears it on F10. Checked by the PAGING and RELIST runs of `editor_check.py`.
 - **The emblem editor, in-process** (src/emblem.c, emblem_editor; src/menu.c): the release's menu runs the editor as a
   function on the game's own set-up, where the original Pexecs EMBLEMES.TOS (no child program, no EMBLEMES.TOS needed
   on the disk). The editor's C is the one verified against EMBLEMES.TOS; around it the release waits for the key or

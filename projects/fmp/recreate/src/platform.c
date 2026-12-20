@@ -167,9 +167,11 @@ void disable_keyclick_sv(void)
 }
 
 /* $19414: a whole file into `buffer`, or into a block Malloc'd for it when that is 0; the buffer, or 0 when the file
- * does not open or the read fails. The size is Fseek's to the end: in the pinned builds taken as a WORD and
- * sign-extended (the original's `ext.l`), so a file of 32 KB or more gets a wrong size; in the release, the whole long
- * (STATUS.md, "Known bugs fixed", 6). */
+ * does not open or the read fails. The pinned builds keep the original's: the size is Fseek's to the end taken as a
+ * WORD and sign-extended (`ext.l`), so a file of 32 KB or more gets a wrong size (STATUS.md, "Known bugs fixed", 6); a
+ * failed Fseek's negative answer sizes the Malloc and the read, a failed Malloc (0) has the file read over low memory,
+ * and a failed read leaves the file open (D). The release keeps the whole long and answers 0 on each failure, the file
+ * closed and a block it Malloc'd freed. */
 uint8_t *load_file(const char *name, uint8_t *buffer)
 {
     int16_t handle = (int16_t)gemdos_fopen(name, 0);
@@ -177,9 +179,6 @@ uint8_t *load_file(const char *name, uint8_t *buffer)
         return 0;
 #ifdef FMP_PINNED
     int32_t size = (int16_t)gemdos_fseek(0, handle, FSEEK_FROM_END);
-#else
-    int32_t size = gemdos_fseek(0, handle, FSEEK_FROM_END);   /* a fix: the whole long (README "Fixes of the original") */
-#endif
     gemdos_fclose(handle);
     if (!buffer)
         buffer = (uint8_t *)(uintptr_t)gemdos_malloc((uint32_t)size);
@@ -190,6 +189,24 @@ uint8_t *load_file(const char *name, uint8_t *buffer)
         return 0;
     gemdos_fclose(handle);
     return buffer;
+#else
+    int32_t size = gemdos_fseek(0, handle, FSEEK_FROM_END);
+    gemdos_fclose(handle);
+    if (size < 0)
+        return 0;
+    uint8_t *block = buffer ? buffer : (uint8_t *)(uintptr_t)gemdos_malloc((uint32_t)size);
+    if (!block)
+        return 0;
+    handle = (int16_t)gemdos_fopen(name, 0);
+    int32_t read = handle < 0 ? -1 : gemdos_fread(handle, block, (uint32_t)size);
+    if (handle >= 0)
+        gemdos_fclose(handle);
+    if (read >= 0)
+        return block;
+    if (!buffer)
+        gemdos_mfree(block);
+    return 0;
+#endif
 }
 
 /* $19600 (supervisor): the Timer C vector saved in saved_timer_c_vector and timer_c_handler put in its place */

@@ -723,7 +723,7 @@ void emblem_editor(void)
     crt_memset(emblem_bank, EDITOR_BANK_BYTES, 0);
     emblem_bank[BANK_FIRST_OFFSET_LOW] = BANK_FIRST_SPRITE;
     emblem_bank[BANK_FIRST_SPRITE + SPRITE_GROUPS_BYTE] = EMBLEM_SPRITE_GROUPS;
-    emblem_bank[BANK_FIRST_SPRITE + SPRITE_ROWS_BYTE] = EMBLEM_ROWS_MAX;
+    emblem_bank[BANK_FIRST_SPRITE + SPRITE_ROWS_BYTE] = NEW_EMBLEM_ROWS;
     emblem_name[0] = 0;
     undo_bank = (uint8_t *)(uintptr_t)gemdos_malloc(EDITOR_BANK_BYTES);
     uint8_t *emblem = pak_entry(emblem_bank, 0);

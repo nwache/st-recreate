@@ -70,6 +70,21 @@ def test_load_file_sizes_a_file_of_32_kb_or_more_whole(tmp_path):
     assert build_and_run(tmp_path, "load_file_host.c", parts, pinned=True) == f"read {wrong}\nmalloc {wrong}\n"
 
 
+def test_load_file_fails_cleanly_when_gemdos_does(tmp_path):
+    """bug D: load_file sized its Malloc and its read by a failed Fseek's negative answer, read the file over low
+    memory when Malloc answered 0, and left the file open when the read failed. The release returns 0 with nothing
+    read, no handle open and the block it Malloc'd freed; the pinned build does each of the three"""
+    parts = [cut("platform.c", "uint8_t *load_file(const char *name, uint8_t *buffer)")]
+    release = {mode: build_and_run(tmp_path, "load_file_host.c", parts, False, (), [mode]) for mode in ("seek", "malloc", "read")}
+    assert release == {"seek": "seek: result 0, malloc -1, read -1 at -1, open handles 0, freed 0\n",
+                       "malloc": "malloc: result 0, malloc 40000, read -1 at -1, open handles 0, freed 0\n",
+                       "read": "read: result 0, malloc 40000, read 40000 at 1048576, open handles 0, freed 1\n"}, release
+    pinned = {mode: build_and_run(tmp_path, "load_file_host.c", parts, True, (), [mode]) for mode in ("seek", "malloc", "read")}
+    assert "read 4294967232 at 1048576" in pinned["seek"], pinned          # -64 as the read's count
+    assert " at 0, " in pinned["malloc"], pinned                            # the file read over low memory
+    assert pinned["read"].endswith("open handles 1, freed 0\n"), pinned    # the handle left open, the block kept
+
+
 FLOOD_FILL_PARTS = ("static uint16_t *pixel_group(", "void set_emblem_pixel(", "uint16_t get_emblem_pixel(",
                     "void fill_emblem_span(", "static int push_seed(", "static int seed_row(", "void flood_fill(",
                     "void flood_fill_emblem(")
@@ -206,15 +221,16 @@ def test_a_glyph_ignores_the_high_byte_and_crosses_the_top_clip_whole(tmp_path):
 
 
 def test_an_emblem_file_is_kept_only_when_it_fits_and_is_an_emblem(tmp_path):
-    """bugs 4, 5: the release's load_emblem_bank (no pinned twin: the original had none -- the Hatari runs of
+    """bugs 4, 5, A, B: the release's load_emblem_bank (no pinned twin: the original had none -- the Hatari runs of
     emblem_cancel.py and editor_check.py show the original going wrong) keeps the game's and the editor's emblems,
-    29 to 32 rows, holding the rows their header declares, and refuses the rest, the block left as it was"""
+    29 to 31 rows (a 32-row one overran a set-up slot and lost its last row to the editor's name), holding the rows
+    their header declares, and refuses the rest, the block left as it was"""
     parts = [cut("files.c", "static int emblem_bank_valid(const uint8_t *bank, int32_t length)"),
              cut("files.c", "int load_emblem_bank(const char *name, uint8_t *block, uint32_t room)")]
     out = build_and_run(tmp_path, "emblem_bank_host.c", parts, False, (), (), ("crt0.h",))
     as_it_was = "refused, block aa aa aa aa aa aa"
     assert out.splitlines() == [
-        "FLAG001 (2 x 31): kept, block 00 00 00 04 02 1f", "editor's (2 x 32): kept, block 00 00 00 04 02 20",
+        "FLAG001 (2 x 31): kept, block 00 00 00 04 02 1f", f"32 rows (no game file): {as_it_was}",
         "rows 29: kept, block 00 00 00 04 02 1d", f"rows 28: {as_it_was}", f"rows 33: {as_it_was}", f"3 groups: {as_it_was}",
         f"offset 8: {as_it_was}", "as long as the block: kept, block 00 00 00 04 02 1f", f"short for its rows: {as_it_was}",
         f"one byte longer: {as_it_was}", f"empty: {as_it_was}", f"missing: {as_it_was}", f"will not open: {as_it_was}"], out

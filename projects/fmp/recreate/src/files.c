@@ -315,10 +315,12 @@ static void selector_redraw(int16_t col, int16_t y, int16_t first, int16_t count
     set_mouse_hidden(0);
 }
 
+static const char blank_field[] = "        ";   /* the name field's eight cells, cleared before a name is drawn */
+
 /* $1E55E: the file selector at cell column col8, row y: the names `pattern` matches (attribute `attr`) listed into
  * `names` and drawn four a page in dir.spr's window on the front screen (the back screen pointer borrowed until it
  * returns). Each round reads last_key and, with the left button down, the button under the mouse; F10 lists the files
- * again; a row picks its name into the field, OK returns the picked name's slot, cancel returns 0. Page down: in the
+ * again (the release also drops the pick and clears its field: STATUS.md, "Known bugs fixed", C); a row picks its name into the field, OK returns the picked name's slot, cancel returns 0. Page down: in the
  * pinned builds, as the original, while `first < count` (one empty page past the last), and an empty row clears the
  * pick; in the release only to a page with files, and an empty row keeps the pick (STATUS.md, "Known bugs fixed",
  * 21). In save mode (mode
@@ -360,6 +362,14 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
             count = list_save_files(attr, pattern, names);
             first = 0;
             selector_redraw(col, y, first, count, names);
+#ifndef FMP_PINNED
+            /* a fix (STATUS.md, "Known bugs fixed", C): the list read again, the pick goes with it -- the original kept
+             * it, so OK after F10 returned whatever slot it named, past the new list's end too */
+            chosen = RECT_NONE;
+            set_mouse_hidden(1);
+            draw_blank_field(col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, blank_field);
+            set_mouse_hidden(0);
+#endif
         }
         int16_t pointer_x = mouse_x, pointer_y = mouse_y;
         if (sched_poll8(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), SELECTOR_CLICK_PC) == SELECTOR_CLICK)
@@ -368,7 +378,7 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
             if ((int16_t)(first + button) < count) {
                 chosen = (int16_t)(button + first);
                 set_mouse_hidden(1);
-                draw_blank_field(col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, "        ");
+                draw_blank_field(col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, blank_field);
                 draw_text_cells(col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, name_slot(names, chosen));
                 set_mouse_hidden(0);
             } else {

@@ -191,6 +191,7 @@ void editor_loop(void);                                                         
 /* a new emblem bank, as main lays it out in the cleared block: a one-entry sprite bank */
 #define BANK_FIRST_OFFSET_LOW 3                  /* its first long, the sprite's offset: main writes only its low byte */
 #define BANK_FIRST_SPRITE   4                    /* ...the sprite itself, right after it (misc.h: its header bytes) */
+#define NEW_EMBLEM_ROWS     0x20                 /* main's header height; the stock emblem copied in next makes it 31 */
 #define DEGAS_PALETTE       2                    /* fmpalet's picture, a Degas file: its palette after the resolution word */
 #define DEGAS_PIXELS        0x22                 /* its 32000 bytes of pixels after the palette's 16 words */
 void emblem_editor(void);

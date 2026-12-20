@@ -44,7 +44,7 @@ static void try(const char *name, int32_t file_length, uint32_t offset, uint8_t 
 int main(void)
 {
     try("FLAG001 (2 x 31)", 0x222, 4, 2, 31, 1);
-    try("editor's (2 x 32)", 0x222, 4, 2, 32, 1);
+    try("32 rows (no game file)", 0x222, 4, 2, 32, 1);
     try("rows 29", 0x222, 4, 2, 29, 1);
     try("rows 28", 0x222, 4, 2, 28, 1);
     try("rows 33", 0x222, 4, 2, 33, 1);
