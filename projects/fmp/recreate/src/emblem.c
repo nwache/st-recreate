@@ -437,12 +437,18 @@ static void redraw_emblem(void)
     show_emblem();
 }
 
-/* the stock emblem stock_emblem_index names, over its cleared view, the pointer hidden meanwhile */
+/* the stock emblem stock_emblem_index names, over its cleared view */
+static void draw_stock_emblem(void)
+{
+    fill_rect(STOCK_VIEW_X0, STOCK_VIEW_Y0, STOCK_VIEW_X1, STOCK_VIEW_Y1, 0);
+    draw_sprite(stock_emblem_index, STOCK_VIEW_X0, STOCK_VIEW_Y0, screen_back, emblem_choice_sprites);
+}
+
+/* ...the pointer hidden meanwhile */
 static void show_stock_emblem(void)
 {
     set_mouse_hidden(1);
-    fill_rect(STOCK_VIEW_X0, STOCK_VIEW_Y0, STOCK_VIEW_X1, STOCK_VIEW_Y1, 0);
-    draw_sprite(stock_emblem_index, STOCK_VIEW_X0, STOCK_VIEW_Y0, screen_back, emblem_choice_sprites);
+    draw_stock_emblem();
     set_mouse_hidden(0);
 }
 
@@ -654,4 +660,78 @@ void editor_loop(void)
         if (!released)
             return;
     }
+}
+
+/* ---- the editor in FULL.PRG (STATUS.md, "The editor in FULL.PRG -- steps 4 and 5") ---- */
+/* EMBLEMES.TOS's main ($10FBE) run in-process: the release build's main menu calls it where the pinned builds Pexec
+ * EMBLEMES.TOS (run_emblemes). Left out, the game's own being set up already: the text cursor, the screens, the IKBD
+ * driver (mode 3, the arrow keys' table: the editor's at $14D50 holds the same words), the pointer, the font's glyphs,
+ * cadre.pak, and the keyboard layout TRAP #6 handed the child; and at the end the teardown and Pterm. Then, as main:
+ * fmpalet's picture (a Degas file: its palette, its pixels) on the back screen, emblemes.spr and dir.spr loaded, a
+ * new emblem -- the first stock one, its pixels cleared, its name empty -- and its copy for undo, the emblem, the stock
+ * one, the grid and the pen's frame drawn, fmpalet's palette, the screens swapped; editor_loop; the game disk asked
+ * for again (the editor's own prompt, on the screen shown). Added for the game: the input that picked the editor let go
+ * first (the original, loaded from disk by Pexec meanwhile, never saw it; in-process editor_loop's first pass would
+ * take a held F4 or a held click for a command: Hatari's check did), the back screen handed back (editor_loop
+ * never restores it: STATUS.md, step 1), and everything loaded or allocated here freed, dir_sprites and
+ * emblem_choice_sprites back as they were; and a missing fmpalet.pak, emblemes.spr or dir.spr ends it at once, all
+ * freed (under Pexec only the child died; in-process the game would). The menu then redraws itself and its palette
+ * (draw_main_menu). */
+static const char editor_palette_pak[] = "fmpalet";      /* load_pak_resource adds .PAK */
+static const char editor_choices_file[] = "emblemes.spr";
+static const char editor_dir_file[] = "dir.spr";
+
+/* what emblem_editor loaded freed (load_pak_resource's 0 and load_whole_file's negative answers skipped) */
+static void free_editor_files(uint8_t *palette_block, int32_t choices, int32_t directory)
+{
+    if (directory > 0)
+        gemdos_mfree((void *)(uintptr_t)directory);
+    if (choices > 0)
+        gemdos_mfree((void *)(uintptr_t)choices);
+    if (palette_block)
+        gemdos_mfree(palette_block);
+}
+
+void emblem_editor(void)
+{
+    uint8_t *entries[EDITOR_PAK_ENTRIES];
+    uint8_t *palette_block = load_pak_resource(editor_palette_pak, entries);
+    int32_t choices = load_whole_file(editor_choices_file), directory = load_whole_file(editor_dir_file);
+    if (!palette_block || choices <= 0 || directory <= 0) {   /* a file missing: no editor (the original's child died) */
+        free_editor_files(palette_block, choices, directory);
+        return;
+    }
+    uint8_t *picture = entries[0];
+    uint8_t *game_dir_sprites = dir_sprites, *game_choice_sprites = emblem_choice_sprites;
+    emblem_choice_sprites = (uint8_t *)(uintptr_t)choices;
+    dir_sprites = (uint8_t *)(uintptr_t)directory;
+    stock_emblem_index = 0;
+    emblem_bank = (uint8_t *)(uintptr_t)gemdos_malloc(EDITOR_BANK_BYTES);
+    crt_memset(emblem_bank, EDITOR_BANK_BYTES, 0);
+    emblem_bank[BANK_FIRST_OFFSET_LOW] = BANK_FIRST_SPRITE;
+    emblem_bank[BANK_FIRST_SPRITE + SPRITE_GROUPS_AT] = EMBLEM_SPRITE_GROUPS;
+    emblem_bank[BANK_FIRST_SPRITE + SPRITE_HEIGHT_AT] = EMBLEM_SPRITE_HEIGHT;
+    emblem_name[0] = 0;
+    undo_bank = (uint8_t *)(uintptr_t)gemdos_malloc(EDITOR_BANK_BYTES);
+    uint8_t *emblem = pak_entry(emblem_bank, 0);
+    copy_sprite(pak_entry(emblem_choice_sprites, stock_emblem_index), emblem);
+    fill_emblem(0);
+    save_undo();
+    copy_32000_bytes(picture + DEGAS_PIXELS, screen_back);
+    redraw_emblem();
+    draw_stock_emblem();
+    frame_button(PEN_FRAME_X, BUTTON_ON);
+    xbios_setpalette(picture + DEGAS_PALETTE);
+    swap_screens();
+    wait_input_released();                       /* the menu's key or click let go: its loop would take it for a command */
+    editor_loop();
+    set_mouse_hidden(1);
+    xbios_vsync();
+    editor_prompt_game_disk();
+    screen_back = spare_screen;
+    gemdos_mfree(undo_bank);
+    gemdos_mfree(emblem_bank);
+    free_editor_files(palette_block, choices, directory);
+    dir_sprites = game_dir_sprites;
+    emblem_choice_sprites = game_choice_sprites;
 }

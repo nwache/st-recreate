@@ -5452,3 +5452,55 @@ clamps below the grid, four (`< 0` -> `< 1`, `= 0` -> `= 1`, column and row: the
 inside its rect, so a cell is never negative and 0 stays 0); the palette's clamps, four (at 15 and at 1 the mutants
 give the same colour; a colour below 1 is unreachable for the same reason). Reviewed (Sonnet) against the asm: no
 difference found (its note: the original pushes a third word to plot_pixel_patched, never read: commented).
+
+## The editor in FULL.PRG -- steps 4 and 5 (`src/emblem.c` emblem_editor, `src/menu.c`, `atari/release/editor_check.py`)
+
+**main is not reconstructed as main.** EMBLEMES.TOS's main ($10FBE) is the whole program -- the text cursor, the screens,
+the IKBD driver, the pointer, the font's fix-up, TRAP #6's keyboard flag, cadre.pak, then the editor's own set-up,
+editor_loop, the teardown and Pterm -- and in the release the game has done the first half already. Decided with the
+user (2026-12-20): no differential of main (it would need the driver installs and the exit modelled); its editor
+half becomes emblem_editor, checked in Hatari against the original's two programs. 26 of 26 of the editor's routines
+are now accounted for: 25 verified on Musashi, main replaced.
+
+**Step 4, the release.** release.py links src/emblem.c (RELEASE_SOURCES); main_menu's MENU_EMBLEMS calls
+emblem_editor() where the pinned builds keep run_emblemes' Pexec (`#ifdef FMP_PINNED`). emblem_editor is main's
+editor half, in order: fmpalet.pak (a Degas picture: its palette at +2, its pixels at +0x22) onto the back screen,
+emblemes.spr and dir.spr, a new emblem bank (600 bytes cleared, its one 32 x 32 sprite at +4: the first stock emblem
+copied in and its pixels cleared), emblem_name empty, the undo bank, the emblem, the stock emblem, the grid and the
+pen's frame drawn, fmpalet's palette, the screens swapped, editor_loop, the editor's game disk prompt. Left out, the
+game's being set up already at the menu: the same IKBD mode (3) and arrow-key table (EMBLEMES.TOS's at $14D50 holds
+the game's words), the pointer, the thinned font, cadre.pak, the keyboard flag (the game's own variable: no TRAP #6).
+Added for the game:
+- the input that picked the editor waited for (wait_input_released) before editor_loop. Hatari's check found it: the
+  menu's F4, still down at editor_loop's first pass, opened the load dialog. The original has the same hazard by
+  timing (its second Pexec, loaded faster, did it in the check too), and a worse one: the key-up reaches the child's
+  driver, not FULL.PRG's, so FULL.PRG's last_key keeps F4 and its menu runs the editor again on return. One driver and
+  the wait remove both;
+- screen_back handed back (spare_screen: editor_loop never restores it, step 1);
+- everything loaded or allocated freed, and dir_sprites / emblem_choice_sprites put back as they were (the game loads
+  its own later);
+- a missing fmpalet.pak, emblemes.spr or dir.spr ends it at once, what did load freed (the game disk prompt checks
+  only toutspr.pak; under Pexec only the child died, in-process the game would).
+The editor adds 4,951 bytes of code and 70 of data to the release (step 4's estimate was 5-7 KB); editing needs
+neither EMBLEMES.TOS's 22 KB nor its own 32 KB screen. The release is 144,132 bytes.
+
+**Step 5, the Hatari check** (`python3 atari/release/editor_check.py`): the original FULL.PRG (its .stx in A:)
+Pexecing EMBLEMES.TOS, and the release, each on its own copy of the game's files on C:, through the same script --
+the editor from the menu (F4), two stock emblems on and the third copied in (F2 F2 F3), a palette swatch, three pen
+dots, the fill tool and a fill, undo, the pen again, the name typed (F10 "ABC" Return); save (F8: the save disk
+prompt passed by renaming TOUTSPR.PAK on the host drive, FLAG001.EMB picked); clear (F9) and load it back (F4); Esc
+(the game disk prompt, TOUTSPR.PAK back); the editor opened and closed a second time. Result: every step reached in
+both, no fault; the shown screen's 32000 bytes the same in both after the drawing (A), after the load (B) and on the
+menu after the return (C); the emblem loaded back equal to the one saved within each run (rows 0-168: below, the load
+and save frames are redrawn by those commands); the saved FLAG001.EMB the same 0x222 bytes from both. The palette
+registers the same at each screen too. The release alone: no key or button left down on return; the game's
+screen_front, screen_back, dir_sprites and emblem_choice_sprites back as they were (and screen_back not the shown
+screen); the editor opened a second time drawn as the first, its four blocks at the same addresses (all freed); a
+third run with dir.spr missing gets the menu straight back, the pointers unchanged. Not compared: the menu's pointer
+(the original's child moved its own; the check puts both at one place), and the original's stale F4 above (the check
+clears the original's last_key and mouse_buttons before each return to its menu, as a quick release does).
+Each mismatch on the way was the script's: a re-pressed key landing in the next screen (keys are pressed once now),
+`_v_bas_ad` read as the shown screen (it is the back one after a swap: the program's screen_front is read), mouse_x
+and mouse_y poked as one long (the release's link does not keep them adjacent). docs/gotchas.md, "Scripted Hatari
+checks", keeps the four lessons. Reviewed (my-code-review, high): the check's judgements above the screens and the
+missing-file guard came from it.

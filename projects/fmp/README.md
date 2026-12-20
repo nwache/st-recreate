@@ -14,7 +14,8 @@ Both belong to this project:
 
 `FULL.PRG` launches `EMBLEMES.TOS` as a child from the main menu (case 3):
 `run_emblemes` (`0x1192a`) calls `set_trap6_vector`, then
-`Pexec(0, "emblemes.tos", A4-0x7f79, A4-0x7f7a)` through `gemdos_trap`.
+`Pexec(0, "emblemes.tos", A4-0x7f79, A4-0x7f7a)` through `gemdos_trap`. The rebuilt release `FULL.PRG` runs the
+editor in-process instead (`recreate/src/emblem.c`, `emblem_editor`; `recreate/README.md`, "Fixes of the original").
 
 An earlier, separate project (`projects/fmp-emblemes`, never committed) has been removed: the
 editor is part of this project, in **`emblemes/`**. It is a second load image with its own

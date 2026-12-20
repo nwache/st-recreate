@@ -217,6 +217,21 @@ Each of these cost time at least once, most of them during FMP's 96 batches.
   affected, which is why every scripted check passed.
 - **Frame skipping hides short effects.** `nFrameSkips = 5` draws one frame in six: a 0.3 s palette flash went unseen.
 
+## Scripted Hatari checks
+
+Each found writing FMP's editor check (`projects/fmp/recreate/atari/release/editor_check.py`):
+- **`_v_bas_ad` ($44E) is not the screen on display.** A game that swaps screens by hand writes its BACK screen there
+  (the logical screen TOS draws on); the Shifter shows the other. Reading 32000 bytes at `_v_bas_ad` compared two
+  screens nobody saw. Read the program's own front-screen pointer, or the Shifter's video base.
+- **A relocatable link does not keep neighbours adjacent.** Two globals the original keeps side by side (FMP's
+  `mouse_x`, `mouse_y`) can land anywhere in a release build: poke each by its own symbol, never one long over both.
+- **A re-pressed key lands in the next screen.** smoke.py's `press_until` repeats a key until a marker fires, which
+  is safe only while the key means nothing past it. A Return re-pressed past a disk prompt picked a menu button; an
+  F4 re-pressed while a program was still loading opened a dialog in it. Press once, then wait for the marker.
+- **A key held across a Pexec belongs to the child.** The key-up goes to whichever IKBD driver is installed when it
+  arrives: if the child installed its own, the parent's `last_key` keeps the key after the child exits. Hatari holds
+  a scripted key longer than a GEMDOS drive takes to start a child, so the parent sees a key nobody is pressing.
+
 ## Speed
 
 - **Green is not fast.** The differential checks what a function does, never its cycles, so a correct C can still be

@@ -3,6 +3,7 @@
  * the Pexec arguments and the font pointer are pinned (include/fmp_at.h). */
 #include "machine.h"
 #include "fmp_at.h"
+#include "emblem.h"
 #include "menu.h"
 #include "gfx.h"
 #include "misc.h"
@@ -289,7 +290,11 @@ static void main_menu_loop(void)
             break;
         case MENU_EMBLEMS:
             prompt_game_disk();
+#ifdef FMP_PINNED
             run_emblemes();
+#else
+            emblem_editor();                     /* the release build's: the editor in-process (include/emblem.h) */
+#endif
             draw_main_menu();
             break;
         case MENU_LOAD_GAME:
