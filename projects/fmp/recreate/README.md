@@ -175,6 +175,10 @@ says so where it is fixed, and has a Hatari check that fails without the fix:
   `emblem_cancel.py` and the BAD FILES run of `editor_check.py`.
 - **A file of 32 KB or more sized wrong** (src/platform.c, load_file): the size was Fseek's answer cut to a word and
   sign-extended. Now the whole long. Checked on the host by `atari/release/test_fixes_host.py` (in `make test`).
+- **The emblem editor's fill** (include/emblem.h, src/emblem.c flood_fill): it reached one column and one row past the
+  21 x 25 grid, colouring pixels the grid never shows but the game's emblem does; and its 50-seed list overflowed into
+  its own count on a busy pattern, so a fill skipped or repeated seeds and left parts of a region unfilled. The
+  release stops at the grid and has room for every seed. Checked on the host by `test_fixes_host.py`.
 - **The emblem editor, in-process** (src/emblem.c, emblem_editor; src/menu.c): the release's menu runs the editor as a
   function on the game's own set-up, where the original Pexecs EMBLEMES.TOS (no child program, no EMBLEMES.TOS needed
   on the disk). The editor's C is the one verified against EMBLEMES.TOS; around it the release waits for the key or

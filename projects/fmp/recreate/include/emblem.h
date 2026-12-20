@@ -26,11 +26,18 @@
 #define PIXEL_MASKS         16
 extern const uint16_t pixel_bit_masks[PIXEL_MASKS];   /* $14D30: 0x8000 >> n, a pixel's bit in its plane word */
 
-/* flood_fill_emblem's bounds, both included: one column and one row past the grid (the original's; STATUS.md) */
+/* flood_fill_emblem's bounds, both included. The original's reach one column and one row past the grid, so a fill
+ * coloured pixels the grid never shows but the game's emblem does (STATUS.md, "Known bugs fixed", 9): the release
+ * stops at the grid's last column and row, the pinned builds keep the original's */
 #define FILL_X_MIN          EMBLEM_LEFT
 #define FILL_Y_MIN          EMBLEM_TOP
+#ifdef FMP_PINNED
 #define FILL_X_MAX          (EMBLEM_LEFT + GRID_COLUMNS)
 #define FILL_Y_MAX          (EMBLEM_TOP + GRID_ROWS)
+#else
+#define FILL_X_MAX          (EMBLEM_LEFT + GRID_COLUMNS - 1)
+#define FILL_Y_MAX          (EMBLEM_TOP + GRID_ROWS - 1)
+#endif
 
 /* flood_fill's frame, as the original lays it out below a5 (link -0xce), in words from its bottom: the seeds' rows
  * (index n at word n), their columns (at word 50 + n), then the seed count and the span's two ends (Ghidra's
@@ -40,6 +47,7 @@ extern const uint16_t pixel_bit_masks[PIXEL_MASKS];   /* $14D30: 0x8000 >> n, a 
  * column is at most FILL_X_MAX, so the count never climbs past 50 again: seeds 51 and 52 (on the span's ends) and
  * 53 on (the saved frame pointer, a crash on return) are out of reach. flood_fill takes its bounds as arguments, so
  * the C still refuses a store past the frame (the fill stops there) where the original would write on */
+#ifdef FMP_PINNED
 #define FILL_FRAME_WORDS    103                  /* 0xce bytes */
 #define FILL_SEED_ROWS      0
 #define FILL_SEED_COLUMNS   50
@@ -47,6 +55,19 @@ extern const uint16_t pixel_bit_masks[PIXEL_MASKS];   /* $14D30: 0x8000 >> n, a 
 #define FILL_SPAN_LEFT      101                  /* -0x4(a5) */
 #define FILL_SPAN_RIGHT     102                  /* -0x2(a5) */
 #define FILL_SEEDS_IN_FRAME 52                   /* the last seed whose column still lies in the frame */
+#else
+/* THE RELEASE'S (STATUS.md, "Known bugs fixed", 10): the same layout with room for a seed per grid pixel twice over --
+ * a scanline fill pushes a pixel at most twice (from the row above and the row below) before filling it, so the list
+ * never fills and the overflow above cannot happen; the guard stays (a full list stops the fill) */
+#define FILL_SEEDS          (2 * GRID_COLUMNS * GRID_ROWS + 1)
+#define FILL_SEED_ROWS      0
+#define FILL_SEED_COLUMNS   FILL_SEEDS
+#define FILL_SEED_COUNT     (2 * FILL_SEEDS)
+#define FILL_SPAN_LEFT      (FILL_SEED_COUNT + 1)
+#define FILL_SPAN_RIGHT     (FILL_SEED_COUNT + 2)
+#define FILL_FRAME_WORDS    (FILL_SEED_COUNT + 3)
+#define FILL_SEEDS_IN_FRAME (FILL_SEEDS - 1)    /* index 0 is never used: a push counts first */
+#endif
 
 extern uint8_t *editor_screen;                   /* $15716: screen_front when the editor starts: the one it shows */
 extern uint8_t *spare_screen;                    /* $1571A: screen_back then: its copy behind a dialog */

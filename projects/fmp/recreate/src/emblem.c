@@ -160,7 +160,11 @@ static int seed_row(int16_t *frame, const uint8_t *sprite, int16_t y, uint16_t t
 void flood_fill(uint8_t *sprite, int16_t x, int16_t y, int16_t x_min, int16_t y_min, int16_t x_max, int16_t y_max,
                 int16_t colour)
 {
+#ifdef FMP_PINNED
     int16_t frame[FILL_FRAME_WORDS];
+#else
+    static int16_t frame[FILL_FRAME_WORDS];      /* the release's larger seed list: static, not 4 KB of stack */
+#endif
     uint16_t target = get_emblem_pixel(sprite, x, y);
     if (target == (uint16_t)colour)
         return;

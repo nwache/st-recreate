@@ -28,6 +28,13 @@ def cut(source, signature):
     return text[start:text.index("\n}\n", start) + 3]
 
 
+def cut_table(source, first_line):
+    """a table's definition, from its first line to its closing `};`"""
+    text = (RECREATE / "src" / source).read_text()
+    start = text.index(first_line)
+    return text[start:text.index("};\n", start) + 3]
+
+
 def build_and_run(tmp_path, harness, parts, pinned):
     """the harness linked with the cut-out `parts` (a list of C texts), built as the release or as the pinned build;
     its standard output"""
@@ -39,7 +46,7 @@ def build_and_run(tmp_path, harness, parts, pinned):
     assert text.count(LAYOUT_ASSERT) == 1, "world_state.h's layout assert moved: update LAYOUT_ASSERT"
     world_state.write_text("\n".join(line for line in text.splitlines() if LAYOUT_ASSERT not in line) + "\n")
     (variant / "parts.c").write_text("\n".join(['#include <stdint.h>', '#include "machine.h"', '#include "fmp_at.h"',
-                                                '#include "misc.h"', '#include "tos.h"', *parts]))
+                                                '#include "misc.h"', '#include "tos.h"', '#include "emblem.h"', *parts]))
     program = variant / "host"
     flags = ["-DFMP_PINNED"] if pinned else []
     subprocess.run(["gcc", "-std=gnu99", "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", *flags,
@@ -56,3 +63,23 @@ def test_load_file_sizes_a_file_of_32_kb_or_more_whole(tmp_path):
     assert build_and_run(tmp_path, "load_file_host.c", parts, pinned=False) == "read 40000\nmalloc 40000\n"
     wrong = 40000 - 0x10000 & 0xffffffff                 # the word's sign extension, as the Fread count
     assert build_and_run(tmp_path, "load_file_host.c", parts, pinned=True) == f"read {wrong}\nmalloc {wrong}\n"
+
+
+FLOOD_FILL_PARTS = ("static uint16_t *pixel_group(", "void set_emblem_pixel(", "uint16_t get_emblem_pixel(",
+                    "void fill_emblem_span(", "static int push_seed(", "static int seed_row(", "void flood_fill(",
+                    "void flood_fill_emblem(")
+
+
+def test_the_emblem_fill_stays_in_the_grid_and_fills_every_region_whole(tmp_path):
+    """bug 9: the original's fill reached one column and one row past the 21 x 25 grid; bug 10: its 50-seed list
+    overflowed into its count on a busy pattern, skipping or repeating seeds. The release fills a blank emblem inside
+    the grid only, and every random pattern's region exactly as a breadth-first fill does; the pinned build does
+    neither"""
+    parts = [cut_table("emblem.c", "EMB_AT(0x14d30) const uint16_t pixel_bit_masks")] + \
+        [cut("emblem.c", signature) for signature in FLOOD_FILL_PARTS]
+    release = build_and_run(tmp_path, "flood_fill_host.c", parts, pinned=False).split("\n")
+    assert release[0] == "outside 0", release
+    assert release[1].startswith("wrong 0 of "), release
+    pinned = build_and_run(tmp_path, "flood_fill_host.c", parts, pinned=True).split("\n")
+    assert pinned[0] != "outside 0", pinned
+    assert not pinned[1].startswith("wrong 0 of "), pinned

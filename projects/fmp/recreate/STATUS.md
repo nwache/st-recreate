@@ -5541,3 +5541,13 @@ the release reads 40,000 bytes, the pinned build 4,294,941,760).
 Found on the way, not in the list: copy_sprite copies two words past a sprite, so a 32-row emblem (the editor's) is
 516 bytes into a 514-byte set-up slot -- two bytes into the next slot's header; and the editor saves the name at
 0x202, over a 32-row sprite's last four bytes, so the name's bytes are the emblem's bottom row in the game.
+
+**9, 10: the editor's fill.** flood_fill_emblem's bounds (FILL_X_MAX / FILL_Y_MAX) were one column and one row past
+the grid: a fill coloured column 27 and row 28, which the grid never shows and the game's emblem does. The release's
+stop at the grid's last column and row. flood_fill's seed list, two 50-word arrays in its frame, overflowed into its
+count (STATUS.md, editor batches 1-3, "flood_fill's seed stack"): the release keeps the same layout with room for
+2 x 21 x 25 + 1 seeds -- a scanline fill pushes a pixel at most twice before filling it -- in a static frame (not 4 KB
+of stack), the guard kept. Checked by test_fixes_host.py: a blank emblem filled from the middle, and 2,000 random
+patterns of walls (15-44 %) each filled and compared with a breadth-first fill of the same region within the
+variant's own bounds. Release: no pixel outside the grid, 0 of 2,000 wrong; pinned (the original): 47 pixels outside,
+22 of 2,000 wrong.
