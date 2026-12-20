@@ -207,6 +207,12 @@ says so where it is fixed, and has a Hatari check that fails without the fix:
   last; an empty row cleared the pick while the field still showed its name, so OK did nothing; F10's relist kept the
   pick, so OK returned a slot past the new list. The release stops at the last page, keeps the pick on an empty row,
   and clears it on F10. Checked by the PAGING and RELIST runs of `editor_check.py`.
+- **The capture rules** (src/board_setup.c, src/combat.c, src/ai_turn.c, src/game.c): a capture needs two units, but
+  one unit counted twice at the board's edge (an off-board direction re-tested the previous neighbour) and beside both
+  hexes of a barge (a duplicate test read the wrong entry); an astronef could be captured from the board's far edge
+  (steps off the board wrapped to another column); a computer astronef's facing read off the board or took ore for a
+  turret; after a capture the other players' stuck flags were not refreshed. Checked on the host by
+  `test_fixes_host.py`.
 - **The emblem editor, in-process** (src/emblem.c, emblem_editor; src/menu.c): the release's menu runs the editor as a
   function on the game's own set-up, where the original Pexecs EMBLEMES.TOS (no child program, no EMBLEMES.TOS needed
   on the disk). The editor's C is the one verified against EMBLEMES.TOS; around it the release waits for the key or

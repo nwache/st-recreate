@@ -107,6 +107,12 @@ uint32_t can_fire_at(int16_t target_no, int16_t shooter_no, int16_t col, int16_t
 int16_t find_capturable_astronef(int16_t col, int16_t row)
 {
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
+#ifndef FMP_PINNED
+        /* a fix (STATUS.md, "Known bugs fixed", 14): only neighbours on the board -- off it, the column-major maps
+         * wrapped the step onto another column's far edge, so an astronef there could be captured from afar */
+        if (!(uint16_t)hex_step_on_board(col, row, dir))
+            continue;
+#endif
         int16_t next_col = col, next_row = row;
         hex_neighbour(&next_col, &next_row, dir);
         int16_t occupant = unit_at(next_col, next_row);

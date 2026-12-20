@@ -68,8 +68,18 @@ uint32_t nearby_site_taken(int16_t site)
 void orient_astronef(uint8_t *astronef)
 {
     int16_t col = (int8_t)astronef[UNIT_COL], row = (int8_t)astronef[UNIT_ROW];
+#ifndef FMP_PINNED
+    /* a fix (STATUS.md, "Known bugs fixed", 14): direction 0 only when on the board, and ore is no turret */
+    astronef[UNIT_FACING] = ASTRONEF_FACING;
+    if (!(uint16_t)hex_step_on_board(col, row, 0))
+        return;
+#endif
     hex_neighbour(&col, &row, 0);
     int16_t occupant = unit_map[board_index(col, row)];
+#ifndef FMP_PINNED
+    if (occupant >= ORE_FIRST)
+        return;
+#endif
     astronef[UNIT_FACING] = ASTRONEF_FACING;
     if (occupant && unit_record_at(occupant)[UNIT_TYPE] == TURRET)
         astronef[UNIT_FACING] = 0;

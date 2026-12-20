@@ -342,7 +342,11 @@ void update_others_stuck_flags(int16_t player)
 {
     for (int16_t other = 1; other <= num_players; other++)
         if (player_active[other] && other != player)
+#ifdef FMP_PINNED
             update_unit_stuck_flags(player);
+#else
+            update_unit_stuck_flags(other);   /* a fix (STATUS.md, "Known bugs fixed", 15): each other player's */
+#endif
 }
 
 /* $1140A: the 26 turns' tides, random16 % 3 each */

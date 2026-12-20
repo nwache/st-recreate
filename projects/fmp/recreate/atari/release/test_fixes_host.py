@@ -234,3 +234,35 @@ def test_an_emblem_file_is_kept_only_when_it_fits_and_is_an_emblem(tmp_path):
         "rows 29: kept, block 00 00 00 04 02 1d", f"rows 28: {as_it_was}", f"rows 33: {as_it_was}", f"3 groups: {as_it_was}",
         f"offset 8: {as_it_was}", "as long as the block: kept, block 00 00 00 04 02 1f", f"short for its rows: {as_it_was}",
         f"one byte longer: {as_it_was}", f"empty: {as_it_was}", f"missing: {as_it_was}", f"will not open: {as_it_was}"], out
+
+
+def capture_parts():
+    """the neighbour scans and the refresh, with what they read, cut out of their sources"""
+    text = (RECREATE / "src" / "board_setup.c").read_text()
+    skip = text[text.index("#ifdef FMP_PINNED\n#define SKIP_OFF_BOARD"):]
+    skip = skip[:skip.index("#endif\n") + 7]
+    return [cut_table("world_state.c", "FMP_AT(0x29082) const int16_t hex_step_table"),
+            cut("board_setup.c", "static uint8_t *own_free_unit_on(int32_t hex, int16_t player)"),
+            cut("board_setup.c", "static uint8_t *adjacent_combat_unit("),
+            cut("board_setup.c", "static int step_if_on_board("), skip, "#define PAIR_LIST_MAX (2 * HEX_DIRECTIONS)",
+            cut("board_setup.c", "int16_t count_adjacent_combat_units("),
+            cut("board_setup.c", "int16_t count_combat_units_next_to_pair("),
+            "static uint8_t unit_at(int16_t col, int16_t row) { return unit_map[board_index(col, row)]; }",
+            cut("combat.c", "int16_t find_capturable_astronef(int16_t col, int16_t row)"),
+            cut("ai_turn.c", "void orient_astronef(uint8_t *astronef)"),
+            cut("game.c", "void update_others_stuck_flags(int16_t player)")]
+
+
+def test_the_capture_scans_stay_on_the_board_and_count_each_unit_once(tmp_path):
+    """bugs 13, E, 14, 15: a capture needs two units -- the original counted one twice at the board's edge (an
+    off-board direction re-tested the previous neighbour) and beside a barge (its duplicate test read listed[dir]);
+    stepped off the board into another column's far edge (find_capturable_astronef, orient_astronef, which also took
+    ore for a turret); and refreshed its own player's stuck flags for each other player. The release does none"""
+    parts, includes = capture_parts(), ("world_state.h", "players.h", "hex.h")
+    release = build_and_run(tmp_path, "capture_host.c", parts, False, (), (), includes)
+    assert release == ("edge count 1\nbarge count 1\nfar astronef 0\norient edge 1, orient ore 1\n"
+                       "others refreshed 1 3\n"), release
+    pinned = build_and_run(tmp_path, "capture_host.c", parts, True, (), (), includes).splitlines()
+    assert int(pinned[0].split()[-1]) >= 2 and pinned[1] == "barge count 2", pinned
+    assert pinned[2] == "far astronef 13" and pinned[3] == "orient edge 0, orient ore 0", pinned
+    assert pinned[4] == "others refreshed 2 2", pinned

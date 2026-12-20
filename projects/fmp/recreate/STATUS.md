@@ -5530,10 +5530,10 @@ The known bugs, as listed for the user on 2026-12-20 (the numbers this section u
 | 10 | emblem.c flood_fill | the 50-seed list overflowed into its count, regions left unfilled | fixed below |
 | 11 | units.c check_coast_hex | (not a bug: the entry misread a mutant, "the loop starting at 1"; the original starts at 0) | none |
 | 12 | units.c drop_unconnected_pontoons | (not a bug: misread mutants, the row loop from 1 and the column loop one past) | none |
-| 13 | board_setup.c count_adjacent_combat_units | an off-board direction re-tests the previous neighbour: one unit counts twice at the board's edge (a capture needs two) | fixing |
-| 14 | orient_astronef, find_capturable_astronef | step without the on-board test (the neighbour wraps to another column); orient also takes ore for a unit ("direction 6" was a mutant) | fixing |
-| 15 | game.c update_others_stuck_flags | passes its own player every time: the others' stuck flags stay stale until their turn | fixing |
-| E | board_setup.c count_combat_units_next_to_pair | the duplicate test reads listed[dir] for listed[i]: a unit next to both of a barge's hexes counts twice | fixing |
+| 13 | board_setup.c count_adjacent_combat_units | an off-board direction re-tests the previous neighbour: one unit counts twice at the board's edge (a capture needs two) | fixed below |
+| 14 | orient_astronef, find_capturable_astronef | step without the on-board test (the neighbour wraps to another column); orient also takes ore for a unit ("direction 6" was a mutant) | fixed below |
+| 15 | game.c update_others_stuck_flags | passes its own player every time: the others' stuck flags stay stale until their turn | fixed below |
+| E | board_setup.c count_combat_units_next_to_pair | the duplicate test reads listed[dir] for listed[i]: a unit next to both of a barge's hexes counts twice | fixed below |
 | 16 | ai_tactics.c ai_return_to_astronefs | a refused boarding looped for ever | fixed below |
 | 17 | ai_tactics.c ai_return_to_astronefs | with no astronef listed, a frame word nothing wrote tested | fixed below |
 | 18 | ikbd.c ikbd_read_byte | a released arrow key re-read the data port, losing the next byte | fixed below |
@@ -5684,3 +5684,23 @@ selector's header for F10, the blank field's string shared, editor_check's two l
 Noted, harmless, left as they are: copy_sprite's extra word reads 2 bytes past the last stock emblem in EMBLEMES.SPR
 (a read only), and draw_file_list_page draws up to slot `count` (one past the list: list_save_files cleared it, so an
 empty row).
+
+**13, E, 14, 15: the capture scans and the stuck flags** (the user's call; 11 and 12 were struck: misread mutants).
+- 13, count_adjacent_combat_units and count_combat_units_next_to_pair: an off-board direction kept the previous
+  neighbour and tested it again, so one unit at the board's edge counted twice -- a capture, which needs two, went
+  through with one. The release skips an off-board direction (step_if_on_board answers whether it stepped;
+  SKIP_OFF_BOARD); the original's test of uninitialised stack before any step goes with it.
+- E, count_combat_units_next_to_pair (a barge's two hexes): the second pass's duplicate test compared the unit with
+  listed[dir] instead of each listed entry, so a unit beside both hexes counted twice: a barge captured by one unit.
+  The release compares listed[i].
+- 14, find_capturable_astronef stepped every direction without the on-board test; the maps are column-major, so a step
+  off the top or bottom edge read the previous or next column's far end, and an astronef there (all turrets lost)
+  could be captured from afar. orient_astronef read direction 0 the same way and took an ore number for a unit (a
+  record past the table). The release skips an off-board step, and ore.
+- 15, update_others_stuck_flags refreshed its own player's flags once per other player: the others' stayed stale until
+  their own turn refreshed them (each turn starts with its player's). The release refreshes each other player's.
+Checked by test_fixes_host.py's capture test: the scans, the refresh and what they read cut out, on a host board with
+the game's step table, each scene found from the geometry (an edge neighbour followed by an off-board direction; a
+tank beside both barge hexes, reached from the second in a direction other than 0; an astronef where a top-row step
+wraps; ore in direction 0 over a turret-shaped record). Release: one unit counts once, the barge once, no far astronef,
+both facings 1, players 1 and 3 refreshed; pinned: 3, 2, the astronef found, both facings 0, player 2 twice.
