@@ -5420,3 +5420,35 @@ set_mouse_hidden(1 -> 2), twice (only zero or not counts, as batch 4's); the hea
 Three hand mutants, all killed: load_file's pointer tested as a word (the block at $D0000, its low word 0, after the
 review found the first block's nonzero low word let it through), the name's copy moved under `if (chosen)`, READ
 ERROR's message dropped. Reviewed (Sonnet) against the asm: no difference found.
+
+## Editor batch 7 -- editor_loop, the command loop (`src/emblem.c`)
+
+editor_loop ($1002A) in C: its start (the shown screen made editor_screen and screen_back, the other spare_screen, the
+pen, colour 5), each pass's read of the pointer and the key, the dispatch (Esc; F1..F10 through function_key_command;
+Space or the left button through find_rect_at over editor_buttons, pinned at $14CA4 with fill_tool and
+stock_emblem_index), and its 13 commands, the drawing they share as helpers (frame_button, show_emblem,
+redraw_emblem, show_stock_emblem, show_emblem_name, draw_on_grid). Kept as the original has them: undo, the fill
+tool's or the pen's button when already on, and a click on no button wait for no release, so they run again at each
+pass while held; quit_confirmed's 1 returns with screen_back still the shown screen (the restore at $1084A sits after a
+loop whose flag is never cleared: step 4 must hand the game its back screen). The original has no wait of its own:
+the C polls at its reads (EDITOR_PASS_PC $1007E, once a pass; PEN_DRAG_PC $1049A, the pen's drag), so the scheduled
+stores come due where they do in the original. print_one (src/files.c) is no longer static: the name's gprintf "%s".
+
+The cases (emblemes/test/gen_emblem7.py, 80): a script of 1-8 commands then Esc (or the quit button), each issued at one
+pass by its key, a click or Space on its button, after idle passes; a model of what each reads next (per-site
+arrivals, the key and buttons held, the tool): wait_input_released released after a few polls, the repeating
+commands let go at a later pass, the pen's stroke moved on the grid (along its row half the time), off it or not, the
+name typed (F10 still down at the field's first read), gen_emblem6's load (READ ERROR included) or save dialog, one a
+case. Not here, with cases of their own: save's disk prompt (toutspr.pak absent), a save with a typed name (its field
+shares the name's sites). The emblem and undo banks are real emblems (FLAG001.EMB or noise pixels under main's
+header): the first draft's undo bank of noise gave the emblem a noise sprite offset, and the original's flood fill
+then never ended.
+
+Mutation: 44/60 killed (10 of them by timing out). The first run's two real survivors were the cases' fault and are
+cases now: the F-key range's `<` -> `<=` (no key past F10 was pressed: 0x45 is among the idle keys now) and the drag's
+re-plot test with `!=` for `==` on x (no move kept the row). Survivors, equivalent or unreachable:
+set_mouse_hidden(1 -> 2), seven (only zero or not counts); draw_on_grid's `return 1 -> 2` (truth only); the cell's
+clamps below the grid, four (`< 0` -> `< 1`, `= 0` -> `= 1`, column and row: the grid is picked only with the pointer
+inside its rect, so a cell is never negative and 0 stays 0); the palette's clamps, four (at 15 and at 1 the mutants
+give the same colour; a colour below 1 is unreachable for the same reason). Reviewed (Sonnet) against the asm: no
+difference found (its note: the original pushes a third word to plot_pixel_patched, never read: commented).

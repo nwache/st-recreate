@@ -45,6 +45,8 @@ FUNCTIONS = (
     # the *.EMB dialogs (over the game's file_selector)
     Function("load_emblem", 0x10d26, (), "emblem.c", result="w", native=True),
     Function("save_emblem", 0x10de6, (), "emblem.c", result="w", native=True),
+    # the command loop
+    Function("editor_loop", 0x1002a, (), "emblem.c", native=True),
 )
 
 BY_NAME = {f.name: f for f in FUNCTIONS}

@@ -6,6 +6,7 @@
 #define FMP_EMBLEM_H
 
 #include <stdint.h>
+#include "menu.h"                               /* RECT_ENTRY_WORDS: editor_buttons*/
 
 #define EMBLEM_UNDO_BYTES   0x202                /* the bank's offset word and its one sprite: what undo copies */
 #define GRID_CELL_SPAN      3                    /* a zoomed cell's far corner from its near one */
@@ -114,5 +115,51 @@ int32_t save_whole_file(const char *name, const void *buffer, uint32_t length); 
 extern char emblem_name[EMBLEM_NAME_BYTES];                                             /* $15610 */
 int16_t load_emblem(void);                                                              /* $10D26 */
 int16_t save_emblem(void);                                                              /* $10DE6 */
+
+/* editor_loop. editor_buttons ($14CA4): find_rect_at's table, {id, x_min, x_max, y_min, y_max}, an entry per command
+ * in id order (editor_loop reaches a command's entry by its id), RECT_NONE ended */
+enum { EDITOR_QUIT, EDITOR_LOAD, EDITOR_SAVE, EDITOR_PALETTE, EDITOR_FILL_TOOL, EDITOR_PEN, EDITOR_GRID, EDITOR_COPY_STOCK,
+       EDITOR_UNDO, EDITOR_PREVIOUS_STOCK, EDITOR_NEXT_STOCK, EDITOR_CLEAR, EDITOR_NAME, EDITOR_COMMANDS };
+#define EDITOR_BUTTON_ENTRIES (EDITOR_COMMANDS + 1)
+#define FUNCTION_KEYS       10                   /* F1..F10 */
+#define EDITOR_LEFT_BUTTON  2                    /* mouse_buttons with the left button down */
+#define EDITOR_START_COLOUR 5
+#define PALETTE_SWATCH      16                   /* the palette's swatches: 16 pixels square, 5 to a row */
+#define PALETTE_COLUMNS     5
+#define PALETTE_LAST        15
+#define STOCK_EMBLEMS       12                   /* emblemes.spr's emblems (F1 / F2) */
+#define EMBLEM_VIEW_X0      0xee                 /* the emblem at actual size, its sprite's corner... */
+#define EMBLEM_VIEW_Y0      0x3a
+#define EMBLEM_VIEW_X1      0x10d                /* ...and the view's far corner */
+#define EMBLEM_VIEW_Y1      0x58
+#define STOCK_VIEW_X0       0xee                 /* the stock emblem shown */
+#define STOCK_VIEW_Y0       0x14
+#define STOCK_VIEW_X1       0x10d
+#define STOCK_VIEW_Y1       0x32
+#define BUTTON_FRAME_Y0     0xa9                 /* the tool buttons' frames: load, fill, pen, save */
+#define BUTTON_FRAME_Y1     0xbe
+#define BUTTON_FRAME_WIDTH  0x17
+#define LOAD_FRAME_X        0x40
+#define FILL_FRAME_X        0x58
+#define PEN_FRAME_X         0x70
+#define SAVE_FRAME_X        0xa0
+#define BUTTON_ON           0xb                  /* the frame's colour, picked */
+#define BUTTON_OFF          0xa
+#define NAME_FIELD_X0       0x40                 /* the name field */
+#define NAME_FIELD_Y0       0x9a
+#define NAME_FIELD_X1       0xc0
+#define NAME_FIELD_Y1       0xa3
+#define NAME_FIELD_WIDTH    0x90                 /* what the name is centred in, from NAME_FIELD_X0 */
+#define NAME_FIELD_PAPER    4
+#define NAME_FIELD_INK      10
+#define NAME_TEXT_Y         0x9c
+#define NAME_FIELD_COL8     8                    /* input_text_field's cell column */
+#define EMBLEM_NAME_LENGTH  0x10                 /* ...and its most characters */
+#define EDITOR_PASS_PC      0x1007eu             /* the loop's read of mouse_x: once a pass (a scheduled poll's site) */
+#define PEN_DRAG_PC         0x1049au             /* the pen's drag: its read of mouse_buttons */
+extern const int16_t editor_buttons[EDITOR_BUTTON_ENTRIES][RECT_ENTRY_WORDS];             /* $14CA4 */
+extern int16_t fill_tool;                        /* $15714: the grid fills (1) or draws with the pen (0) */
+extern int16_t stock_emblem_index;               /* $1572E: the stock emblem shown, 0..STOCK_EMBLEMS - 1 */
+void editor_loop(void);                                                                 /* $1002A */
 
 #endif

@@ -14,6 +14,8 @@
 #include "ikbd.h"
 #include "sched.h"
 #include "screen.h"
+#include "menu.h"
+#include "turn.h"
 
 EMB_AT(0x15716) uint8_t *editor_screen;
 EMB_AT(0x1571a) uint8_t *spare_screen;
@@ -398,4 +400,258 @@ int16_t save_emblem(void)
     end_emblem_dialog(names);
     set_mouse_hidden(0);
     return result;
+}
+
+/* ---- editor_loop ($1002A) ---- */
+EMB_AT(0x14ca4) const int16_t editor_buttons[EDITOR_BUTTON_ENTRIES][RECT_ENTRY_WORDS] = {
+    {EDITOR_QUIT, 23, 46, 168, 190},       {EDITOR_LOAD, 63, 86, 168, 189},       {EDITOR_SAVE, 159, 182, 168, 190},
+    {EDITOR_PALETTE, 227, 311, 141, 191},  {EDITOR_FILL_TOOL, 87, 110, 168, 189}, {EDITOR_PEN, 111, 134, 168, 189},
+    {EDITOR_GRID, 69, 178, 6, 134},        {EDITOR_COPY_STOCK, 238, 270, 20, 50}, {EDITOR_UNDO, 135, 158, 168, 189},
+    {EDITOR_PREVIOUS_STOCK, 211, 238, 19, 50}, {EDITOR_NEXT_STOCK, 270, 300, 19, 50}, {EDITOR_CLEAR, 199, 214, 173, 187},
+    {EDITOR_NAME, 62, 189, 153, 163},      {RECT_NONE, 0, 0, 0, 0}};
+EMB_AT(0x15714) int16_t fill_tool;
+EMB_AT(0x1572e) int16_t stock_emblem_index;
+
+/* F1..F10: the command each picks */
+static const int8_t function_key_command[FUNCTION_KEYS] = {
+    EDITOR_PREVIOUS_STOCK, EDITOR_NEXT_STOCK, EDITOR_COPY_STOCK, EDITOR_LOAD, EDITOR_FILL_TOOL, EDITOR_PEN, EDITOR_UNDO,
+    EDITOR_SAVE, EDITOR_CLEAR, EDITOR_NAME};
+
+/* a tool button's frame (load, save, fill, pen: the same height and width) in BUTTON_ON or BUTTON_OFF */
+static void frame_button(int16_t x, int16_t colour)
+{
+    draw_rect(x, BUTTON_FRAME_Y0, (int16_t)(x + BUTTON_FRAME_WIDTH), BUTTON_FRAME_Y1, colour);
+}
+
+/* the emblem drawn at actual size and zoomed (draw_zoom_grid) */
+static void show_emblem(void)
+{
+    draw_sprite(0, EMBLEM_VIEW_X0, EMBLEM_VIEW_Y0, screen_back, emblem_bank);
+    draw_zoom_grid(editor_buttons[EDITOR_GRID][RECT_X_MIN_WORD], editor_buttons[EDITOR_GRID][RECT_Y_MIN_WORD]);
+}
+
+/* ...its actual-size view cleared first */
+static void redraw_emblem(void)
+{
+    fill_rect(EMBLEM_VIEW_X0, EMBLEM_VIEW_Y0, EMBLEM_VIEW_X1, EMBLEM_VIEW_Y1, 0);
+    show_emblem();
+}
+
+/* the stock emblem stock_emblem_index names, over its cleared view, the pointer hidden meanwhile */
+static void show_stock_emblem(void)
+{
+    set_mouse_hidden(1);
+    fill_rect(STOCK_VIEW_X0, STOCK_VIEW_Y0, STOCK_VIEW_X1, STOCK_VIEW_Y1, 0);
+    draw_sprite(stock_emblem_index, STOCK_VIEW_X0, STOCK_VIEW_Y0, screen_back, emblem_choice_sprites);
+    set_mouse_hidden(0);
+}
+
+/* the name field cleared and emblem_name centred in it (the original's word arithmetic: the length's pixels taken from
+ * the field's width as a word, halved signed), the pointer shown, then the input let go; 0 when the kit's cap ran out */
+static int show_emblem_name(void)
+{
+    fill_rect(NAME_FIELD_X0, NAME_FIELD_Y0, NAME_FIELD_X1, NAME_FIELD_Y1, NAME_FIELD_PAPER);
+    int16_t length = (int16_t)crt_strlen(emblem_name);
+    int16_t x = (int16_t)((int16_t)(NAME_FIELD_WIDTH - (int16_t)(length << CELL_SHIFT)) / 2 + NAME_FIELD_X0);
+    set_text_colours(NAME_FIELD_INK, NAME_FIELD_PAPER);
+    print_one(x, NAME_TEXT_Y, "%s", emblem_name);
+    set_mouse_hidden(0);
+    return input_released_polled();
+}
+
+/* the zoomed grid under the pointer (x, y), the grid button's rect: the emblem's pixel (the cell, clamped to the grid,
+ * then EMBLEM_LEFT / EMBLEM_TOP on), filled from (fill tool) or set to colour with the pen -- in the emblem, its
+ * actual-size view (plot_pixel_patched) and its zoomed cell -- and while the left button or Space stays down, set
+ * again wherever the pointer moves on the grid. The polls of the drag at PEN_DRAG_PC; 0 when the kit's cap ran out */
+static int draw_on_grid(int16_t x, int16_t y, const int16_t *rect, int16_t colour)
+{
+    for (;;) {
+        int16_t column = (int16_t)((int16_t)(x - rect[RECT_X_MIN_WORD]) / GRID_CELL_PITCH);
+        int16_t row = (int16_t)((int16_t)(y - rect[RECT_Y_MIN_WORD]) / GRID_CELL_PITCH);
+        if (column >= GRID_COLUMNS)
+            column = GRID_COLUMNS - 1;
+        if (row >= GRID_ROWS)
+            row = GRID_ROWS - 1;
+        if (column < 0)
+            column = 0;
+        if (row < 0)
+            row = 0;
+        column = (int16_t)(column + EMBLEM_LEFT);
+        row = (int16_t)(row + EMBLEM_TOP);
+        if (fill_tool) {
+            set_mouse_hidden(1);
+            flood_fill_emblem(column, row, colour);
+            redraw_emblem();
+            set_mouse_hidden(0);
+            return 1;
+        }
+        set_mouse_hidden(1);
+        plot_emblem_pixel(column, row, colour);
+        set_plot_colour(colour);
+        /* the original pushes the colour too, a third word plot_pixel_patched never reads (set_plot_colour has it) */
+        plot_pixel_patched((int16_t)(column + EMBLEM_VIEW_X0), (int16_t)(row + EMBLEM_VIEW_Y0));
+        draw_grid_cell((int16_t)((column - EMBLEM_LEFT) * GRID_CELL_PITCH + rect[RECT_X_MIN_WORD]),
+                       (int16_t)((row - EMBLEM_TOP) * GRID_CELL_PITCH + rect[RECT_Y_MIN_WORD]), colour);
+        set_mouse_hidden(0);
+        int16_t moved_x, moved_y;
+        do {
+            uint16_t buttons;
+            if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), EMB_SITE(PEN_DRAG_PC), &buttons))
+                return 0;
+            if (buttons >> 8 != EDITOR_LEFT_BUTTON && last_key != SCANCODE_SPACE)
+                return 1;
+            moved_x = mouse_x;
+            moved_y = mouse_y;
+        } while (find_rect_at(moved_x, moved_y, editor_buttons[0]) != EDITOR_GRID || (moved_x == x && moved_y == y));
+        x = moved_x;
+        y = moved_y;
+    }
+}
+
+/* $1002A: the editor's command loop, drawing on the screen shown (screen_back pointed at it: editor_screen; the other,
+ * spare_screen, keeps a copy behind the dialogs). Each pass reads the pointer and the key (the scheduled poll at
+ * EDITOR_PASS_PC): Esc, a function key (function_key_command) or, with Space or the left button, the button under the
+ * pointer (editor_buttons) picks a command. The colour (1..15, the palette's) starts at EDITOR_START_COLOUR. Returns
+ * when quit_confirmed says so -- with screen_back still the shown screen: the original's restore of it ($1084A) sits
+ * after a loop whose flag is never cleared -- or when the kit's cap ran out */
+void editor_loop(void)
+{
+    int16_t colour = EDITOR_START_COLOUR;
+    fill_tool = 0;
+    editor_screen = screen_front;
+    spare_screen = screen_back;
+    screen_back = screen_front;
+    xbios_vsync();
+    xbios_vsync();
+    set_mouse_hidden(0);
+    xbios_vsync();
+    for (;;) {
+        uint16_t pointer_x;
+        if (!sched_poll16(LOW_MEMORY, ADDRESS_OF(&mouse_x), EMB_SITE(EDITOR_PASS_PC), &pointer_x))
+            return;
+        int16_t x = (int16_t)pointer_x, y = mouse_y;
+        uint8_t key = last_key;
+        int16_t command;
+        if (key == SCANCODE_ESC)
+            command = EDITOR_QUIT;
+        else if (key >= SCANCODE_F1 && key < SCANCODE_F1 + FUNCTION_KEYS)
+            command = function_key_command[key - SCANCODE_F1];
+        else if (key == SCANCODE_SPACE || mouse_buttons == EDITOR_LEFT_BUTTON)
+            command = find_rect_at(x, y, editor_buttons[0]);
+        else
+            continue;
+        int released = 1;
+        switch (command) {
+        case EDITOR_QUIT:
+            if (quit_confirmed())
+                return;
+            break;
+        case EDITOR_SAVE:
+            set_mouse_hidden(1);
+            frame_button(SAVE_FRAME_X, BUTTON_ON);
+            save_emblem();
+            frame_button(SAVE_FRAME_X, BUTTON_OFF);
+            released = input_released_polled();
+            break;
+        case EDITOR_LOAD:
+            save_undo();
+            set_mouse_hidden(1);
+            frame_button(LOAD_FRAME_X, BUTTON_ON);
+            if (load_emblem() != EMBLEM_FILE_FAILED) {
+                save_undo();                 /* the emblem read: undo_bank's copy, put back below */
+                crt_memmove(emblem_bank + EMBLEM_UNDO_BYTES, (uint8_t *)emblem_name, EMBLEM_NAME_BYTES);
+            }
+            set_mouse_hidden(1);
+            restore_undo();
+            redraw_emblem();
+            frame_button(LOAD_FRAME_X, BUTTON_OFF);
+            released = show_emblem_name();
+            break;
+        case EDITOR_FILL_TOOL:
+            if (!fill_tool) {
+                set_mouse_hidden(1);
+                frame_button(PEN_FRAME_X, BUTTON_OFF);
+                frame_button(FILL_FRAME_X, BUTTON_ON);
+                fill_tool = 1;
+                set_mouse_hidden(0);
+                released = input_released_polled();
+            }
+            break;
+        case EDITOR_PEN:
+            if (fill_tool == 1) {
+                set_mouse_hidden(1);
+                frame_button(FILL_FRAME_X, BUTTON_OFF);
+                frame_button(PEN_FRAME_X, BUTTON_ON);
+                fill_tool = 0;
+                set_mouse_hidden(0);
+                released = input_released_polled();
+            }
+            break;
+        case EDITOR_PALETTE: {
+            const int16_t *palette = editor_buttons[EDITOR_PALETTE], *clear = editor_buttons[EDITOR_CLEAR];
+            int16_t swatch_x = (int16_t)((int16_t)(x - palette[RECT_X_MIN_WORD]) / PALETTE_SWATCH);
+            int16_t swatch_y = (int16_t)((int16_t)(y - palette[RECT_Y_MIN_WORD]) / PALETTE_SWATCH);
+            colour = (int16_t)(swatch_y * PALETTE_COLUMNS + swatch_x + 1);
+            if (colour > PALETTE_LAST)
+                colour = PALETTE_LAST;
+            if (colour < 1)
+                colour = 1;
+            fill_rect(clear[RECT_X_MIN_WORD], clear[RECT_Y_MIN_WORD], clear[RECT_X_MAX_WORD], clear[RECT_Y_MAX_WORD], colour);
+            released = input_released_polled();
+            break;
+        }
+        case EDITOR_GRID:
+            save_undo();
+            released = draw_on_grid(x, y, editor_buttons[EDITOR_GRID], colour) && input_released_polled();
+            break;
+        case EDITOR_UNDO:                    /* no release waited for: held, it undoes again (the same) */
+            restore_undo();
+            set_mouse_hidden(1);
+            redraw_emblem();
+            set_mouse_hidden(0);
+            break;
+        case EDITOR_NEXT_STOCK:
+            if (stock_emblem_index < STOCK_EMBLEMS - 1) {
+                stock_emblem_index++;
+                show_stock_emblem();
+            }
+            released = input_released_polled();
+            break;
+        case EDITOR_PREVIOUS_STOCK:
+            if (stock_emblem_index > 0) {
+                stock_emblem_index--;
+                show_stock_emblem();
+            }
+            released = input_released_polled();
+            break;
+        case EDITOR_COPY_STOCK: {
+            save_undo();
+            uint8_t *emblem = pak_entry(emblem_bank, 0);
+            copy_sprite(pak_entry(emblem_choice_sprites, stock_emblem_index), emblem);
+            set_mouse_hidden(1);
+            redraw_emblem();
+            set_mouse_hidden(0);
+            released = input_released_polled();
+            break;
+        }
+        case EDITOR_CLEAR:
+            save_undo();
+            set_mouse_hidden(1);
+            fill_emblem(colour);
+            show_emblem();
+            set_mouse_hidden(0);
+            released = input_released_polled();
+            break;
+        case EDITOR_NAME:
+            set_mouse_hidden(1);
+            fill_rect(NAME_FIELD_X0, NAME_FIELD_Y0, NAME_FIELD_X1, NAME_FIELD_Y1, NAME_FIELD_PAPER);
+            input_text_field(emblem_name, NAME_FIELD_COL8, NAME_TEXT_Y, EMBLEM_NAME_LENGTH);
+            released = show_emblem_name();
+            break;
+        default:                             /* RECT_NONE: nothing under the pointer */
+            break;
+        }
+        if (!released)
+            return;
+    }
 }

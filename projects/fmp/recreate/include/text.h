@@ -56,6 +56,7 @@ extern char digit_buffer[DIGIT_BUFFER_BYTES];    /* $2729C (TEXT): a number dire
 #define HEX_DIGIT_MAX       10                   /* ...taken only past this (so ':' reads as 10) */
 #define COLOUR_BITS         0xf
 uint32_t gprintf(int16_t x, int16_t y, uint8_t *screen, const char *format, const void *args);   /* $26D66 */
+void print_one(int16_t x, int16_t y, const char *format, const void *argument);   /* gprintf, one argument, on screen_back */
 uint32_t emit_decimal_digit(uint32_t value, uint32_t power, char *out);                 /* $26F6C (glue) */
 uint32_t parse_hex_digit(const char *at);                                               /* $26E9C (glue) */
 void gprintf_string(const char *text, uint8_t *screen, const uint8_t *font, uint32_t x, int16_t y);   /* $26F54 (glue) */

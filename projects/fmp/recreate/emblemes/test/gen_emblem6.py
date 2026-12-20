@@ -113,6 +113,29 @@ def _files(rng, room=0):
     return emblems, [(name, data, max(room, len(data))) for name, data in files]
 
 
+def load_dialog(rng, shift, emblems, handles):
+    """load_emblem's dialog over the listed `emblems` (staged with `handles`): the selector's run and, on half the runs
+    that return a name, the files taken away at its last round, so READ ERROR shows; (entries, sites, pokes)"""
+    entries, sites, buttons, picked = editor_selector(rng, shift, len(emblems), 0)
+    pokes = {}
+    if picked and rng.random() < 0.5:                  # taken away at the last round: Fopen fails, READ ERROR
+        key_pc = moved(KEY_PC) + shift
+        last = max(e["nth"] for e in entries if e["pc"] == key_pc)
+        entries += [{"pc": key_pc, "nth": last, "addr": harness.fs_absent_flag(handles[name]), "width": 4,
+                     "value": 1} for name in emblems]
+        more, more_sites, pokes = _message_wait(rng, shift, buttons)
+        entries += more
+        sites += more_sites
+    return entries, sites, pokes
+
+
+def held_after(entries, shift):
+    """(last_key, mouse_buttons) as a run of `entries` (in the order they come due) leaves them"""
+    def last(address):
+        return next((e["value"] for e in reversed(entries) if e["addr"] == moved(address) + shift), 0)
+    return last(LAST_KEY), last(MOUSE_BUTTONS)
+
+
 @case("load_emblem", count=100, poison=False, max_insns=80_000_000)
 def load_emblem(rng, shift):
     while True:
@@ -121,16 +144,8 @@ def load_emblem(rng, shift):
         emblems, files = _files(rng)
         staged, handles = harness.stage_files(files)
         pokes.update(staged)
-        entries, sites, buttons, picked = editor_selector(rng, shift, len(emblems), 0)
-        if picked and rng.random() < 0.5:              # taken away at the last round: Fopen fails, READ ERROR
-            key_pc = moved(KEY_PC) + shift
-            last = max(e["nth"] for e in entries if e["pc"] == key_pc)
-            entries += [{"pc": key_pc, "nth": last, "addr": harness.fs_absent_flag(handles[name]), "width": 4,
-                         "value": 1} for name in emblems]
-            more, more_sites, more_pokes = _message_wait(rng, shift, buttons)
-            entries += more
-            sites += more_sites
-            pokes.update(more_pokes)
+        entries, sites, more_pokes = load_dialog(rng, shift, emblems, handles)
+        pokes.update(more_pokes)
         assert len(entries) <= 64 and len(set(sites)) <= 16
         pokes.update({SCHEDULE: entries, WAIT_SITES: sorted(set(sites))})
         yield [], pokes
