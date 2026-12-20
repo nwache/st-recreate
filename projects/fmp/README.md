@@ -10,18 +10,50 @@ Both belong to this project:
 | Binary | Role | State |
 |---|---|---|
 | `AUTO\FULL.PRG` (110,812 bytes) | the game; auto-runs at boot | named, reconstructed (below) |
-| `EMBLEMES.TOS` (22,588 bytes) | the emblem editor, started from the main menu: players draw a 25x21 emblem in a zoomed grid (pen, flood fill, undo) and save it as `*.EMB` | not yet analysed here |
+| `EMBLEMES.TOS` (22,588 bytes) | the emblem editor, started from the main menu: players draw a 21x25 emblem (wide x high) in a zoomed grid (pen, flood fill, undo) and save it as `*.EMB` | all named in `emblemes/` (below) |
 
 `FULL.PRG` launches `EMBLEMES.TOS` as a child from the main menu (case 3):
 `run_emblemes` (`0x1192a`) calls `set_trap6_vector`, then
-`Pexec(0, "emblemes.tos", A4-0x7f79, A4-0x7f7a)` through `gemdos_trap`.
+`Pexec(0, "emblemes.tos", A4-0x7f79, A4-0x7f7a)` through `gemdos_trap`. The rebuilt release `FULL.PRG` runs the
+editor in-process instead (`recreate/src/emblem.c`, `emblem_editor`; `recreate/README.md`, "Fixes of the original").
 
 An earlier, separate project (`projects/fmp-emblemes`, never committed) has been removed: the
-editor is part of this project. Its analysis is still to be set up here. It is a second load image
-with its own addresses, so it needs its own Ghidra program and its own names file. The code the two
-share (the OS-binding library, the AmigaDOS-style file layer, the `.PAK` loader) is named once for
-`FULL.PRG` and carried over with `tools/port_names.py` (`fn`/`var` only; `--shared` also lists the
-unnamed functions both binaries share byte-for-byte, about 50, ~5.8 KB).
+editor is part of this project, in **`emblemes/`**. It is a second load image with its own
+addresses, so it is a second program, `EMBLEMES.TOS`, in the same Ghidra project (`ghidra_proj/`,
+beside `FULL.PRG`), with its own names file and exports:
+
+| `emblemes/` | What |
+|---|---|
+| `run.sh` | the import and analysis (once; re-running wipes the program's names). Same toolchain as `FULL.PRG`: small-model C, a4 pinned at `0x1cca2` (its crt0's `lea`) |
+| `reapply.sh` | `names.txt` applied, `decomp.c` and `listing.asm` exported here (both ignored by git, as `FULL.PRG`'s) |
+| `names.txt` | the editor's names, in Ghidra addresses of its own image (offset + `0x10000`) |
+
+The code the two programs share (the TOS bindings, the IKBD and mouse driver, the screens,
+sprites, text and file layers, the `.PAK` loader, crt0) is named once for `FULL.PRG` and carried
+over by `tools/port_names.py` (`fn`/`var` only; `# ctx` where a name is inferred through a pointer):
+```bash
+python3 tools/port_names.py projects/fmp/bin/FULL.PRG projects/fmp/names.txt projects/fmp/decomp.c \
+    projects/fmp/bin/EMBLEMES.TOS projects/fmp/emblemes/names.txt --shared
+```
+State (2026-12-19): every function is named, 198 in all (`_start` from the loader). The analysis found 125; the ported `fn` lines
+create those it had missed (159). 112 matched `FULL.PRG`'s byte for byte (190 names with the globals they reach).
+The rest was read from the bodies:
+- **The editor's own code:** the command loop (`editor_loop`) and its 13 buttons (`editor_buttons`: load, save,
+  the palette, pen and fill tools, the zoomed grid, the stock emblems, undo, clear, the name), the grid's pixels,
+  the scan-line `flood_fill`, the `*.EMB` load and save, and the disk prompts.
+- **Library code laid out apart from `FULL.PRG`'s, under its names:** the file selector, the text fields and the
+  font fix-up (other a4 offsets), the message bar (its arguments copied into registers), the IKBD packet handlers
+  (functions of their own here; code inside `ikbd_read_byte` in `FULL.PRG`'s listing).
+- **Code the analysis did not reach:** the file selector's button cases (`code` lines, as in `FULL.PRG`) and
+  `strip_extension`, which they call; two routines nothing calls (as in `FULL.PRG`); and 36 TOS bindings that
+  `FULL.PRG`'s link left out. Where a body stopped short, a `code` line resumes it (`docs/ghidra-pipeline.md`).
+
+`tools/compare_routines.py bin/FULL.PRG listing.asm 0x30e6e bin/EMBLEMES.TOS emblemes/listing.asm 0x1cca2` compares
+the routines the two programs share by name: equal bytes, or bytes that differ only in addresses that pair one to one
+(the merge's step 1, `recreate/STATUS.md`, "The emblem editor in FULL.PRG").
+
+One quirk of the original: the flood fill's bounds reach one column and one row past the 21 x 25 grid, so a fill
+can colour pixels the grid never shows (`flood_fill_emblem`'s comment).
 
 ## Findings so far
 

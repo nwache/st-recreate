@@ -1,4 +1,5 @@
-"""The spliced FULL.PRG against the original, both RUN on the Musashi 68000 core.
+"""The spliced FULL.PRG against the original, both RUN on the Musashi 68000 core -- or, with FMP_SPLICE_TARGET=emblemes
+(make splice-emblemes), the spliced EMBLEMES.TOS against the editor's original, the same way (atari/splice/target.py).
 
     make test          # = make splice: builds build/splice/FULL.PRG, then runs this file (and its neighbours)
 
@@ -33,6 +34,9 @@ RECREATE = HERE.parents[1]
 sys.path.insert(0, str(RECREATE / "test"))
 sys.path.insert(0, str(RECREATE))
 sys.path.insert(0, str(HERE))
+from target import FULL, PROFILE    # noqa: E402  FULL.PRG or EMBLEMES.TOS (FMP_SPLICE_TARGET)
+if PROFILE is not FULL:             # the editor's harness binding, generators and catalog before the game's
+    sys.path[:0] = [str(PROFILE.catalog_dir / "test"), str(PROFILE.catalog_dir)]
 
 import harness                       # noqa: E402  (binds the kit to this project)
 from recreate_kit import project     # noqa: E402
@@ -44,10 +48,12 @@ from recreate_kit.batch import cases, progress  # noqa: E402
 import splice                        # noqa: E402
 import callsites                     # noqa: E402
 
-ENDS = callsites.function_ends(splice.PROJECT / "names.txt", splice.text_end())
+ENDS = callsites.function_ends(splice.NAMES, splice.text_end())
 ORIGINAL_BYTES = splice.ORIGINAL_PRG.read_bytes()
 
 PROGRAM = os.environ.get("FMP_SPLICE_PROGRAM", "splice")
+if PROGRAM == "standalone" and PROFILE is not FULL:
+    raise SystemExit(f"FMP_SPLICE_PROGRAM=standalone is FULL.PRG's alone, not {PROFILE.program_name}'s")
 SPLICE_DIR_VARIABLE = "FMP_SPLICE_DIR"
 if PROGRAM == "standalone":
     sys.path.insert(0, str(HERE.parent / "standalone"))
@@ -55,7 +61,7 @@ if PROGRAM == "standalone":
     SPLICED_PRG, SPLICED_ELF, ELF_SECTION = standalone.BUILD / "FULL.PRG", standalone.BUILD / "standalone.elf", standalone.SECTION
 elif PROGRAM == "splice":
     # FMP_SPLICE_DIR: a splice built elsewhere (splice.py --build; the kit's target mutants, project.toml [batch.target])
-    SPLICED_PRG = Path(os.environ.get(SPLICE_DIR_VARIABLE, RECREATE / "build" / "splice")) / "FULL.PRG"
+    SPLICED_PRG = Path(os.environ.get(SPLICE_DIR_VARIABLE, PROFILE.build)) / PROFILE.program_name
     SPLICED_ELF, ELF_SECTION = SPLICED_PRG.with_name("splice.elf"), ".splice"
 else:
     raise SystemExit(f"FMP_SPLICE_PROGRAM={PROGRAM}: splice or standalone")
@@ -65,7 +71,7 @@ SINKS = [(at, at + n) for at, (n, _) in splice.SELF_MODIFIED.items()]
 LOAD_BASE = 0x14000                  # not the Ghidra base: see the module docstring
 SHIFT = LOAD_BASE - splice.GHIDRA_TEXT
 SCRATCH_FLOOR = 0x50000               # the lowest scratch buffer the generators place (project.toml's heap_base note)
-A4 = splice.FMP_A4                   # the small-data base at the Ghidra load, moved by the case's shift
+A4 = PROFILE.a4                      # the program's small-data base at the Ghidra load, moved by the case's shift
 # the registers the original's callers keep across a call, seeded so a clobber shows. Not d2: the
 # original compiler treats it as scratch (init_player_bits and init_alliances use it without saving it).
 KEPT = ("d3", "d4", "d5", "d6", "d7", "a2", "a3", "a5", "a6")
@@ -128,21 +134,23 @@ def images():
     assert end <= SCRATCH_FLOOR, (f"the spliced program ends at {end:#x} at the test's load, past the generators' "
                                   f"scratch from {SCRATCH_FLOOR:#x}: every case writing a buffer there would overwrite its code")
     symbols = splice.read_elf(SPLICED_ELF, ELF_SECTION)[3]
-    doorbell = symbols[DOORBELL_SYMBOL]
+    # no doorbell when the link dropped it: C with no wait site or stop to ring it (the editor's first batches)
+    doorbell = symbols.get(DOORBELL_SYMBOL, -SHIFT)
     # where the spliced program is entered: a spliced row at its jmp, an unspliced one at the stub nothing jumps to
     entries = {f.name: f.entry if f.splice else symbols[splice.stub_symbol(f)] for f in TESTED}
     loads = {}
     for shift in (SHIFT, 0):             # 0: for the generators that cannot move their cases (test_spliced_function)
-        original = bytes(oracle_patches.apply(bytearray(oracle_call.load_program(splice.ORIGINAL_PRG, splice.GHIDRA_TEXT + shift)),
-                                              splice.GHIDRA_TEXT + shift))   # no copy protection, as the C
+        original = oracle_call.load_program(splice.ORIGINAL_PRG, splice.GHIDRA_TEXT + shift)
+        if PROFILE is FULL:                                                # no copy protection, as the C
+            original = bytes(oracle_patches.apply(bytearray(original), splice.GHIDRA_TEXT + shift))
         spliced = oracle_call.load_program(SPLICED_PRG, splice.GHIDRA_TEXT + shift)
         # the jmps (and in the standalone program, the code taken out): no run may write them. The sinks: both runs
-        # write them, the original into its own code. From $2BB50 on, the spliced program's memory is its C's own (its
+        # write them, the original into its own code. From SPLICE_BASE on, the spliced program's memory is its C's own (its
         # code, its globals: the shadows, the doorbell), which the original never uses: all left out of the comparison
         own = range(splice.SPLICE_BASE + shift, end - SHIFT + shift)
         sinks = [range(lo + shift, hi + shift) for lo, hi in SINKS]
         jumps = _runs([a for a in range(own.start) if original[a] != spliced[a] and not any(a in r for r in sinks)])
-        loads[shift] = original, spliced, (jumps, sinks, own), doorbell + shift, entries
+        loads[shift] = original, spliced, (jumps, sinks, own), max(doorbell + shift, 0), entries
     return loads
 
 
@@ -172,12 +180,12 @@ def _run_both(images, shift, function, args, pokes, label):
     pokes = {**pokes, emu.STACK_TOP + 4: stacked}      # spliced C's at its ring of it
     run_stop = stop or (function.stop + shift if function.stop else 0)   # a case's stop is shifted by its generator
     finals, regs_out = [], []
-    for base, bell, entry in ((original_base, 0, function.entry), (spliced_base, doorbell, entries[function.name])):
+    for side, (base, bell, entry) in enumerate(((original_base, 0, function.entry), (spliced_base, doorbell, entries[function.name]))):
         image = bytearray(base)
         for address, data in pokes.items():
             image[address:address + len(data)] = data
         final, _, regs = emu.run(bytes(image), entry + shift, {"a4": A4 + shift, **seeds},
-                                 max_insns=GENERATORS[function.name].max_insns * (SPLICED_INSNS_FACTOR if bell else 1),
+                                 max_insns=GENERATORS[function.name].max_insns * (SPLICED_INSNS_FACTOR if side else 1),
                                  stop_pc=run_stop, doorbell=bell,
                                  irq_sr=project.current().batch.irq_entry_sr if function.irq else None, **schedule)
         if stop:
@@ -265,6 +273,8 @@ PROGRAM_LITERAL = re.compile(r"0x[12][0-9a-fA-F]{4}u?\b")
 
 
 def test_no_bare_program_addresses():
+    if PROFILE is not FULL:
+        pytest.skip("the source lint runs with FULL.PRG's suite (one source tree)")
     bare = []
     for path in sorted([*(RECREATE / "src").glob("*.c"), *(RECREATE / "include").glob("*.h")]):
         for number, line in enumerate(path.read_text().splitlines(), 1):
@@ -272,8 +282,10 @@ def test_no_bare_program_addresses():
             for match in PROGRAM_LITERAL.finditer(code):
                 before = code[:match.start()]
                 named_pc = re.match(r"\s*#define\s+\w+_PC\s", code)
-                # FMP_AT: where a definition is pinned; FMP_ENTRY / FMP_TOKEN / FMP_DATA: FMP_ADDR's in the pinned build
-                if before.rstrip().endswith(("FMP_ADDR(", "FMP_AT(", "FMP_ENTRY(", "FMP_TOKEN(", "FMP_DATA(")) or named_pc:
+                # FMP_AT / EMB_AT: where a definition is pinned; FMP_ENTRY / FMP_TOKEN / FMP_DATA: FMP_ADDR's in the
+                # pinned build
+                if before.rstrip().endswith(("FMP_ADDR(", "FMP_AT(", "EMB_AT(", "EMB_SITE(", "FMP_ENTRY(", "FMP_TOKEN(", "FMP_DATA(")) \
+                        or named_pc:
                     continue
                 if (f"src/{path.name}" if path.parent.name == "src" else f"include/{path.name}", match.group()) in NOT_ADDRESSES:
                     continue
@@ -286,6 +298,8 @@ def test_reach_reports_an_unspliced_function():
     must report it (a walk that reported nothing would pass every build)"""
     if PROGRAM != "splice":
         pytest.skip("reach.py is the splice's proof; the standalone program's is its fill (test_standalone.py)")
+    if not PROFILE.whole_program:
+        pytest.skip(f"{PROFILE.program_name} keeps original code running: reach.py's proof is FULL.PRG's")
     if not SPLICED_PRG.is_file():
         pytest.skip(f"{SPLICED_PRG} is missing: run `make splice`")
     import reach

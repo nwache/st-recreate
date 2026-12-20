@@ -5,13 +5,23 @@
  *     the original's address map, so an address is the original's, relocated: a reference to a symbol the link puts
  *     at 0 (fmp_ghidra_zero), which the compiler emits as a 32-bit relocation the link turns into a GEMDOS fixup;
  *   - the RELEASE build (no FMP_PINNED: atari/release/) has no such map: FMP_ADDR does not exist there, and each named
- *     use below becomes a symbol of the C, so the program loads and runs anywhere. */
+ *     use below becomes a symbol of the C, so the program loads and runs anywhere.
+ *
+ * Spliced into EMBLEMES.TOS instead (the editor's C with this library C: atari/splice/target.py), the addresses are
+ * still FULL.PRG's as written here; the splice moves each to the EMBLEMES.TOS routine or global of the same name,
+ * and refuses one it has no name for. */
 #ifndef FMP_ADDRS_H
 #define FMP_ADDRS_H
 
 #include <stdint.h>
 
 #define FMP_A4  0x30e6eu                         /* the original's small-model data base (crt0_set_a4), DATA + 0x7ffe */
+
+/* EMB_SITE(pc): a wait site or stop the emblem editor's own C names (an EMBLEMES.TOS address), tagged apart from the
+ * FULL.PRG sites the game's library C names: the editor's splice rings it as it is and moves the others
+ * (atari/splice/sched_target.c). Only the doorbell reads the tag; FULL.PRG's C never uses it. */
+#define EMB_SITE_TAG        0x80000000u
+#define EMB_SITE(pc)        ((uint32_t)(pc) | EMB_SITE_TAG)
 
 #ifdef FMP_PINNED
 extern unsigned char fmp_ghidra_zero[];

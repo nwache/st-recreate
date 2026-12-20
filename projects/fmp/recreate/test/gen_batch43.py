@@ -2,7 +2,7 @@
 
 Every poll of poll_select_input (SELECT_POLL_PC) and the tide key's release are scheduled-write waits, and each
 swap moves FRCLOCK (batch 38), so a case predicts the original's path exactly: one pass of its loop, ended by Esc,
-the leave choice or the turn timer, after a hotkey, a right click (a choice on the legend or the minimap), a left
+the leave choice or the turn timer, after a hotkey, a left click (a choice on the legend or the minimap), a right
 click (a preview held for a few frames) or nothing. The button, once its choice is made, is released at the next
 poll that waits for it; a path that polls no more schedules no release (a store never reached voids a case).
 """
@@ -26,7 +26,7 @@ LEGEND_RECTS = 0x294b0
 HOTKEYS = {0x01: 18, 0x4a: 3, 0x4e: 18, 0x67: 0, 0x68: 1, 0x69: 2, 0x6a: 12, 0x6b: 13, 0x6c: 16, 0x6d: 7, 0x6e: 6, 0x6f: 8,
            0x70: 11, 0x71: 10}
 ALWAYS_REDRAW = set(range(0, 4)) | set(range(6, 14)) | {16, 19}
-PREVIEWS = set(range(6, 14)) | {16}   # a left click previews a kind or the zones
+PREVIEWS = set(range(6, 14)) | {16}   # a right click previews a kind or the zones
 
 
 def _legend():
@@ -44,7 +44,7 @@ RECTS = _legend()
 
 
 def _redraws(choice, low, high):
-    """whether a right click's choice asks for a redraw (and so the tail's wait for the button's release)"""
+    """whether a left click's choice asks for a redraw (and so the tail's wait for the button's release)"""
     return choice in ALWAYS_REDRAW or (choice == 14 and not low) or (choice == 15 and not high)
 
 
@@ -61,7 +61,7 @@ def overview_screen(rng, shift):
                       LOW_WATER + shift: word(low), HIGH_WATER + shift: word(high),
                       VIEW_STATES + shift: b"".join(word(rng.choice((0, 1, rng.randrange(1 << 16)))) for _ in range(6)),
                       TIMER_EVENT + shift: word(2), LAST_KEY + shift: b"\0", MOUSE_BUTTONS + shift: b"\0"})
-        scenario = rng.choice(("key", "key", "right", "right", "left", "left", "none"))
+        scenario = rng.choice(("key", "key", "left", "left", "right", "right", "none"))
         stores, swaps = [], 2                    # the first frame and the pass's
         if scenario == "key":
             key = rng.choice(list(HOTKEYS) + [TIDE_KEY, TIDE_KEY])
@@ -69,7 +69,7 @@ def overview_screen(rng, shift):
             if key == TIDE_KEY:                  # released after a few polls; then the two polls of an idle pass
                 stores.append({"pc": TIDE_KEY_UP_WAIT_PC + shift, "nth": rng.choice((1, 1, 2, 4)), "addr": LAST_KEY + shift,
                                "width": 1, "value": 0})
-        elif scenario in ("right", "left"):
+        elif scenario in ("left", "right"):
             rect = rng.choice(RECTS + [None])    # on a rect, or off them all
             if rect:
                 x, y = rng.randint(rect[1], rect[2]), rng.randint(rect[3], rect[4])
@@ -78,7 +78,7 @@ def overview_screen(rng, shift):
             pokes[MOUSE_X + shift] = word(x) + word(y)
             choice = rect[0] if rect else -1
             idle = rng.choice((0, 0, 1, 3))
-            if scenario == "right":
+            if scenario == "left":
                 pokes[MOUSE_BUTTONS + shift] = b"\2"
                 if choice == 18 or _redraws(choice, low, high):   # its release, polled for after the first poll
                     stores.append({"pc": SELECT_POLL_PC + shift, "nth": 2 + idle, "addr": MOUSE_BUTTONS + shift, "width": 1, "value": 0})

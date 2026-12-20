@@ -86,7 +86,10 @@ data cannot share the original's image on a 64-bit little-endian host.
 ```bash
 cd projects/fmp/recreate
 make venv        # once: .venv with pytest (requirements.txt)
-make test        # = make splice: build/splice/FULL.PRG, then every function's cases on it and on the original
+make test        # = make splice: build/splice/FULL.PRG, then every function's cases on it and on the original;
+                 # then make splice-emblemes, the same for the emblem editor's C in EMBLEMES.TOS
+make batch-emblemes ARGS="src/emblem.c:fn_a,fn_b"   # the editor's batch loop: make test, then those functions'
+                 # mutants spliced into EMBLEMES.TOS (name include/emblem.h to make mutate too: STATUS.md)
 make progress    # from another terminal: what a running make test is doing (each item's cases, an estimate)
 make calibrate   # a fresh checkout, before its first make test: three cases per function measure what each costs, so
                  # the full run splits the slow functions into ~90 s items across every core
@@ -137,13 +140,14 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
 | Path | What |
 |---|---|
 | `src/`, `include/` | the C, compiled for the 68000 only (the kit's host library, `build/libfmp.so`, holds the kit's sources alone) |
-| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`; `emblem_cancel.py`, a fix's Hatari check; `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's and the smooth scroll's; `memory_check.py`, the memory they leave) |
+| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`; `emblem_cancel.py` and `editor_check.py`, the fixes' Hatari checks (the second: the in-process emblem editor against the original's two programs); `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's and the smooth scroll's; `memory_check.py`, the memory they leave) |
 | `atari/standalone/` | the standalone FULL.PRG, from the C and the program's data alone: build (`standalone.py`), the data (`data.S`, not committed: written by `extract_data.py` from `bin/`), checks against the splice (`test_standalone.py`) |
 | `atari/splice/` | the spliced FULL.PRG: build (`splice.py`), the inherited-register analysis (`inherited.py`), the proof no original code runs (`reach.py`), Musashi check (`test_splice.py`), Hatari smoke (`smoke.py`) |
 | `test/test_*.py` | the catalog's and the oracle patch's checks |
 | `catalog.py` | every reconstructed function: entry, the original's stack layout, result width, source (rows: the kit's `batch/schema.py`). `splice.py`, the catalog suite and `atari/splice/test_splice.py` all read it |
 | `test/gen_*.py`, `test/world.py` | a case generator per catalog function (`@case`), and a random but consistent game state to build cases from |
 | `project.toml`, `test/conftest.py`, `test/harness.py` | the binding to the kit (`[batch]`: the catalog suite's facts) |
+| `emblemes/` | the emblem editor's own: `project.toml`, `catalog.py` (rows at EMBLEMES.TOS's addresses; the C in `src/emblem.c`), `test/gen_*.py`. `make splice-emblemes` splices the C into EMBLEMES.TOS (`atari/splice/target.py`: the program profiles, the address map) and runs it beside the original |
 | `STATUS.md` | per-function state: what is reconstructed and what has verified it |
 
 ## No copy protection
@@ -163,6 +167,17 @@ says so where it is fixed, and has a Hatari check that fails without the fix:
   screen copied a never-filled buffer's sprite, sized by whatever memory held, over the program; the screen froze with
   a piece of the dialog left and the pointer gone. The buffer is now cleared when allocated.
   Checked by `python3 atari/release/emblem_cancel.py`.
+- **The emblem editor, in-process** (src/emblem.c, emblem_editor; src/menu.c): the release's menu runs the editor as a
+  function on the game's own set-up, where the original Pexecs EMBLEMES.TOS (no child program, no EMBLEMES.TOS needed
+  on the disk). The editor's C is the one verified against EMBLEMES.TOS; around it the release waits for the key or
+  click that picked the editor to be let go (in the original a held F4 or click could open the load dialog, and its
+  menu, whose driver never saw the key-up the child's driver took, re-opened the editor on return), waits again for
+  the input that left it (the editor's quit button lies over the menu's first button: a click still down when the
+  menu's loop starts would start the intro and a new game -- in-process, the original's stale key would come back
+  this way), and hands the
+  game its back screen back (EMBLEMES.TOS's restore is unreachable), and returns to the menu at once if fmpalet.pak,
+  emblemes.spr or dir.spr is missing (under Pexec only the child died). Checked against the original's two programs by
+  `python3 atari/release/editor_check.py` (draw, fill, undo, name, save, load, quit: the same screens and file).
 
 ## On target (Hatari)
 

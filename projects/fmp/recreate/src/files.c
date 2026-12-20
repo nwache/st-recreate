@@ -74,7 +74,7 @@ int16_t choose_emblem_file(void)
 }
 
 /* gprintf on the back screen with one long argument: `format` (a C string) at (x, y) */
-static void print_one(int16_t x, int16_t y, const char *format, const void *argument)
+void print_one(int16_t x, int16_t y, const char *format, const void *argument)
 {
     const void *args[] = {argument};
     gprintf(x, y, screen_back, format, args);

@@ -253,8 +253,8 @@ void draw_overview(int16_t redraw);                                             
 #define PREVIEW_VBLS        3                    /* ...each preview frame lasts three VBLs */
 #define OVERVIEW_TIDE_KEY   SCANCODE_ENTER       /* keypad Enter cycles the minimap's tide */
 #define TIDE_KEY_UP_WAIT_PC 0x1bab4u             /* ...and its release, waited for at the original's re-read of LAST_KEY */
-#define SELECT_LEFT         1                    /* poll_select_input: the left button (or Tab), the right (or Return) */
-#define SELECT_RIGHT        2
+#define SELECT_RIGHT        1                    /* poll_select_input: mouse_buttons when one is down (the IKBD's header bits */
+#define SELECT_LEFT         2                    /* %LR: 1 the right button, 2 the left), else Tab 1, Return / Enter 2 */
 #define OVERVIEW_LEGEND_ENTRIES 17               /* the legend's and the minimap's hit rects (their ids are the choices), ended */
 extern const int16_t overview_legend_rects[OVERVIEW_LEGEND_ENTRIES][RECT_ENTRY_WORDS];   /* $294B0 */
 #define OVERVIEW_FRAME_W    60                   /* the board view's frame on the minimap */

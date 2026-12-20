@@ -27,4 +27,15 @@
 #define FMP_AT(address)
 #endif
 
+/* EMB_AT(address): the same for the emblem editor's own data, at its EMBLEMES.TOS address. The editor's C is spliced
+ * into EMBLEMES.TOS to be verified (atari/splice/target.py's EMBLEMES profile), where FMP_AT's FULL.PRG addresses go
+ * to the same-named global through a map; the editor's own globals have no FULL.PRG address to map from, so they are
+ * pinned where EMBLEMES.TOS keeps them. The release build ignores it, as FMP_AT. Without `used`: the editor's build
+ * keeps only what its C reaches. */
+#if defined(FMP_PINNED)
+#define EMB_AT(address) __attribute__((section(".emb.at." #address)))
+#else
+#define EMB_AT(address)
+#endif
+
 #endif

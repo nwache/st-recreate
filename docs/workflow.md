@@ -88,6 +88,15 @@ through stubs nothing in the program jumps to, the mutants are built as splices,
 made the switch when its C began turning native (plain C data, which the host library cannot share with the
 original's image).
 
+**A second program that shares the library** (FMP's `EMBLEMES.TOS`, the emblem editor) is verified the same way,
+spliced into itself: the kit binds one program per process, so it gets its own `project.toml`, catalog and
+generators (FMP: `recreate/emblemes/`), and the splice tools take a per-program profile (`atari/splice/target.py`,
+`FMP_SPLICE_TARGET`). Its C calls the first program's library C, linked along; the library's pinned data and the
+addresses it names move to the second program's through an address map built from the two `names.txt` files (the
+same name), with a table inside a routine both share placed at the same offset and byte-checked where it lands. A
+definition the map cannot place is discarded, so the link refuses the C that reaches it. First prove the routines
+really are shared (FMP's `tools/compare_routines.py`: equal bytes, addresses aside).
+
 The smoke run (`atari/splice/smoke.py`, `make batch ARGS="... --smoke"`) boots the spliced program in Hatari
 from the original disk image and plays until the functions it watches have run. It catches what neither the
 host nor Musashi can: an odd-address long access faults on a real 68000 (FMP batch 95 found one that way).

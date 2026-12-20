@@ -1,10 +1,10 @@
 """Case generators for batch 80: human_deploy, a human player's deployment, scripted as the kit's scheduled writes.
 
 Each case is a short session over batch 39's board scene with batch 60's sound state. Every poll of
-poll_select_input (the first is the opening wait for a release) may carry a store: idle passes, a right click on
+poll_select_input (the first is the opening wait for a release) may carry a store: idle passes, a left click on
 a hold-list entry (its unit taken out), its release, then one of three -- the mouse moved onto an empty entry and
-a right click (the unit built back), onto the board and a right click (set down: deploy_drop, pick_up_at), or a
-left click off the panel (a barge rotated) -- and the turn timer's event, which ends the loop at that pass. Now and
+a left click (the unit built back), onto the board and a left click (set down: deploy_drop, pick_up_at), or a
+right click off the panel (a barge rotated) -- and the turn timer's event, which ends the loop at that pass. Now and
 then Ctrl toggles the free mode (its release scheduled at the toggle's own wait), or a scroll key is held. The screen
 swaps go through the kit's repeating tick (_flip(ticking=True)), so a session's length costs no stores. Mouse moves
 are stores to MOUSE_X / MOUSE_Y's low bytes a poll ahead, since a pass reads the mouse before it polls. Host only.
@@ -126,7 +126,7 @@ def human_deploy(rng, shift):
         elif kind == "scroll":
             stores.append(_poke(shift, poll, LAST_KEY, SCROLL_UP_KEY))
             poll += 1 + 1                              # its pass, then the release wait's one poll
-            if rng.random() < 0.6:                     # the key let go, the mouse on button 5 and a right click (scroll down)
+            if rng.random() < 0.6:                     # the key let go, the mouse on button 5 and a left click (scroll down)
                 stores += [_poke(shift, poll - 1, LAST_KEY, 0), _poke(shift, poll - 1, MOUSE_X + 1, SCROLL_DOWN_X),
                            _poke(shift, poll - 1, MOUSE_Y + 1, BUTTON_Y), _poke(shift, poll, MOUSE_BUTTONS, 2),
                            _poke(shift, poll + 1, MOUSE_BUTTONS, 0)]
@@ -134,14 +134,14 @@ def human_deploy(rng, shift):
             else:                                      # the key held: one to three more passes scroll up again
                 poll += 2 * rng.choice((1, 2, 3))
         if kind == "pick":
-            stores.append(_poke(shift, poll, MOUSE_BUTTONS, 2))                # the right click on the entry
+            stores.append(_poke(shift, poll, MOUSE_BUTTONS, 2))                # the left click on the entry
             stores.append(_poke(shift, poll + 1, MOUSE_BUTTONS, 0))            # ...released at the next poll
             then = rng.choice(("back", "board", "board", "rotate", "load", "none"))
             if then == "board" and unit and pokes[UNIT_TABLE][unit * RECORD + TYPE] == PONTOON:
                 then = "back"                         # a pontoon set down falls on to a second drop and a second sound,
                                                       # which waits for the first's end (no IRQ ends it here)
             if then != "none":
-                if then in ("back", "load"):          # another entry: a right click puts the unit back if it is empty,
+                if then in ("back", "load"):          # another entry: a left click puts the unit back if it is empty,
                     stores.append(_poke(shift, poll + 1, MOUSE_X + 1, ((entry + 1) % 4) * ENTRY_PIXELS + 5))   # a left
                     if then == "load":                # click loads its unit into the carried one
                         then = "rotate"

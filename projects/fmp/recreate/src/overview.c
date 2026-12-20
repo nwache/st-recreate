@@ -301,7 +301,7 @@ static int overview_released(void)
     return 1;
 }
 
-/* overview_screen's choices: a hotkey or a right click on the legend picks one, a left click on the legend
+/* overview_screen's choices: a hotkey or a left click on the legend picks one, a right click on the legend
  * previews one of the first kinds while held */
 enum overview_choice { OV_PLAYER_1, OV_PLAYER_2, OV_PLAYER_3, OV_PLAYER_4, OV_ALL_KINDS, OV_KIND_FIRST = 6, OV_KIND_7, OV_KIND_8,
                        OV_KIND_9, OV_KIND_10, OV_KIND_11, OV_KIND_12, OV_KIND_LAST, OV_HIGH_WATER, OV_LOW_WATER, OV_ZONES,
@@ -330,7 +330,7 @@ static void cycle_minimap_tide(void)
     }
 }
 
-/* one choice (a hotkey's or a right click's on the legend); 1 when the overview must be redrawn, else `redraw` */
+/* one choice (a hotkey's or a left click's on the legend); 1 when the overview must be redrawn, else `redraw` */
 static int16_t overview_choose(int16_t choice, int16_t x, int16_t y, int16_t redraw, int16_t *running)
 {
     if (choice >= OV_PLAYER_1 && choice <= OV_PLAYER_4) {
@@ -371,7 +371,7 @@ static int16_t overview_choose(int16_t choice, int16_t x, int16_t y, int16_t red
     return redraw;
 }
 
-/* a left click on the legend: a kind's (or the zones') minimap shown as a preview while the button is held */
+/* a right click on the legend: a kind's (or the zones') minimap shown as a preview while the button is held */
 static void overview_preview(int16_t choice)
 {
     int16_t kinds = minimap_kinds, zones = view_hex_marks;
@@ -397,8 +397,8 @@ static void overview_preview(int16_t choice)
 }
 
 /* $1B952: the overview -- the whole board as a minimap with its legend, the board's view framed on it -- until Esc,
- * the legend's leave button or the turn timer: hotkeys and right clicks on the legend pick the players, kinds,
- * tide and zones shown (or, on the minimap, move the view there), left clicks preview while held. Then the
+ * the legend's leave button or the turn timer: hotkeys and left clicks on the legend pick the players, kinds,
+ * tide and zones shown (or, on the minimap, move the view there), right clicks preview while held. Then the
  * cursor, scroll and panel buttons are put back and the view follows the frame. Every poll of poll_select_input
  * and the hotkey's release go through the kit's scheduled-write model. The first pass's redraw flag is the original's
  * d4, which it never clears first: whatever its caller left there (include/regs.h). Nonzero, the first pass draws the
@@ -441,7 +441,7 @@ void overview_screen(void)
             uint16_t pressed;
             if (!select_poll(&pressed))
                 return;
-            if (pressed == SELECT_RIGHT) {
+            if (pressed == SELECT_LEFT) {
                 x = mouse_x, y = mouse_y;
                 choice = find_rect_at(x, y, overview_legend_rects[0]);
                 if (choice >= 0 && choice < OV_CHOICES)
@@ -449,7 +449,7 @@ void overview_screen(void)
             } else {
                 if (!select_poll(&pressed))
                     return;
-                if (pressed == SELECT_LEFT) {
+                if (pressed == SELECT_RIGHT) {
                     x = mouse_x, y = mouse_y;
                     choice = find_rect_at(x, y, overview_legend_rects[0]);
                     if ((choice >= OV_KIND_FIRST && choice <= OV_KIND_LAST) || choice == OV_ZONES) {

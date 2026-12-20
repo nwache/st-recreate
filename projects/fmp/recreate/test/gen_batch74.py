@@ -1,9 +1,9 @@
 """Case generators for batch 74: choose_owned_astronef, the player's astronefs chosen under the shutter, on batch 73's
 opening (a press, left or right, then its release).
 
-The choice loop ends on a right click beside the slots, so each case right-clicks a slot (its astronef marked when
+The choice loop ends on a left click beside the slots, so each case left-clicks a slot (its astronef marked when
 the player owns it, the open frame redrawn) and then moves the mouse off the slots (a store to MOUSE_X's low byte at
-the next poll), or right-clicks beside them at once. F1-F4 are not used: the original's key path never polls, so a
+the next poll), or left-clicks beside them at once. F1-F4 are not used: the original's key path never polls, so a
 held key loops with nothing to end it. Host only.
 """
 from recreate_kit.batch.cases import WAIT_SITES, case
@@ -44,16 +44,16 @@ def choose_owned_astronef(rng, shift):
                 table[astronef * RECORD + OWNER] = player
                 pokes[UNIT_TABLE] = bytes(table)
             owned = pokes[UNIT_TABLE][astronef * RECORD + OWNER] == player
-        right = rng.random() < 0.5
+        left = rng.random() < 0.5
         first = 1 + rng.choice((0, 1, 3))
         released = first + 1 + rng.choice((0, 1))
         click = released + 1 + rng.choice((0, 2))
-        stores = [_store(shift, SELECT_POLL_PC, first, MOUSE_BUTTONS, 2 if right else 1),
+        stores = [_store(shift, SELECT_POLL_PC, first, MOUSE_BUTTONS, 2 if left else 1),
                   _store(shift, SELECT_POLL_PC, released, MOUSE_BUTTONS, 0),
                   _store(shift, SELECT_POLL_PC, click, MOUSE_BUTTONS, 2)]
         if slot is not None:                          # off the slots at the next poll: the loop ends there
             stores.append(_store(shift, SELECT_POLL_PC, click + 1, MOUSE_X + 1, BESIDE_X))
-        swaps = 1 + (SHUTTER_FRAMES if right else 0) + 1 + (1 if owned else 0) + 1
+        swaps = 1 + (SHUTTER_FRAMES if left else 0) + 1 + (1 if owned else 0) + 1
         _flip(rng, shift, pokes, swaps=swaps, schedule=stores)
         pokes[WAIT_SITES] = sorted(set(pokes[WAIT_SITES]) | {SELECT_POLL_PC + shift})
         yield [], pokes

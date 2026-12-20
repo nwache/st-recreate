@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A batch's checks in one run, printing only what needs reading: failures, mutation survivors, timings.
 
-    make batch ARGS="src/panels.c:draw_a,draw_b src/text.c:draw_c [--max 40] [--smoke]"
+    make batch ARGS="src/panels.c:draw_a,draw_b src/text.c:draw_c [--max 40] [--smoke] [--project DIR]"
 
 Runs, in order, stopping at the first failure: `make status` (the STATUS.md catalog table regenerated),
 `make test`, `make splice` (when the project's Makefile has it and make test is not already the target build:
@@ -22,9 +22,15 @@ RECREATE = Path.cwd()
 LOG = RECREATE / "build" / "batch_check.log"
 PYTHON = sys.executable
 MUTATE = str(Path(__file__).resolve().with_name("mutate.py"))
+# --project DIR (mutate.py's): another project.toml than this directory's, a second program of the same recreate/. Read
+# here, before the import binds the kit, by argparse itself (no abbreviations; the last one given), as main reads it
+PROJECT_OPTION = "--project"
+_project = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+_project.add_argument(PROJECT_OPTION, type=Path)
+BOUND = (RECREATE / (_project.parse_known_args()[0].project or ".")).resolve()
 sys.path[:0] = [str(Path(__file__).resolve().parents[2]), str(RECREATE)]
 from recreate_kit import project  # noqa: E402
-project.load(RECREATE)
+project.load(BOUND)
 SHOWN_FAILURE_LINES = 12
 STOP_GRACE_SECONDS = 120              # mutate.py waits for its slots' builds before it exits
 MUTATE_TIMEOUT_SECONDS = 4 * 3600    # its pass timeouts follow the cases' cost: a slow function's mutants take long
@@ -59,10 +65,11 @@ def has_target(name):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], allow_abbrev=False)
     parser.add_argument("groups", nargs="*", help="FILE:FUNCTION,FUNCTION... to mutation-test")
     parser.add_argument("--max", type=int, default=40, help="mutants per group")
     parser.add_argument("--smoke", action="store_true", help="also run the Hatari smoke (~10 min)")
+    parser.add_argument(PROJECT_OPTION, type=Path, help="mutate.py's: the project.toml folder to bind (FMP's emblemes/)")
     options = parser.parse_args()
     LOG.parent.mkdir(exist_ok=True)
     total, failed = time.monotonic(), False
@@ -74,8 +81,9 @@ def main():
             source, _, functions = group.rpartition(":")
             if not source or not functions:
                 parser.error(f"{group}: expected FILE:FUNCTION[,FUNCTION...]")
-            steps.append((f"mutate {group}", [PYTHON, MUTATE, source, "--functions", functions, "--max", str(options.max)],
-                          MUTATE_TIMEOUT_SECONDS))
+            bound = [PROJECT_OPTION, str(options.project)] if options.project else []
+            steps.append((f"mutate {group}", [PYTHON, MUTATE, source, "--functions", functions, "--max", str(options.max),
+                                              *bound], MUTATE_TIMEOUT_SECONDS))
         if options.smoke:
             smoke = project.current().batch.smoke
             if not smoke:

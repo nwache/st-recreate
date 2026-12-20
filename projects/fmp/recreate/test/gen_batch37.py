@@ -6,28 +6,14 @@ polls now and then. A run may schedule at most 8 stores (os.h's OS_SCHED_MAX).
 """
 from recreate_kit.batch.cases import SCHEDULE, WAIT_SITES, case
 from gen_batch23 import _scene
+# re-exported: batches 38 on import them from here
+from input_script import ESC_UP_WAIT_PC, FIELD_KEYS, KEY_DOWN_WAIT_PC, KEY_UP_WAIT_PC, Schedule  # noqa: F401
 
 MOUSE_BUTTONS, LAST_KEY = 0x2a19c, 0x2a198
 SELECT_POLL_PC = 0x194ea                     # poll_select_input's first read: wait_for_press's clock
-KEY_DOWN_WAIT_PC, ESC_UP_WAIT_PC, KEY_UP_WAIT_PC = 0x1eb22, 0x1eb32, 0x1ec1a
 SCANCODE_RETURN, SCANCODE_ENTER, SCANCODE_ESC, SCANCODE_BACKSPACE, SCANCODE_TAB = 0x1c, 0x72, 0x01, 0x0e, 0x0f
 SCHED_MAX = 8
 BUFFER = 0x54000
-
-
-class Schedule:
-    """stores keyed to wait sites, each `idle` polls after the previous arrival there"""
-
-    def __init__(self):
-        self.entries, self.arrivals = [], {}
-
-    def store(self, pc, addr, value, idle=0):
-        self.arrivals[pc] = self.arrivals.get(pc, 0) + idle + 1
-        self.entries.append({"pc": pc, "nth": self.arrivals[pc], "addr": addr, "width": 1, "value": value})
-
-    def pokes(self, sites, shift=0):
-        """the entries and sites, each wait PC moved by `shift` (the splice test loads the program higher)"""
-        return {SCHEDULE: [{**e, "pc": e["pc"] + shift} for e in self.entries], WAIT_SITES: [pc + shift for pc in sites]}
 
 
 def _idle(rng):
@@ -53,7 +39,6 @@ def wait_for_press(rng, shift):
         yield [], pokes
 
 
-FIELD_KEYS = [code for code in range(0x02, 0x0c)] + [code for code in range(0x10, 0x1a)] + [0x1e, 0x20, 0x24, 0x2c, 0x31, 0x39]
 OTHER_KEYS = (0x0c, 0x0d, 0x3b, 0x4b)        # none, '-', F1, a cursor key: no change
 
 

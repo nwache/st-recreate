@@ -420,6 +420,8 @@ fn 0x00026d66 gprintf
 cmt 0x00026d66 gprintf(x, y, screen, format, ...) with the font at text_font. Directives: %o word as 3 digits, %d word as 5, %l long as 6 (leading zeros blanked), %s string, %Cn / %Fn ink / paper colour (hex digit), %I transparent paper, %N opaque paper, %D double-height rows.
 proto 0x00026d66 x@4:2 y@6:2 screen@8:4 format@12:4
 var 0x0002a604 text_font
+var 0x000272b2 text_font_data
+cmt 0x000272b2 The 8x8 font text_font points to (8 bytes a character from 0x20), in TEXT after gprintf.
 var 0x0002a608 text_opaque
 var 0x00027292 text_double_height
 var 0x0002728a text_ink_planes
@@ -1103,7 +1105,7 @@ cmt 0x00016474 (cost_map, from_map): initialises 888 cells to 0x7d00 (32000 = un
 fn 0x000165a4 build_move_graph
 fn 0x00016634 update_move_graph_around
 fn 0x00016ace human_choose_landing
-cmt 0x00016ace (astronef, turrets): the human picks a landing site for the astronef on the board (overview first, then a cursor), placing the astronef and its turrets. Left click turns it; right click lands on a land/mountain hex in a free zone whose three turret hexes fit. Returns the zone. C: recreate/src/landing.c.
+cmt 0x00016ace (astronef, turrets): the human picks a landing site for the astronef on the board (overview first, then a cursor), placing the astronef and its turrets. Right click turns it; left click lands on a land/mountain hex in a free zone whose three turret hexes fit. Returns the zone. C: recreate/src/landing.c.
 fn 0x00017246 human_deploy
 cmt 0x00017246 (site): the human places the units from the astronef's hold around it (turn 2).
 fn 0x00018b0a build_fire_coverage_map
@@ -1393,7 +1395,7 @@ cmt 0x0001b354 (hex, unit_no): the step sound, unless a sound with id 1 is alrea
 # -- overview
 cmt 0x0001b38e The overview's right-hand legend: per player the emblem, one icon per astronef owned, and counters in the small font (0x29420).
 cmt 0x0001b590 (to_buffer): builds the overview (frame, legend, minimap) into pak_screen_buffer when asked, then copies it to the back screen.
-cmt 0x0001b952 The overview screen: the whole board as a minimap with its legend until Esc, the leave button or the turn timer; keypad hotkeys and right clicks pick the players, kinds, tide and zones shown (a click on the minimap moves the view there), left clicks preview a kind while held, keypad Enter cycles the tide; then the cursor, scroll and panel buttons are put back and the view follows the frame.
+cmt 0x0001b952 The overview screen: the whole board as a minimap with its legend until Esc, the leave button or the turn timer; keypad hotkeys and left clicks pick the players, kinds, tide and zones shown (a click on the minimap moves the view there), right clicks preview a kind while held, keypad Enter cycles the tide; then the cursor, scroll and panel buttons are put back and the view follows the frame.
 cmt 0x0001be38 The overview's frame: the minimap box (x 10..151), the legend side in colour 4, decorations from toutspr.
 cmt 0x0001c1e4 (unit_steps, path_cols, path_rows): animates a unit along its path over the buffered view, turning it to face each step; boats (barge, type 3) play the engine loop while moving.
 

@@ -1,7 +1,7 @@
 """Case generators for batch 73: propose_alliance over batch 61's board scene.
 
-Its waits are scheduled writes (batch 37's model): a press at poll_select_input's site (left, or right, which opens
-the shutter in 33 frames), the release, then the choice -- an F1-F4 key stored at a poll, or a right click on a
+Its waits are scheduled writes (batch 37's model): a press at poll_select_input's site (right, or left, which opens
+the shutter in 33 frames), the release, then the choice -- an F1-F4 key stored at a poll, or a left click on a
 player's slot (or beside them). xbios_random answers OS_RANDOM_VALUE to both its calls: the alliance's side one time
 in 32, the acceptance on its low bit. An accepted offer waits for the input's release (wait_input_released's two
 reads, scheduled too) and then up to 200 VBLs. Each swap gets its VBL store (batch 38). Host only.
@@ -41,14 +41,14 @@ def propose_alliance(rng, shift):
         pokes.update({SCREEN_FRONT + shift: long(FRONT), FRONT: _noise(rng, 32000), PAK_SCREEN_BUFFER + shift: long(PAK_BUFFER),
                       SHUTTER_SPRITES + shift: long(BANK), harness.OS_RANDOM_VALUE: long(random),
                       MOUSE_X + shift: word(x) + word(SLOT_Y), MOUSE_BUTTONS + shift: b"\0", LAST_KEY + shift: b"\0"})
-        right = rng.random() < 0.5
+        left = rng.random() < 0.5
         first = 1 + rng.choice((0, 1, 3))
         released = first + 1 + rng.choice((0, 1))
         choose = released + 1 + rng.choice((0, 2))
         by_key = rng.random() < 0.5
-        stores = [_store(shift, SELECT_POLL_PC, first, MOUSE_BUTTONS, 2 if right else 1),
+        stores = [_store(shift, SELECT_POLL_PC, first, MOUSE_BUTTONS, 2 if left else 1),
                   _store(shift, SELECT_POLL_PC, released, MOUSE_BUTTONS, 0)]
-        if by_key and rng.random() < 0.25:            # F5 first: no choice, the loop polls on to a right click
+        if by_key and rng.random() < 0.25:            # F5 first: no choice, the loop polls on to a left click
             stores += [_store(shift, SELECT_POLL_PC, choose, LAST_KEY, F1 + 4), _store(shift, SELECT_POLL_PC, choose + 1, LAST_KEY, 0),
                        _store(shift, SELECT_POLL_PC, choose + 2, MOUSE_BUTTONS, 2)]
             by_key = False
@@ -69,7 +69,7 @@ def propose_alliance(rng, shift):
                 stores.append(_store(shift, INPUT_KEY_WAIT_PC, 1 + rng.choice((0, 1)), LAST_KEY, 0))
             else:
                 stores.append(_store(shift, INPUT_BUTTONS_WAIT_PC, 1 + rng.choice((0, 2)), MOUSE_BUTTONS, 0))
-        _flip(rng, shift, pokes, swaps=1 + (SHUTTER_FRAMES if right else 0) + 1 + 1, schedule=stores)
+        _flip(rng, shift, pokes, swaps=1 + (SHUTTER_FRAMES if left else 0) + 1 + 1, schedule=stores)
         pokes[WAIT_SITES] = sorted(set(pokes[WAIT_SITES]) | {SELECT_POLL_PC + shift, INPUT_BUTTONS_WAIT_PC + shift,
                                                               INPUT_KEY_WAIT_PC + shift})
         yield [], pokes

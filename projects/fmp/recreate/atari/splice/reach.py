@@ -79,7 +79,7 @@ def reached(roots, spliced, data=None):
     data = data or splice.ORIGINAL_PRG.read_bytes()
     head = prg.parse_header(data)
     fixes = prg.parse_reloc(data, head)
-    ends = callsites.function_ends(splice.PROJECT / "names.txt", splice.text_end())
+    ends = callsites.function_ends(splice.NAMES, splice.text_end())
     starts = sorted(ends)
 
     def owner(address):
@@ -111,11 +111,11 @@ def reached(roots, spliced, data=None):
 def check(elf):
     """the report lines (empty: no original function can run)"""
     base, blob, relocations, _ = splice.read_elf(elf)
-    ends = callsites.function_ends(splice.PROJECT / "names.txt", splice.text_end())
+    ends = callsites.function_ends(splice.NAMES, splice.text_end())
     roots = {splice.GHIDRA_TEXT} | roots_in_code(relocations, blob, base, set(ends))
     spliced = {f.entry for f in splice.SPLICES}
     seen, indirect = reached(roots, spliced)
-    names = {int(line.split()[1], 16): line.split()[2] for line in open(splice.PROJECT / "names.txt")
+    names = {int(line.split()[1], 16): line.split()[2] for line in open(splice.NAMES)
              if line.startswith("fn ")}
     lines = [f"  ${entry:05X} {names.get(entry, '?'):30s} reached from "
              + (f"${source:05X} {names.get(source, '')}" if source != entry else "a root")

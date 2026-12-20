@@ -13,6 +13,7 @@ original's code.
 ```bash
 cd projects/fmp/recreate
 make splice                      # = make test: build/splice/FULL.PRG, then the spliced program vs the original
+make splice-emblemes             # the emblem editor's C in EMBLEMES.TOS, the same way (FMP_SPLICE_TARGET=emblemes)
 python3 atari/splice/reach.py    # the reachability report on its own (splice.py runs it too)
 python3 atari/splice/smoke.py    # both programs in Hatari: boot, load a game, a computer turn (~10 min)
 ```
@@ -158,5 +159,8 @@ inputs is `test_splice.py`'s claim.
   program too; the spliced one is 138 KB larger. Running on a real 520 ST needs an original TOS ROM.
 - **Timing.** The C is not cycle-identical to the original. What depends on time is the interrupts'
   (the Timer A sample player, the music, the VBL waits).
-- **EMBLEMES.TOS** has no reconstructed functions yet, so it has nothing to splice. The same pipeline
-  applies once its shared library functions are written in C.
+- **EMBLEMES.TOS** is spliced the same way (`FMP_SPLICE_TARGET=emblemes`, `make splice-emblemes`): the editor's own C
+  (`../../emblemes/catalog.py`) with the game's library C it reaches, the library's pinned data and named addresses
+  moved to EMBLEMES.TOS's through `target.py`'s address map (a name both names.txt give it, else the same offset in a
+  routine both share); one the map lacks fails the link. Original code still runs there (only the editor's rows are
+  spliced), so `reach.py`'s proof is FULL.PRG's alone.

@@ -61,7 +61,7 @@ struct turn_loop {
     int16_t redraw;               /* the view moved, draw_terrain redraws it in full (check_fire_* set it too) */
     int16_t capturer;             /* the slot count_*_combat_units names */
     int16_t x, y;                 /* the pointer on the board (mouse_x/y + the board scroll), kept across passes */
-    int16_t animate;              /* the move is carried out at once (a left click), not stepped */
+    int16_t animate;              /* the move is carried out at once (a right click), not stepped */
     int16_t move_mask;            /* the hex_flags bits that bar the selected unit's move */
     int16_t saved_x, saved_y;     /* where the pointer goes back to when a path step is refused */
     int16_t target_no, target2_no, shooter_no, shooter2_no;   /* mode 3's picks */
@@ -347,7 +347,7 @@ static void click_information(struct turn_loop *t)
     select_released();
 }
 
-/* mode 2 with a transporter picked: its panel takes the click, by type (`locked`: the left button's variant) */
+/* mode 2 with a transporter picked: its panel takes the click, by type (`locked`: the right button's variant) */
 static void transporter_click(struct turn_loop *t, int16_t locked)
 {
     switch (unit_record_at(selected_unit)[UNIT_TYPE]) {
@@ -669,7 +669,7 @@ static int cycle_panel_rows(void)
     return input_released_polled();
 }
 
-/* a right click: the status panel's buttons first (the always-live ones, then a row at a time as many rows as
+/* a left click: the status panel's buttons first (the always-live ones, then a row at a time as many rows as
  * respond), else the board, by mode */
 static enum next board_click(struct turn_loop *t)
 {
@@ -758,9 +758,9 @@ static enum next board_click(struct turn_loop *t)
     return NEXT_DRAW;
 }
 
-/* every pass after its key and click: a refused click beeped, then a left click -- mode 0's path carried out at once
- * (and the poll again), or mode 2's barge or astronef panel in its left-button variant. 0 when the kit's cap ran out */
-static int left_click(struct turn_loop *t)
+/* every pass after its key and click: a refused click beeped, then a right click -- mode 0's path carried out at once
+ * (and the poll again), or mode 2's barge or astronef panel in its right-button variant. 0 when the kit's cap ran out */
+static int right_click(struct turn_loop *t)
 {
     for (;;) {
         scroll_cols = 0;
@@ -773,7 +773,7 @@ static int left_click(struct turn_loop *t)
         uint16_t polled;
         if (!select_poll(&polled))
             return 0;
-        if (polled != SELECT_LEFT)
+        if (polled != SELECT_RIGHT)
             return 1;
         if (action_mode == MODE_PATH && selected_unit) {
             t->animate = 1;
@@ -1036,8 +1036,8 @@ static enum pass draw_pass(struct turn_loop *t)
 }
 
 /* $11C72: the human player's turn, a pass per frame until the turn timer runs out or a look at the board ends it.
- * Each pass: the turn-wide hotkeys (handle_hotkeys), the pass's key (turn_key), the right click on the status panel
- * or the board by mode (board_click), the left click (left_click), the drawing and the end test (draw_pass).
+ * Each pass: the turn-wide hotkeys (handle_hotkeys), the pass's key (turn_key), the left click on the status panel
+ * or the board by mode (board_click), the right click (right_click), the drawing and the end test (draw_pass).
  * `x`, `y`: the pointer's board position as the original keeps it in d4 / d5 across passes; a first pass that skips
  * the click (J answered yes, keypad +) reads them as the caller left them (play_turn: its points and the tide). */
 void human_turn_loop(int16_t x, int16_t y)
@@ -1071,7 +1071,7 @@ void human_turn_loop(int16_t x, int16_t y)
             uint16_t polled;
             if (!select_poll(&polled))
                 return;
-            next = polled == SELECT_RIGHT ? board_click(&t) : NEXT_DRAW;
+            next = polled == SELECT_LEFT ? board_click(&t) : NEXT_DRAW;
         }
         if (next == NEXT_PANEL_ROWS)
             next = cycle_panel_rows() ? NEXT_DRAW : NEXT_VOID;
@@ -1082,7 +1082,7 @@ void human_turn_loop(int16_t x, int16_t y)
             transporter_click(&t, 0);
             select_released();
         }
-        if (next == NEXT_VOID || !left_click(&t))
+        if (next == NEXT_VOID || !right_click(&t))
             return;
         if (draw_pass(&t) != PASS_ON)
             return;

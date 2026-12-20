@@ -1182,11 +1182,11 @@ swap each; the mouse stays put (a mouse move would need a poll site of its own).
 
 `overview_screen` (overview.c, host only): every poll of poll_select_input goes through `select_poll`, the tide
 key's release through `sched_wait8` (site $1BAB4). The second click dispatch subtracts 6 before its jump table
-(objdump desyncs there): a left click previews kinds 6-13 and the zones. Kept from the original: the end
+(objdump desyncs there): a right click previews kinds 6-13 and the zones. Kept from the original: the end
 rederives the view row with the parity offsets the other way round from the frame's, and the redraw flag (d4)
 is read before the first choice sets it -- the caller's register on the machine, 0 under the harness and in the
 C. Cases (gen_batch43.py) predict each pass's polls and swaps exactly: a hotkey (or keypad Enter's tide cycle), a
-right click on any legend rect or off them, a left click (a preview held up to four frames), or nothing, each
+left click on any legend rect or off them, a right click (a preview held up to four frames), or nothing, each
 ended by the turn timer, Esc or the leave choice. Unpinned: a second pass (static input). Mutation (2026-11-20):
 60/60.
 
@@ -1530,7 +1530,7 @@ no neighbour (which leaves the facing alone). Mutation (2026-11-25): 30/30.
 `tide_forecast_screen` (dialogs.c; host only, since its waits poll poll_select_input's site, which the splice
 moves). It shows the forecast when the player has weather layers before the last turn:
 - the closed shutter waits for a press or the turn timer's event;
-- a right press opens the shutter in 33 frames with the shutter sound;
+- a left press opens the shutter in 33 frames with the shutter sound;
 - the open forecast waits for a release and a new press (or the timer); then the board is redrawn.
 
 Cases schedule the presses at SELECT_POLL_PC and declare that site even when nothing comes due (the timer path).
@@ -1544,8 +1544,8 @@ decompressor's tables) at 0x90000, above the music's block, which from 0x4c000 r
 
 ## Batch 73 — an alliance offered
 
-`propose_alliance` (dialogs.c; host only, as batch 72). Under the shutter (a right press opens it in 33 frames), F1-F4
-or a right click on a player's slot offers the alliance. An active computer player answers through xbios_random:
+`propose_alliance` (dialogs.c; host only, as batch 72). Under the shutter (a left press opens it in 33 frames), F1-F4
+or a left click on a player's slot offers the alliance. An active computer player answers through xbios_random:
 its side of ALLIANCE_MATRIX is set one time in 32, and half the time it accepts, with "OK" over its slot held until a
 press or 200 VBLs. wait_input_released is modelled as scheduled-write polls of its two reads (buttons, then key; a
 key starts it over). Cases cover left and right presses, key and click choices, an F5 that is no choice, and slot
@@ -1559,8 +1559,8 @@ callee ignores, truthy flags, the cursor hidden midway, the overdrawn closed fra
 
 ## Batch 74 — the astronefs chosen under the shutter
 
-`choose_owned_astronef` (dialogs.c; host only, as batch 72). F1-F4 or a right click on a slot marks that slot's
-astronef in ASTRONEF_CHOSEN when the player owns it (the open frame is redrawn), until a right click beside the slots;
+`choose_owned_astronef` (dialogs.c; host only, as batch 72). F1-F4 or a left click on a slot marks that slot's
+astronef in ASTRONEF_CHOSEN when the player owns it (the open frame is redrawn), until a left click beside the slots;
 it returns 1 when one was chosen. Its opening is the same instruction sequence as propose_alliance's, so both now use
 `open_shutter_dialog` / `close_shutter_dialog`; SLOT_KEY_FIRST (was ALLIANCE_KEY_FIRST) names the F1-F4 keys for both.
 
@@ -1656,14 +1656,14 @@ Hatari smoke PASS (2026-11-25, 352 spliced; the smoke due at batch 80).
 turn timer's event: the board with the zones, the astronef's panel with its hold list, and the carried unit at the
 mouse.
 - Panel buttons 0-3 take a hold entry: carrying nothing, the unit comes out; on an empty entry it is built back; a
-  left click carrying a unit loads the entry's unit into it.
+  right click carrying a unit loads the entry's unit into it.
 - Buttons 5 / 6 scroll the list (also Q / W), 7 drags the panel, and 8 (also Esc) looks at the board.
 - A board click picks a unit up or sets the carried one down (deploy_drop: the zone, the coast for pontoons and
-  boats, two clear hexes for a barge). Ctrl toggles the free mode. A left click off the panel rotates a carried
+  boats, two clear hexes for a barge). Ctrl toggles the free mode. A right click off the panel rotates a carried
   barge.
 
 Cases are scripted sessions on the kit's new repeating swap tick (`_flip(ticking=True)`: one entry for any number of
-frames), so the stores go to input: a right click on an entry, its release, then the unit put back, set down on an
+frames), so the stores go to input: a left click on an entry, its release, then the unit put back, set down on an
 open zone hex (computed with the C hex_at_screen on the case's image) or rotated, Ctrl, a held scroll key, the
 mouse at the left edge, then the timer's event.
 
@@ -1678,7 +1678,7 @@ the fix. Mutation (2026-11-25): 35/60 sampled (135 possible). The scripts do not
 Those need longer scripts. Hatari smoke PASS (2026-11-25, 352 spliced).
 
 Follow-up (same day): the scripts gained the scroll-down button (after a held scroll key), the alternate click (a
-left click on another entry while carrying), and a target hex flagged 0x4 alone (a heavy crab's mask bars it, a
+right click on another entry while carrying), and a target hex flagged 0x4 alone (a heavy crab's mask bars it, a
 crab's not). The entry's unit carries at most one ore: built back into the hold at the end, each ore plays sfx_01,
 and a second waits forever. Board set-downs skip pontoons, whose branch falls on to a second drop (unit 0) and a
 second sound that waits for the first. Mutation: 60/60 sampled (135 possible). The look button (Esc ->
@@ -1703,19 +1703,19 @@ human_deploy overrides at once), show_player_banner 4/4.
 
 `human_choose_landing` ($16ACE, landing.c; host only). The overview comes first. Then the astronef comes down: the
 looping sound plays, the view scrolls in from (0, 0) and the landing path runs. After that it follows the mouse as a
-landing marker, one frame per pass. A left click turns it (orientation 0 / 1), with the low loop held for six VBLs.
-A right click lands it on the hex under it when four things hold:
+landing marker, one frame per pass. A right click turns it (orientation 0 / 1), with the low loop held for six VBLs.
+A left click lands it on the hex under it when four things hold:
 - that hex is land or mountain;
 - its zone is one no player took (landing_site_taken);
 - the hexes of its three turrets (directions orientation, +2, +4) are on the board, in the same zone and off the
   board's rim (columns 1-35; rows 1-21 in even columns, 2-22 in odd ones);
 - those turret hexes are land or mountain too.
 
-The zones are drawn only on a pass whose right click failed. Once landed, the astronef and turrets go on the unit
-map, and the touchdown sound then the step sound play out (a left click cuts either short). It returns the zone.
+The zones are drawn only on a pass whose left click failed. Once landed, the astronef and turrets go on the unit
+map, and the touchdown sound then the step sound play out (a right click cuts either short). It returns the zone.
 
 Each case is a scripted session, following the user's plan. The overview is left after one pass (TIMER_EVENT set) and
-the descent's swaps run on the repeating tick. Then come idle passes, turns, now and then a failed right click (sea,
+the descent's swaps run on the repeating tick. Then come idle passes, turns, now and then a failed left click (sea,
 a taken zone, turrets out of the zone, turrets on sea), and finally a landing on a hex prepared for it (it and its
 six neighbours land in a free zone). Each sound start that cuts a playing one is a store at play_sample's
 CUT_WAIT_PC. The view starts near (0, 0) because at most 4 hexes of scroll keep the oracle's 4M-event write ledger
@@ -2540,7 +2540,7 @@ applied: the comment says main_menu drops d0).
 
 `main_menu` ($1165A, menu.c) never returns: the keyboard layout guessed, the menu's sprites loaded (icone.PAK) and the
 menu drawn, then for ever a choice from LAST_KEY (F1-F6, keypad 1-3 and 4-6: `menu_key_choice`) or, poll_select_input
-answering 2 (a right click, Return / Enter), the button under the pointer; a chosen button flashes. 0 the intro then a
+answering 2 (a left click, Return / Enter), the button under the pointer; a chosen button flashes. 0 the intro then a
 new game, 1 a new game, 2 the credits, 3 the emblem editor (run_emblemes), 4 a saved game, 5 the keyboard layout
 toggled and its sprite redrawn on the front screen (`draw_layout_button`, which draw_main_menu now uses too), then
 every input released. Helpers: `leave_menu` (the sprite bank freed, start_game).
@@ -2553,12 +2553,12 @@ Batch 123 converted it: cut.c is gone, and the cases now stop at game_main's ent
 too.
 
 The cases (gen_batch117.py): a script of menu rounds (the credits, the emblem editor on batch 116's declared Pexec, the
-layout, ignored inputs: a click off every button, a left click, a key that is no choice) ending in a new or saved game,
+layout, ignored inputs: a click off every button, a right click, a key that is no choice) ending in a new or saved game,
 and every eighth case the intro first on batch 99's setup. A Python model counts the arrivals at each wait site the
 rounds reach. The input methods are swept per case, and every third case holds a key that is no choice first (F1-F6's
 and the keypad rows' neighbours, space). Half the cases start with the pointer shown and drawn on the front screen, as
 the VBL leaves it. The reviewer found no defect in the C.
-- The first sweep's one failing case was the model's: a right click marked a key held from an ignored round as
+- The first sweep's one failing case was the model's: a left click marked a key held from an ignored round as
   released, so the layout's key-release store was missing and every later store landed a round early.
 - Mutation (2026-12-02): 28/32 after the key sweep; the four intro cases now take the four input methods in turn, so
   choice 0 is always reached by F1 (a reseeded run had lost it). Equivalent: keypad 4-6 `<` -> `<=` (0x6d is keypad 1,
@@ -2572,7 +2572,7 @@ the VBL leaves it. The reviewer found no defect in the C.
 `human_turn_loop` ($11C72, turn.c, 7 KB of asm) is a human's turn on the board until the turn timer's event: each pass
 a key (the turn-wide hotkeys through handle_hotkeys, the modes' keys, the view, 1-6 the pointer a hex), then a click
 on the status panel's buttons or the board, handled by the action mode -- 0 a path drawn hex by hex and carried out (a
-right click steps it, a left click animates it), 1 a unit's information panel, 2 a transporter's panel (load /
+left click steps it, a right click animates it), 1 a unit's information panel, 2 a transporter's panel (load /
 unload), 3 fire (a shooter, a target, a second target or shooter, the shot and its explosion drawn over the next
 passes), 4 a capture (a unit by two adjacent combat units, a barge by two next to its pair of hexes, an astronef by a
 unit next to it whose turrets are down: capture_astronef), 5 a turret rebuilt, 6 a step onto a mountain or reef, 7 a
@@ -2670,7 +2670,7 @@ round was just long). Coverage: play_turn's 225 instructions all visited. The re
 
 `player_setup_screen` ($1D81E, setup.c) is the screen before a new game: select3.pak unpacked and shown (colour 0
 black), emblemes.spr loaded, a block Malloc'd for an emblem file, the slots' emblem bank cleared, every slot unused and
-human, the turn time 3. Each pass polls MOUSE_BUTTONS (SETUP_INPUT_PC; LAST_KEY is read in the same pass): a right
+human, the turn time 3. Each pass polls MOUSE_BUTTONS (SETUP_INPUT_PC; LAST_KEY is read in the same pass): a left
 click on a button (find_rect_at over `setup_buttons`, $29C82), else a key (`setup_key_button`; a key that is no button
 is polled again at once, with no random draw). The buttons: one of the page's six emblems for the slot (a computer of
 that kind on the computers' page), a slot (chosen again, it is freed), the two pages (keypad 0 turns to the other),
@@ -2689,10 +2689,10 @@ bytes (the heap's first ones) with an emblem's sprite header (2 x 31, as embleme
 had copy_sprite run over the emblemes.spr bank behind it.
 
 The cases (gen_batch121.py, 60, host only): a script of passes (the Setup model: the slot, the page, the used slots,
-the redraw flag): emblem picks, slots, pages, the turn time, keys that are no button, left clicks and clicks off the
+the redraw flag): emblem picks, slots, pages, the turn time, keys that are no button, right clicks and clicks off the
 buttons, done with too few players; every fourth case an emblem file (batch 112's selector script, the pages
 alternating), at most one name typed (input_text_field as batch 37 drives it), now and then the pages round by keypad 0
-or the turn time round past 9; the release wait spinning on a press's input (now and then traded for the left button),
+or the turn time round past 9; the release wait spinning on a press's input (now and then traded for the right button),
 a button pressed again during the last redraw; the last picture left by a press some frames in, the done key still down, or the 1000 frames. The game's
 select3.pak and emblemes.spr are staged. Each script is run once by the original (the oracle, not the C: under
 mutate.py a C check let mutants shape their own cases, docs/gotchas.md): one it does not finish is dropped, a store
@@ -2700,7 +2700,7 @@ whose arrival never comes is taken out. Coverage:
 every instruction of player_setup_screen visited (388 of its listing's 390 lines; the other two are data: the switch
 table and the bytes after the rts).
 - Mutation (2026-12-03, the kit's parallel mutate.py, 76a5a2c): 102/113 killed (6 of them by a crash), in 6 min. The
-  left button held through the release wait was added for `buttons >> 9`. The 11 survivors are equivalent or out of
+  right button held through the release wait was added for `buttons >> 9`. The 11 survivors are equivalent or out of
   reach of the game: `compact = 2`, `choosing = 2`, edit_slot_name's and input_up's `return 2` and the last picture's
   draw flag 1 -> 2 (each only tested for nonzero); input_up's `return 1` when the kit's poll cap runs out (the next
   poll runs out too and the screen returns); set_mouse_cursor_shape's `custom` 0 -> 1 (read only for the custom
@@ -2960,7 +2960,7 @@ last frame (docs/gotchas.md).
   - fire_target on a pontoon under an empty hex;
   - a second fire target (same column, other row);
   - click_capture: own turret, enemy turret / astronef / barge, exactly CAPTURE_COST points, two vs three units;
-  - take-off with exactly the cost, and its refusal wait ended by the left button;
+  - take-off with exactly the cost, and its refusal wait ended by the right button;
   - the last-turn take-off button;
   - a status-panel click with no panel;
   - the path step's direction loop and its back-step at 0 steps;
@@ -3988,7 +3988,7 @@ FULL.PRG and each other, the call sites): no defect. Applied (binary identical):
 naming the removed macros.
 
 Results: `make batch` -- `make test` 530 passed (25:41), target mutation 35/40 (1 did not compile). Survivors, all
-equivalent: the right click's `choice >= 0 && < OV_CHOICES` as `||` (a -1 reaches overview_choose, which matches no
+equivalent: the left click's `choice >= 0 && < OV_CHOICES` as `||` (a -1 reaches overview_choose, which matches no
 case and returns the flag unchanged), draw_overview(2) for 1 (tested for nonzero), the second pass's first `kind` (set
 from each hex before it is read), the initial x and y (read only by the minimap click, which sets them first).
 
@@ -5160,6 +5160,353 @@ already looks smooth to the user, at about 15 VBLs a hex. All of it reverted on 
 keep the slide (the ST its jump). Phase 4 is closed.
 - **atari/release/landing_check.py** (kept): the release program at real speed to round 1 -- F2, the set-up keys
   (slot 1 a human, slot 2 a computer; sent once each, not checked), Return past the disk prompt, Esc until the landing
-  loop runs (Esc leaves the overview; a poked click would be a right-select, "land here" in the loop) -- then the edge
+  loop runs (Esc leaves the overview; a poked click would be a left-select, "land here" in the loop) -- then the edge
   scroll right and left, VBLs a hex (and the hexes they were taken over) and screenshots on the way. The first harness to reach round 1 (the
   deployment, round 2, still none). Not pass/fail: the screenshots are looked at.
+
+**The mouse's sides named right (2026-12-19).** mouse_buttons is the IKBD mouse header's low bits, `%LR`: 2 the left
+button, 1 the right (Hatari's ikbd.c the same: the left sets 0x02). poll_select_input returns it as it is, so the
+values were always the original's, and the same physical buttons do the same things; but the names had the sides
+the wrong way round outside the file selector (files.c's SELECTOR_CLICK and smoke.LEFT_BUTTON had them right).
+Renamed, values unchanged: SELECT_LEFT is 2 (also Return / Enter), SELECT_RIGHT 1 (also Tab); turn.c's left_click
+is right_click; the generators' LEFT / RIGHT constants and case labels swapped with their values; every comment
+here, in src/, the tests and names.txt follows. So: a left click picks a menu or set-up button, lands the astronef,
+opens the shutter, steps a path and picks on the overview's legend; a right click turns the astronef, carries a
+path out at once, rotates a carried barge and previews a legend kind. The release FULL.PRG's code and data are
+byte-identical; make test passed.
+
+## The emblem editor in FULL.PRG (plan, 2026-12-19)
+
+The user's call: once EMBLEMES.TOS was named (projects/fmp/emblemes/), fold the editor into the rebuilt FULL.PRG as
+a function, since most of it is FULL.PRG's own library. Decided with the user: the editor's C is verified as the
+game's is, spliced into EMBLEMES.TOS and run beside the original on Musashi; in the release the editor reuses the
+game's screens (and its cadre.pak) instead of allocating its own.
+
+1. **What needs new C** (done, below).
+2. **A splice bench bound to EMBLEMES.TOS**: atari/splice/splice.py and test_splice.py take the program, its a4
+   (0x1cca2), its catalog and names.txt as settings instead of FULL.PRG's; the editor's C reads the shared globals
+   (mouse, keys, screens, text) at EMBLEMES.TOS's addresses through a generated table, and calls its library
+   routines in the original's code through the usual stubs.
+3. **The editor's C**, in batches, each against EMBLEMES.TOS and reviewed: the pixels and the grid; flood_fill,
+   undo and the screen copies; the *.EMB load and save; the command loop and main. The original's quirks are kept
+   (flood_fill reaches one column and one row past the 21 x 25 grid).
+4. **In the release**, the menu calls the editor (run_emblemes' Pexec stays in the pinned builds): no child
+   program, no keyboard flag through TRAP #6's vector (the editor reads the game's own), no EMBLEMES.TOS on the
+   disk. The editor draws on the shown screen and keeps its copy behind a dialog in the game's back screen, which
+   the menu redraws on return (draw_main_menu reloads ecran1.pak and its palette); the swap trap, IKBD driver,
+   pointer, font and cadre.pak's sprites are the game's, already set up. It still loads fmpalet, emblemes.spr and
+   dir.spr, and both disk prompts stay (the player may have swapped in a save disk). Memory: the editor's code stays resident (some
+   5-7 KB), but editing needs neither the 22 KB program nor a 32 KB screen.
+5. **A Hatari check**: the editor from the menu (draw, fill, undo, save, load, quit), screenshots against the
+   original's two programs on the same inputs.
+
+**Step 1: what needs new C (2026-12-19).** tools/compare_routines.py compares the routines the two programs share
+by name, line by line from the listings with each PRG's own bytes: equal bytes, or bytes that differ only in an
+address the instruction holds (a fixup, an a4 or PC displacement, a branch), every such address paired one to one
+over the whole run and not named differently by the two names.txt; data inside a routine compared as bytes (data it
+reaches outside itself only paired); a call and a jump kept apart; and a routine whose lines are the same still
+flagged when a routine it reaches (a call, a jump, a pea, a vector) differs. Two reviews drove it there: the first
+version wildcarded unnamed operands, hardware addresses and constants, the second paired first-come, named only
+routines and let a call become a jump; each kind of difference they found slipping through is caught now, tried on
+mutated copies of EMBLEMES.TOS. Of the 134 names both programs have:
+- **120 the same, what they reach included**: 108 of the 115 functions ported from FULL.PRG, and 12 whose a4 offsets or
+  call reach differ -- file_selector, input_text_field, draw_blank_field, draw_text_cells, strip_extension,
+  fixup_font_glyphs, hide_text_cursor, wait_input_released, swap_screens, remove_mouse_vbl_sv, crt0_set_a4 (its
+  a4 base aside) and draw_text_transparent (unused). The game's C serves all of them.
+- **ikbd_read_byte**: its first 69 lines the same; the rest of FULL.PRG's listing is the packet handlers, separate
+  functions in the editor's listing, equal byte for byte with relocations masked (138 bytes). acia_interrupt and the
+  two routines that install it (ikbd_install_mode0, ikbd_mode0_install_sv), the same themselves, are flagged only
+  for reaching it. The game's C serves them.
+- **draw_message_bar**: the same steps, its stacked arguments copied into d4-d6 first: the game's C serves it, and
+  with it show_message, show_message_at and show_message_wait (the same, flagged only for calling it). It draws from
+  cadre.pak's first entry, the editor's cadre_data as the game's (load_cadre at start-up): the editor can use the
+  game's.
+- **prompt_insert_disk**: a different routine. The editor's draws the prompt on the screen it shows (saved and put
+  back around it) and waits inline; the game's draws on its back screen and swaps. The editor gets its own C, and so
+  do prompt_game_disk and prompt_save_disk, the same as the game's but calling it.
+- **main** (with _start and crt0, flagged for calling it): the editor's start-up and exit, rewritten for step 4.
+
+The editor's own (none in FULL.PRG under another name, each compared with every FULL.PRG routine): editor_loop
+(2,064 bytes), flood_fill (502), save_emblem, load_emblem, set_emblem_pixel, get_emblem_pixel, load_whole_file,
+draw_zoom_grid, file_size, save_whole_file, fill_emblem_span, fill_emblem, flood_fill_emblem, draw_grid_cell,
+plot_emblem_pixel, save_undo, restore_undo, save_editor_screen, restore_editor_screen, quit_confirmed, and
+set_plot_colour with plot_pixel_patched (self-modifying: set_plot_colour writes plot_pixel_patched's bit
+instructions; the C keeps the colour in a variable, and the bench must leave those 14 code bytes out of the compare,
+as trap_save_bands does for FULL.PRG). With prompt_insert_disk, prompt_game_disk and prompt_save_disk: 25 routines,
+about 4.3 KB of 68000 code, and main. Not needed: read_parent_keyboard_remap (the TRAP #6 hand-over: in-process the
+flag is the game's), get_current_path, draw_text_transparent and the 36 TOS bindings nothing calls (gemdos_pterm,
+the 37th, only main calls).
+
+For step 4, from the review: editor_loop never puts the game's screen_back back -- its restore at $1084A is
+unreachable (the loop's flag, set at $10032, is never cleared), and Esc returns with screen_back still the shown
+screen, which is why the closing prompt_game_disk draws where it can be seen. In-process the release must hand the
+game its back screen itself.
+
+**Step 2: the design (2026-12-19).** FULL.PRG was rebuilt bottom-up, so its C only ever calls C: the splice has no
+stubs from C into the original's code, and needs none here either. The editor's C calls the game's library C, which
+step 1 found to be the editor's own library routine for routine. So the EMBLEMES.TOS splice links the editor's C with
+the library C it reaches (--gc-sections keeps only that), and moves the library's fixed addresses to EMBLEMES.TOS's:
+- **pinned data** (FMP_AT, 400 definitions): each `.fmp.at.<address>` section placed at the EMBLEMES.TOS address of
+  the same name (the two names.txt). 74 of them pair by name today, the IKBD driver's, the pointer's, the drawing
+  and text layers', the screens' and the file selector's: what the shared routines use. A definition the build
+  pulls in with no counterpart is refused -- named in emblemes/names.txt first, or a sign the routine is not shared;
+- **routine entries the C hands out** (FMP_ENTRY: the VBL routine, the Supexec routines): the same-named routine's
+  entry in the program being spliced, from its names.txt, instead of FULL.PRG's literal address;
+- **one profile per program** for atari/splice/splice.py and test_splice.py (the original PRG, names.txt, catalog,
+  a4, where the undeclared globals end and the C starts, the self-modified bytes, the oracle's patches, the load
+  shift), FULL.PRG's unchanged: its splice stays byte for byte what it is, and make test as it is;
+- **recreate/emblemes/**: the editor's project.toml (the kit binds one program per process), its catalog (rows at
+  EMBLEMES.TOS addresses, C sources in recreate/src/) and its generators; `make test` runs both programs' suites.
+
+**Step 2 done (2026-12-19): the editor's bench.** atari/splice/target.py holds a profile per program (the original
+PRG, names.txt, catalog, a4, where the undeclared globals end, the self-modified bytes, the build folder, whether
+every reachable function is spliced); splice.py and test_splice.py read it (FMP_SPLICE_TARGET=emblemes for the
+editor). FULL.PRG's splice is byte for byte what it was, and make test passed. For EMBLEMES.TOS:
+- the address map: each FULL.PRG address the C pins (FMP_AT) or names (FMP_ADDR, FMP_ENTRY) goes to the global or
+  routine of the same name in emblemes/names.txt, else -- a table inside a routine the two share (fill_rect's masks)
+  -- to the same offset in the editor's copy, FULL.PRG's a4 to the editor's. The build keeps only the pinned data
+  the C reaches, checked byte for byte against EMBLEMES.TOS at its new address as FULL.PRG's is; one the map cannot
+  place is discarded and the link refuses the C that reaches it (fill_rect's tables were, until the routine offset);
+- EMB_AT (include/fmp_at.h) pins the editor's own globals at their EMBLEMES.TOS address;
+- the self-modified bytes: plot_pixel_patched's 14, and draw_line's, draw_hline's and fill_rect's moved from
+  FULL.PRG's by routine offset;
+- recreate/emblemes/: project.toml (the kit bound to EMBLEMES.TOS: its trap stubs' and gprintf's bands), catalog.py,
+  test/ (harness binding, conftest, generators); `make splice-emblemes`, which make test now runs after FULL.PRG's;
+- test_splice.py: no oracle patch for the editor (no copy protection), the doorbell optional (C with no wait site),
+  the source lint and reach.py's proof FULL.PRG's alone.
+The bench's proof: save_undo, restore_undo and draw_grid_cell (src/emblem.c; emblemes/test/gen_emblem1.py), the last
+through the game's fill_rect C on the editor's screen_back and clip box. A mutant (restore_undo two bytes short) fails
+at the first byte it leaves. Not done yet for the editor: the kit's batch loop (make batch, mutate.py) is bound to
+FULL.PRG's project.toml; the editor's batches will need it (step 3).
+
+**Step 2's review (2026-12-19), three reviewers.** FULL.PRG's splice confirmed byte for byte against a clean checkout's.
+Fixed:
+- the map became a plain object (target.py's AddressMap): `named` (a name both names.txt give it, a4 too) for an
+  address the C names -- nothing checks the bytes the code then reaches -- and `placed` (that, else the routine
+  offset) for a pinned definition, whose bytes are checked where it lands. The offset needs the routine the same
+  size in both, so a routine of the same name laid out otherwise (main, draw_message_bar) gives no answer;
+- EMB_AT definitions were never checked against the original (a wrong initial value, one pinned over code, both
+  built): read_pinned now takes them with FMP_AT's;
+- a pinned table holding an FMP_DATA pointer (text_font's to the font) compared the C's FULL.PRG address with the
+  editor's pointer, refusing a correct definition: the pointer goes through the map first. The font is now named
+  in both names.txt (text_font_data, $272B2 / $12CE6), the map's only way to reach it;
+- the start stub's a4 is the C's (FULL.PRG's, which the map moves), and test_splice takes the program's own a4 for
+  its runs -- once the stub's changed, the editor's original had run on FULL.PRG's base;
+- tests of the editor's paths on FULL.PRG's suite (test_build_tools.py: the map's three answers, the script's
+  discard, an address the C names moved or refused, a pinned pointer mapped and a wrong one refused);
+  emblemes/test/test_catalog.py (catalog names against emblemes/names.txt, a generator for every row) in
+  make splice-emblemes; FMP_SPLICE_PROGRAM=standalone refused with the editor's target; $1575C named (file_dta).
+- Mutation, by hand for this batch (the kit's mutate.py is bound to FULL.PRG's project.toml): 15 mutants of
+  src/emblem.c, all killed -- save_undo's direction, size -2 / +2, source + 1; restore_undo's direction and size + 2;
+  draw_grid_cell's span 4 both ways, 4 down only, 2 across, x and y swapped, the colour 0, & 7 and ^ 15; emblem's
+  undo_bank pinned 4 bytes off. Two wrong maps (screen_back + 4, clip_y_min and clip_x_min swapped) were killed by
+  draw_grid_cell's cases; pinned_problems alone does not catch a misplaced global the original holds zero at, so
+  the map is verified by the cases that reach each global. Step 3 binds make batch / mutate.py to the editor first.
+
+## Editor batches 1-3 -- undo, the emblem's pixels and grid, the fill tool (`src/emblem.c`)
+
+Verified spliced into EMBLEMES.TOS (make splice-emblemes; emblemes/catalog.py, emblemes/test/gen_emblem1..3.py), each
+function against the editor's original on its cases:
+- **batch 1** (in step 2's commit): save_undo, restore_undo, draw_grid_cell;
+- **batch 2**: set_emblem_pixel, get_emblem_pixel (a pixel's plane bits; the row offset in the original's word
+  arithmetic: muls, then asl.w / addq.w / ext.l, so a row past 4 KB wraps as its does), plot_emblem_pixel,
+  fill_emblem_span (the ends swapped when x1 < x0), fill_emblem, draw_zoom_grid (21 x 25 cells through
+  draw_grid_cell, from (x, y), 5 pixels apart), pixel_bit_masks pinned at $14D30 (EMB_AT);
+- **batch 3**: flood_fill and flood_fill_emblem (bounds 6..27 x 3..28, the original's: one past the grid).
+
+**flood_fill's seed stack, a bug of the original kept.** The seeds live in two 50-word arrays in its frame (link
+-0xce), never bound-checked. Seed 50's column lands on the seed count (-6(a5); Ghidra's local_a is -6, not -0xa: the
+instruction bytes say so), and the push then stores the row at the count it reads back -- the column's value. The
+fill carries on from there, skipping or repeating seeds. Within the editor's bounds a column is at most 27, so the
+count never climbs past 50 again: seeds 51-52 (on the span's ends) and 53 on (the saved frame pointer) are out of
+reach, and the original cannot crash this way. The C keeps the frame's words in one array laid out as the original's
+(FILL_* in include/emblem.h), so it overflows the same way; for flood_fill's own arguments, where a column can exceed
+50, it refuses a store past the frame (the fill stops) where the original writes on. The generator models the fill
+(seeds, frame words) to keep cases inside the frame, and draws 30% of flood_fill's as combs until they reach seed 50:
+61 of its 200 cases overflow into the count, and 2 of flood_fill_emblem's 100.
+
+Mutation (the kit's mutate.py, bound to the editor: `--project emblemes`, below): 82/103 killed (2 did not compile).
+The 21 survivors: 18 in the C's own guards against a store past the frame (push_seed, the pop, seed_row's early
+return), unreachable from the cases as from the editor (no count above 50, none negative); the guard constants'
+FILL_FRAME_WORDS 103 -> 104 and FILL_SEEDS_IN_FRAME 52 -> 53, likewise; equivalent: fill_emblem_span's `x1 <= x0`
+(swapping equal ends), push_seed's and seed_row's `return 1 -> 2` (truth only), and FILL_SEED_ROWS 0 -> 1 (every
+row store and read moves with it; the one overlap it changes, row 49 on the unused column 0, is never read).
+A mutant the first run let through, draw_zoom_grid's `pak_entry(emblem_bank, 1)`, was a generator's fault: the bank
+sat inside the 32000-byte screen poked after it, so the grid read noise either way; moved to $8C000, it is killed.
+
+**The batch loop on the editor.** The kit's mutate.py and batch_check.py take `--project DIR`: the project.toml (and
+catalog) bound, while sources, builds and suites stay those of recreate/. emblemes/project.toml has FULL.PRG's
+[batch.target] (splice.py, test_splice.py), the editor's program chosen by FMP_SPLICE_TARGET from the environment;
+`make batch-emblemes ARGS="src/emblem.c:fn_a,fn_b"` runs it. Name include/emblem.h to the mutate step too (its
+constants are the editor's sizes; mutate.py mutates a header only when named). The Makefile's FULL.PRG lines name
+FMP_SPLICE_TARGET=full, so make test under the editor's environment still builds FULL.PRG.
+
+## Editor batch 4 -- the screen copies, the disk prompts, quit_confirmed (`src/emblem.c`)
+
+save_editor_screen, restore_editor_screen (a VSync, then the copy back), the editor's own prompt_insert_disk,
+prompt_game_disk and prompt_save_disk (C names editor_*: FULL.PRG's C has routines of those names, which differ --
+catalog `symbol`), quit_confirmed (1). The prompt's strings are pinned where the original keeps them, after each
+routine in TEXT (EMB_AT $1151E, $11354).
+
+**Wait sites in the editor's splice.** The editor's waits poll at its own sites (PROMPT_*_PC: the four reads of the
+release and press loops), the game's library C at FULL.PRG's (input_released_polled, the file selector's...). The
+spliced C rings a site's address in the doorbell (sched_target.c), and the oracle's schedule names the editor's:
+with FMP_SPLICE_EDITOR (the editor's build only), a site the editor's C tags (EMB_SITE: a high bit) is rung as it is,
+and any other is moved to the same offset in the editor's copy of its routine, from a table splice.py writes
+(fmp_editor_sites: the routines both name at the same size); one in none rings 0, which nothing matches: the wait
+overruns the case (test_build_tools.py checks that every FULL.PRG site in a shared routine maps to its instruction). The
+doorbell's base is its own symbol (fmp_site_zero), which the address map leaves alone. FULL.PRG's splice is byte for
+byte unchanged (its ring is the same code).
+
+The cases (emblemes/test/gen_emblem4.py): toutspr.pak staged present or declared absent (gen_batch115's method), and
+a plan of up to three rounds -- the last press still held for a few reads (a button or a key), idle reads, then a
+press by button or key, the disk swapped with the last -- turned into scheduled stores at the arrivals the four reads
+make (the key read only when no button is down). The message drawn by the game's show_message on the shown screen,
+from a three-sprite bar bank.
+
+Mutation: 22/27 killed (2 did not compile). Survivors: editor_prompt_insert_disk's `return 1 -> 2` and its
+set_mouse_hidden(1 -> 2) (only zero or not counts), equivalent; the header's three fill constants, batch 3's.
+
+## Editor batch 5 -- the patched plot, the file helpers (`src/emblem.c`)
+
+- **set_plot_colour / plot_pixel_patched.** The original copies a colour's four bit instructions (bset / bclr on each
+  plane's byte) from plot_colour_code ($144F4, 16 rows) over plot_pixel_patched's own ($144E4, 14 bytes), which then
+  runs them. The C keeps those 14 bytes where the original does -- in the editor's splice, the original's dead code
+  there, pinned with its initial bytes (EMB_AT) -- writes them as set_plot_colour does and reads each plane's set or
+  clear from them (bit 6 of each opcode). So both are compared byte for byte, no longer a self-modified sink (target.py:
+  the editor's self_modified holds only draw_line's, draw_hline's and fill_rect's, moved from FULL.PRG's). The byte at
+  the original's arithmetic: mulu (y unsigned), the group's word added as a word, the sum added sign-extended (adda.w):
+  the cases' screen sits in the middle of 64 KB of noise.
+- **file_size, load_whole_file, save_whole_file** (Fsfirst and the DTA's d_length words, file_dta at $1575C; the
+  whole-file read, -1 when missing or empty, Fopen's own answer when it will not open; Fcreate / Fwrite / Fclose).
+
+Mutation: 54/66 killed (8 did not compile). Survivors, equivalent or unreachable: a handle compared `<= 0` / `< 1`
+for `< 0` (three: TOS's file handles, and the model's, start above 0); the attribute or mode 0 -> 1 of Fsfirst, Fopen
+and Fcreate (three: the kit's GEMDOS model ignores them); save_whole_file's two `return -1 -> -2` (the model refuses
+a failing Fcreate or Fwrite as unmodeled -- it has no basis for a disk error -- so those paths have no case and rest
+on reading the lines); the header's three fill constants (batch 3). The first run's survivors that were the cases'
+fault -- no file past 64 KB (d_length's high word), none of one byte, no empty save, and an empty file never drawn
+(a length of 0 read as false in the generator) -- are cases now.
+
+## Editor batch 6 -- the *.EMB dialogs (`src/emblem.c`)
+
+- **load_emblem** ($10D26): the pointer hidden, the screen saved, the game's file_selector over *.EMB (window 5, $18;
+  not in save mode) in a 3000-byte Malloc; the picked file read into emblem_bank (load_file), READ ERROR
+  (show_message_wait) and -1 when it will not open, else 0. Its close hides the pointer a second time and leaves it
+  hidden: editor_loop shows it.
+- **save_emblem** ($10DE6): the editor's prompt_save_disk first, then the same dialog in save mode; emblem_name
+  copied after the emblem's 0x202 bytes whether a file was picked or not, the 0x222 bytes written (save_whole_file,
+  its low word tested), WRITE ERROR and -1 when that fails; the pointer shown at the end.
+- The strings pinned where the original keeps them after each routine (EMB_AT $10DD0.., $10EBE..), emblem_name at
+  $15610 (0x20 bytes, nothing else named there).
+
+**The selector's script, shared (test/input_script.py).** The game's file_selector cases (gen_batch112's script of
+rounds, gen_batch37's Schedule and input_text_field keys) moved into a module with no `@case`, which the editor's
+generators can import (a FULL.PRG generator module registers rows the editor's catalog lacks, so importing one
+fails). gen_batch112 and gen_batch37 re-export what they defined; the first 4 cases of all 249 FULL.PRG generators that
+import them hash the same before and after. `selector_run` also tells whether the run returns a listed name.
+emblemes/test/gen_emblem6.py runs that script at FULL.PRG's addresses and moves every site and input byte through the
+splice's address map (target.EMBLEMES.address_map(): a global by name, a site by routine offset), dir.spr the original's.
+
+The cases: load 100, save 60; files the original's FLAG001.EMB, noise of the file's length, shorter, longer, empty.
+READ ERROR is reached by taking the listed files away (fs_absent_flag) at the selector's last round, on runs that
+return a name: load_file's Fopen fails, and show_message_wait's swap, release and press are scheduled. WRITE ERROR is
+not reached: the OS model refuses a failing Fcreate or Fwrite as unmodeled, and the selector offers only staged
+files (a typed name would be a file the model never staged; "give up" types one and Esc's).
+
+Mutation (mutate.py, src/emblem.c with include/emblem.h): 34/40 killed (8 did not compile, 1 timed out). Survivors,
+equivalent: file_selector's attribute 0 -> 1, twice (the GEMDOS model ignores Fsfirst's attribute, as batch 5's);
+set_mouse_hidden(1 -> 2), twice (only zero or not counts, as batch 4's); the header's three fill constants (batch 3).
+Three hand mutants, all killed: load_file's pointer tested as a word (the block at $D0000, its low word 0, after the
+review found the first block's nonzero low word let it through), the name's copy moved under `if (chosen)`, READ
+ERROR's message dropped. Reviewed (Sonnet) against the asm: no difference found.
+
+## Editor batch 7 -- editor_loop, the command loop (`src/emblem.c`)
+
+editor_loop ($1002A) in C: its start (the shown screen made editor_screen and screen_back, the other spare_screen, the
+pen, colour 5), each pass's read of the pointer and the key, the dispatch (Esc; F1..F10 through function_key_command;
+Space or the left button through find_rect_at over editor_buttons, pinned at $14CA4 with fill_tool and
+stock_emblem_index), and its 13 commands, the drawing they share as helpers (frame_button, show_emblem,
+redraw_emblem, show_stock_emblem, show_emblem_name, draw_on_grid). Kept as the original has them: undo, the fill
+tool's or the pen's button when already on, and a click on no button wait for no release, so they run again at each
+pass while held; quit_confirmed's 1 returns with screen_back still the shown screen (the restore at $1084A sits after a
+loop whose flag is never cleared: step 4 must hand the game its back screen). The original has no wait of its own:
+the C polls at its reads (EDITOR_PASS_PC $1007E, once a pass; PEN_DRAG_PC $1049A, the pen's drag), so the scheduled
+stores come due where they do in the original. print_one (src/files.c) is no longer static: the name's gprintf "%s".
+
+The cases (emblemes/test/gen_emblem7.py, 80): a script of 1-8 commands then Esc (or the quit button), each issued at one
+pass by its key, a click or Space on its button, after idle passes; a model of what each reads next (per-site
+arrivals, the key and buttons held, the tool): wait_input_released released after a few polls, the repeating
+commands let go at a later pass, the pen's stroke moved on the grid (along its row half the time), off it or not, the
+name typed (F10 still down at the field's first read), gen_emblem6's load (READ ERROR included) or save dialog, one a
+case. Not here, with cases of their own: save's disk prompt (toutspr.pak absent), a save with a typed name (its field
+shares the name's sites). The emblem and undo banks are real emblems (FLAG001.EMB or noise pixels under main's
+header): the first draft's undo bank of noise gave the emblem a noise sprite offset, and the original's flood fill
+then never ended.
+
+Mutation: 44/60 killed (10 of them by timing out). The first run's two real survivors were the cases' fault and are
+cases now: the F-key range's `<` -> `<=` (no key past F10 was pressed: 0x45 is among the idle keys now) and the drag's
+re-plot test with `!=` for `==` on x (no move kept the row). Survivors, equivalent or unreachable:
+set_mouse_hidden(1 -> 2), seven (only zero or not counts); draw_on_grid's `return 1 -> 2` (truth only); the cell's
+clamps below the grid, four (`< 0` -> `< 1`, `= 0` -> `= 1`, column and row: the grid is picked only with the pointer
+inside its rect, so a cell is never negative and 0 stays 0); the palette's clamps, four (at 15 and at 1 the mutants
+give the same colour; a colour below 1 is unreachable for the same reason). Reviewed (Sonnet) against the asm: no
+difference found (its note: the original pushes a third word to plot_pixel_patched, never read: commented).
+
+## The editor in FULL.PRG -- steps 4 and 5 (`src/emblem.c` emblem_editor, `src/menu.c`, `atari/release/editor_check.py`)
+
+**main is not reconstructed as main.** EMBLEMES.TOS's main ($10FBE) is the whole program -- the text cursor, the screens,
+the IKBD driver, the pointer, the font's fix-up, TRAP #6's keyboard flag, cadre.pak, then the editor's own set-up,
+editor_loop, the teardown and Pterm -- and in the release the game has done the first half already. Decided with the
+user (2026-12-20): no differential of main (it would need the driver installs and the exit modelled); its editor
+half becomes emblem_editor, checked in Hatari against the original's two programs. 26 of 26 of the editor's routines
+are now accounted for: 25 verified on Musashi, main replaced.
+
+**Step 4, the release.** release.py links src/emblem.c (RELEASE_SOURCES); main_menu's MENU_EMBLEMS calls
+emblem_editor() where the pinned builds keep run_emblemes' Pexec (`#ifdef FMP_PINNED`). emblem_editor is main's
+editor half, in order: fmpalet.pak (a Degas picture: its palette at +2, its pixels at +0x22) onto the back screen,
+emblemes.spr and dir.spr, a new emblem bank (600 bytes cleared, its one 32 x 32 sprite at +4: the first stock emblem
+copied in and its pixels cleared), emblem_name empty, the undo bank, the emblem, the stock emblem, the grid and the
+pen's frame drawn, fmpalet's palette, the screens swapped, editor_loop, the editor's game disk prompt. Left out, the
+game's being set up already at the menu: the same IKBD mode (3) and arrow-key table (EMBLEMES.TOS's at $14D50 holds
+the game's words), the pointer, the thinned font, cadre.pak, the keyboard flag (the game's own variable: no TRAP #6).
+Added for the game:
+- the input that picked the editor waited for (wait_input_released) before editor_loop. Hatari's check found it: the
+  menu's F4, still down at editor_loop's first pass, opened the load dialog. The original has the same hazard by
+  timing (its second Pexec, loaded faster, did it in the check too), and a worse one: the key-up reaches the child's
+  driver, not FULL.PRG's, so FULL.PRG's last_key keeps F4 and its menu runs the editor again on return. One driver and
+  the wait remove both;
+- the input that left the editor waited for too, before the menu's loop runs (added at the user's request, the same
+  day, as the fix of the original's stale F4): in-process the editor and the menu share the pointer and the buttons,
+  and the editor's quit button (23-46, 168-190) lies over the menu's first button (24-56, 163-193, the intro and a new
+  game), so a quit click still down when the menu's loop started picked it -- the QUIT HELD run of editor_check.py
+  showed the unfixed release do so (a menu choice while the click was down), and none with the wait;
+- screen_back handed back (spare_screen: editor_loop never restores it, step 1);
+- everything loaded or allocated freed, and dir_sprites / emblem_choice_sprites put back as they were (the game loads
+  its own later);
+- a missing fmpalet.pak, emblemes.spr or dir.spr ends it at once, what did load freed (the game disk prompt checks
+  only toutspr.pak; under Pexec only the child died, in-process the game would).
+The editor adds 4,951 bytes of code and 70 of data to the release (step 4's estimate was 5-7 KB); editing needs
+neither EMBLEMES.TOS's 22 KB nor its own 32 KB screen. The release is 144,136 bytes.
+
+**Step 5, the Hatari check** (`python3 atari/release/editor_check.py`): the original FULL.PRG (its .stx in A:)
+Pexecing EMBLEMES.TOS, and the release, each on its own copy of the game's files on C:, through the same script --
+the editor from the menu (F4), two stock emblems on and the third copied in (F2 F2 F3), a palette swatch, three pen
+dots, the fill tool and a fill, undo, the pen again, the name typed (F10 "ABC" Return); save (F8: the save disk
+prompt passed by renaming TOUTSPR.PAK on the host drive, FLAG001.EMB picked); clear (F9) and load it back (F4); Esc
+(the game disk prompt, TOUTSPR.PAK back); the editor opened and closed a second time. Result: every step reached in
+both, no fault; the shown screen's 32000 bytes the same in both after the drawing (A), after the load (B) and on the
+menu after the return (C); the emblem loaded back equal to the one saved within each run (rows 0-168: below, the load
+and save frames are redrawn by those commands); the saved FLAG001.EMB the same 0x222 bytes from both. The palette
+registers the same at each screen too. The release alone: no key or button left down on return; the game's
+screen_front, screen_back, dir_sprites and emblem_choice_sprites back as they were (and screen_back not the shown
+screen); the editor opened a second time drawn as the first, its four blocks at the same addresses (all freed); a
+third run with dir.spr missing gets the menu straight back, the pointers unchanged; a fourth (QUIT HELD) leaves the
+editor by a click on quit held for 4 s, and the menu makes no choice, while held or after. Not compared: the menu's pointer
+(the original's child moved its own; the check puts both at one place), and the original's stale F4 above (the check
+clears the original's last_key and mouse_buttons before each return to its menu, as a quick release does).
+Each mismatch on the way was the script's: a re-pressed key landing in the next screen (keys are pressed once now),
+`_v_bas_ad` read as the shown screen (it is the back one after a swap: the program's screen_front is read), mouse_x
+and mouse_y poked as one long (the release's link does not keep them adjacent). docs/gotchas.md, "Scripted Hatari
+checks", keeps the four lessons. Reviewed (my-code-review, high): the check's judgements above the screens and the
+missing-file guard came from it.
