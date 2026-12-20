@@ -374,7 +374,11 @@ int16_t load_emblem(void)
     char *names = begin_emblem_dialog();
     const char *chosen = file_selector(EDITOR_DIALOG_COL8, EDITOR_DIALOG_Y, names, 0, emblem_load_extension, 0, 0, emblem_load_pattern);
     int16_t result = 0;
+#ifdef FMP_PINNED
     if (chosen && !load_file(chosen, emblem_bank)) {
+#else
+    if (chosen && !load_emblem_bank(chosen, emblem_bank, EDITOR_BANK_BYTES)) {   /* a fix: only a file that fits */
+#endif
         show_message_wait(emblem_read_error);
         result = EMBLEM_FILE_FAILED;
     }
@@ -712,8 +716,8 @@ void emblem_editor(void)
     emblem_bank = (uint8_t *)(uintptr_t)gemdos_malloc(EDITOR_BANK_BYTES);
     crt_memset(emblem_bank, EDITOR_BANK_BYTES, 0);
     emblem_bank[BANK_FIRST_OFFSET_LOW] = BANK_FIRST_SPRITE;
-    emblem_bank[BANK_FIRST_SPRITE + SPRITE_GROUPS_AT] = EMBLEM_SPRITE_GROUPS;
-    emblem_bank[BANK_FIRST_SPRITE + SPRITE_HEIGHT_AT] = EMBLEM_SPRITE_HEIGHT;
+    emblem_bank[BANK_FIRST_SPRITE + SPRITE_GROUPS_BYTE] = EMBLEM_SPRITE_GROUPS;
+    emblem_bank[BANK_FIRST_SPRITE + SPRITE_ROWS_BYTE] = EMBLEM_ROWS_MAX;
     emblem_name[0] = 0;
     undo_bank = (uint8_t *)(uintptr_t)gemdos_malloc(EDITOR_BANK_BYTES);
     uint8_t *emblem = pak_entry(emblem_bank, 0);

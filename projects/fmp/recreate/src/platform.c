@@ -174,7 +174,11 @@ uint8_t *load_file(const char *name, uint8_t *buffer)
     int16_t handle = (int16_t)gemdos_fopen(name, 0);
     if (handle < 0)
         return 0;
+#ifdef FMP_PINNED
     int32_t size = (int16_t)gemdos_fseek(0, handle, FSEEK_FROM_END);
+#else
+    int32_t size = gemdos_fseek(0, handle, FSEEK_FROM_END);   /* a fix: the whole long (README "Fixes of the original") */
+#endif
     gemdos_fclose(handle);
     if (!buffer)
         buffer = (uint8_t *)(uintptr_t)gemdos_malloc((uint32_t)size);

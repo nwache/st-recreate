@@ -15,6 +15,7 @@
 #include "board_view.h"
 #include "screen.h"
 #include "ste.h"
+#include "emblem.h"                      /* file_size (the release's checked emblem load) */
 
 /* per scancode, its character in the keyboard's layout (120 of them, up to the template below; a scancode past 119
  * would read the template, as the original's) */
@@ -54,6 +55,32 @@ char *begin_file_dialog(void)
 #define EMBLEM_DIALOG_Y     0x18
 #define EMBLEM_LOAD_FAILED  (-1)
 
+#ifndef FMP_PINNED
+/* A FIX OF THE ORIGINAL, in the release build only (README "Fixes of the original"). The original reads a chosen
+ * *.EMB file whole into its block (emblem_file_buffer's 0x240 bytes here, the editor's 600-byte emblem_bank) and then
+ * trusts it: a longer file writes past the block, and the emblem's own header -- the bank's first long, its sprite's
+ * offset, then the sprite's width in groups and its height -- sizes every later pixel access and copy_sprite's copy,
+ * so a file of the right length with a wrong header writes as far (STATUS.md, "Known bugs fixed"). Here the file is
+ * read only when it fits, and kept only when it is an emblem bank as the game and the editor make them; else the
+ * block is left an empty emblem bank (a cancel still copies its sprite) and the answer is 0. */
+static int emblem_bank_valid(const uint8_t *bank)
+{
+    const uint8_t *sprite = bank + EMBLEM_FILE_FIRST;
+    return be32(bank) == EMBLEM_FILE_FIRST && sprite[SPRITE_GROUPS_BYTE] == EMBLEM_SPRITE_GROUPS
+        && sprite[SPRITE_ROWS_BYTE] >= EMBLEM_ROWS_MIN && sprite[SPRITE_ROWS_BYTE] <= EMBLEM_ROWS_MAX;
+}
+
+int load_emblem_bank(const char *name, uint8_t *block, uint32_t room)
+{
+    int32_t length = file_size(name);
+    if (length > 0 && (uint32_t)length <= room && load_file(name, block) && emblem_bank_valid(block))
+        return 1;
+    crt_memset(block, (uint16_t)room, 0);
+    wr32(block, EMBLEM_FILE_FIRST);
+    return 0;
+}
+#endif
+
 /* $1E28A: set-up's "load emblem": the file selector over *.EMB (not in save mode), the front screen kept on the back
  * one; the chosen file loaded into emblem_file_buffer's block, READ ERROR shown when nothing was read. 0 (cancelled
  * too), or -1 on that failure. The names' block is Malloc'd for the selector and freed. */
@@ -62,7 +89,11 @@ int16_t choose_emblem_file(void)
     char *names = begin_file_dialog();
     const char *chosen = file_selector(EMBLEM_DIALOG_COL8, EMBLEM_DIALOG_Y, names, 0, emblem_extension, 0, 0, emblem_pattern);
     int16_t result = 0;
+#ifdef FMP_PINNED
     if (chosen && !load_file(chosen, emblem_file_buffer)) {
+#else
+    if (chosen && !load_emblem_bank(chosen, emblem_file_buffer, EMBLEM_FILE_BYTES)) {
+#endif
         show_message_wait("READ ERROR");
         result = EMBLEM_LOAD_FAILED;
     }

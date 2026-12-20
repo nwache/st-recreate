@@ -5510,3 +5510,34 @@ Each mismatch on the way was the script's: a re-pressed key landing in the next 
 and mouse_y poked as one long (the release's link does not keep them adjacent). docs/gotchas.md, "Scripted Hatari
 checks", keeps the four lessons. Reviewed (my-code-review, high): the check's judgements above the screens and the
 missing-file guard came from it.
+
+
+## Known bugs fixed (2026-12-20, the user's call: every bug fixed, none kept as fidelity)
+
+The user asked for bugs 4-10 and 16-21 of the known-bugs list (the conversation's; the list below keeps the numbers)
+fixed. Each fix is in the release build only (`#ifndef FMP_PINNED`): the pinned builds stay the original's, which the
+differential compares instruction for instruction, and are not shipped. Each has a check that fails without it --
+Hatari where a script reaches the bug, else atari/release/test_fixes_host.py, which cuts the function out of its
+source and runs it on the host twice: as the release (the right answer) and with -DFMP_PINNED (the original's wrong
+one, the proof the test sees the bug).
+
+**4, 5: emblem files trusted whole.** choose_emblem_file (set-up, into emblem_file_buffer's 0x240 bytes) and the
+editor's load_emblem (into the 600-byte emblem_bank) read the chosen file whole and trusted it. A longer file wrote past
+the block; one of the right length but a wrong header -- the bank's first long (the sprite's offset), the sprite's
+width in groups and height -- set every later pixel access (the editor) and copy_sprite's length (the set-up screen:
+127 x 127 copies some 64 KB). load_emblem_bank (src/files.c) reads the file only when Fsfirst's length fits the block,
+keeps it only when the offset is 4, the width 2 groups and the height 29..32 rows (the editor's grid reaches row 28;
+FLAG001.EMB is 31 rows, the editor's own 32), and else leaves the block an empty emblem bank (a later cancel copies its
+sprite) and answers READ ERROR. Checked: `emblem_cancel.py`'s third boot (a 127 x 127 file from the set-up screen:
+READ ERROR, the screen still answering) and `editor_check.py`'s BAD FILES run (a file four blocks long, then the
+127 x 127 one: READ ERROR for both). Both runs failed on the release built without the fix (the first hung waiting for
+READ ERROR while the original's load ran over its block).
+
+**6: load_file's size.** Fseek's answer cut to a word and sign-extended (the original's `ext.l`): a file of 32 KB or
+more was read with a wrong, huge count. The release keeps the long. No game file is that large, and the emblem loads
+check the length first now, so no Hatari script reaches it: test_fixes_host.py's load_file test (a 40,000-byte file:
+the release reads 40,000 bytes, the pinned build 4,294,941,760).
+
+Found on the way, not in the list: copy_sprite copies two words past a sprite, so a 32-row emblem (the editor's) is
+516 bytes into a 514-byte set-up slot -- two bytes into the next slot's header; and the editor saves the name at
+0x202, over a 32-row sprite's last four bytes, so the name's bytes are the emblem's bottom row in the game.

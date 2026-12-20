@@ -8,6 +8,9 @@ THE RUNS, on smoke.py's machine, each from its own copy of the game's files on C
   - ORIGINAL: bin/FULL.PRG (its .stx in A: for its copy check), whose menu Pexecs EMBLEMES.TOS;
   - RELEASE: build/release/FULL.PRG, whose menu runs the editor in-process (src/emblem.c, emblem_editor);
   - NO DIR.SPR: the release again, dir.spr missing from C:: F4 must bring the menu straight back;
+  - BAD FILES: the release again, FLAG001.EMB rewritten on the host as a file longer than the editor's 600-byte block,
+    then as one of the right length with a 127 x 127 sprite header: each load must answer READ ERROR (the original
+    read the first past the block and trusted the second's header for every pixel), the editor and the menu alive;
   - QUIT HELD: the release again, the editor left by a click on its quit button held down for QUIT_HOLD_SECONDS: no
     menu button may flash (the quit button lies over the menu's first, the intro and a new game, which a click still
     down when the menu's loop starts would pick), before the click is let go or after.
@@ -87,6 +90,10 @@ PEN_DOTS = (cell(3, 4), cell(10, 12), cell(17, 20))
 FILL_AT = cell(1, 1)
 TAP_SECONDS, STEP_SECONDS = 0.2, 1.0
 MENU_POINTER = (160, 100)
+EDITOR_BANK_BYTES = 0x258                          # include/emblem.h: the editor's emblem block
+BAD_HEADER = bytes((0, 0, 0, 4, 0x7f, 0x7f))       # the offset right, then a sprite of 127 groups x 127 rows
+BAD_FILES = (("long", b"\0\0\0\4\2\x20" + bytes(4 * EDITOR_BANK_BYTES)),       # an emblem header, 4 blocks long
+             ("bad-header", BAD_HEADER + bytes(SAVED_BYTES - len(BAD_HEADER))))
 QUIT_BUTTON = (34, 179)                            # editor_buttons id 0 (23-46, 168-190), inside the menu's first button
 QUIT_HOLD_SECONDS = 4.0                            # (24-56, 163-193): longer than the menu takes to come back
 
@@ -305,6 +312,28 @@ class Run:
         self.session.wait(QUIT_HOLD_SECONDS)
         self.facts["chose_after"] = flashed.exists()
 
+    def script_bad_files(self):
+        """the BAD FILES run: FLAG001.EMB made, on the host, a file longer than the emblem's block, then one of the
+        right length whose emblem header is not one; each loaded (F4, F1, Return) must answer READ ERROR"""
+        if not self.boot() or not self.open_editor("editor"):
+            return
+        self.session.wait(smoke.MENU_SETTLE_SECONDS)
+        for label, data in BAD_FILES:
+            (self.drive / SAVED_FILE).write_bytes(data)
+            message = self.marker(f"read_error_{label}", self.full_at(0, "show_message_wait"))
+            selector = self.marker(f"selector_{label}", self.editor_at(EMB_FILE_SELECTOR, "file_selector"))
+            if not self.step(F4, [selector], f"pressing F4 (load the {label} file)"):
+                return
+            self.session.wait(smoke.MENU_SETTLE_SECONDS)
+            self.keys(F1)
+            if not self.step(RETURN, [message], f"loading the {label} file (READ ERROR expected)"):
+                return
+            self.session.wait(STEP_SECONDS)
+            self.tap(MENU_POINTER)                       # the message's press
+            self.session.wait(smoke.MENU_SETTLE_SECONDS)
+        menu = self.marker("menu_again", self.full_at(FULL_DRAW_MAIN_MENU, "draw_main_menu"))
+        self.step(ESC, [menu], "pressing Esc (quit after the bad files)")
+
     def run(self, script=None):
         try:
             (script or self.script)()
@@ -369,6 +398,11 @@ def main():
     else:
         print("release: its pointers were not all read")
         ok = False
+    bad = Run("bad_files", smoke.RELEASE_PRG, False)
+    bad.run(bad.script_bad_files)
+    print(f"{bad.name}: {'READ ERROR for both, the editor and the menu alive' if bad.failed is None else 'FAILED ' + bad.failed}"
+          f"{'; faults: ' + str(bad.faults) if bad.faults else ''}")
+    ok &= bad.failed is None and not bad.faults
     held = Run("quit_held", smoke.RELEASE_PRG, False)
     held.run(held.script_quit_held)
     print(f"{held.name}: {'every step reached' if held.failed is None else 'FAILED ' + held.failed}"
@@ -380,7 +414,12 @@ def main():
     else:
         ok = False
     if {"before", "after"} <= missing.facts.keys():
-        ok &= judge("no dir.spr: the game's pointers unchanged", missing.facts["after"] == missing.facts["before"])
+        before, after = missing.facts["before"], missing.facts["after"]
+        # the menu's redraw swaps the two screens once (on the full run the editor's own swap undoes it): as a pair
+        screens = ("screen_front", "screen_back")
+        ok &= judge("no dir.spr: the game's pointers unchanged (the two screens as a pair)",
+                    {before[name] for name in screens} == {after[name] for name in screens}
+                    and all(before[name] == after[name] for name in GAME_POINTERS if name not in screens))
     else:
         ok = False
     return 0 if ok else 1

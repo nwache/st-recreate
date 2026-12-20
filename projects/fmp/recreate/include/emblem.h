@@ -167,11 +167,7 @@ void editor_loop(void);                                                         
 #define EDITOR_BANK_BYTES   0x258                /* emblem_bank and undo_bank: 600-byte blocks */
 /* a new emblem bank, as main lays it out in the cleared block: a one-entry sprite bank */
 #define BANK_FIRST_OFFSET_LOW 3                  /* its first long, the sprite's offset: main writes only its low byte */
-#define BANK_FIRST_SPRITE   4                    /* ...the sprite itself, right after it: */
-#define SPRITE_GROUPS_AT    0                    /* its width, in 16-pixel groups */
-#define SPRITE_HEIGHT_AT    1                    /* its height, in rows */
-#define EMBLEM_SPRITE_GROUPS 2                   /* the emblem's sprite: 32 pixels wide... */
-#define EMBLEM_SPRITE_HEIGHT 0x20                /* ...and 32 high */
+#define BANK_FIRST_SPRITE   4                    /* ...the sprite itself, right after it (misc.h: its header bytes) */
 #define DEGAS_PALETTE       2                    /* fmpalet's picture, a Degas file: its palette after the resolution word */
 #define DEGAS_PIXELS        0x22                 /* its 32000 bytes of pixels after the palette's 16 words */
 void emblem_editor(void);

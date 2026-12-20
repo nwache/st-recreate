@@ -167,6 +167,14 @@ says so where it is fixed, and has a Hatari check that fails without the fix:
   screen copied a never-filled buffer's sprite, sized by whatever memory held, over the program; the screen froze with
   a piece of the dialog left and the pointer gone. The buffer is now cleared when allocated.
   Checked by `python3 atari/release/emblem_cancel.py`.
+- **Emblem files trusted whole** (src/files.c, load_emblem_bank; src/emblem.c, load_emblem): the set-up screen and the
+  editor read a chosen *.EMB file whole into a fixed block and then trusted its header (the sprite's offset, width and
+  height size every later pixel access and copy), so a longer file, or one of the right length with a wrong header,
+  wrote past the block -- some 64 KB over the program for a 127 x 127 header. A file is now read only when it fits and
+  kept only when it is an emblem as the game and the editor make them, else READ ERROR. Checked by the third boot of
+  `emblem_cancel.py` and the BAD FILES run of `editor_check.py`.
+- **A file of 32 KB or more sized wrong** (src/platform.c, load_file): the size was Fseek's answer cut to a word and
+  sign-extended. Now the whole long. Checked on the host by `atari/release/test_fixes_host.py` (in `make test`).
 - **The emblem editor, in-process** (src/emblem.c, emblem_editor; src/menu.c): the release's menu runs the editor as a
   function on the game's own set-up, where the original Pexecs EMBLEMES.TOS (no child program, no EMBLEMES.TOS needed
   on the disk). The editor's C is the one verified against EMBLEMES.TOS; around it the release waits for the key or

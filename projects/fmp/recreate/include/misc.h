@@ -118,6 +118,14 @@ extern int16_t setup_icons_first;                /* $2BAE2: draw_setup_screen's 
 extern int16_t setup_slot;                       /* $2BAE0: the set-up slot 0..3 being chosen for */
 #define EMBLEM_FILE_BYTES   0x240                /* ...its size: a one-entry bank (EMBLEM_FILE_FIRST), the sprite, the name */
 #define EMBLEM_FILE_FIRST   4                    /* ...the entry's offset, past the bank's one header long */
+#define SPRITE_GROUPS_BYTE  0                    /* a sprite's first byte: its width in 16-pixel groups */
+#define SPRITE_ROWS_BYTE    1                    /* ...its second: its height in rows */
+#define EMBLEM_SPRITE_GROUPS 2                   /* an emblem's sprite (a file's, the editor's): 32 pixels wide... */
+#define EMBLEM_ROWS_MIN     29                   /* ...and high enough for the editor's grid (rows 3..28: FILL_Y_MAX) */
+#define EMBLEM_ROWS_MAX     32                   /* ...and no higher than the editor makes them (32) */
+#ifndef FMP_PINNED
+int load_emblem_bank(const char *name, uint8_t *block, uint32_t room);   /* the release's checked *.EMB load (files.c) */
+#endif
 #define EMBLEM_FILE_NAME    0x202                /* ...and where the file's player name lies */
 #define TIME_HAND_ENTRIES   10                   /* per turn time 0..9 */
 extern const int16_t time_hand_dx[TIME_HAND_ENTRIES], time_hand_dy[TIME_HAND_ENTRIES];   /* $29D2C, $29D40: the clock hand's end */
