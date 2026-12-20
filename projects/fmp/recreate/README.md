@@ -179,6 +179,28 @@ says so where it is fixed, and has a Hatari check that fails without the fix:
   21 x 25 grid, colouring pixels the grid never shows but the game's emblem does; and its 50-seed list overflowed into
   its own count on a busy pattern, so a fill skipped or repeated seeds and left parts of a region unfilled. The
   release stops at the grid and has room for every seed. Checked on the host by `test_fixes_host.py`.
+- **A computer player owning all four astronefs** (src/ai_tactics.c, ai_return_to_astronefs): the list of hexes around
+  its astronefs held 48 entries, three astronefs' rings of 15; a fourth overran the frame and its return address. With
+  no astronef listed, it tested a word nothing wrote. The release has room for four and starts the list empty.
+  Checked on the host by `test_fixes_host.py` (the stack protector catches the original's overrun).
+- **A number too wide for its digits** (src/text.c, pen_number): its first digit was drawn as a character past '9',
+  and one that wrapped to NUL wrote a '0' into the byte before the digit buffer. The release shows the field's largest
+  (999, 99999, 999999). Checked on the host by `test_fixes_host.py`.
+- **A computer player stuck boarding** (src/ai_tactics.c, ai_return_to_astronefs): a load the astronef refuses spends
+  no point, the unit stays beside it at cost 0 and was chosen again, for ever -- the game hung on the computer's turn.
+  The release ends the boarding when a round spends nothing. Checked on the host by `test_fixes_host.py`.
+- **A key lost after an arrow key's release** (src/ikbd.c, ikbd_read_byte): the overrun test read a status a scancode
+  had replaced -- an arrow key's release leaves bit 5 set -- so the data port was read again and the next byte (a key,
+  a mouse packet's) lost. The release tests the status it read. Checked on the host by `test_fixes_host.py`.
+- **The overview drawn twice** (src/overview.c, overview_screen): its first pass took whatever its caller left in a
+  register as its redraw flag -- a second full draw and a wait for a release, from the second player on. The release
+  starts it clear. Checked on the host by `test_fixes_host.py`.
+- **Text glitches** (src/text.c, draw_char): a character passed with a high byte drew a glyph 2 KB further on, and one
+  crossing the top clip row showed other bytes below it. The release takes the low byte and keeps the glyph's rows.
+  Checked on the host by `test_fixes_host.py`.
+- **The file selector's paging** (src/files.c, file_selector): page down stepped onto an empty page past the last, and
+  an empty row cleared the pick while the field still showed its name, so OK did nothing. The release stops at the
+  last page and keeps the pick. Checked by the PAGING run of `editor_check.py`.
 - **The emblem editor, in-process** (src/emblem.c, emblem_editor; src/menu.c): the release's menu runs the editor as a
   function on the game's own set-up, where the original Pexecs EMBLEMES.TOS (no child program, no EMBLEMES.TOS needed
   on the disk). The editor's C is the one verified against EMBLEMES.TOS; around it the release waits for the key or

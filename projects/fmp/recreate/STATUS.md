@@ -5551,3 +5551,56 @@ of stack), the guard kept. Checked by test_fixes_host.py: a blank emblem filled 
 patterns of walls (15-44 %) each filled and compared with a breadth-first fill of the same region within the
 variant's own bounds. Release: no pixel outside the grid, 0 of 2,000 wrong; pinned (the original): 47 pixels outside,
 22 of 2,000 wrong.
+
+**7, 17: the astronefs' rings** (ai_return_to_astronefs). Its two lists in the frame held 48 hexes; a ring is a turret's
+neighbours but the astronef's hex, for each of three turrets (unit_neighbour_hexes, all = 1): 15 hexes, so three owned
+astronefs fit and a fourth -- a computer player that has captured the other three -- overran the frame and the return
+address (batch 92 noted "the original runs wild"). And with no astronef listed the original tested a frame word nothing
+wrote (batch 92: "listed astronefs only"). The release sizes both lists for MAX_PLAYERS rings (ASTRONEF_LIST_HEXES) and
+writes the terminator first. Checked by test_fixes_host.py with ai_return_to_astronefs cut out and the game around it
+stubbed (rings of 15, the chooser reporting the list it gets), built with -fstack-protector-all: the release lists 60
+hexes for four astronefs and builds no graph for none; the pinned build aborts ("stack smashing") for four and, the
+stack painted first, takes the unwritten word for a list for none. (AddressSanitizer would be sharper; its library is
+not installed here.)
+
+**8: pen_number.** A value too wide for its digits (a quotient past 9) drew the characters after '9', and a first
+digit that wrapped to NUL ('0' + 208: 20800 in three digits) wrote the kept '0' into the byte before digit_buffer
+(clip_bottom_offset's low byte, batch 53). The release shows such a value as the field's largest. Checked by
+test_fixes_host.py with digit_buffer linked one byte into a watched area: the release draws "999" for 1234 and 20800
+in three digits and "999999" for 4,000,000,000 in six, the byte before untouched; the pinned build draws "<34" and
+writes the byte.
+
+**16: the boarding loop** (ai_return_to_astronefs, mode 0). A load the astronef refuses (command_load answers 0 before
+spend_and_retide) spends nothing; the unit stays beside the astronef at cost 0, ai_choose_astronef_move finds it again,
+and the original looped for ever (batch 92: "Mode 0 loops when a load fails"). The release ends the loop after a round
+that spends no point: with nothing spent the state, and so the next choice, is the same. Checked by
+test_fixes_host.py (the astronef harness, its chooser finding a unit every round and nothing spent): the release stops
+after one round, the pinned build reaches the harness's cap of 1,000.
+
+**18: the IKBD overrun test** (ikbd_read_byte). The original tests the overrun bit (5) in d2, which a scancode or a
+packet has replaced by then (batch 111: "a quirk the C keeps"): an arrow-table key's release leaves its bit's
+complement, bit 5 set, so the data port was read a second time -- on the ST, the next byte taken and dropped. The
+release tests the keyboard ACIA's status as read (the MIDI ACIA's, which nothing replaces, as before). Checked by
+test_fixes_host.py with ikbd_read_byte and scancode cut out against a stub ACIA: up arrow pressed, released, then A,
+each byte its own interrupt; the release ends with last_key A (30), the pinned build with 0 (A's byte read and lost
+in the release's interrupt).
+
+**19: the overview's first redraw flag** (overview_screen). The first pass took the caller's d4 as its redraw flag
+(batch 83: "a leak found by the poll count"): from the second player on, a second full draw and a release wait. The
+release starts it at 0 (the overview was just drawn in full). Checked by test_fixes_host.py with overview_screen cut
+out, everything it calls stubbed, d4 nonzero and the timer run out: the release draws once and waits for nothing, the
+pinned build draws twice and waits once.
+
+**20: draw_char.** The glyph index kept ch's high byte (batch 15: "two quirks of the original"), and a row cut at the
+top clip moved the font on by the row offset's low word + 1. The release indexes by the low byte and moves the font on
+as a drawn row does. Checked by test_fixes_host.py with draw_char cut out, on a font of non-periodic bytes (a periodic
+one hid both: the wrong offsets, 2,048 and 3 x 6,401, are multiples of 256): the release draws 0x0141 as 'A' and the
+five rows of an 'A' below the clip as its own; the pinned build does neither.
+
+**21: the file selector's paging** (file_selector; batch 112: "quirks the C keeps"). Page down tested `first < count`,
+so it stepped onto an empty page past the last; an empty row cleared the pick while the field still showed the name,
+so OK did nothing. The release pages down only while files remain past the page, and an empty row keeps the pick.
+Checked by editor_check.py's PAGING run (five *.EMB on C:, the editor's load dialog: F1, keypad - twice, F2, Return:
+the picked file must load), which failed on the release built without the fix and passes with it.
+
+The Hatari checks after these fixes: editor_check.py (every run) and emblem_cancel.py rerun on the final release.

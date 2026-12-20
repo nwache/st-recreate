@@ -11,6 +11,9 @@ THE RUNS, on smoke.py's machine, each from its own copy of the game's files on C
   - BAD FILES: the release again, FLAG001.EMB rewritten on the host as a file longer than the editor's 600-byte block,
     then as one of the right length with a 127 x 127 sprite header: each load must answer READ ERROR (the original
     read the first past the block and trusted the second's header for every pixel), the editor and the menu alive;
+  - PAGING: the release again, five *.EMB on C:: in the load dialog F1 (the first file picked), keypad - twice, F2
+    (the second row of the page shown), Return: the picked file must load. The original paged down onto an empty page
+    (its test was `first < count`) and an empty row cleared the pick, so Return loaded nothing;
   - QUIT HELD: the release again, the editor left by a click on its quit button held down for QUIT_HOLD_SECONDS: no
     menu button may flash (the quit button lies over the menu's first, the intro and a new game, which a click still
     down when the menu's loop starts would pick), before the click is let go or after.
@@ -90,6 +93,8 @@ PEN_DOTS = (cell(3, 4), cell(10, 12), cell(17, 20))
 FILL_AT = cell(1, 1)
 TAP_SECONDS, STEP_SECONDS = 0.2, 1.0
 MENU_POINTER = (160, 100)
+KEYPAD_MINUS = 0x4a                                # the file selector's page down
+PAGING_FILES = 5                                   # two pages: four rows, then one
 EDITOR_BANK_BYTES = 0x258                          # include/emblem.h: the editor's emblem block
 BAD_HEADER = bytes((0, 0, 0, 4, 0x7f, 0x7f))       # the offset right, then a sprite of 127 groups x 127 rows
 BAD_FILES = (("long", b"\0\0\0\4\2\x20" + bytes(4 * EDITOR_BANK_BYTES)),       # an emblem header, 4 blocks long
@@ -334,6 +339,22 @@ class Run:
         menu = self.marker("menu_again", self.full_at(FULL_DRAW_MAIN_MENU, "draw_main_menu"))
         self.step(ESC, [menu], "pressing Esc (quit after the bad files)")
 
+    def script_paging(self):
+        """the PAGING run: five *.EMB on C: (FLAG001.EMB's copies); in the load dialog F1 (the first, picked), keypad -
+        twice, F2 (the second row of that page), Return: the picked file must load (load_file runs)"""
+        for n in range(PAGING_FILES - 1):
+            (self.drive / f"COPY{n}.EMB").write_bytes((self.drive / SAVED_FILE).read_bytes())
+        if not self.boot() or not self.open_editor("editor"):
+            return
+        self.session.wait(smoke.MENU_SETTLE_SECONDS)
+        selector = self.marker("selector", self.editor_at(EMB_FILE_SELECTOR, "file_selector"))
+        if not self.step(F4, [selector], "pressing F4 (load)"):
+            return
+        self.session.wait(smoke.MENU_SETTLE_SECONDS)
+        loaded = self.marker("loaded", self.full_at(0, "load_file"))
+        self.keys(F1, KEYPAD_MINUS, KEYPAD_MINUS, F2)
+        self.step(RETURN, [loaded], "pressing Return (the file picked first must load)")
+
     def run(self, script=None):
         try:
             (script or self.script)()
@@ -403,6 +424,11 @@ def main():
     print(f"{bad.name}: {'READ ERROR for both, the editor and the menu alive' if bad.failed is None else 'FAILED ' + bad.failed}"
           f"{'; faults: ' + str(bad.faults) if bad.faults else ''}")
     ok &= bad.failed is None and not bad.faults
+    paging = Run("paging", smoke.RELEASE_PRG, False)
+    paging.run(paging.script_paging)
+    print(f"{paging.name}: {'the picked file loaded' if paging.failed is None else 'FAILED ' + paging.failed}"
+          f"{'; faults: ' + str(paging.faults) if paging.faults else ''}")
+    ok &= paging.failed is None and not paging.faults
     held = Run("quit_held", smoke.RELEASE_PRG, False)
     held.run(held.script_quit_held)
     print(f"{held.name}: {'every step reached' if held.failed is None else 'FAILED ' + held.failed}"

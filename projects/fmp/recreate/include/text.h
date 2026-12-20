@@ -52,6 +52,7 @@ extern char digit_buffer[DIGIT_BUFFER_BYTES];    /* $2729C (TEXT): a number dire
 #define WORD3_FIRST_POWER   100u
 #define WORD5_FIRST_POWER   10000u
 #define LONG6_FIRST_POWER   100000u
+#define DIGIT_MAX           9                    /* a decimal digit's largest */
 #define HEX_LETTER_GAP      7                    /* 'A' - '0' - 10: parse_hex_digit's step from '9' to 'A' */
 #define HEX_DIGIT_MAX       10                   /* ...taken only past this (so ':' reads as 10) */
 #define COLOUR_BITS         0xf

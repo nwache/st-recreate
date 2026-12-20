@@ -365,7 +365,11 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
                 draw_text_cells(col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, name_slot(names, chosen));
                 set_mouse_hidden(0);
             } else {
+#ifdef FMP_PINNED
                 chosen = RECT_NONE;
+#endif
+                /* the release (STATUS.md, "Known bugs fixed", 21): an empty row keeps the pick -- the original cleared
+                 * it while the field still showed its name, and OK then did nothing */
             }
         } else if (button == BUTTON_PAGE_UP) {
             if (first > 0) {
@@ -373,7 +377,11 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
                 selector_redraw(col, y, first, count, names);
             }
         } else if (button == BUTTON_PAGE_DOWN) {
+#ifdef FMP_PINNED
             if (first < count) {
+#else
+            if (first + FILE_LIST_ROWS < count) {   /* a fix (21): only to a page with files; the original stepped past */
+#endif
                 first = (int16_t)(first + FILE_LIST_ROWS);
                 selector_redraw(col, y, first, count, names);
             }

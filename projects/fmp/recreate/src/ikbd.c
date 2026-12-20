@@ -238,6 +238,13 @@ void ikbd_read_byte(void)
 {
     uint32_t data_port = ACIA_DATA;
     uint8_t status = hw_read8(ACIA_STATUS);      /* d2's low byte from here on */
+#ifndef FMP_PINNED
+    /* A FIX OF THE ORIGINAL, in the release build only (STATUS.md, "Known bugs fixed", 18): the overrun test below reads
+     * d2, which a scancode or a packet has replaced by then -- a table key's release leaves its bit's complement, bit 5
+     * set, so the data port was read again and the next byte of a packet lost. The release tests the status it read
+     * (the MIDI ACIA's, read below, stays in `status`: nothing replaces it) */
+    const uint8_t keyboard_status = status;
+#endif
     if (!(status & ACIA_IRQ)) {
         data_port = MIDI_ACIA_DATA;
         status = hw_read8(MIDI_ACIA_STATUS);
@@ -262,6 +269,10 @@ void ikbd_read_byte(void)
             status = scancode(byte);
         }
     }
+#ifndef FMP_PINNED
+    if (data_port == ACIA_DATA)
+        status = keyboard_status;
+#endif
     if (status & ACIA_OVERRUN)
         (void)hw_read8(data_port);
     uint8_t direction = arrow_key_bits | *high_byte(&joystick0_state);

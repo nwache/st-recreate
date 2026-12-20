@@ -1055,8 +1055,18 @@ void ai_free_stranded(void)
 
 /* ---- the units gathering at the astronefs before take-off ---- */
 
+#ifdef FMP_PINNED
 #define ASTRONEF_HEXES_BYTES 192                 /* ai_return_to_astronefs' frame: the hexes around the astronefs */
 #define ASTRONEF_OF_HEX_BYTES 96                 /* ...and the astronef of each (a word per hex) */
+#else
+/* THE RELEASE'S (STATUS.md, "Known bugs fixed", 7): room for every astronef a player can own. A ring is a turret's
+ * neighbours but the astronef's hex, for each of its turrets (unit_neighbour_hexes with all = 1): 15 hexes, so the
+ * original's 48 held three astronefs, and a player owning all four overran the frame and its return address */
+#define ASTRONEF_RING_HEXES (TURRETS_PER_ASTRONEF * (HEX_DIRECTIONS - 1))
+#define ASTRONEF_LIST_HEXES (MAX_PLAYERS * ASTRONEF_RING_HEXES)
+#define ASTRONEF_HEXES_BYTES ((ASTRONEF_LIST_HEXES + 1) * HEX_PAIR_WORDS * 2)   /* the pairs and the terminator */
+#define ASTRONEF_OF_HEX_BYTES (ASTRONEF_LIST_HEXES * 2)
+#endif
 #define CLOSE_IN_WORST      (-2)                 /* mode 1 moves a unit only when its best score is below this */
 #define ORE_CARRIERS(type)  ((type) == BARGE || (type) == CRAB || (type) == LAYER)
 
@@ -1139,14 +1149,18 @@ int16_t ai_choose_astronef_move(struct ai_plan *plan, const int16_t *hexes, cons
 /* $20FAC: the hexes around each astronef the current player owns (player_astronef 1..num_players) become targets.
  * Mode 0: while points last and a unit is found, the best-placed unit boards (ai_exec_board_astronef), the view
  * redone each round; otherwise every unit closes in a step at a time (ai_choose_astronef_move's mode 1). Nothing when
- * the list is empty. With no astronef owned the list was never written: its first word is whatever the frame held,
- * as in the original. */
+ * the list is empty. With no astronef owned the original never wrote the list: its first word is whatever the frame
+ * held (the pinned builds keep that; the release starts the list empty). */
 void ai_return_to_astronefs(int16_t mode)
 {
     struct ai_plan plan;
     int16_t astronef_of_hex[ASTRONEF_OF_HEX_BYTES / 2];
     int16_t hexes[ASTRONEF_HEXES_BYTES / 2];
     int16_t *ring = hexes, *astronef_at = astronef_of_hex;
+#ifndef FMP_PINNED
+    hexes[0] = (int16_t)HEX_LIST_END;            /* a fix (STATUS.md, "Known bugs fixed", 17): an empty list when no
+                                                  * astronef is listed, not whatever the frame held */
+#endif
     for (int16_t p = 1; p <= num_players; p++) {
         int16_t astronef_no = player_astronef[p];
         const uint8_t *astronef = unit_record_at(astronef_no);
@@ -1161,11 +1175,20 @@ void ai_return_to_astronefs(int16_t mode)
     int16_t found = 1;
     if (!mode) {
         while (action_points > 0 && found) {
+#ifndef FMP_PINNED
+            int16_t points_before = action_points;
+#endif
             ai_build_move_graphs();
             found = ai_choose_astronef_move(&plan, hexes, astronef_of_hex, 0);
             if (found)
                 ai_exec_board_astronef(&plan);
             computer_view_update();
+#ifndef FMP_PINNED
+            /* a fix (STATUS.md, "Known bugs fixed", 16): a load the astronef refuses spends nothing, the unit stays
+             * beside it at cost 0, and the original chose it again for ever; a round that spends no point ends it */
+            if (found && action_points == points_before)
+                break;
+#endif
         }
         return;
     }

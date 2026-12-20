@@ -35,24 +35,29 @@ def cut_table(source, first_line):
     return text[start:text.index("};\n", start) + 3]
 
 
-def build_and_run(tmp_path, harness, parts, pinned):
-    """the harness linked with the cut-out `parts` (a list of C texts), built as the release or as the pinned build;
-    its standard output"""
+def build_and_run(tmp_path, harness, parts, pinned, flags=(), args=(), includes=(), check=True):
+    """the harness linked with the cut-out `parts` (a list of C texts, after `includes`), built as the release or as the
+    pinned build with `flags`, run with `args`: its standard output (`check`: refused unless it exits 0), else the
+    finished process"""
     variant = tmp_path / ("pinned" if pinned else "release")
     include = variant / "include"
-    shutil.copytree(RECREATE / "include", include)
-    world_state = include / "world_state.h"
-    text = world_state.read_text()
-    assert text.count(LAYOUT_ASSERT) == 1, "world_state.h's layout assert moved: update LAYOUT_ASSERT"
-    world_state.write_text("\n".join(line for line in text.splitlines() if LAYOUT_ASSERT not in line) + "\n")
+    if not variant.exists():
+        shutil.copytree(RECREATE / "include", include)
+        world_state = include / "world_state.h"
+        text = world_state.read_text()
+        assert text.count(LAYOUT_ASSERT) == 1, "world_state.h's layout assert moved: update LAYOUT_ASSERT"
+        world_state.write_text("\n".join(line for line in text.splitlines() if LAYOUT_ASSERT not in line) + "\n")
     (variant / "parts.c").write_text("\n".join(['#include <stdint.h>', '#include "machine.h"', '#include "fmp_at.h"',
-                                                '#include "misc.h"', '#include "tos.h"', '#include "emblem.h"', *parts]))
+                                                '#include "misc.h"', '#include "tos.h"', '#include "emblem.h"',
+                                                *(f'#include "{name}"' for name in includes), *parts]))
     program = variant / "host"
-    flags = ["-DFMP_PINNED"] if pinned else []
-    subprocess.run(["gcc", "-std=gnu99", "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", *flags,
+    defines = ["-DFMP_PINNED"] if pinned else []
+    subprocess.run(["gcc", "-std=gnu99", "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", *defines, *flags,
                     f"-I{include}", f"-I{KIT_INCLUDE}", "-o", program, HERE / "host" / harness, variant / "parts.c"],
                    check=True)
-    run = subprocess.run([program], capture_output=True, text=True, timeout=60)
+    run = subprocess.run([program, *args], capture_output=True, text=True, timeout=60)
+    if not check:
+        return run
     assert run.returncode == 0, run.stdout + run.stderr
     return run.stdout
 
@@ -83,3 +88,117 @@ def test_the_emblem_fill_stays_in_the_grid_and_fills_every_region_whole(tmp_path
     pinned = build_and_run(tmp_path, "flood_fill_host.c", parts, pinned=True).split("\n")
     assert pinned[0] != "outside 0", pinned
     assert not pinned[1].startswith("wrong 0 of "), pinned
+
+
+def ai_astronef_parts():
+    """ai_return_to_astronefs with the frame sizes and the pair width it uses, cut out of ai_tactics.c"""
+    text = (RECREATE / "src" / "ai_tactics.c").read_text()
+    sizes = text[text.index("#ifdef FMP_PINNED\n#define ASTRONEF_HEXES_BYTES"):]
+    sizes = sizes[:sizes.index("#endif\n") + 7]
+    pair = next(line for line in text.splitlines() if line.startswith("#define HEX_PAIR_WORDS"))
+    return [pair, sizes, cut("ai_tactics.c", "void ai_return_to_astronefs(int16_t mode)")]
+
+
+STACK_GUARD = ("-fstack-protector-all",)        # a write past a frame's arrays aborts at its return
+AI_INCLUDES = ("world_state.h", "players.h", "hex.h", "ai_script.h")
+
+
+def test_the_astronef_rings_fit_four_astronefs_and_start_empty(tmp_path):
+    """bug 7: ai_return_to_astronefs' 48-entry hex list held three astronefs' rings (15 hexes each): a player owning
+    all four overran the frame. bug 17: with no astronef listed, it tested a word nothing wrote. The release lists
+    60 hexes for four and builds nothing for none; the pinned build overruns (the stack protector stops it) and, the stack
+    painted, takes the unwritten word for a list"""
+    parts = ai_astronef_parts()
+    four = build_and_run(tmp_path, "astronef_ring_host.c", parts, False, STACK_GUARD, ["4"], AI_INCLUDES)
+    assert four == "owned 4: hexes 60, graphs 1\n", four
+    none = build_and_run(tmp_path, "astronef_ring_host.c", parts, False, STACK_GUARD, ["0"], AI_INCLUDES)
+    assert none == "owned 0: hexes -1, graphs 0\n", none
+    overrun = build_and_run(tmp_path, "astronef_ring_host.c", parts, True, STACK_GUARD, ["4"], AI_INCLUDES, check=False)
+    assert overrun.returncode != 0 and "stack smashing" in overrun.stderr, overrun.stdout + overrun.stderr[:400]
+    unwritten = build_and_run(tmp_path, "astronef_ring_host.c", parts, True, (), ["0"], AI_INCLUDES)
+    assert unwritten != "owned 0: hexes -1, graphs 0\n", unwritten
+
+
+def pen_number_parts():
+    """pen_number and what it needs, cut out of text.c, and a wrapper the harness can call (pen_number is static)"""
+    return [cut_table("text.c", "struct pen {"), "void pen_string(struct pen *pen, const char *text);",
+            cut("text.c", "uint32_t emit_decimal_digit("), cut("text.c", "static void pen_number("),
+            "void call_pen_number(uint32_t value, uint32_t power)\n{\n    struct pen pen = {0, 0, 0, 0};\n"
+            "    pen_number(&pen, value, power);\n}\n"]
+
+
+def test_a_number_too_wide_for_its_digits_shows_the_largest_and_writes_nothing_before(tmp_path):
+    """bug 8: pen_number drew the characters after '9' for a value too wide for its digits, and a first digit that
+    wrapped to NUL (20800 in three digits: 208) wrote a '0' into the byte before digit_buffer. The release shows the
+    field's largest and leaves that byte alone; the pinned build writes it"""
+    link = ("-Wl,--defsym=digit_buffer=area+1",)         # digit_buffer one byte into the harness's watched area
+    release = build_and_run(tmp_path, "pen_number_host.c", pen_number_parts(), False, link, (), ("text.h",))
+    assert release == ("42/100: [ 42] before #\n0/100: [  0] before #\n1234/100: [999] before #\n"
+                       "20800/100: [999] before #\n65535/10000: [65535] before #\n"
+                       "4000000000/100000: [999999] before #\n"), release
+    pinned = build_and_run(tmp_path, "pen_number_host.c", pen_number_parts(), True, link, (), ("text.h",))
+    assert "20800/100: [] before 0\n" in pinned, pinned
+    assert "1234/100: [<34] before #\n" in pinned, pinned
+
+
+def test_a_refused_boarding_ends_the_loop(tmp_path):
+    """bug 16: in ai_return_to_astronefs' mode 0 a load the astronef refuses spends nothing, the unit stays beside it
+    at cost 0 and is chosen again, for ever. The release stops after the round that spent nothing; the pinned build
+    goes round until the harness's cap"""
+    parts = ai_astronef_parts()
+    release = build_and_run(tmp_path, "astronef_ring_host.c", parts, False, (), ["r"], AI_INCLUDES)
+    assert release.endswith("refused: rounds 1\n"), release
+    pinned = build_and_run(tmp_path, "astronef_ring_host.c", parts, True, (), ["r"], AI_INCLUDES)
+    assert "(for ever)" in pinned, pinned
+
+
+def test_a_released_arrow_key_does_not_swallow_the_next_byte(tmp_path):
+    """bug 18: ikbd_read_byte tested the overrun bit in a status a scancode had replaced -- an arrow key's release
+    leaves its bit's complement, bit 5 set -- and read the data port again, losing the next byte. The release takes
+    the A key pressed after an arrow's press and release; the pinned build loses it"""
+    parts = [cut("ikbd.c", "static inline volatile uint8_t *high_byte("),
+             "static uint8_t dispatch_packet(uint8_t status) { return status; }   /* no packet in these bytes */",
+             cut("ikbd.c", "static uint8_t scancode(uint8_t code)"), cut("ikbd.c", "void ikbd_read_byte(void)")]
+    release = build_and_run(tmp_path, "ikbd_byte_host.c", parts, False, (), (), ("hw.h", "ikbd.h"))
+    assert release == "up, up released, A: data reads 3, last_key 30, arrows 0\n", release
+    pinned = build_and_run(tmp_path, "ikbd_byte_host.c", parts, True, (), (), ("hw.h", "ikbd.h"))
+    assert pinned == "up, up released, A: data reads 3, last_key 0, arrows 0\n", pinned
+
+
+OVERVIEW_INCLUDES = ("stddef.h", "gfx.h", "menu.h", "players.h", "panels.h", "text.h", "screen.h", "cursor.h", "ikbd.h", "board_view.h",
+                     "sched.h", "regs.h")
+
+
+def overview_parts():
+    """overview_screen with its key table, its file's static helpers stubbed: the kinds and tide shown, a choice, a
+    preview -- none reached -- and the release wait, counted"""
+    return ["extern int release_waits;",
+            "static void overview_kinds(void) {}",
+            "static int overview_released(void) { release_waits++; return 1; }",
+            "static void cycle_minimap_tide(void) {}",
+            "static int16_t overview_choose(int16_t choice, int16_t x, int16_t y, int16_t redraw, int16_t *running)\n"
+            "{ (void)choice, (void)x, (void)y, (void)running; return redraw; }",
+            "static void overview_preview(int16_t choice) { (void)choice; }",
+            cut_table("overview.c", "enum overview_choice {"),
+            cut_table("overview.c", "static const struct { uint8_t key; uint8_t choice; } overview_keys[] = {"),
+            cut("overview.c", "void overview_screen(void)")]
+
+
+def test_the_overview_first_pass_does_not_take_d4_for_its_redraw_flag(tmp_path):
+    """bug 19: overview_screen's first pass took whatever its caller left in d4 as its redraw flag: a second full draw
+    and a release wait. The release draws once and waits for nothing; the pinned build, d4 nonzero, does both"""
+    release = build_and_run(tmp_path, "overview_host.c", overview_parts(), False, (), (), OVERVIEW_INCLUDES)
+    assert release == "draws 1, release waits 0\n", release
+    pinned = build_and_run(tmp_path, "overview_host.c", overview_parts(), True, (), (), OVERVIEW_INCLUDES)
+    assert pinned == "draws 2, release waits 1\n", pinned
+
+
+def test_a_glyph_ignores_the_high_byte_and_crosses_the_top_clip_whole(tmp_path):
+    """bug 20: draw_char's glyph index kept the character's high byte, and a row cut at the top clip moved the font on
+    by the row's screen offset + 1. The release draws 0x0141 as 'A' and the rows of an 'A' crossing the clip as the
+    glyph's own; the pinned build draws other bytes for both"""
+    parts = [cut("text.c", "void draw_char(uint16_t ch, uint8_t *screen, const uint8_t *font, int16_t x, int16_t y)")]
+    release = build_and_run(tmp_path, "draw_char_host.c", parts, False, (), (), ("gfx.h", "text.h"))
+    assert release == "high byte: same\nclipped: 5 rows match\n", release
+    pinned = build_and_run(tmp_path, "draw_char_host.c", parts, True, (), (), ("gfx.h", "text.h"))
+    assert "high byte: differs\n" in pinned and "clipped: 5 rows match" not in pinned, pinned

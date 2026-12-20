@@ -423,7 +423,14 @@ void overview_screen(void)
     draw_overview(1);
     swap_screens();
     copy_32000_bytes(screen_front, screen_back);
+#ifdef FMP_PINNED
     int16_t running = 1, redraw = reg_low(fmp_regs.d4), x = 0, y = 0;
+#else
+    /* a fix (STATUS.md, "Known bugs fixed", 19): the original's first pass took whatever d4 held as its redraw flag --
+     * a second full draw and a wait for a release, from the second player on; the release starts it clear (the
+     * overview was just drawn in full above) */
+    int16_t running = 1, redraw = 0, x = 0, y = 0;
+#endif
     while (running) {
         int16_t choice = -1;
         for (unsigned k = 0; k < sizeof overview_keys / sizeof overview_keys[0]; k++)
