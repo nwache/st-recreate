@@ -5476,13 +5476,18 @@ Added for the game:
   timing (its second Pexec, loaded faster, did it in the check too), and a worse one: the key-up reaches the child's
   driver, not FULL.PRG's, so FULL.PRG's last_key keeps F4 and its menu runs the editor again on return. One driver and
   the wait remove both;
+- the input that left the editor waited for too, before the menu's loop runs (added at the user's request, the same
+  day, as the fix of the original's stale F4): in-process the editor and the menu share the pointer and the buttons,
+  and the editor's quit button (23-46, 168-190) lies over the menu's first button (24-56, 163-193, the intro and a new
+  game), so a quit click still down when the menu's loop started picked it -- the QUIT HELD run of editor_check.py
+  showed the unfixed release do so (a menu choice while the click was down), and none with the wait;
 - screen_back handed back (spare_screen: editor_loop never restores it, step 1);
 - everything loaded or allocated freed, and dir_sprites / emblem_choice_sprites put back as they were (the game loads
   its own later);
 - a missing fmpalet.pak, emblemes.spr or dir.spr ends it at once, what did load freed (the game disk prompt checks
   only toutspr.pak; under Pexec only the child died, in-process the game would).
 The editor adds 4,951 bytes of code and 70 of data to the release (step 4's estimate was 5-7 KB); editing needs
-neither EMBLEMES.TOS's 22 KB nor its own 32 KB screen. The release is 144,132 bytes.
+neither EMBLEMES.TOS's 22 KB nor its own 32 KB screen. The release is 144,136 bytes.
 
 **Step 5, the Hatari check** (`python3 atari/release/editor_check.py`): the original FULL.PRG (its .stx in A:)
 Pexecing EMBLEMES.TOS, and the release, each on its own copy of the game's files on C:, through the same script --
@@ -5496,7 +5501,8 @@ and save frames are redrawn by those commands); the saved FLAG001.EMB the same 0
 registers the same at each screen too. The release alone: no key or button left down on return; the game's
 screen_front, screen_back, dir_sprites and emblem_choice_sprites back as they were (and screen_back not the shown
 screen); the editor opened a second time drawn as the first, its four blocks at the same addresses (all freed); a
-third run with dir.spr missing gets the menu straight back, the pointers unchanged. Not compared: the menu's pointer
+third run with dir.spr missing gets the menu straight back, the pointers unchanged; a fourth (QUIT HELD) leaves the
+editor by a click on quit held for 4 s, and the menu makes no choice, while held or after. Not compared: the menu's pointer
 (the original's child moved its own; the check puts both at one place), and the original's stale F4 above (the check
 clears the original's last_key and mouse_buttons before each return to its menu, as a quick release does).
 Each mismatch on the way was the script's: a re-pressed key landing in the next screen (keys are pressed once now),

@@ -7,7 +7,10 @@
 THE RUNS, on smoke.py's machine, each from its own copy of the game's files on C: (EMBLEMES.TOS among them):
   - ORIGINAL: bin/FULL.PRG (its .stx in A: for its copy check), whose menu Pexecs EMBLEMES.TOS;
   - RELEASE: build/release/FULL.PRG, whose menu runs the editor in-process (src/emblem.c, emblem_editor);
-  - NO DIR.SPR: the release again, dir.spr missing from C:: F4 must bring the menu straight back.
+  - NO DIR.SPR: the release again, dir.spr missing from C:: F4 must bring the menu straight back;
+  - QUIT HELD: the release again, the editor left by a click on its quit button held down for QUIT_HOLD_SECONDS: no
+    menu button may flash (the quit button lies over the menu's first, the intro and a new game, which a click still
+    down when the menu's loop starts would pick), before the click is let go or after.
 THE SCRIPT, the same for the first two (keys through Hatari's IKBD, each pressed once and its step's marker waited
 for; the pointer and its button poked into the program that reads them -- EMBLEMES.TOS's own globals in the
 original, the game's in the release):
@@ -36,7 +39,7 @@ WHAT IS JUDGED:
     dir_sprites and emblem_choice_sprites back as they were before F4, and screen_back not the shown screen (the
     hand-back); A2 equal to A0 and the editor's four blocks (emblem_bank, undo_bank, dir.spr, emblemes.spr) at the
     same addresses the second time (all freed: a block kept would move the next ones); in the NO DIR.SPR run, the menu
-    back without editor_loop and the game's pointers unchanged.
+    back without editor_loop and the game's pointers unchanged; in the QUIT HELD run, no menu choice.
 PNGs of each screen are left in out/editor_check/<run>/ for a look.
 """
 import sys
@@ -84,6 +87,8 @@ PEN_DOTS = (cell(3, 4), cell(10, 12), cell(17, 20))
 FILL_AT = cell(1, 1)
 TAP_SECONDS, STEP_SECONDS = 0.2, 1.0
 MENU_POINTER = (160, 100)
+QUIT_BUTTON = (34, 179)                            # editor_buttons id 0 (23-46, 168-190), inside the menu's first button
+QUIT_HOLD_SECONDS = 4.0                            # (24-56, 163-193): longer than the menu takes to come back
 
 
 class Run:
@@ -281,6 +286,25 @@ class Run:
         self.session.wait(smoke.MENU_SETTLE_SECONDS)
         self.facts["after"] = self.pointers(GAME_POINTERS)
 
+    def script_quit_held(self):
+        """the QUIT HELD run: the quit button clicked and held, then let go; no menu choice made meanwhile"""
+        if not self.boot() or not self.open_editor("editor"):
+            return
+        self.session.wait(smoke.MENU_SETTLE_SECONDS)
+        flashed = self.marker("menu_choice", self.full_at(0, "flash_menu_button"))
+        redrawn = self.marker("menu_again", self.full_at(FULL_DRAW_MAIN_MENU, "draw_main_menu"))
+        x, y = QUIT_BUTTON
+        self.session.poke(self.editor_at(EMB_MOUSE_X, "mouse_x"), x >> 8, x & 0xff)
+        self.session.poke(self.editor_at(EMB_MOUSE_Y, "mouse_y"), y >> 8, y & 0xff)
+        self.session.poke(self.editor_at(EMB_MOUSE_BUTTONS, "mouse_buttons"), smoke.LEFT_BUTTON)
+        self.session.wait(QUIT_HOLD_SECONDS)
+        self.facts["chose_while_held"] = flashed.exists()
+        self.session.poke(self.editor_at(EMB_MOUSE_BUTTONS, "mouse_buttons"), 0)
+        if not self.step(None, [redrawn], "waiting for the menu after the quit"):
+            return
+        self.session.wait(QUIT_HOLD_SECONDS)
+        self.facts["chose_after"] = flashed.exists()
+
     def run(self, script=None):
         try:
             (script or self.script)()
@@ -344,6 +368,16 @@ def main():
         ok &= judge("release: the game's pointers handed back the second time", facts["after_second"] == facts["before"])
     else:
         print("release: its pointers were not all read")
+        ok = False
+    held = Run("quit_held", smoke.RELEASE_PRG, False)
+    held.run(held.script_quit_held)
+    print(f"{held.name}: {'every step reached' if held.failed is None else 'FAILED ' + held.failed}"
+          f"{'; faults: ' + str(held.faults) if held.faults else ''}")
+    ok &= held.failed is None and not held.faults
+    if {"chose_while_held", "chose_after"} <= held.facts.keys():
+        ok &= judge("quit held: no menu choice while the click was down", not held.facts["chose_while_held"])
+        ok &= judge("quit held: none after it was let go", not held.facts["chose_after"])
+    else:
         ok = False
     if {"before", "after"} <= missing.facts.keys():
         ok &= judge("no dir.spr: the game's pointers unchanged", missing.facts["after"] == missing.facts["before"])

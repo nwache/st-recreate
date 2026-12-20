@@ -171,7 +171,10 @@ says so where it is fixed, and has a Hatari check that fails without the fix:
   function on the game's own set-up, where the original Pexecs EMBLEMES.TOS (no child program, no EMBLEMES.TOS needed
   on the disk). The editor's C is the one verified against EMBLEMES.TOS; around it the release waits for the key or
   click that picked the editor to be let go (in the original a held F4 or click could open the load dialog, and its
-  menu, whose driver never saw the key-up the child's driver took, re-opened the editor on return), and hands the
+  menu, whose driver never saw the key-up the child's driver took, re-opened the editor on return), waits again for
+  the input that left it (the editor's quit button lies over the menu's first button: a click still down when the
+  menu's loop starts would start the intro and a new game -- in-process, the original's stale key would come back
+  this way), and hands the
   game its back screen back (EMBLEMES.TOS's restore is unreachable), and returns to the menu at once if fmpalet.pak,
   emblemes.spr or dir.spr is missing (under Pexec only the child died). Checked against the original's two programs by
   `python3 atari/release/editor_check.py` (draw, fill, undo, name, save, load, quit: the same screens and file).

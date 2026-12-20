@@ -672,7 +672,10 @@ void editor_loop(void)
  * one, the grid and the pen's frame drawn, fmpalet's palette, the screens swapped; editor_loop; the game disk asked
  * for again (the editor's own prompt, on the screen shown). Added for the game: the input that picked the editor let go
  * first (the original, loaded from disk by Pexec meanwhile, never saw it; in-process editor_loop's first pass would
- * take a held F4 or a held click for a command: Hatari's check did), the back screen handed back (editor_loop
+ * take a held F4 or a held click for a command: Hatari's check did), and the input that left it let go last (the
+ * menu's loop takes a held click or Return for a choice: the editor's quit button lies over the menu's first, the intro
+ * and a new game -- the in-process form of the original's stale F4, whose menu re-ran the editor), the back screen
+ * handed back (editor_loop
  * never restores it: STATUS.md, step 1), and everything loaded or allocated here freed, dir_sprites and
  * emblem_choice_sprites back as they were; and a missing fmpalet.pak, emblemes.spr or dir.spr ends it at once, all
  * freed (under Pexec only the child died; in-process the game would). The menu then redraws itself and its palette
@@ -728,6 +731,7 @@ void emblem_editor(void)
     set_mouse_hidden(1);
     xbios_vsync();
     editor_prompt_game_disk();
+    wait_input_released();                       /* ...and the one that left it: the menu would take it for a choice */
     screen_back = spare_screen;
     gemdos_mfree(undo_bank);
     gemdos_mfree(emblem_bank);
