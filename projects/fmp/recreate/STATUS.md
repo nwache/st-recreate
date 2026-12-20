@@ -5528,11 +5528,12 @@ The known bugs, as listed for the user on 2026-12-20 (the numbers this section u
 | 8 | text.c pen_number | a value too wide drew past '9'; a NUL first digit wrote before the buffer | fixed below |
 | 9 | emblem.c flood_fill_emblem | the fill reached one column and one row past the grid | fixed below |
 | 10 | emblem.c flood_fill | the 50-seed list overflowed into its count, regions left unfilled | fixed below |
-| 11 | game.c check_coast_hex | its neighbour loop starts at direction 1 (direction 0 never tested) | open: game logic, to read first |
-| 12 | drop_unconnected_pontoons | its row loop starts at 1, its column loop runs one past the board | open: game logic |
-| 13 | count_adjacent_combat_units | re-tests the previous neighbour after an off-board step; stack garbage first | open: game logic |
-| 14 | orient_astronef, find_capturable_astronef | step without the on-board test; direction 6 past the table | open: game logic |
-| 15 | update_others_stuck_flags | passes its own player every time | open: game logic |
+| 11 | units.c check_coast_hex | (not a bug: the entry misread a mutant, "the loop starting at 1"; the original starts at 0) | none |
+| 12 | units.c drop_unconnected_pontoons | (not a bug: misread mutants, the row loop from 1 and the column loop one past) | none |
+| 13 | board_setup.c count_adjacent_combat_units | an off-board direction re-tests the previous neighbour: one unit counts twice at the board's edge (a capture needs two) | fixing |
+| 14 | orient_astronef, find_capturable_astronef | step without the on-board test (the neighbour wraps to another column); orient also takes ore for a unit ("direction 6" was a mutant) | fixing |
+| 15 | game.c update_others_stuck_flags | passes its own player every time: the others' stuck flags stay stale until their turn | fixing |
+| E | board_setup.c count_combat_units_next_to_pair | the duplicate test reads listed[dir] for listed[i]: a unit next to both of a barge's hexes counts twice | fixing |
 | 16 | ai_tactics.c ai_return_to_astronefs | a refused boarding looped for ever | fixed below |
 | 17 | ai_tactics.c ai_return_to_astronefs | with no astronef listed, a frame word nothing wrote tested | fixed below |
 | 18 | ikbd.c ikbd_read_byte | a released arrow key re-read the data port, losing the next byte | fixed below |
