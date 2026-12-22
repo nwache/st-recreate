@@ -342,26 +342,37 @@ static uint8_t *adjacent_combat_unit(int16_t next_col, int16_t next_row, int16_t
     return unit && unit[UNIT_TYPE] <= TURRET ? unit : 0;
 }
 
-/* the neighbour in direction `dir` of (col, row) into (*next_col, *next_row), when it is on the board; an off-board
- * direction leaves the previous neighbour there, which the scans then test AGAIN (the original skips only the step) */
-static void step_if_on_board(int16_t col, int16_t row, int16_t dir, int16_t *next_col, int16_t *next_row)
+/* the neighbour in direction `dir` of (col, row) into (*next_col, *next_row) when it is on the board: 1, else 0 with
+ * the previous neighbour left there (the pinned scans then test it AGAIN, as the original; the release skips it) */
+static int step_if_on_board(int16_t col, int16_t row, int16_t dir, int16_t *next_col, int16_t *next_row)
 {
-    if ((uint16_t)hex_step_on_board(col, row, dir)) {
-        *next_col = col;
-        *next_row = row;
-        hex_neighbour(next_col, next_row, dir);
-    }
+    if (!(uint16_t)hex_step_on_board(col, row, dir))
+        return 0;
+    *next_col = col;
+    *next_row = row;
+    hex_neighbour(next_col, next_row, dir);
+    return 1;
 }
 
+/* the release's fix (STATUS.md, "Known bugs fixed", 13): an off-board direction is skipped, test and all -- the
+ * original tested the previous neighbour again, so one unit at the board's edge counted twice and a capture, which
+ * needs two, went through with one. The pinned builds keep the re-test */
+#ifdef FMP_PINNED
+#define SKIP_OFF_BOARD(stepped) ((void)(stepped))
+#else
+#define SKIP_OFF_BOARD(stepped) if (!(stepped)) continue
+#endif
+
 /* $18F22: how many of the player's combat units (type <= TURRET, unsigned) that are not stuck stand next to
- * (col, row); *slot_out = the owner slot of the last. An off-board direction tests the PREVIOUS neighbour
- * again: the original skips only the step, not the test (before any step it tests stack garbage, which the
- * C reads as (col, row); the cases start on a hex whose direction 0 is on the board). */
+ * (col, row); *slot_out = the owner slot of the last. The pinned builds keep the original's off-board direction,
+ * which tests the PREVIOUS neighbour again: it skips only the step, not the test (before any step it tests stack
+ * garbage, which the C reads as (col, row); the cases start on a hex whose direction 0 is on the board). The release
+ * skips it (SKIP_OFF_BOARD, bug 13). */
 int16_t count_adjacent_combat_units(int16_t player, int16_t col, int16_t row, int16_t *slot_out)
 {
     int16_t count = 0, next_col = col, next_row = row;
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-        step_if_on_board(col, row, dir, &next_col, &next_row);
+        SKIP_OFF_BOARD(step_if_on_board(col, row, dir, &next_col, &next_row));
         const uint8_t *unit = adjacent_combat_unit(next_col, next_row, player);
         if (!unit)
             continue;
@@ -374,24 +385,29 @@ int16_t count_adjacent_combat_units(int16_t player, int16_t col, int16_t row, in
 #define PAIR_LIST_MAX       (2 * HEX_DIRECTIONS)
 
 /* $18FEC: count_adjacent_combat_units around (col, row) then (col2, row2), each unit counted once -- meant
- * to be. In the second pass the duplicate test compares list[dir], the entry at the DIRECTION's index, with the
- * unit (a bug in the original, kept), so a unit next to both hexes is mostly counted twice. The off-board
- * re-test of the previous neighbour carries over from the first pass into the second; before any step the
- * original tests uninitialised stack, which (col, row) only stands in for -- the cases exclude those inputs. */
+ * to be. In the pinned builds the second pass's duplicate test compares list[dir], the entry at the DIRECTION's
+ * index, with the unit (the original's bug), so a unit next to both hexes is mostly counted twice, and the off-board
+ * re-test of the previous neighbour carries over from the first pass into the second; before any step the original
+ * tests uninitialised stack, which (col, row) only stands in for -- the cases exclude those inputs. The release
+ * compares each listed entry (bug E) and skips an off-board direction (bug 13). */
 int16_t count_combat_units_next_to_pair(int16_t player, int16_t col, int16_t row, int16_t col2, int16_t row2,
                                         int16_t *slot_out)
 {
     int16_t listed[PAIR_LIST_MAX] = {0}, count = 0, next_col = col, next_row = row;
     for (int pass = 0; pass < 2; pass++, col = col2, row = row2)
         for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
-            step_if_on_board(col, row, dir, &next_col, &next_row);
+            SKIP_OFF_BOARD(step_if_on_board(col, row, dir, &next_col, &next_row));
             const uint8_t *unit = adjacent_combat_unit(next_col, next_row, player);
             if (!unit)
                 continue;
             int16_t occupant = unit_map[board_index(next_col, next_row)];
             int seen = 0;
             for (int16_t i = 0; pass && i < count && !seen; i++)
+#ifdef FMP_PINNED
                 seen = listed[dir] == occupant;
+#else
+                seen = listed[i] == occupant;   /* a fix (STATUS.md, "Known bugs fixed", E): each listed unit */
+#endif
             if (seen)
                 continue;
             listed[count++] = occupant;

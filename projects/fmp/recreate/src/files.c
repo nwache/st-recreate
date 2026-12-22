@@ -15,6 +15,7 @@
 #include "board_view.h"
 #include "screen.h"
 #include "ste.h"
+#include "emblem.h"                      /* file_size (the release's checked emblem load) */
 
 /* per scancode, its character in the keyboard's layout (120 of them, up to the template below; a scancode past 119
  * would read the template, as the original's) */
@@ -54,6 +55,36 @@ char *begin_file_dialog(void)
 #define EMBLEM_DIALOG_Y     0x18
 #define EMBLEM_LOAD_FAILED  (-1)
 
+#ifndef FMP_PINNED
+/* A FIX OF THE ORIGINAL, in the release build only (README "Fixes of the original"; STATUS.md, "Known bugs fixed", 4
+ * and 5). The original reads a chosen *.EMB file whole into its block (emblem_file_buffer's 0x240 bytes here, the
+ * editor's 600-byte emblem_bank) and then trusts it: a longer file writes past the block, and the emblem's own header
+ * -- the bank's first long, its sprite's offset, then the sprite's width in groups and its height -- sizes every later
+ * pixel access and copy_sprite's copy, so a file of the right length with a wrong header writes as far. Here the file
+ * is read only when it fits, into a scratch block, and copied over the real one only when it is an emblem bank as the
+ * game and the editor make them, holding every row its header declares; else the block is left as it was (a later
+ * cancel on the set-up screen still copies the last good emblem, as the original would) and the answer is 0. */
+static int emblem_bank_valid(const uint8_t *bank, int32_t length)
+{
+    const uint8_t *sprite = bank + EMBLEM_FILE_FIRST;
+    int32_t rows = sprite[SPRITE_ROWS_BYTE];
+    return be32(bank) == EMBLEM_FILE_FIRST && sprite[SPRITE_GROUPS_BYTE] == EMBLEM_SPRITE_GROUPS
+        && rows >= EMBLEM_ROWS_MIN && rows <= EMBLEM_ROWS_MAX
+        && length >= EMBLEM_FILE_FIRST + SPRITE_HEADER_BYTES + EMBLEM_SPRITE_GROUPS * rows * SPRITE_GROUP_BYTES;
+}
+
+int load_emblem_bank(const char *name, uint8_t *block, uint32_t room)
+{
+    static uint8_t scratch[EMBLEM_BLOCK_MAX];
+    int32_t length = file_size(name);
+    if (length <= 0 || (uint32_t)length > room || room > sizeof scratch || !load_file(name, scratch)
+        || !emblem_bank_valid(scratch, length))
+        return 0;
+    crt_memmove(scratch, block, (uint16_t)length);
+    return 1;
+}
+#endif
+
 /* $1E28A: set-up's "load emblem": the file selector over *.EMB (not in save mode), the front screen kept on the back
  * one; the chosen file loaded into emblem_file_buffer's block, READ ERROR shown when nothing was read. 0 (cancelled
  * too), or -1 on that failure. The names' block is Malloc'd for the selector and freed. */
@@ -62,7 +93,11 @@ int16_t choose_emblem_file(void)
     char *names = begin_file_dialog();
     const char *chosen = file_selector(EMBLEM_DIALOG_COL8, EMBLEM_DIALOG_Y, names, 0, emblem_extension, 0, 0, emblem_pattern);
     int16_t result = 0;
+#ifdef FMP_PINNED
     if (chosen && !load_file(chosen, emblem_file_buffer)) {
+#else
+    if (chosen && !load_emblem_bank(chosen, emblem_file_buffer, EMBLEM_FILE_BYTES)) {
+#endif
         show_message_wait("READ ERROR");
         result = EMBLEM_LOAD_FAILED;
     }
@@ -280,10 +315,15 @@ static void selector_redraw(int16_t col, int16_t y, int16_t first, int16_t count
     set_mouse_hidden(0);
 }
 
+static const char blank_field[] = "        ";   /* the name field's eight cells, cleared before a name is drawn */
+
 /* $1E55E: the file selector at cell column col8, row y: the names `pattern` matches (attribute `attr`) listed into
  * `names` and drawn four a page in dir.spr's window on the front screen (the back screen pointer borrowed until it
  * returns). Each round reads last_key and, with the left button down, the button under the mouse; F10 lists the files
- * again; a row picks its name into the field, OK returns the picked name's slot, cancel returns 0. In save mode (mode
+ * again (the release also drops the pick and clears its field: STATUS.md, "Known bugs fixed", C); a row picks its name into the field, OK returns the picked name's slot, cancel returns 0. Page down: in the
+ * pinned builds, as the original, while `first < count` (one empty page past the last), and an empty row clears the
+ * pick; in the release only to a page with files, and an empty row keeps the pick (STATUS.md, "Known bugs fixed",
+ * 21). In save mode (mode
  * 1) F5 types a name over `default_name` (dots when 0): the name with `extension` (strip_extension), or 0. Every read of
  * last_key / mouse_buttons goes through the kit's scheduled-write model; a case whose schedule runs out is void (0). */
 char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const char *extension, const char *default_name,
@@ -322,6 +362,14 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
             count = list_save_files(attr, pattern, names);
             first = 0;
             selector_redraw(col, y, first, count, names);
+#ifndef FMP_PINNED
+            /* a fix (STATUS.md, "Known bugs fixed", C): the list read again, the pick goes with it -- the original kept
+             * it, so OK after F10 returned whatever slot it named, past the new list's end too */
+            chosen = RECT_NONE;
+            set_mouse_hidden(1);
+            draw_blank_field(col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, blank_field);
+            set_mouse_hidden(0);
+#endif
         }
         int16_t pointer_x = mouse_x, pointer_y = mouse_y;
         if (sched_poll8(LOW_MEMORY, ADDRESS_OF(&mouse_buttons), SELECTOR_CLICK_PC) == SELECTOR_CLICK)
@@ -330,11 +378,15 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
             if ((int16_t)(first + button) < count) {
                 chosen = (int16_t)(button + first);
                 set_mouse_hidden(1);
-                draw_blank_field(col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, "        ");
+                draw_blank_field(col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, blank_field);
                 draw_text_cells(col, field_y, FILE_LIST_INK, FILE_LIST_PAPER, name_slot(names, chosen));
                 set_mouse_hidden(0);
             } else {
+#ifdef FMP_PINNED
                 chosen = RECT_NONE;
+#endif
+                /* the release (STATUS.md, "Known bugs fixed", 21): an empty row keeps the pick -- the original cleared
+                 * it while the field still showed its name, and OK then did nothing */
             }
         } else if (button == BUTTON_PAGE_UP) {
             if (first > 0) {
@@ -342,7 +394,11 @@ char *file_selector(int16_t col8, int16_t y, char *names, int16_t mode, const ch
                 selector_redraw(col, y, first, count, names);
             }
         } else if (button == BUTTON_PAGE_DOWN) {
+#ifdef FMP_PINNED
             if (first < count) {
+#else
+            if (first + FILE_LIST_ROWS < count) {   /* the release's (see above) */
+#endif
                 first = (int16_t)(first + FILE_LIST_ROWS);
                 selector_redraw(col, y, first, count, names);
             }

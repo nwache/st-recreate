@@ -232,12 +232,20 @@ static uint8_t scancode(uint8_t code)
 /* $268AA (registers d0-d2 / a0-a1 changed): one byte from the ACIA that interrupts. From the IKBD: a scancode, a
  * packet header (it opens the packet: the header, its length, index 2, the handler's offset) or the next byte of the
  * open packet, handled when the packet is complete. From the MIDI ACIA: read and dropped. Either way, when the status
- * byte -- or what has replaced it in d2, see scancode() and dispatch_packet() -- has its overrun bit, the data port
- * is read again; then key_mouse_direction from arrow_key_bits and joystick 0 (and 1 in mode 3), joystick 0 cleared */
+ * byte has its overrun bit, the data port is read again -- in the pinned builds, as the original, the byte that has
+ * replaced it in d2 by then (see scancode() and dispatch_packet()); in the release, the status as read (STATUS.md,
+ * "Known bugs fixed", 18); then key_mouse_direction from arrow_key_bits and joystick 0 (and 1 in mode 3), joystick 0 cleared */
 void ikbd_read_byte(void)
 {
     uint32_t data_port = ACIA_DATA;
     uint8_t status = hw_read8(ACIA_STATUS);      /* d2's low byte from here on */
+#ifndef FMP_PINNED
+    /* A FIX OF THE ORIGINAL, in the release build only (STATUS.md, "Known bugs fixed", 18): the overrun test below reads
+     * d2, which a scancode or a packet has replaced by then -- a table key's release leaves its bit's complement, bit 5
+     * set, so the data port was read again and the next byte of a packet lost. The release tests the status it read
+     * (the MIDI ACIA's, read below, stays in `status`: nothing replaces it) */
+    const uint8_t keyboard_status = status;
+#endif
     if (!(status & ACIA_IRQ)) {
         data_port = MIDI_ACIA_DATA;
         status = hw_read8(MIDI_ACIA_STATUS);
@@ -262,6 +270,10 @@ void ikbd_read_byte(void)
             status = scancode(byte);
         }
     }
+#ifndef FMP_PINNED
+    if (data_port == ACIA_DATA)
+        status = keyboard_status;
+#endif
     if (status & ACIA_OVERRUN)
         (void)hw_read8(data_port);
     uint8_t direction = arrow_key_bits | *high_byte(&joystick0_state);

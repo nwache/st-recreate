@@ -34,7 +34,7 @@ splice_suite = rm -rf $(PROGRESS_DIR)/items && $(1) $(PROGRESS_ENV) $(PY) -m pyt
 splice: $(CAND) $(ORACLE)
 	FMP_SPLICE_TARGET=full $(PY) atari/splice/splice.py
 	$(call splice_suite,FMP_SPLICE_TARGET=full,atari/splice/test_splice.py atari/splice/test_pinned.py atari/splice/test_build_tools.py \
-	                    atari/release/test_release.py atari/release/test_map_buffer_host.py atari/release/test_sample_time_host.py \
+	                    atari/release/test_release.py atari/release/test_map_buffer_host.py atari/release/test_sample_time_host.py atari/release/test_fixes_host.py \
 	                    test/test_catalog.py test/test_oracle_patches.py)
 	$(MAKE) --no-print-directory splice-emblemes
 

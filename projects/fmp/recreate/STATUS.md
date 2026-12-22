@@ -5510,3 +5510,233 @@ Each mismatch on the way was the script's: a re-pressed key landing in the next 
 and mouse_y poked as one long (the release's link does not keep them adjacent). docs/gotchas.md, "Scripted Hatari
 checks", keeps the four lessons. Reviewed (my-code-review, high): the check's judgements above the screens and the
 missing-file guard came from it.
+
+
+## Known bugs fixed (2026-12-20, the user's call: every bug fixed, none kept as fidelity)
+
+The known bugs, as listed for the user on 2026-12-20 (the numbers this section uses), and where each stands:
+
+| # | Where | Bug | Status |
+|---|---|---|---|
+| 1 | setup.c player_setup_screen | a cancelled emblem dialog copied a never-filled buffer over the program | fixed earlier ("The emblem dialog's freeze") |
+| 2 | emblem.c emblem_editor | a held F4 or click opened the editor's load dialog | fixed (merge steps 4-5) |
+| 3 | emblem.c emblem_editor | the key or click that left the editor picked a menu choice (the original's stale F4) | fixed (a8c4ada) |
+| 4 | emblem.c load_emblem | an *.EMB longer than the 600-byte block, or with a wrong header, written past it | fixed below |
+| 5 | files.c choose_emblem_file | the same on the set-up screen (a 127 x 127 header: some 64 KB) | fixed below |
+| 6 | platform.c load_file | a file of 32 KB or more sized wrong (Fseek's word) | fixed below |
+| 7 | ai_tactics.c ai_return_to_astronefs | four owned astronefs overran its 48-entry list and the frame | fixed below |
+| 8 | text.c pen_number | a value too wide drew past '9'; a NUL first digit wrote before the buffer | fixed below |
+| 9 | emblem.c flood_fill_emblem | the fill reached one column and one row past the grid | fixed below |
+| 10 | emblem.c flood_fill | the 50-seed list overflowed into its count, regions left unfilled | fixed below |
+| 11 | units.c check_coast_hex | (not a bug: the entry misread a mutant, "the loop starting at 1"; the original starts at 0) | none |
+| 12 | units.c drop_unconnected_pontoons | (not a bug: misread mutants, the row loop from 1 and the column loop one past) | none |
+| 13 | board_setup.c count_adjacent_combat_units | an off-board direction re-tests the previous neighbour: one unit counts twice at the board's edge (a capture needs two) | fixed below |
+| 14 | orient_astronef, find_capturable_astronef | step without the on-board test (the neighbour wraps to another column); orient also takes ore for a unit ("direction 6" was a mutant) | fixed below |
+| 15 | game.c update_others_stuck_flags | passes its own player every time: the others' stuck flags stay stale until their turn | fixed below |
+| E | board_setup.c count_combat_units_next_to_pair | the duplicate test reads listed[dir] for listed[i]: a unit next to both of a barge's hexes counts twice | fixed below |
+| 16 | ai_tactics.c ai_return_to_astronefs | a refused boarding looped for ever | fixed below |
+| 17 | ai_tactics.c ai_return_to_astronefs | with no astronef listed, a frame word nothing wrote tested | fixed below |
+| 18 | ikbd.c ikbd_read_byte | a released arrow key re-read the data port, losing the next byte | fixed below |
+| 19 | overview.c overview_screen | the first pass took a stale register as its redraw flag | fixed below |
+| 20 | text.c draw_char | a high byte kept in the glyph index; a row cut at the top clip misread the font | fixed below |
+| 21 | files.c file_selector | page down onto an empty page; an empty row cleared the pick | fixed below |
+
+Found on the way, and fixed after (the user's call, the same day; below, "A-D"):
+
+| # | Where | Bug | Status |
+|---|---|---|---|
+| A | setup.c take_emblem_file | a 32-row emblem copied into a set-up slot ran 2 bytes into the next slot (copy_sprite copies a word past) | fixed below |
+| B | emblem.c save_emblem | the name, saved at 0x202, covers a 32-row sprite's last 4 bytes: its bottom row in the game | fixed below |
+| C | files.c file_selector | F10's relist kept the pick: OK returned its slot, past the new list too | fixed below |
+| D | platform.c load_file | a failed Fseek sized the read; a failed Malloc read over low memory; a failed read left the file open | fixed below |
+| F | hex.c hex_step_on_board | bottom edge: (even, 22) -> (even, 23), a real hex, refused; four kinds of step onto a half hex allowed | fixed below |
+
+And the release's own: the 520 ST's memory, a real TOS ROM never tried, the ST tide sound.
+
+The user asked for bugs 4-10 and 16-21 fixed. Each fix is in the release build only (`#ifndef FMP_PINNED`): the pinned builds stay the original's, which the
+differential compares instruction for instruction, and are not shipped. Each has a check that fails without it --
+Hatari where a script reaches the bug, else atari/release/test_fixes_host.py, which cuts the function out of its
+source and runs it on the host twice: as the release (the right answer) and with -DFMP_PINNED (the original's wrong
+one, the proof the test sees the bug).
+
+**4, 5: emblem files trusted whole.** choose_emblem_file (set-up, into emblem_file_buffer's 0x240 bytes) and the
+editor's load_emblem (into the 600-byte emblem_bank) read the chosen file whole and trusted it. A longer file wrote past
+the block; one of the right length but a wrong header -- the bank's first long (the sprite's offset), the sprite's
+width in groups and height -- set every later pixel access (the editor) and copy_sprite's length (the set-up screen:
+127 x 127 copies some 64 KB). load_emblem_bank (src/files.c) reads the file only when Fsfirst's length fits the block,
+into a scratch block, and copies it over the real one only when the offset is 4, the width 2 groups, the height
+29..31 rows (the original's fill reaches row 28; FLAG001.EMB and all twelve stock emblems are 31 rows, and so is every
+emblem the editor makes: main's 32-row header is replaced at once by the stock emblem copied in; 32 was allowed at
+first, then refused for A and B)
+and the file holds every row its header declares; else the block is left as it was -- a later cancel on the set-up
+screen copies the last good emblem, as the original would -- and the answer is READ ERROR. (The review caught the
+first version blanking the block on a refusal: a later cancel then copied a 0 x 0 sprite, an invisible emblem.) Checked: `emblem_cancel.py`'s third boot (a 127 x 127 file from the set-up screen:
+READ ERROR, the screen still answering) and `editor_check.py`'s BAD FILES run (a file four blocks long, then the
+127 x 127 one: READ ERROR for both). Both runs failed on the release built without the fix (the first hung waiting for
+READ ERROR while the original's load ran over its block).
+
+**6: load_file's size.** Fseek's answer cut to a word and sign-extended (the original's `ext.l`): a file of 32 KB or
+more was read with a wrong, huge count. The release keeps the long. No game file is that large, and the emblem loads
+check the length first now, so no Hatari script reaches it: test_fixes_host.py's load_file test (a 40,000-byte file:
+the release reads 40,000 bytes, the pinned build 4,294,941,760).
+
+Found on the way: copy_sprite copies a word past a sprite, so a 32-row emblem is 516 bytes into a 514-byte set-up
+slot -- two bytes into the next slot's header (A); and the editor saves the name at 0x202, over a 32-row sprite's last
+four bytes, so the name's bytes become the emblem's bottom row in the game (B). (This section first said the editor
+makes 32-row emblems: main writes a 32-row header, but the stock emblem it copies in next replaces it with 31 rows.)
+
+**9, 10: the editor's fill.** flood_fill_emblem's bounds (FILL_X_MAX / FILL_Y_MAX) were one column and one row past
+the grid: a fill coloured column 27 and row 28, which the grid never shows and the game's emblem does. The release's
+stop at the grid's last column and row. flood_fill's seed list, two 50-word arrays in its frame, overflowed into its
+count (STATUS.md, editor batches 1-3, "flood_fill's seed stack"): the release keeps the same layout with room for
+2 x 21 x 25 + 1 seeds in a static frame (not 4 KB of stack), the guard kept. That is far past what a fill reaches --
+the review's search (20,000 random grids, then hill-climbed wall patterns) peaked at 122 seeds -- though not a proof
+that no pattern needs more; a full list stops the fill rather than overflow. Checked by test_fixes_host.py: a blank emblem filled from the middle, and 2,000 random
+patterns of walls (15-44 %) each filled and compared with a breadth-first fill of the same region within the
+variant's own bounds. Release: no pixel outside the grid, 0 of 2,000 wrong; pinned (the original): 47 pixels outside,
+22 of 2,000 wrong.
+
+**7, 17: the astronefs' rings** (ai_return_to_astronefs). Its two lists in the frame held 48 hexes; a ring is a turret's
+neighbours but the astronef's hex, for each of three turrets (unit_neighbour_hexes, all = 1): 15 hexes, so three owned
+astronefs fit and a fourth -- a computer player that has captured the other three -- overran the frame and the return
+address (batch 92 noted "the original runs wild"). And with no astronef listed the original tested a frame word nothing
+wrote (batch 92: "listed astronefs only"). The release sizes both lists for MAX_PLAYERS rings (ASTRONEF_LIST_HEXES) and
+writes the terminator first. Checked by test_fixes_host.py with ai_return_to_astronefs cut out and the game around it
+stubbed (rings of 15, the chooser reporting the list it gets), built with -fstack-protector-all: the release lists 60
+hexes for four astronefs and builds no graph for none; the pinned build aborts ("stack smashing") for four and, the
+stack painted first, takes the unwritten word for a list for none. (AddressSanitizer would be sharper; its library is
+not installed here.)
+
+**8: pen_number.** A value too wide for its digits (a quotient past 9) drew the characters after '9', and a first
+digit that wrapped to NUL ('0' + 208: 20800 in three digits) wrote the kept '0' into the byte before digit_buffer
+(clip_bottom_offset's low byte, batch 53). The release shows such a value as the field's largest. Checked by
+test_fixes_host.py with digit_buffer linked one byte into a watched area: the release draws "999" for 1234 and 20800
+in three digits and "999999" for 4,000,000,000 in six, the byte before untouched; the pinned build draws "<34" and
+writes the byte.
+
+**16: the boarding loop** (ai_return_to_astronefs, mode 0). A load the astronef refuses (command_load answers 0 before
+spend_and_retide) spends nothing; the unit stays beside the astronef at cost 0, ai_choose_astronef_move finds it again,
+and the original looped for ever (batch 92: "Mode 0 loops when a load fails"). The release ends the loop after a round
+that spends no point: with nothing spent the state, and so the next choice, is the same. Checked by
+test_fixes_host.py (the astronef harness, its chooser finding a unit every round and nothing spent): the release stops
+after one round, the pinned build reaches the harness's cap of 1,000.
+
+**18: the IKBD overrun test** (ikbd_read_byte). The original tests the overrun bit (5) in d2, which a scancode or a
+packet has replaced by then (batch 111: "a quirk the C keeps"): an arrow-table key's release leaves its bit's
+complement, bit 5 set, so the data port was read a second time -- on the ST, the next byte taken and dropped. The
+release tests the keyboard ACIA's status as read (the MIDI ACIA's, which nothing replaces, as before). Checked by
+test_fixes_host.py with ikbd_read_byte and scancode cut out against a stub ACIA: up arrow pressed, released, then A,
+each byte its own interrupt; the release ends with last_key A (30), the pinned build with 0 (A's byte read and lost
+in the release's interrupt).
+
+**19: the overview's first redraw flag** (overview_screen). The first pass took the caller's d4 as its redraw flag
+(batch 83: "a leak found by the poll count"): from the second player on, a second full draw and a release wait. The
+release starts it at 0 (the overview was just drawn in full). Checked by test_fixes_host.py with overview_screen cut
+out, everything it calls stubbed, d4 nonzero and the timer run out: the release draws once and waits for nothing, the
+pinned build draws twice and waits once.
+
+**20: draw_char.** The glyph index kept ch's high byte (batch 15: "two quirks of the original"), and a row cut at the
+top clip moved the font on by the row offset's low word + 1. The release indexes by the low byte and moves the font on
+as a drawn row does. Checked by test_fixes_host.py with draw_char cut out, on a font of non-periodic bytes (a periodic
+one hid both: the wrong offsets, 2,048 and 3 x 6,401, are multiples of 256): the release draws 0x0141 as 'A' and the
+five rows of an 'A' below the clip as its own; the pinned build does neither.
+
+**21: the file selector's paging** (file_selector; batch 112: "quirks the C keeps"). Page down tested `first < count`,
+so it stepped onto an empty page past the last; an empty row cleared the pick while the field still showed the name,
+so OK did nothing. The release pages down only while files remain past the page, and an empty row keeps the pick.
+Checked by editor_check.py's PAGING run (five *.EMB on C:, the editor's load dialog: F1, keypad - twice, then F1
+must pick the last page's file, F2 an empty row keep it, Return load it), which fails on the release built without
+either half of the fix and passes with both.
+
+**The review** (my-code-review, high: correctness, tests, readability). Fixed from it: load_emblem_bank's refusal
+blanking the block (above) and its missing row-length check; the test gaps -- the PAGING run did not pin bug 21's
+page-down half (after keypad -, F1 must now pick the last page's file, its name drawn; the selector reads the key every
+pass, so a held press pages down repeatedly and comparing two page-downs saw nothing: with only the page-down test put
+back, the run now fails, and passes on the release), bug 20's double-height
+branch (a tall case), load_emblem_bank's branches (a host table: FLAG001's 31 rows and 29 kept; 28, 33 -- and 32
+since A -- 3 groups, offset 8, short, long, empty, missing, unopenable refused, the block left as it was); function headers
+that still called the fixed behaviour "kept" (draw_char, pen_number, ikbd_read_byte, load_file, overview_screen,
+file_selector, the fill's frame); this table; docs/gotchas.md "Host tests of a release fix". Checks after: make test,
+editor_check.py, emblem_cancel.py and the release smoke on the final build.
+
+**A, B: 32-row emblem files** (the user's call after the review). Every emblem the game and the editor make is 31 rows
+(EMBLEMES.SPR's twelve, FLAG001.EMB, the editor's: above), so only a file made elsewhere can be 32 rows -- and the only
+emblems A and B harm. load_emblem_bank now accepts 29..31 rows (EMBLEM_ROWS_MAX): a 32-row file answers READ ERROR, so
+neither the slot overrun nor the name over the last row can happen. copy_sprite's extra word is left as the original
+has it: it lands in the destination's spare room for every 31-row emblem (and changing it would change the bytes the
+editor saves, which editor_check.py compares with the original's). Checked by test_fixes_host.py's emblem table (the
+32-row file refused; with the old limit it was kept).
+
+**C: the selector's F10** (file_selector). F10 lists the files again and resets the page, not the pick: OK then returned
+the picked slot, past the new list too (an empty name: READ ERROR). The release clears the pick and its field. Checked by
+editor_check.py's RELIST run (five *.EMB, F1, every *.EMB deleted on the host, F10, Return: no load may start), which
+fails on the release built without the fix (READ ERROR) and passes with it.
+
+**D: load_file's failures.** A failed Fseek's negative answer sized the Malloc and the read (some 4 GB); a failed Malloc
+(0 -- a 512 KB machine can run out) read the file over low memory; a failed read left the file open. The release
+returns 0 for each, the file closed. Checked by test_fixes_host.py (stub GEMDOS failing each way: the release returns
+0 with nothing read and no handle open; the pinned build reads 4,294,967,232 bytes, reads at address 0, and leaves a
+handle open).
+
+**A-D's review** (my-code-review: correctness and tests, readability and docs). No defect in A-D themselves; fixed from
+it: load_file's release body leaked the block it had Malloc'd when the second open or the read failed (now freed; the
+release's load_file is written as its own body, the pinned one kept line for line), its header comment, the
+selector's header for F10, the blank field's string shared, editor_check's two load-dialog runs sharing their staging.
+Noted, harmless, left as they are: copy_sprite's extra word reads 2 bytes past the last stock emblem in EMBLEMES.SPR
+(a read only), and draw_file_list_page draws up to slot `count` (one past the list: list_save_files cleared it, so an
+empty row).
+
+**13, E, 14, 15: the capture scans and the stuck flags** (the user's call; 11 and 12 were struck: misread mutants).
+- 13, count_adjacent_combat_units and count_combat_units_next_to_pair: an off-board direction kept the previous
+  neighbour and tested it again, so one unit at the board's edge counted twice -- a capture, which needs two, went
+  through with one. The release skips an off-board direction (step_if_on_board answers whether it stepped;
+  SKIP_OFF_BOARD); the original's test of uninitialised stack before any step goes with it.
+- E, count_combat_units_next_to_pair (a barge's two hexes): the second pass's duplicate test compared the unit with
+  listed[dir] instead of each listed entry, so a unit beside both hexes counted twice: a barge captured by one unit.
+  The release compares listed[i].
+- 14, find_capturable_astronef stepped every direction without the on-board test; the maps are column-major, so a step
+  off the top or bottom edge read the previous or next column's far end, and an astronef there (all turrets lost)
+  could be captured from afar. orient_astronef read direction 0 the same way and took an ore number for a unit (a
+  record past the table). The release skips an off-board step, and ore.
+- 15, update_others_stuck_flags refreshed its own player's flags once per other player: the others' stayed stale until
+  their own turn refreshed them (each turn starts with its player's). The release refreshes each other player's.
+Checked by test_fixes_host.py's capture test: the scans, the refresh and what they read cut out, on a host board with
+the game's step table, each scene found from the geometry (an edge neighbour followed by an off-board direction; a
+tank beside both barge hexes, reached from the second in a direction other than 0; an astronef where a top-row step
+wraps; ore in direction 0 over a turret-shaped record). Release: one unit counts once, the barge once, no far astronef,
+both facings 1, players 1 and 3 refreshed; pinned: 3, 2, the astronef found, both facings 0, player 2 twice.
+(Superseded by the review below: the harness's on-board test was a stand-in, and the scenes are now on real hexes.)
+
+**Where the known bugs stand (2026-12-20, end of the day; the review and F: below, 2026-12-22).** Every bug in the table above is fixed in the release
+(fmp/dev cbd6dc6, pushed), each with a check that fails on the original; 11 and 12 were not bugs. Still to do: the
+my-code-review gate (high) on cbd6dc6 (13, E, 14, 15), skipped for the token budget -- its tests, make test (559 + 26)
+and the release smoke pass; then a pull request to bring today's fixes to main (main and v0.2 are at e94667b, before
+them). Open, the release's own: the 520 ST's memory, a real TOS ROM never tried, the ST tide sound's length.
+
+**The review of cbd6dc6, and bug F (2026-12-22).** The my-code-review gate (high, three reviewers) on 13, E, 14, 15
+found the fixes right and the pinned paths untouched, and three gaps, all fixed here (the user's call to fix F in
+the same round):
+- F, hex_step_on_board ($1685A), which the fixes skip off-board directions by (and some twenty other callers:
+  pathfinding, the AI, landing, deployment, the pontoon and coast scans): its per-direction bounds are wrong at the
+  bottom. Direction 1 takes the parity the wrong way round: it refuses (even column, 22) -> (even, 23), a real hex, so
+  a tank there was never counted for a capture, nor reached by a path search's step, and it lets (odd, 22) -> (odd,
+  23) through; direction 2 lets (even, 22), and directions 3 and 5 (even, 23), step onto (odd, 23). An odd column has no row 0
+  and no row 23 (hex_on_board, $18C9E; init_hex_flags marks them HEX_OFF_BOARD). The release asks hex_on_board of the
+  neighbour itself, and refuses a direction outside 0..5 as the original's switch does.
+- The host harness replaced hex_step_on_board with a plain rectangle test, so the fixes never ran against the game's
+  geometry, and two scenes stood on half hexes. capture_host.c now links the real tests (cut from hex.c and
+  board_setup.c, the release's or the pinned original's as the scans are) and refuses a unit off the board.
+- Two mutants survived: the off-board skip deleted from count_combat_units_next_to_pair (its scene sat mid-board),
+  and find_capturable_astronef's `continue` made a `break`. New scenes kill both: a barge on the left edge with a
+  tank beside its first hex only, and an astronef on a real neighbour after three off-board directions. A third, "a tank
+  straight below its target on an even column's row 23", checks F through the capture count.
+- New: test_fixes_host.py's step test runs hex_step_on_board over every hex and direction -1..6 against the step
+  table ($29082, read from world_state.c) and hex_on_board's rule: the release answers right everywhere; the pinned
+  build is wrong exactly on the five sets above (from on-board starts). Mutants killed: the fix as a rectangle test,
+  its direction guard removed; and the two survivors above.
+- The function comments of the 13/E/14/15 fixes now say what the pinned builds keep and what the release does;
+  orient_astronef's facing write, done twice in the release, is once.
+Checks: test_fixes_host.py 12 passed (release and pinned), the release's other host tests 10, make release (144,411
+B), the release smoke (computer turn, back to a human) and landing_check.py (ste) pass in Hatari 2.6.1, reinstalled by
+the user; make test 558 + 26 passed (2 skipped; the count moves with the
+cost packing).

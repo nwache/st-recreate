@@ -8,6 +8,16 @@ THE RUNS, on smoke.py's machine, each from its own copy of the game's files on C
   - ORIGINAL: bin/FULL.PRG (its .stx in A: for its copy check), whose menu Pexecs EMBLEMES.TOS;
   - RELEASE: build/release/FULL.PRG, whose menu runs the editor in-process (src/emblem.c, emblem_editor);
   - NO DIR.SPR: the release again, dir.spr missing from C:: F4 must bring the menu straight back;
+  - BAD FILES: the release again, FLAG001.EMB rewritten on the host as a file longer than the editor's 600-byte block,
+    then as one of the right length with a 127 x 127 sprite header: each load must answer READ ERROR (the original
+    read the first past the block and trusted the second's header for every pixel), the editor and the menu alive;
+  - PAGING: the release again, five *.EMB on C:: in the load dialog F1 (the first file picked), keypad - twice, then
+    F1 must pick the last page's file (its name drawn: the screen changes), F2 (an empty row of that page) keep the
+    pick, and Return load it. The original paged down onto an empty page (its test was `first < count`) and
+    an empty row cleared the pick, so Return loaded nothing;
+  - RELIST: the release again, five *.EMB on C:: in the load dialog F1 picks the first, every *.EMB is deleted on
+    the host, F10 lists the files again (none) and Return must load nothing. The original kept the pick through F10,
+    so OK returned its slot -- now past the list, an empty name -- and the load answered READ ERROR;
   - QUIT HELD: the release again, the editor left by a click on its quit button held down for QUIT_HOLD_SECONDS: no
     menu button may flash (the quit button lies over the menu's first, the intro and a new game, which a click still
     down when the menu's loop starts would pick), before the click is let go or after.
@@ -87,6 +97,13 @@ PEN_DOTS = (cell(3, 4), cell(10, 12), cell(17, 20))
 FILL_AT = cell(1, 1)
 TAP_SECONDS, STEP_SECONDS = 0.2, 1.0
 MENU_POINTER = (160, 100)
+KEYPAD_MINUS = 0x4a                                # the file selector's page down
+PAGING_FILES = 5                                   # two pages: four rows, then one
+RELIST_SECONDS = 3.0                               # for the stale pick's load and READ ERROR (well under a second)
+EDITOR_BANK_BYTES = 0x258                          # include/emblem.h: the editor's emblem block
+BAD_HEADER = bytes((0, 0, 0, 4, 0x7f, 0x7f))       # the offset right, then a sprite of 127 groups x 127 rows
+BAD_FILES = (("long", b"\0\0\0\4\2\x20" + bytes(4 * EDITOR_BANK_BYTES)),       # an emblem header, 4 blocks long
+             ("bad-header", BAD_HEADER + bytes(SAVED_BYTES - len(BAD_HEADER))))
 QUIT_BUTTON = (34, 179)                            # editor_buttons id 0 (23-46, 168-190), inside the menu's first button
 QUIT_HOLD_SECONDS = 4.0                            # (24-56, 163-193): longer than the menu takes to come back
 
@@ -305,6 +322,78 @@ class Run:
         self.session.wait(QUIT_HOLD_SECONDS)
         self.facts["chose_after"] = flashed.exists()
 
+    def script_bad_files(self):
+        """the BAD FILES run: FLAG001.EMB made, on the host, a file longer than the emblem's block, then one of the
+        right length whose emblem header is not one; each loaded (F4, F1, Return) must answer READ ERROR"""
+        if not self.boot() or not self.open_editor("editor"):
+            return
+        self.session.wait(smoke.MENU_SETTLE_SECONDS)
+        for label, data in BAD_FILES:
+            (self.drive / SAVED_FILE).write_bytes(data)
+            message = self.marker(f"read_error_{label}", self.full_at(0, "show_message_wait"))
+            selector = self.marker(f"selector_{label}", self.editor_at(EMB_FILE_SELECTOR, "file_selector"))
+            if not self.step(F4, [selector], f"pressing F4 (load the {label} file)"):
+                return
+            self.session.wait(smoke.MENU_SETTLE_SECONDS)
+            self.keys(F1)
+            if not self.step(RETURN, [message], f"loading the {label} file (READ ERROR expected)"):
+                return
+            self.session.wait(STEP_SECONDS)
+            self.tap(MENU_POINTER)                       # the message's press
+            self.session.wait(smoke.MENU_SETTLE_SECONDS)
+        menu = self.marker("menu_again", self.full_at(FULL_DRAW_MAIN_MENU, "draw_main_menu"))
+        self.step(ESC, [menu], "pressing Esc (quit after the bad files)")
+
+    def load_dialog_over_five_files(self):
+        """PAGING_FILES *.EMB on C: (FLAG001.EMB and its copies), the editor opened and its load dialog (F4) shown;
+        False when a step failed"""
+        for n in range(PAGING_FILES - 1):
+            (self.drive / f"COPY{n}.EMB").write_bytes((self.drive / SAVED_FILE).read_bytes())
+        if not self.boot() or not self.open_editor("editor"):
+            return False
+        self.session.wait(smoke.MENU_SETTLE_SECONDS)
+        selector = self.marker("selector", self.editor_at(EMB_FILE_SELECTOR, "file_selector"))
+        if not self.step(F4, [selector], "pressing F4 (load)"):
+            return False
+        self.session.wait(smoke.MENU_SETTLE_SECONDS)
+        return True
+
+    def script_paging(self):
+        """the PAGING run: five *.EMB on C: (FLAG001.EMB's copies); in the load dialog F1 (the first, picked), keypad -
+        twice, F2 (the second row of that page), Return: the picked file must load (load_file runs)"""
+        if not self.load_dialog_over_five_files():
+            return
+        loaded = self.marker("loaded", self.full_at(0, "load_file"))
+        # keypad - (the selector reads it every pass, so a press pages down for as long as it is held): the release
+        # stops at the last page, with one file; the original steps on to an empty page past it. F1 then picks that
+        # page's first row -- a file, its name drawn in the field, or (the original) an empty row, nothing drawn
+        self.keys(F1, KEYPAD_MINUS, KEYPAD_MINUS)
+        self.screen("paged")
+        self.keys(F1)
+        self.screen("picked")
+        self.facts["picked_on_last_page"] = self.screens["picked"] != self.screens["paged"]
+        self.keys(F2)                                # an empty row of that page: the release keeps the pick
+        self.step(RETURN, [loaded], "pressing Return (the file picked must load)")
+
+    def script_relist(self):
+        """the RELIST run: five *.EMB on C:; in the load dialog F1 picks the first, every *.EMB is then deleted on the
+        host and F10 lists the files again (none), and Return must load nothing -- no READ ERROR -- before Backspace
+        cancels and Esc leaves the editor"""
+        if not self.load_dialog_over_five_files():
+            return
+        message = self.marker("read_error", self.full_at(0, "show_message_wait"))
+        self.keys(F1)
+        for emblem in self.drive.glob("*.EMB"):
+            emblem.unlink()
+        self.keys(F10, RETURN)
+        self.session.wait(RELIST_SECONDS)
+        self.facts["stale_pick_loaded"] = message.exists()
+        if message.exists():
+            self.tap(MENU_POINTER)                       # the original's READ ERROR dismissed
+        self.keys(BACKSPACE)
+        menu = self.marker("menu_again", self.full_at(FULL_DRAW_MAIN_MENU, "draw_main_menu"))
+        self.step(ESC, [menu], "pressing Esc (quit after the relist)")
+
     def run(self, script=None):
         try:
             (script or self.script)()
@@ -369,6 +458,29 @@ def main():
     else:
         print("release: its pointers were not all read")
         ok = False
+    bad = Run("bad_files", smoke.RELEASE_PRG, False)
+    bad.run(bad.script_bad_files)
+    print(f"{bad.name}: {'READ ERROR for both, the editor and the menu alive' if bad.failed is None else 'FAILED ' + bad.failed}"
+          f"{'; faults: ' + str(bad.faults) if bad.faults else ''}")
+    ok &= bad.failed is None and not bad.faults
+    paging = Run("paging", smoke.RELEASE_PRG, False)
+    paging.run(paging.script_paging)
+    print(f"{paging.name}: {'the picked file loaded' if paging.failed is None else 'FAILED ' + paging.failed}"
+          f"{'; faults: ' + str(paging.faults) if paging.faults else ''}")
+    ok &= paging.failed is None and not paging.faults
+    if "picked_on_last_page" in paging.facts:
+        ok &= judge("paging: page down stops at the last page (F1 there picks a file)", paging.facts["picked_on_last_page"])
+    else:
+        ok = False
+    relist = Run("relist", smoke.RELEASE_PRG, False)
+    relist.run(relist.script_relist)
+    print(f"{relist.name}: {'every step reached' if relist.failed is None else 'FAILED ' + relist.failed}"
+          f"{'; faults: ' + str(relist.faults) if relist.faults else ''}")
+    ok &= relist.failed is None and not relist.faults
+    if "stale_pick_loaded" in relist.facts:
+        ok &= judge("relist: Return after F10 loads nothing (no stale pick)", not relist.facts["stale_pick_loaded"])
+    else:
+        ok = False
     held = Run("quit_held", smoke.RELEASE_PRG, False)
     held.run(held.script_quit_held)
     print(f"{held.name}: {'every step reached' if held.failed is None else 'FAILED ' + held.failed}"
@@ -380,7 +492,12 @@ def main():
     else:
         ok = False
     if {"before", "after"} <= missing.facts.keys():
-        ok &= judge("no dir.spr: the game's pointers unchanged", missing.facts["after"] == missing.facts["before"])
+        before, after = missing.facts["before"], missing.facts["after"]
+        # the menu's redraw swaps the two screens once (on the full run the editor's own swap undoes it): as a pair
+        screens = ("screen_front", "screen_back")
+        ok &= judge("no dir.spr: the game's pointers unchanged (the two screens as a pair)",
+                    {before[name] for name in screens} == {after[name] for name in screens}
+                    and all(before[name] == after[name] for name in GAME_POINTERS if name not in screens))
     else:
         ok = False
     return 0 if ok else 1

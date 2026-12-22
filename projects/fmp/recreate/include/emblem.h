@@ -26,20 +26,29 @@
 #define PIXEL_MASKS         16
 extern const uint16_t pixel_bit_masks[PIXEL_MASKS];   /* $14D30: 0x8000 >> n, a pixel's bit in its plane word */
 
-/* flood_fill_emblem's bounds, both included: one column and one row past the grid (the original's; STATUS.md) */
+/* flood_fill_emblem's bounds, both included. The original's reach one column and one row past the grid, so a fill
+ * coloured pixels the grid never shows but the game's emblem does (STATUS.md, "Known bugs fixed", 9): the release
+ * stops at the grid's last column and row, the pinned builds keep the original's */
 #define FILL_X_MIN          EMBLEM_LEFT
 #define FILL_Y_MIN          EMBLEM_TOP
+#ifdef FMP_PINNED
 #define FILL_X_MAX          (EMBLEM_LEFT + GRID_COLUMNS)
 #define FILL_Y_MAX          (EMBLEM_TOP + GRID_ROWS)
+#else
+#define FILL_X_MAX          (EMBLEM_LEFT + GRID_COLUMNS - 1)
+#define FILL_Y_MAX          (EMBLEM_TOP + GRID_ROWS - 1)
+#endif
 
-/* flood_fill's frame, as the original lays it out below a5 (link -0xce), in words from its bottom: the seeds' rows
+/* flood_fill's frame IN THE PINNED BUILDS, as the original lays it out below a5 (link -0xce), in words from its bottom: the seeds' rows
  * (index n at word n), their columns (at word 50 + n), then the seed count and the span's two ends (Ghidra's
  * local_a / local_8 / local_6 are -6 / -4 / -2). The seed arrays are never bound-checked: seed 50's column lands on
  * the count, so the push stores its row at the column's index, and the fill carries on from that count, skipping or
  * repeating seeds -- the C keeps the same words, so it does what the original does. Within the editor's bounds a
  * column is at most FILL_X_MAX, so the count never climbs past 50 again: seeds 51 and 52 (on the span's ends) and
  * 53 on (the saved frame pointer, a crash on return) are out of reach. flood_fill takes its bounds as arguments, so
- * the C still refuses a store past the frame (the fill stops there) where the original would write on */
+ * the C still refuses a store past the frame (the fill stops there) where the original would write on. The release's
+ * frame, below, has room for every seed: none of this happens there */
+#ifdef FMP_PINNED
 #define FILL_FRAME_WORDS    103                  /* 0xce bytes */
 #define FILL_SEED_ROWS      0
 #define FILL_SEED_COLUMNS   50
@@ -47,6 +56,20 @@ extern const uint16_t pixel_bit_masks[PIXEL_MASKS];   /* $14D30: 0x8000 >> n, a 
 #define FILL_SPAN_LEFT      101                  /* -0x4(a5) */
 #define FILL_SPAN_RIGHT     102                  /* -0x2(a5) */
 #define FILL_SEEDS_IN_FRAME 52                   /* the last seed whose column still lies in the frame */
+#else
+/* THE RELEASE'S (STATUS.md, "Known bugs fixed", 10): the same layout with room for a seed per grid pixel twice over --
+ * twice the grid's pixels, far past what a fill reaches (a reviewer's search of 20,000 random grids and hill-climbed
+ * wall patterns peaked at 122 seeds), so the overflow above does not happen; the guard stays (a full list stops the
+ * fill) */
+#define FILL_SEEDS          (2 * GRID_COLUMNS * GRID_ROWS + 1)
+#define FILL_SEED_ROWS      0
+#define FILL_SEED_COLUMNS   FILL_SEEDS
+#define FILL_SEED_COUNT     (2 * FILL_SEEDS)
+#define FILL_SPAN_LEFT      (FILL_SEED_COUNT + 1)
+#define FILL_SPAN_RIGHT     (FILL_SEED_COUNT + 2)
+#define FILL_FRAME_WORDS    (FILL_SEED_COUNT + 3)
+#define FILL_SEEDS_IN_FRAME (FILL_SEEDS - 1)    /* index 0 is never used: a push counts first */
+#endif
 
 extern uint8_t *editor_screen;                   /* $15716: screen_front when the editor starts: the one it shows */
 extern uint8_t *spare_screen;                    /* $1571A: screen_back then: its copy behind a dialog */
@@ -167,11 +190,8 @@ void editor_loop(void);                                                         
 #define EDITOR_BANK_BYTES   0x258                /* emblem_bank and undo_bank: 600-byte blocks */
 /* a new emblem bank, as main lays it out in the cleared block: a one-entry sprite bank */
 #define BANK_FIRST_OFFSET_LOW 3                  /* its first long, the sprite's offset: main writes only its low byte */
-#define BANK_FIRST_SPRITE   4                    /* ...the sprite itself, right after it: */
-#define SPRITE_GROUPS_AT    0                    /* its width, in 16-pixel groups */
-#define SPRITE_HEIGHT_AT    1                    /* its height, in rows */
-#define EMBLEM_SPRITE_GROUPS 2                   /* the emblem's sprite: 32 pixels wide... */
-#define EMBLEM_SPRITE_HEIGHT 0x20                /* ...and 32 high */
+#define BANK_FIRST_SPRITE   4                    /* ...the sprite itself, right after it (misc.h: its header bytes) */
+#define NEW_EMBLEM_ROWS     0x20                 /* main's header height; the stock emblem copied in next makes it 31 */
 #define DEGAS_PALETTE       2                    /* fmpalet's picture, a Degas file: its palette after the resolution word */
 #define DEGAS_PIXELS        0x22                 /* its 32000 bytes of pixels after the palette's 16 words */
 void emblem_editor(void);

@@ -232,6 +232,19 @@ Each found writing FMP's editor check (`projects/fmp/recreate/atari/release/edit
   arrives: if the child installed its own, the parent's `last_key` keeps the key after the child exits. Hatari holds
   a scripted key longer than a GEMDOS drive takes to start a child, so the parent sees a key nobody is pressing.
 
+## Host tests of a release fix
+
+Each found writing FMP's `projects/fmp/recreate/atari/release/test_fixes_host.py`:
+- **A fix with no Hatari path can still be shown to bite.** Cut the fixed function out of its source by its
+  signature, link it with a harness that stubs everything it calls and hands it the input the original goes wrong on,
+  and build it twice: as the release, and with the define that keeps the original's code (FMP's `-DFMP_PINNED`).
+  Assert the release right AND the original wrong: the second assertion is what proves the test sees the bug at all.
+- **Test data with a period can hide a wrong offset.** A font of `n * 7 + 3` bytes repeats every 256: the original's
+  wrong glyph offsets (2,048, and 3 x 6,401 for three clipped rows) are multiples of 256, so the wrong rows read back
+  equal and the "original wrong" assertion failed. Use bytes with no period (a multiplicative hash).
+- **AddressSanitizer needs its library installed** (`libasan`); without it `-fstack-protector-all` still catches a
+  frame overrun when the overrun reaches the canary -- assert only a nonzero exit, the abort's message varies.
+
 ## Speed
 
 - **Green is not fast.** The differential checks what a function does, never its cycles, so a correct C can still be

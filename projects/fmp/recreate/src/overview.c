@@ -400,9 +400,10 @@ static void overview_preview(int16_t choice)
  * the legend's leave button or the turn timer: hotkeys and left clicks on the legend pick the players, kinds,
  * tide and zones shown (or, on the minimap, move the view there), right clicks preview while held. Then the
  * cursor, scroll and panel buttons are put back and the view follows the frame. Every poll of poll_select_input
- * and the hotkey's release go through the kit's scheduled-write model. The first pass's redraw flag is the original's
- * d4, which it never clears first: whatever its caller left there (include/regs.h). Nonzero, the first pass draws the
- * overview in full and then waits for a release. */
+ * and the hotkey's release go through the kit's scheduled-write model. In the pinned builds the first pass's redraw
+ * flag is the original's d4, which it never clears first: whatever its caller left there (include/regs.h); nonzero,
+ * the first pass draws the overview in full again and waits for a release. The release starts it clear (STATUS.md,
+ * "Known bugs fixed", 19). */
 void overview_screen(void)
 {
     const uint16_t *cursor = set_mouse_cursor_shape(CURSOR_SHAPE_KEEP, NULL);
@@ -423,7 +424,14 @@ void overview_screen(void)
     draw_overview(1);
     swap_screens();
     copy_32000_bytes(screen_front, screen_back);
+#ifdef FMP_PINNED
     int16_t running = 1, redraw = reg_low(fmp_regs.d4), x = 0, y = 0;
+#else
+    /* a fix (STATUS.md, "Known bugs fixed", 19): the original's first pass took whatever d4 held as its redraw flag --
+     * a second full draw and a wait for a release, from the second player on; the release starts it clear (the
+     * overview was just drawn in full above) */
+    int16_t running = 1, redraw = 0, x = 0, y = 0;
+#endif
     while (running) {
         int16_t choice = -1;
         for (unsigned k = 0; k < sizeof overview_keys / sizeof overview_keys[0]; k++)

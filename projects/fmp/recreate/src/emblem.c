@@ -17,6 +17,7 @@
 #include "menu.h"
 #include "turn.h"
 
+_Static_assert(EDITOR_BANK_BYTES <= EMBLEM_BLOCK_MAX, "load_emblem_bank's scratch block must hold the editor's bank");
 EMB_AT(0x15716) uint8_t *editor_screen;
 EMB_AT(0x1571a) uint8_t *spare_screen;
 EMB_AT(0x1571e) uint8_t *emblem_bank;
@@ -120,7 +121,8 @@ void draw_zoom_grid(int16_t x, int16_t y)
 }
 
 /* a seed pushed: the count raised, the column stored at it, then the row at the count read again (as the original
- * does: seed 50's column has just overwritten the count); 0 when a store would reach past the frame */
+ * does: in the pinned builds' frame seed 50's column has just overwritten the count; the release's never overlaps);
+ * 0 when a store would reach past the frame */
 static int push_seed(int16_t *frame, int16_t x, int16_t y)
 {
     int16_t n = (int16_t)(frame[FILL_SEED_COUNT] + 1);
@@ -160,7 +162,11 @@ static int seed_row(int16_t *frame, const uint8_t *sprite, int16_t y, uint16_t t
 void flood_fill(uint8_t *sprite, int16_t x, int16_t y, int16_t x_min, int16_t y_min, int16_t x_max, int16_t y_max,
                 int16_t colour)
 {
+#ifdef FMP_PINNED
     int16_t frame[FILL_FRAME_WORDS];
+#else
+    static int16_t frame[FILL_FRAME_WORDS];      /* the release's larger seed list: static, not 4 KB of stack */
+#endif
     uint16_t target = get_emblem_pixel(sprite, x, y);
     if (target == (uint16_t)colour)
         return;
@@ -374,7 +380,11 @@ int16_t load_emblem(void)
     char *names = begin_emblem_dialog();
     const char *chosen = file_selector(EDITOR_DIALOG_COL8, EDITOR_DIALOG_Y, names, 0, emblem_load_extension, 0, 0, emblem_load_pattern);
     int16_t result = 0;
+#ifdef FMP_PINNED
     if (chosen && !load_file(chosen, emblem_bank)) {
+#else
+    if (chosen && !load_emblem_bank(chosen, emblem_bank, EDITOR_BANK_BYTES)) {   /* a fix: only a file that fits */
+#endif
         show_message_wait(emblem_read_error);
         result = EMBLEM_FILE_FAILED;
     }
@@ -712,8 +722,8 @@ void emblem_editor(void)
     emblem_bank = (uint8_t *)(uintptr_t)gemdos_malloc(EDITOR_BANK_BYTES);
     crt_memset(emblem_bank, EDITOR_BANK_BYTES, 0);
     emblem_bank[BANK_FIRST_OFFSET_LOW] = BANK_FIRST_SPRITE;
-    emblem_bank[BANK_FIRST_SPRITE + SPRITE_GROUPS_AT] = EMBLEM_SPRITE_GROUPS;
-    emblem_bank[BANK_FIRST_SPRITE + SPRITE_HEIGHT_AT] = EMBLEM_SPRITE_HEIGHT;
+    emblem_bank[BANK_FIRST_SPRITE + SPRITE_GROUPS_BYTE] = EMBLEM_SPRITE_GROUPS;
+    emblem_bank[BANK_FIRST_SPRITE + SPRITE_ROWS_BYTE] = NEW_EMBLEM_ROWS;
     emblem_name[0] = 0;
     undo_bank = (uint8_t *)(uintptr_t)gemdos_malloc(EDITOR_BANK_BYTES);
     uint8_t *emblem = pak_entry(emblem_bank, 0);

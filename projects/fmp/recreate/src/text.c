@@ -57,10 +57,10 @@ void set_text_colours(int16_t ink, int16_t paper)
  * by text_shifts[x & 7] into the group's plane words (x & ODD_BYTE: from the group's low byte into the next
  * group's high byte), in the ink's planes over what is there, or opaque with the paper's behind. Rows are cut
  * at the clip rows (clip_top_offset / clip_bottom_offset from `screen`, compared as the unsigned addresses the
- * original compares). Two of the original's quirks are kept: the glyph index keeps ch's high byte (only the low
- * byte has FIRST_GLYPH taken off), and a row cut at the top moves the font pointer on by the row offset's low
- * word + 1 -- what its `lea 1(a1,d0.w)` finds in d0, not a glyph row -- so a character crossing the top clip shows
- * other bytes below it. Double height reads each glyph row for the counter's runs of TALL_STAY, so the rows come
+ * original compares). Two of the original's bugs, which the pinned builds keep and the release fixes (STATUS.md,
+ * "Known bugs fixed", 20): the glyph index keeps ch's high byte (only the low byte has FIRST_GLYPH taken off), and a
+ * row cut at the top moves the font pointer on by the row offset's low word + 1 -- what its `lea 1(a1,d0.w)` finds in
+ * d0, not a glyph row -- so a character crossing the top clip shows other bytes below it. Double height reads each glyph row for the counter's runs of TALL_STAY, so the rows come
  * out unevenly stretched. */
 void draw_char(uint16_t ch, uint8_t *screen, const uint8_t *font, int16_t x, int16_t y)
 {
@@ -68,14 +68,26 @@ void draw_char(uint16_t ch, uint8_t *screen, const uint8_t *font, int16_t x, int
         return;
     uintptr_t top = (uintptr_t)(screen + clip_top_offset), bottom = (uintptr_t)(screen + clip_bottom_offset);
     unsigned shift = text_shifts[x & (ODD_BYTE - 1)] & SHIFT_MASK;
+#ifdef FMP_PINNED
     uint16_t glyph = (uint16_t)((ch & CH_HIGH_BYTE) | (uint8_t)(ch - FIRST_GLYPH));
+#else
+    /* fixes (STATUS.md, "Known bugs fixed", 20), the release's: the glyph from ch's low byte alone (the original kept
+     * the high byte: a character passed with one drew bytes 2 KB on), and a row cut at the top clip below moves the font
+     * on as a drawn row does */
+    uint16_t glyph = (uint8_t)(ch - FIRST_GLYPH);
+#endif
     font += (int16_t)(uint16_t)(glyph << GLYPH_BYTES_SHIFT);
     uint32_t row_offset = (uint32_t)SCREEN_STRIDE * (uint16_t)y;
     uint8_t *row = screen + (int16_t)(((uint16_t)x & (uint16_t)~(PIXEL_GROUP - 1)) >> 1) + row_offset;
     int opaque = text_opaque != 0, tall = text_double_height != 0;
     for (int16_t count = tall ? TALL_GLYPH_ROWS - 1 : GLYPH_ROWS - 1; count >= 0; count--, row += SCREEN_STRIDE) {
         if ((uintptr_t)row <= top) {
+#ifdef FMP_PINNED
             font += (int16_t)(uint16_t)row_offset + 1;
+#else
+            if (!tall || !(count & TALL_STAY))
+                font++;
+#endif
             continue;
         }
         if ((uintptr_t)row >= bottom)
@@ -234,10 +246,19 @@ uint32_t emit_decimal_digit(uint32_t value, uint32_t power, char *out)
 }
 
 /* gprintf_long6 / _word5 / _word3 ($26EAE..): the digits from `power` down by emit_decimal_digit, NUL-ended in
- * digit_buffer; the leading zeros become spaces, the last kept as '0' when all are; then drawn. A first digit that
- * wraps to NUL puts that '0' in the byte before the buffer (clip_bottom_offset's low byte), as the original. */
+ * digit_buffer; the leading zeros become spaces, the last kept as '0' when all are; then drawn. In the pinned builds,
+ * as the original, a value too wide for its digits draws the characters after '9', and a first digit that wraps to
+ * NUL puts that '0' in the byte before the buffer (clip_bottom_offset's low byte); the release shows the field's
+ * largest instead (STATUS.md, "Known bugs fixed", 8). */
 static void pen_number(struct pen *pen, uint32_t value, uint32_t power)
 {
+#ifndef FMP_PINNED
+    /* A FIX OF THE ORIGINAL, in the release build only (STATUS.md, "Known bugs fixed", 8): a value too wide for its
+     * digits drew the characters after '9' for its first digit, and a first digit that wrapped to NUL wrote a '0' into
+     * the byte before digit_buffer. The release shows such a value as the field's largest (999, 99999, 999999). */
+    if (value / power > DIGIT_MAX)
+        value = power * (DIGIT_MAX + 1) - 1;
+#endif
     char *at = digit_buffer;
     for (; power; power /= 10)
         value = emit_decimal_digit(value, power, at++);

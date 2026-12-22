@@ -92,10 +92,19 @@ uint32_t hexes_adjacent(int16_t col_a, int16_t row_a, int16_t col_b, int16_t row
     return hex_distance(col_a, row_a, col_b, row_b) <= 1;
 }
 
-/* $1685A: is the neighbour in direction dir (0..5, compared unsigned) still on the board? Each direction
- * tests only the edges it can cross; an odd column's rows are one shorter at the bottom. */
+/* $1685A: is the neighbour in direction dir (0..5, compared unsigned) still on the board? The pinned builds keep the
+ * original's per-direction edges, wrong at the bottom: direction 1 takes the parity the wrong way round, refusing
+ * (even column, row 22) -> row 23, a real hex, and letting (odd, 22) -> (odd, 23) through; direction 2 lets (even, 22),
+ * and directions 3 and 5 (even, 23), step onto an odd column's row 23 (hex_on_board: an odd column has no row 0 and no
+ * row 23, half hexes). The release (STATUS.md, "Known bugs fixed", F) asks hex_on_board of the neighbour itself. */
 uint32_t hex_step_on_board(int16_t col, int16_t row, int16_t dir)
 {
+#ifndef FMP_PINNED
+    if ((uint16_t)dir >= HEX_DIRECTIONS)
+        return 0;
+    hex_neighbour(&col, &row, dir);
+    return hex_on_board(col, row);
+#else
     int16_t odd = col & 1, last_col = BOARD_COLS - 1;
     switch ((uint16_t)dir) {
     case 0: return col >= 1 && row < odd + BOARD_ROWS - 2;
@@ -106,6 +115,7 @@ uint32_t hex_step_on_board(int16_t col, int16_t row, int16_t dir)
     case 5: return col >= 1 && row >= 1;
     default: return 0;
     }
+#endif
 }
 
 /* $1682A (asm): *col, *row one step in direction `dir`: the parity read first, then the row word updated, then the

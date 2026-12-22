@@ -140,7 +140,7 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
 | Path | What |
 |---|---|
 | `src/`, `include/` | the C, compiled for the 68000 only (the kit's host library, `build/libfmp.so`, holds the kit's sources alone) |
-| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`; `emblem_cancel.py` and `editor_check.py`, the fixes' Hatari checks (the second: the in-process emblem editor against the original's two programs); `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's and the smooth scroll's; `memory_check.py`, the memory they leave) |
+| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`; `emblem_cancel.py` and `editor_check.py`, the fixes' Hatari checks (the second: the in-process emblem editor against the original's two programs); `test_fixes_host.py` with `host/`, the fixes checked on the host (each fixed function cut out and run as the release and as the original), in `make test`; `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's and the smooth scroll's; `memory_check.py`, the memory they leave) |
 | `atari/standalone/` | the standalone FULL.PRG, from the C and the program's data alone: build (`standalone.py`), the data (`data.S`, not committed: written by `extract_data.py` from `bin/`), checks against the splice (`test_standalone.py`) |
 | `atari/splice/` | the spliced FULL.PRG: build (`splice.py`), the inherited-register analysis (`inherited.py`), the proof no original code runs (`reach.py`), Musashi check (`test_splice.py`), Hatari smoke (`smoke.py`) |
 | `test/test_*.py` | the catalog's and the oracle patch's checks |
@@ -167,6 +167,53 @@ says so where it is fixed, and has a Hatari check that fails without the fix:
   screen copied a never-filled buffer's sprite, sized by whatever memory held, over the program; the screen froze with
   a piece of the dialog left and the pointer gone. The buffer is now cleared when allocated.
   Checked by `python3 atari/release/emblem_cancel.py`.
+- **Emblem files trusted whole** (src/files.c, load_emblem_bank; src/emblem.c, load_emblem): the set-up screen and the
+  editor read a chosen *.EMB file whole into a fixed block and then trusted its header (the sprite's offset, width and
+  height size every later pixel access and copy), so a longer file, or one of the right length with a wrong header,
+  wrote past the block -- some 64 KB over the program for a 127 x 127 header. A file is now read only when it fits and
+  kept only when it is an emblem as the game and the editor make them, else READ ERROR. Checked by the third boot of
+  `emblem_cancel.py` and the BAD FILES run of `editor_check.py`.
+- **load_file** (src/platform.c): the size was Fseek's answer cut to a word and sign-extended (a file of 32 KB or more
+  sized wrong); a failed Fseek sized the read, a failed Malloc read the file over low memory, a failed read left the
+  file open. The release keeps the whole long and returns 0 on each failure. Checked on the host by
+  `atari/release/test_fixes_host.py` (in `make test`).
+- **32-row emblem files** (src/files.c): an emblem 32 rows high ran two bytes into the next set-up slot and lost its
+  bottom row to the name the editor saves after it. Every emblem the game and the editor make is 31 rows; the release
+  refuses 32 (READ ERROR). Checked on the host by `test_fixes_host.py`.
+- **The emblem editor's fill** (include/emblem.h, src/emblem.c flood_fill): it reached one column and one row past the
+  21 x 25 grid, colouring pixels the grid never shows but the game's emblem does; and its 50-seed list overflowed into
+  its own count on a busy pattern, so a fill skipped or repeated seeds and left parts of a region unfilled. The
+  release stops at the grid and has room for every seed. Checked on the host by `test_fixes_host.py`.
+- **A computer player owning all four astronefs** (src/ai_tactics.c, ai_return_to_astronefs): the list of hexes around
+  its astronefs held 48 entries, three astronefs' rings of 15; a fourth overran the frame and its return address. With
+  no astronef listed, it tested a word nothing wrote. The release has room for four and starts the list empty.
+  Checked on the host by `test_fixes_host.py` (the stack protector catches the original's overrun).
+- **A number too wide for its digits** (src/text.c, pen_number): its first digit was drawn as a character past '9',
+  and one that wrapped to NUL wrote a '0' into the byte before the digit buffer. The release shows the field's largest
+  (999, 99999, 999999). Checked on the host by `test_fixes_host.py`.
+- **A computer player stuck boarding** (src/ai_tactics.c, ai_return_to_astronefs): a load the astronef refuses spends
+  no point, the unit stays beside it at cost 0 and was chosen again, for ever -- the game hung on the computer's turn.
+  The release ends the boarding when a round spends nothing. Checked on the host by `test_fixes_host.py`.
+- **A key lost after an arrow key's release** (src/ikbd.c, ikbd_read_byte): the overrun test read a status a scancode
+  had replaced -- an arrow key's release leaves bit 5 set -- so the data port was read again and the next byte (a key,
+  a mouse packet's) lost. The release tests the status it read. Checked on the host by `test_fixes_host.py`.
+- **The overview drawn twice** (src/overview.c, overview_screen): its first pass took whatever its caller left in a
+  register as its redraw flag -- a second full draw and a wait for a release, from the second player on. The release
+  starts it clear. Checked on the host by `test_fixes_host.py`.
+- **Text glitches** (src/text.c, draw_char): a character passed with a high byte drew a glyph 2 KB further on, and one
+  crossing the top clip row showed other bytes below it. The release takes the low byte and keeps the glyph's rows.
+  Checked on the host by `test_fixes_host.py`.
+- **The file selector's paging and F10** (src/files.c, file_selector): page down stepped onto an empty page past the
+  last; an empty row cleared the pick while the field still showed its name, so OK did nothing; F10's relist kept the
+  pick, so OK returned a slot past the new list. The release stops at the last page, keeps the pick on an empty row,
+  and clears it on F10. Checked by the PAGING and RELIST runs of `editor_check.py`.
+- **The capture rules** (src/board_setup.c, src/combat.c, src/ai_turn.c, src/game.c): a capture needs two units, but
+  one unit counted twice at the board's edge (an off-board direction re-tested the previous neighbour) and beside both
+  hexes of a barge (a duplicate test read the wrong entry); an astronef could be captured from the board's far edge
+  (steps off the board wrapped to another column); a computer astronef's facing read off the board or took ore for a
+  turret; after a capture the other players' stuck flags were not refreshed. The step test under them all
+  (src/hex.c, hex_step_on_board) refused the real hex straight below an even column's row 22 and let four kinds of
+  step onto the bottom half hexes through. Checked on the host by `test_fixes_host.py`.
 - **The emblem editor, in-process** (src/emblem.c, emblem_editor; src/menu.c): the release's menu runs the editor as a
   function on the game's own set-up, where the original Pexecs EMBLEMES.TOS (no child program, no EMBLEMES.TOS needed
   on the disk). The editor's C is the one verified against EMBLEMES.TOS; around it the release waits for the key or
