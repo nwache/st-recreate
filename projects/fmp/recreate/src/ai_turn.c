@@ -63,8 +63,8 @@ uint32_t nearby_site_taken(int16_t site)
     return 0;
 }
 
-/* $1F17A: the astronef faces 1, or 0 when the unit on the hex in direction 0 is a turret (no on-board test,
- * no ore test: an ore number reads a record past the table, as the original's) */
+/* $1F17A: the astronef faces 1, or 0 when the unit on the hex in direction 0 is a turret. The pinned builds keep the
+ * original's missing on-board and ore tests (an ore number reads a record past the table); the release has both (14) */
 void orient_astronef(uint8_t *astronef)
 {
     int16_t col = (int8_t)astronef[UNIT_COL], row = (int8_t)astronef[UNIT_ROW];
@@ -79,8 +79,9 @@ void orient_astronef(uint8_t *astronef)
 #ifndef FMP_PINNED
     if (occupant >= ORE_FIRST)
         return;
-#endif
+#else
     astronef[UNIT_FACING] = ASTRONEF_FACING;
+#endif
     if (occupant && unit_record_at(occupant)[UNIT_TYPE] == TURRET)
         astronef[UNIT_FACING] = 0;
 }

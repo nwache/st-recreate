@@ -211,8 +211,9 @@ says so where it is fixed, and has a Hatari check that fails without the fix:
   one unit counted twice at the board's edge (an off-board direction re-tested the previous neighbour) and beside both
   hexes of a barge (a duplicate test read the wrong entry); an astronef could be captured from the board's far edge
   (steps off the board wrapped to another column); a computer astronef's facing read off the board or took ore for a
-  turret; after a capture the other players' stuck flags were not refreshed. Checked on the host by
-  `test_fixes_host.py`.
+  turret; after a capture the other players' stuck flags were not refreshed. The step test under them all
+  (src/hex.c, hex_step_on_board) refused the real hex straight below an even column's row 22 and let four kinds of
+  step onto the bottom half hexes through. Checked on the host by `test_fixes_host.py`.
 - **The emblem editor, in-process** (src/emblem.c, emblem_editor; src/menu.c): the release's menu runs the editor as a
   function on the game's own set-up, where the original Pexecs EMBLEMES.TOS (no child program, no EMBLEMES.TOS needed
   on the disk). The editor's C is the one verified against EMBLEMES.TOS; around it the release waits for the key or

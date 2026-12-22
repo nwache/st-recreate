@@ -5549,6 +5549,7 @@ Found on the way, and fixed after (the user's call, the same day; below, "A-D"):
 | B | emblem.c save_emblem | the name, saved at 0x202, covers a 32-row sprite's last 4 bytes: its bottom row in the game | fixed below |
 | C | files.c file_selector | F10's relist kept the pick: OK returned its slot, past the new list too | fixed below |
 | D | platform.c load_file | a failed Fseek sized the read; a failed Malloc read over low memory; a failed read left the file open | fixed below |
+| F | hex.c hex_step_on_board | bottom edge: (even, 22) -> (even, 23), a real hex, refused; four kinds of step onto a half hex allowed | fixed below |
 
 And the release's own: the 520 ST's memory, a real TOS ROM never tried, the ST tide sound.
 
@@ -5704,9 +5705,38 @@ the game's step table, each scene found from the geometry (an edge neighbour fol
 tank beside both barge hexes, reached from the second in a direction other than 0; an astronef where a top-row step
 wraps; ore in direction 0 over a turret-shaped record). Release: one unit counts once, the barge once, no far astronef,
 both facings 1, players 1 and 3 refreshed; pinned: 3, 2, the astronef found, both facings 0, player 2 twice.
+(Superseded by the review below: the harness's on-board test was a stand-in, and the scenes are now on real hexes.)
 
-**Where the known bugs stand (2026-12-20, end of the day).** Every bug in the table above is fixed in the release
+**Where the known bugs stand (2026-12-20, end of the day; the review and F: below, 2026-12-22).** Every bug in the table above is fixed in the release
 (fmp/dev cbd6dc6, pushed), each with a check that fails on the original; 11 and 12 were not bugs. Still to do: the
 my-code-review gate (high) on cbd6dc6 (13, E, 14, 15), skipped for the token budget -- its tests, make test (559 + 26)
 and the release smoke pass; then a pull request to bring today's fixes to main (main and v0.2 are at e94667b, before
 them). Open, the release's own: the 520 ST's memory, a real TOS ROM never tried, the ST tide sound's length.
+
+**The review of cbd6dc6, and bug F (2026-12-22).** The my-code-review gate (high, three reviewers) on 13, E, 14, 15
+found the fixes right and the pinned paths untouched, and three gaps, all fixed here (the user's call to fix F in
+the same round):
+- F, hex_step_on_board ($1685A), which the fixes skip off-board directions by (and some twenty other callers:
+  pathfinding, the AI, landing, deployment, the pontoon and coast scans): its per-direction bounds are wrong at the
+  bottom. Direction 1 takes the parity the wrong way round: it refuses (even column, 22) -> (even, 23), a real hex, so
+  a tank there was never counted for a capture, nor reached by a path search's step, and it lets (odd, 22) -> (odd,
+  23) through; direction 2 lets (even, 22), and directions 3 and 5 (even, 23), step onto (odd, 23). An odd column has no row 0
+  and no row 23 (hex_on_board, $18C9E; init_hex_flags marks them HEX_OFF_BOARD). The release asks hex_on_board of the
+  neighbour itself, and refuses a direction outside 0..5 as the original's switch does.
+- The host harness replaced hex_step_on_board with a plain rectangle test, so the fixes never ran against the game's
+  geometry, and two scenes stood on half hexes. capture_host.c now links the real tests (cut from hex.c and
+  board_setup.c, the release's or the pinned original's as the scans are) and refuses a unit off the board.
+- Two mutants survived: the off-board skip deleted from count_combat_units_next_to_pair (its scene sat mid-board),
+  and find_capturable_astronef's `continue` made a `break`. New scenes kill both: a barge on the left edge with a
+  tank beside its first hex only, and an astronef on a real neighbour after three off-board directions. A third, "a tank
+  straight below its target on an even column's row 23", checks F through the capture count.
+- New: test_fixes_host.py's step test runs hex_step_on_board over every hex and direction -1..6 against the step
+  table ($29082, read from world_state.c) and hex_on_board's rule: the release answers right everywhere; the pinned
+  build is wrong exactly on the five sets above (from on-board starts). Mutants killed: the fix as a rectangle test,
+  its direction guard removed; and the two survivors above.
+- The function comments of the 13/E/14/15 fixes now say what the pinned builds keep and what the release does;
+  orient_astronef's facing write, done twice in the release, is once.
+Checks: test_fixes_host.py 12 passed (release and pinned), the release's other host tests 10, make release (144,411
+B), the release smoke (computer turn, back to a human) and landing_check.py (ste) pass in Hatari 2.6.1, reinstalled by
+the user; make test 558 + 26 passed (2 skipped; the count moves with the
+cost packing).

@@ -7,6 +7,7 @@ right answer and the pinned build the original's wrong one: that is the proof th
 As test_map_buffer_host.py: include/ is copied without world_state.h's 68000 struct-layout assert (a 64-bit host lays
 struct ai_plan out wider). Without a host gcc the tests are skipped.
 """
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -17,6 +18,15 @@ HERE = Path(__file__).resolve().parent
 RECREATE = HERE.parent.parent
 KIT_INCLUDE = RECREATE.parents[2] / "tools" / "recreate_kit" / "include"
 LAYOUT_ASSERT = "_Static_assert(sizeof(struct ai_plan) == 30"
+
+
+def header_define(header, name):
+    """a number #defined in include/`header`"""
+    return int(re.search(rf"^#define {name}\s+(\d+)", (RECREATE / "include" / header).read_text(), re.M).group(1))
+
+
+BOARD_COLS, BOARD_ROWS = header_define("fmp.h", "BOARD_COLS"), header_define("fmp.h", "BOARD_ROWS")
+HEX_DIRECTIONS = header_define("world_state.h", "HEX_DIRECTIONS")
 
 pytestmark = pytest.mark.skipif(shutil.which("gcc") is None, reason="no host gcc")
 
@@ -236,12 +246,19 @@ def test_an_emblem_file_is_kept_only_when_it_fits_and_is_an_emblem(tmp_path):
         f"one byte longer: {as_it_was}", f"empty: {as_it_was}", f"missing: {as_it_was}", f"will not open: {as_it_was}"], out
 
 
+def step_parts():
+    """the on-board tests and the game's step table they and the scans read, cut out of their sources"""
+    return [cut_table("world_state.c", "FMP_AT(0x29082) const int16_t hex_step_table"),
+            cut("board_setup.c", "uint32_t hex_on_board(int16_t col, int16_t row)"),
+            cut("hex.c", "uint32_t hex_step_on_board(int16_t col, int16_t row, int16_t dir)")]
+
+
 def capture_parts():
     """the neighbour scans and the refresh, with what they read, cut out of their sources"""
     text = (RECREATE / "src" / "board_setup.c").read_text()
     skip = text[text.index("#ifdef FMP_PINNED\n#define SKIP_OFF_BOARD"):]
     skip = skip[:skip.index("#endif\n") + 7]
-    return [cut_table("world_state.c", "FMP_AT(0x29082) const int16_t hex_step_table"),
+    return [*step_parts(),
             cut("board_setup.c", "static uint8_t *own_free_unit_on(int32_t hex, int16_t player)"),
             cut("board_setup.c", "static uint8_t *adjacent_combat_unit("),
             cut("board_setup.c", "static int step_if_on_board("), skip, "#define PAIR_LIST_MAX (2 * HEX_DIRECTIONS)",
@@ -254,15 +271,54 @@ def capture_parts():
 
 
 def test_the_capture_scans_stay_on_the_board_and_count_each_unit_once(tmp_path):
-    """bugs 13, E, 14, 15: a capture needs two units -- the original counted one twice at the board's edge (an
+    """bugs 13, E, 14, 15 (and F through the count): a capture needs two units -- the original counted one twice at the board's edge (an
     off-board direction re-tested the previous neighbour) and beside a barge (its duplicate test read listed[dir]);
     stepped off the board into another column's far edge (find_capturable_astronef, orient_astronef, which also took
     ore for a turret); and refreshed its own player's stuck flags for each other player. The release does none"""
     parts, includes = capture_parts(), ("world_state.h", "players.h", "hex.h")
     release = build_and_run(tmp_path, "capture_host.c", parts, False, (), (), includes)
-    assert release == ("edge count 1\nbarge count 1\nfar astronef 0\norient edge 1, orient ore 1\n"
-                       "others refreshed 1 3\n"), release
-    pinned = build_and_run(tmp_path, "capture_host.c", parts, True, (), (), includes).splitlines()
-    assert int(pinned[0].split()[-1]) >= 2 and pinned[1] == "barge count 2", pinned
-    assert pinned[2] == "far astronef 13" and pinned[3] == "orient edge 0, orient ore 0", pinned
-    assert pinned[4] == "others refreshed 2 2", pinned
+    assert release == ("edge count 1\nbottom count 1\nbarge count 1\nedge barge count 1\nfar astronef 0\n"
+                       "near astronef 13\norient edge 1, orient ore 1\nothers refreshed 1 3\n"), release
+    pinned = build_and_run(tmp_path, "capture_host.c", parts, True, (), (), includes)
+    assert pinned == ("edge count 2\nbottom count 0\nbarge count 2\nedge barge count 2\nfar astronef 13\n"
+                      "near astronef 13\norient edge 0, orient ore 0\nothers refreshed 2 2\n"), pinned
+
+
+def board_hex(col, row):
+    """hex_on_board's rule, from its source: every column on the board; an odd column has no row 0 and no row 23"""
+    odd = col & 1
+    return 0 <= col < BOARD_COLS and odd <= row < BOARD_ROWS - odd
+
+
+def step_answers(tmp_path, pinned):
+    """{(col, row, dir): hex_step_on_board's answer} over the whole board, directions -1..6"""
+    out = build_and_run(tmp_path, "step_host.c", step_parts(), pinned, (), (), ("world_state.h", "hex.h"))
+    return {tuple(map(int, line.split()[:3])): int(line.split()[3]) for line in out.splitlines()}
+
+
+def test_a_step_is_on_the_board_when_the_hex_it_lands_on_is(tmp_path):
+    """bug F: the original's hex_step_on_board takes the parity the wrong way round at the bottom edge. The release
+    answers whether the neighbour (the game's step table) is a hex of the board, for every hex and direction, and refuses
+    a direction outside 0..5; the pinned build refuses the real hex straight below (even column, 22) and lets four kinds of
+    step from the two bottom rows onto an odd column's half hex 23"""
+    table = {}
+    for name, values in re.findall(r"\[HEX_STEP_(\w+)\] = \{([^}]*)\}", step_parts()[0]):
+        table[name] = [int(value) for value in values.split(",")]
+    assert sorted(table) == ["COL", "ROW_EVEN", "ROW_ODD"], table
+
+    def truth(col, row, dir):
+        if not 0 <= dir < HEX_DIRECTIONS:
+            return 0
+        rows = table["ROW_ODD" if col & 1 else "ROW_EVEN"]
+        return int(board_hex(col + table["COL"][dir], row + rows[dir]))
+
+    release = step_answers(tmp_path, pinned=False)
+    assert len(release) == BOARD_COLS * BOARD_ROWS * (HEX_DIRECTIONS + 2), len(release)
+    assert {key for key, answer in release.items() if answer != truth(*key)} == set()
+    pinned = step_answers(tmp_path, pinned=True)
+    wrong = {key for key, answer in pinned.items() if board_hex(*key[:2]) and answer != truth(*key)}
+    even, odd, bottom = range(0, BOARD_COLS, 2), range(1, BOARD_COLS, 2), BOARD_ROWS - 1
+    assert wrong == ({(col, bottom - 1, 1) for col in even} | {(col, bottom - 1, 1) for col in odd}
+                     | {(col, bottom - 1, 2) for col in even if col < BOARD_COLS - 1}
+                     | {(col, bottom, 3) for col in even if col < BOARD_COLS - 1}
+                     | {(col, bottom, 5) for col in even if col > 0}), sorted(wrong)

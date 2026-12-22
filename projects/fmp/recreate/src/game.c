@@ -336,8 +336,8 @@ void update_unit_stuck_flags(int16_t player)
     }
 }
 
-/* $10F32: once per other active player, update_unit_stuck_flags -- of `player` itself every time (the
- * original passes its own argument, not the loop's player) */
+/* $10F32: once per other active player, update_unit_stuck_flags -- in the pinned builds of `player` itself every
+ * time (the original passes its own argument, not the loop's player); the release passes each other player (15) */
 void update_others_stuck_flags(int16_t player)
 {
     for (int16_t other = 1; other <= num_players; other++)

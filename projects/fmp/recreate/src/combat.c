@@ -103,7 +103,8 @@ uint32_t can_fire_at(int16_t target_no, int16_t shooter_no, int16_t col, int16_t
 }
 
 /* $13A70: the unit number of an astronef (or one of its turrets) next to (col, row) whose turrets are all
- * destroyed, else 0. Every direction is stepped, on the board or not. */
+ * destroyed, else 0. The pinned builds step every direction, on the board or not, as the original; the release
+ * only those on it (bug 14). */
 int16_t find_capturable_astronef(int16_t col, int16_t row)
 {
     for (int16_t dir = 0; dir < HEX_DIRECTIONS; dir++) {
