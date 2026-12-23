@@ -17,8 +17,7 @@ Both belong to this project:
 `Pexec(0, "emblemes.tos", A4-0x7f79, A4-0x7f7a)` through `gemdos_trap`. The rebuilt release `FULL.PRG` runs the
 editor in-process instead (`recreate/src/emblem.c`, `emblem_editor`; `recreate/README.md`, "Fixes of the original").
 
-An earlier, separate project (`projects/fmp-emblemes`, never committed) has been removed: the
-editor is part of this project, in **`emblemes/`**. It is a second load image with its own
+The editor is part of this project, in **`emblemes/`**. It is a second load image with its own
 addresses, so it is a second program, `EMBLEMES.TOS`, in the same Ghidra project (`ghidra_proj/`,
 beside `FULL.PRG`), with its own names file and exports:
 

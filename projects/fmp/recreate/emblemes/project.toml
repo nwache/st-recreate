@@ -2,7 +2,7 @@
 # spliced into it (atari/splice/target.py's EMBLEMES profile; recreate/STATUS.md, "The emblem editor in FULL.PRG").
 # The kit binds one program per process: the editor's suite runs apart from FULL.PRG's (the Makefile's `splice`).
 # Paths are relative to this file's directory.
-name       = "fmp-emblemes"
+name       = "emblemes"
 prg        = "../../bin/EMBLEMES.TOS"
 names      = "../../emblemes/names.txt"
 lib        = "../build/libfmp.so"    # the kit's sources alone, as FULL.PRG's (../project.toml)

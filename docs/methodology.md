@@ -171,7 +171,7 @@ the method mis-reads is precisely the one it is blind to. Meanwhile ASCII text s
 
 Name a global by how it's *used*, across functions:
 - incremented every VBL → `frame_ctr`; counts down to 0 then triggers → `timer`.
-- ANDed with joystick bits / compared to key scancodes → `input_state`.
+- masked with joystick bits (`and`, `btst`) or compared to key scancodes → `input_state`.
 - written to `$ffff8240` region → a palette buffer; toggled 0/N and used to pick a screen
   base → `flip_idx`.
 - BCD digits `0x30..0x39` assembled for display → a score/time string.
