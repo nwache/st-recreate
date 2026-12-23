@@ -5740,3 +5740,37 @@ Checks: test_fixes_host.py 12 passed (release and pinned), the release's other h
 B), the release smoke (computer turn, back to a human) and landing_check.py (ste) pass in Hatari 2.6.1, reinstalled by
 the user; make test 558 + 26 passed (2 skipped; the count moves with the
 cost packing).
+
+## The release builds from the C alone (2026-12-23)
+
+The user's goal: anyone who clones the repository rebuilds `FULL.PRG` from the C, a step separate from the
+reverse-engineering (taking the original apart, verifying the C against it), and the build must not need the original.
+It needed two things of it: the 8x8 font, copied from bin/FULL.PRG by `release.py --extract` into an uncommitted
+`atari/release/data.S`, and target.py's import, which read FULL.PRG and EMBLEMES.TOS for the editor's address map.
+
+- The font is the C's own: `include/text_font.h` (122 glyphs, $20..$99, one line each with its character; written, not
+  const, since fixup_font_glyphs thins it), `text.c` defines `fmp_data_text_font` from it in the release build. The
+  pinned builds still point at the original's bytes ($272B2: FMP_DATA). It is not the TOS font (searched for in EmuTOS).
+  `--extract`, `data.S` and its .gitignore line are gone.
+- target.py reads no game file at import: the editor's self-modified addresses (FULL.PRG's, moved) are worked out on
+  first use (`Profile.self_modified`). A missing original is a one-line refusal (`Profile.original_bytes`, which says
+  the build does not need it) from splice.py's start, so `make test` and `make splice` stop with it; a test file run on
+  its own without bin/ still fails at its first read.
+- The header holds the original's bytes, the one such block outside the rebuilt C tables: the user's call (2026-12-23),
+  so that the release builds from the repository alone. Its sizes come from text.h's FIRST_GLYPH and GLYPH_ROWS.
+- `make release` runs `python3` when there is no venv (release.py is standard library only).
+- test_release.py: the release's font against the original's, byte for byte, in the linked program (skipped without
+  bin/); and release.py run in a child whose every open under bin/ raises builds the same program. Mutants killed: one
+  glyph bit changed in the header; release.py reading bin/FULL.PRG.
+- Also gone: release.py's SHA-1 check of FULL.PRG and the direct link to the disk dump (the user's call: the game's
+  Atarimania page is the one link). The .gitignore line for the release's old data.S stays, so a leftover one is not
+  committed.
+- Docs: README.md (root) "Build Full Metal Planète from the C"; recreate/README.md "Build the game" (three tools,
+  `make release`) and "Play it" (the disk image from the game's Atarimania page, its files unpacked, the new FULL.PRG
+  in AUTO, Hatari's command); "How a function is verified" now says what the checks need (bin/, `make venv`).
+
+Checks: a fresh clone with no bin/ and no venv builds the same FULL.PRG (144,411 B) as this tree; the program moved
+the font 212 B earlier, so it differs from the extracted-font build in layout only; the release smoke (computer turn,
+back to a human) passes in Hatari, its text drawn with the thinned font; make test 561 + 26 passed (2 skipped) before
+the review's fixes, test_release.py 8 passed after them. Review (my-code-review, high): applied as listed; the
+no-game-file test was its suggestion.

@@ -22,6 +22,19 @@ disk image ──extract──▶ GAME.PRG ──Ghidra──▶ names.txt, deco
 [`docs/workflow.md`](docs/workflow.md) walks through each phase; [`docs/README.md`](docs/README.md) indexes the
 rest.
 
+## Build Full Metal Planète from the C
+
+The reconstructed C compiles into a new `FULL.PRG` with `make`, Python 3 and the cross compiler `m68k-linux-gnu-gcc`
+with its binutils alone: no game file, no Ghidra, no emulator.
+
+```bash
+cd projects/fmp/recreate
+make release            # -> build/release/FULL.PRG
+```
+
+To install the compiler and to play the result with the original disk's pictures and sounds:
+[`projects/fmp/recreate/README.md`, "Build the game"](projects/fmp/recreate/README.md#build-the-game).
+
 ## Projects
 
 | Project | Program | State |
@@ -46,7 +59,8 @@ rest.
 - Python 3.11+, `clang` or `cc`, `make`; per project `cd projects/<game>/recreate && make venv`.
 - For the splice: `m68k-linux-gnu-gcc`. For the smoke run: Hatari (EmuTOS is enough).
 - Binaries and disk images are not in the repository: put a game's files in `projects/<game>/bin/`.
-- To build FMP's playable `FULL.PRG` from the C: `projects/fmp/recreate/README.md`, "Build the game".
+- Building FMP's `FULL.PRG` from the C needs only the cross compiler of this list: "Build Full Metal Planète from the
+  C" above.
 
 This repository began on 2026-11-28 from the `atari_reverse` workspace, which keeps the full history and the
 earlier games.

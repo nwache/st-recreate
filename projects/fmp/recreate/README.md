@@ -6,32 +6,51 @@ Names come from `../names.txt`; each function's comment gives the original addre
 
 ## Build the game
 
-**You need:**
-- Python 3.11 or later, and `make`.
-- The 68000 cross compiler `m68k-linux-gnu-gcc` with its binutils. On Fedora, that's
-  `dnf install gcc-m68k-linux-gnu binutils-m68k-linux-gnu`; on Debian or Ubuntu, `apt install gcc-m68k-linux-gnu`.
-- The original game's files in `../bin/`, copied from your own disk (they are not in the repository).
+The C in this repository compiles into a new, complete `FULL.PRG`. Building it needs nothing from the original program
+and nothing from the reverse-engineering work: no Ghidra, no emulator, no game file, no test harness.
 
-Ghidra is not needed.
+**You need** `make`, Python 3 and the 68000 cross compiler `m68k-linux-gnu-gcc` with its binutils, on Linux (or
+Windows' WSL):
+
+- Fedora: `dnf install make python3 gcc-m68k-linux-gnu binutils-m68k-linux-gnu`
+- Debian or Ubuntu: `apt install make python3 gcc-m68k-linux-gnu binutils-m68k-linux-gnu`
+
+The build calls the tools by that name (`m68k-linux-gnu-gcc`, `-ld`, `-objdump`); macOS has no package under it.
+
+**Build**, from the repository's root:
 
 ```bash
 cd projects/fmp/recreate
-make venv                                          # once: the Python environment
-.venv/bin/python atari/release/release.py --extract  # once: writes atari/release/data.S (the font) from ../bin/FULL.PRG
-make release                                       # builds build/release/FULL.PRG
+make release
 ```
 
-**The output:** `build/release/FULL.PRG`, an ordinary relocatable GEMDOS program of about 125 KB. It replaces the
-original `FULL.PRG`.
+The result is `build/release/FULL.PRG` (about 144 KB), an ordinary relocatable GEMDOS program.
 
-**Running it:**
-1. Put the game's files at the root of a disk; a double-sided 720 KB disk, since they total about 640 KB.
-2. Put the new `FULL.PRG` in `\AUTO\`.
-3. Boot.
+### Play it
 
-The smoke run checks it booting from `AUTO\` on Hatari's GEMDOS drive under EmuTOS with 1 MB:
-`python3 atari/splice/smoke.py --side release`. A real floppy, an Atari TOS ROM and a 512 KB machine are still untested
-(see "On target" below).
+The new `FULL.PRG` replaces only the program: the pictures, sounds and maps it loads are the original disk's other
+files. The disk image is on the game's [Atarimania page](https://www.atarimania.com/games/atari-st-games-full-metal-planete-9394);
+the one used here is `Full Metal Planète - Infogrames.stx`. Unpack the disk's files, then put the new `FULL.PRG` in
+their `AUTO` folder, in place of the original's. The copy protection is gone from the C, so any copy of the files
+works: a plain disk, a folder.
+
+With the Hatari emulator (`dnf install hatari` or `apt install hatari`), from the repository's root, the `.stx` in the
+folder that holds the repository (the files go beside it, outside the repository):
+
+```bash
+python3 tools/stx_extract.py "../Full Metal Planète - Infogrames.stx" --to-st ../fmp.st   # the disk's sectors
+python3 tools/st_extract.py ../fmp.st -o ../fmp-disk                                      # its files, AUTO/ included
+cp projects/fmp/recreate/build/release/FULL.PRG ../fmp-disk/AUTO/FULL.PRG                # the new program
+hatari --memsize 1 --tos-res low --monitor rgb --harddrive ../fmp-disk                    # boots it from C:\AUTO
+```
+
+`stx_extract.py` warns about cylinder 79 (CRC errors) and exits with status 1: that is the copy protection's track,
+which holds no file; the image is written all the same. Give the emulator 1 MB (`--memsize 1`). EmuTOS, which the
+distributions' Hatari packages use by default, is enough; a Hatari with no TOS of its own takes one with `--tos`.
+On a real ST, copy the files to a double-sided 720 KB disk (they total about 640 KB), the new `FULL.PRG` in `\AUTO\`.
+
+Checked in Hatari under EmuTOS with 1 MB (`python3 atari/splice/smoke.py --side release`, which needs the game's
+files in `../bin/`). A real floppy, an Atari TOS ROM and a 512 KB machine are still untested (see "On target" below).
 
 **On an STE** the same program uses the STE's DMA sound and its blitter: each feature it finds at start-up is on, and
 three keys switch them while playing (the screen's colour 0 flashes green for on, red for off):
@@ -70,6 +89,16 @@ scroll (STATUS.md "The STE's hardware scroll", phase 4).
 520 ST (STATUS.md "Memory on a 512 KB machine").
 
 ## How a function is verified
+
+This part, and everything below it, is the reconstruction's own work: checking the C against the original. Unlike the
+build, it needs the original game's 36 files in `projects/fmp/bin/`, `FULL.PRG` beside the others, and the test
+environment (`make venv`: pytest). From the repository's root, with `../fmp.st` made as in "Play it":
+
+```bash
+python3 tools/st_extract.py ../fmp.st -o projects/fmp/bin
+mv projects/fmp/bin/AUTO/FULL.PRG projects/fmp/bin/ && rmdir projects/fmp/bin/AUTO
+cd projects/fmp/recreate && make venv && make test
+```
 
 The shared differential harness (`tools/recreate_kit`, documented in its README) loads `../bin/FULL.PRG` into a flat 1 MB image at `0x10000`
 (so image addresses are Ghidra addresses), runs the ORIGINAL routine under the Musashi 68000 core and
@@ -140,7 +169,7 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
 | Path | What |
 |---|---|
 | `src/`, `include/` | the C, compiled for the 68000 only (the kit's host library, `build/libfmp.so`, holds the kit's sources alone) |
-| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; the font in `data.S`, not committed: `release.py --extract`; `emblem_cancel.py` and `editor_check.py`, the fixes' Hatari checks (the second: the in-process emblem editor against the original's two programs); `test_fixes_host.py` with `host/`, the fixes checked on the host (each fixed function cut out and run as the release and as the original), in `make test`; `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's and the smooth scroll's; `memory_check.py`, the memory they leave) |
+| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; `test_release.py`, its build and its font checked in `make test`; `emblem_cancel.py` and `editor_check.py`, the fixes' Hatari checks (the second: the in-process emblem editor against the original's two programs); `test_fixes_host.py` with `host/`, the fixes checked on the host (each fixed function cut out and run as the release and as the original), in `make test`; `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's and the smooth scroll's; `memory_check.py`, the memory they leave) |
 | `atari/standalone/` | the standalone FULL.PRG, from the C and the program's data alone: build (`standalone.py`), the data (`data.S`, not committed: written by `extract_data.py` from `bin/`), checks against the splice (`test_standalone.py`) |
 | `atari/splice/` | the spliced FULL.PRG: build (`splice.py`), the inherited-register analysis (`inherited.py`), the proof no original code runs (`reach.py`), Musashi check (`test_splice.py`), Hatari smoke (`smoke.py`) |
 | `test/test_*.py` | the catalog's and the oracle patch's checks |
@@ -249,8 +278,8 @@ original on Musashi by the same `test_splice.py`, and in Hatari by the same smok
 **The release FULL.PRG** ([`atari/release/release.py`](atari/release/release.py), `make release`) is the program
 these builds verified, linked as an ordinary GEMDOS program: the same C, stubs and target files compiled without
 `-DFMP_PINNED`, so no definition sits at an original address and the C holds no address of the original
-(`include/addrs.h`); only the font comes from the original (`atari/release/data.S`, not committed, written once by
-`release.py --extract`). It loads and runs wherever TOS puts it, and is checked in Hatari by the same smoke
+(`include/addrs.h`); the font is the C's own too (`include/text_font.h`, checked against the original's by
+`test_release.py`), so it builds with no file of the original. It loads and runs wherever TOS puts it, and is checked in Hatari by the same smoke
 (`--side release`).
 
 The smoke's run of the original (`--side original`, part of the default `both`) still needs the original

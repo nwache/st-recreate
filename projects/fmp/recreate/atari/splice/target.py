@@ -42,10 +42,19 @@ class Profile:
         self.globals_end = globals_end        # where its undeclared globals end: the C starts here
         self.build = build
         self.program_name = program_name      # the spliced file's name
-        self.self_modified = self_modified    # {address: (bytes, why)}: what the original writes into its own code
+        self._self_modified = self_modified   # {address: (bytes, why)}: what the original writes into its own code;
+        #                                       None: the mapped_from profile's, moved (self_modified, on first use)
         self.whole_program = whole_program    # every reachable function spliced (reach.py's proof applies)
         self.mapped_from = mapped_from        # the profile whose addresses the C names, when it is not this one's
         self.defines = defines                # -D switches its build adds (the editor's: FMP_SPLICE_EDITOR)
+
+    @property
+    def self_modified(self):
+        """what the original writes into its own code; the editor's is FULL.PRG's moved into its copies of the routines,
+        worked out on first use (it reads both programs: importing this module reads no game file)"""
+        if self._self_modified is None:
+            self._self_modified = _moved(self, self.mapped_from.self_modified)
+        return self._self_modified
 
     @property
     def c_a4(self):
@@ -55,9 +64,16 @@ class Profile:
     def routines(self):
         """[(entry, end, name)] of names.txt's functions, each ending where the next begins (the last at TEXT's end)"""
         entries = sorted(names_by_address(self.names, functions_only=True).items())
-        text_end = GHIDRA_TEXT + PRG_TEXT_LENGTH.unpack_from(self.original.read_bytes())[0]
+        text_end = GHIDRA_TEXT + PRG_TEXT_LENGTH.unpack_from(self.original_bytes())[0]
         ends = [entry for entry, _ in entries[1:]] + [text_end]
         return [(entry, end, name) for (entry, name), end in zip(entries, ends)]
+
+    def original_bytes(self):
+        """the original program's file, or a clear refusal when the game's files are not in bin/"""
+        if not self.original.exists():
+            raise SystemExit(f"missing {self.original}: the reconstruction's checks need the original game's files in"
+                             f" {self.original.parent}/ (recreate/README.md); building the game does not")
+        return self.original.read_bytes()
 
     def address_map(self):
         """the C's FULL.PRG addresses -> this program's (AddressMap); None when the C's addresses are this program's"""
@@ -133,14 +149,15 @@ EMBLEMES = Profile(
     a4=0x1cca2,                            # crt0_set_a4: DATA + 0x7ffe
     globals_end=0x15760,                   # file_dta's long at $1575C, the highest (emblemes/names.txt)
     build=RECREATE / "build" / "splice_emblemes", program_name="EMBLEMES.TOS",
-    # plot_pixel_patched's four bit instructions ($144E4) are no sink: the C writes and reads them as the original does
-    self_modified={},
+    # FULL.PRG's, moved (Profile.self_modified); plot_pixel_patched's four bit instructions ($144E4) are no sink: the C
+    # writes and reads them as the original does
+    self_modified=None,
     whole_program=False, mapped_from=FULL, defines=("FMP_SPLICE_EDITOR",))
 
 
-def _moved(addresses):
+def _moved(profile, addresses):
     """FULL.PRG's self-modified addresses in the editor's copies of the routines (draw_line, draw_hline, fill_rect)"""
-    address_map, moved = EMBLEMES.address_map(), {}
+    address_map, moved = profile.address_map(), {}
     for address, value in addresses.items():
         ours = address_map.routine_offset(address)
         if ours is None:
@@ -148,8 +165,6 @@ def _moved(addresses):
         moved[ours] = value
     return moved
 
-
-EMBLEMES.self_modified.update(_moved(FULL.self_modified))
 
 PROFILES = {profile.key: profile for profile in (FULL, EMBLEMES)}
 

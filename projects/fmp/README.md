@@ -164,6 +164,7 @@ Found while reading the program, not checked against the manual, so a "hidden" k
 `recreate/STATUS.md`; `make -C projects/fmp/recreate venv test`).
 `modules.txt` maps the binary back to its source files (address ranges, one line per module);
 `reapply.sh` then also writes `decomp/<module>.c/.h` (generated, not committed, like `decomp.c`).
-`bin/` (game files, not distributed — bring your own disk), `names.txt`, `run.sh` (bootstrap,
+`bin/` (game files, not distributed, needed by the analysis and the checks but not by the build — where to get the
+disk image and how to unpack it: `recreate/README.md`, "Play it"), `names.txt`, `run.sh` (bootstrap,
 wipes names), `reapply.sh` (apply `names.txt`, re-export `decomp.c`). The headless scripts need
 `GHIDRA_HOME` and `JAVA_HOME` set (see `tools/ghidra_env.sh`).

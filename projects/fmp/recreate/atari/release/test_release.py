@@ -2,9 +2,12 @@
 address of the original fails here, not only in `make release`), holds no reference to fmp_ghidra_zero, is a well-formed
 GEMDOS program (its TEXT / DATA / BSS sizes, every fixup inside TEXT + DATA), and has every global smoke.py pokes. And,
 without a build: every FMP_ENTRY names the catalog function whose entry it gives (the pinned build never reads the name,
-so a wrong one would surface only in the release link -- or bind the wrong stub)."""
+so a wrong one would surface only in the release link -- or bind the wrong stub). And the release's own font
+(include/text_font.h) is the original's, byte for byte (when bin/ holds the game: the build itself needs no file of it)."""
+import os
 import re
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
@@ -15,10 +18,22 @@ sys.path.insert(0, str(HERE.parent / "splice"))
 sys.path.insert(0, str(HERE))
 import splice                                    # noqa: E402
 import release                                   # noqa: E402
+from target import FULL                          # noqa: E402  the font is FULL.PRG's, whatever FMP_SPLICE_TARGET says
 import prg                                       # noqa: E402  (tools/prg.py, on splice.py's path)
 
 FMP_ENTRY_USE = re.compile(r"FMP_ENTRY\((0x[0-9a-f]+)u?,\s*(\w+)\)")
 NOT_IN_CATALOG = {"timer_a_idle_irq": 0x24b00}   # entry.S's own: the original's bare rte
+FONT_ADDRESS, FONT_BYTES = 0x272b2, 976          # the original's 8x8 font: text.c's FMP_DATA, text_font.h's TEXT_FONT_BYTES
+# the release built in a child whose every open under bin/ raises: the build must read no file of the original game
+NO_GAME_FILES = """
+import runpy, sys
+bin_dir, sys.argv = sys.argv[1], sys.argv[2:]    # python -c CODE BIN_DIR release.py ARGS...
+def refuse(event, args):
+    if event == "open" and isinstance(args[0], str) and args[0].startswith(bin_dir):
+        raise PermissionError(f"the release build opened {args[0]}")
+sys.addaudithook(refuse)
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
 SMOKE_GLOBALS = ("ai_hex_scores", "ai_commands", "turn_countdown", "mouse_buttons", "mouse_x", "mouse_y")
 
 
@@ -36,8 +51,6 @@ def test_every_entry_names_its_function():
 
 @pytest.fixture(scope="module")
 def built(tmp_path_factory):
-    if not release.DATA_S.exists():
-        pytest.skip(f"{release.DATA_S} is missing: run `atari/release/release.py --extract` (it reads bin/FULL.PRG)")
     build = tmp_path_factory.mktemp("release")
     elf = release.compile_and_link(build)
     image, fixups = release.build_prg(elf)
@@ -87,3 +100,22 @@ def test_the_increment_hazard_scan():
     fine = ("\tmovel %a0@+,%a1@+", "\tmoveml %a0@+,%d0-%d7/%a2-%a3", "\tmovel %a0@+,%d0", "\tmoveaw %a0@-,%a0")
     assert all(release.INCREMENT_HAZARD.search(line) for line in hazards)
     assert not any(release.INCREMENT_HAZARD.search(line) for line in fine)
+
+
+@pytest.mark.skipif(not FULL.original.exists(), reason="the font is compared against the original game's (bin/)")
+def test_the_font_is_the_originals(built):
+    """text_font.h against FULL.PRG's font at FONT_ADDRESS, in the program the build linked (fmp_data_text_font)"""
+    _, _, (base, blob, _, symbols) = built
+    ours = blob[symbols["fmp_data_text_font"] - base:][:FONT_BYTES]
+    original = splice.load_prg(FULL.original)["body"]
+    assert ours == original[FONT_ADDRESS - splice.GHIDRA_TEXT:][:FONT_BYTES]
+
+
+def test_the_build_reads_no_game_file(built, tmp_path):
+    """release.py run as `make release` runs it, every open under bin/ refused: the same program, byte for byte"""
+    out = tmp_path / "FULL.PRG"
+    env = {key: value for key, value in os.environ.items() if key != "FMP_SPLICE_TARGET"}
+    done = subprocess.run([sys.executable, "-c", NO_GAME_FILES, str(FULL.original.parent),
+                           str(HERE / "release.py"), "--out", str(out)], env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert out.read_bytes() == built[0]

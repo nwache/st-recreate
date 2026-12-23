@@ -79,7 +79,8 @@ standalone: $(CAND) $(ORACLE)
 
 # ---- the release ST program (atari/release/release.py) ------------------------------------------
 # build/release/FULL.PRG: the same C linked as an ordinary program, no address of the original in it, so it loads and
-# runs anywhere (atari/release/data.S, the font, written once by `release.py --extract` from bin/FULL.PRG). Checked by
+# runs anywhere. It needs the cross compiler and python3 alone: no game file (the font is include/text_font.h), no venv
+# (release.py is the standard library's; the venv's python when there is one). Checked by
 # the Hatari smoke run: python3 atari/splice/smoke.py --side release
 # and its fixes of the original (README "Fixes of the original"): python3 atari/release/emblem_cancel.py
 # and its STE extras (README "On an STE"): python3 atari/release/ste_check.py
@@ -89,4 +90,4 @@ standalone: $(CAND) $(ORACLE)
 # and the tide's dissolve against its sound, in VBLs (the same section, step 2c): python3 atari/release/tide_bench.py
 .PHONY: release
 release:
-	$(PY) atari/release/release.py
+	$(if $(wildcard $(PY)),$(PY),python3) atari/release/release.py

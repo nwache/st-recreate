@@ -595,6 +595,7 @@ def text_end():
 
 
 def main():
+    PROFILE.original_bytes()                     # the original in bin/, or a one-line refusal (make test starts here)
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", type=Path, help="the program (default: FULL.PRG in --build)")
     parser.add_argument("--define", action="append", default=[], metavar="NAME=VALUE",
