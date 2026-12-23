@@ -18,7 +18,7 @@ FIVE CASES, and the failure each exists to catch:
     the handed-back-disk case the hardware runbook depends on.
   * the BOOT SECTOR IS NOT EXECUTABLE — TOS runs sector 0 when its words sum to $1234, and a volume
     that carries no boot code must never hit it. Including the re-draw that makes it so.
-  * a ROOT DIRECTORY THAT DECODES EMPTY — the BPB of a real dump (gw/dumps/zynaps/zynaps.st)
+  * a ROOT DIRECTORY THAT DECODES EMPTY — the BPB of a real dump (a Zynaps disk dump)
     under-counts its FATs, which puts the root on an empty sector: the reader listed nothing and
     exited 0, reporting "this disk is empty" for a disk holding 63 files. Zero live entries must
     warn, name the sector the root is really on, and be readable through the FAT-count override.
@@ -143,7 +143,7 @@ def test_a_root_that_decodes_empty_warns_and_says_where_it_really_is(tmp_path):
     """An under-counted FAT count moves the root onto an empty sector — "0 files" must not be clean.
 
     The image is built honestly and then only its BPB FAT count is understated, which is exactly
-    what gw/dumps/zynaps/zynaps.st carries. The diagnosis has to name the sector the root is really
+    what a Zynaps disk dump carries. The diagnosis has to name the sector the root is really
     on and the FAT count that puts it there, and that count has to make the volume readable."""
     files = _sample_files(tmp_path, count=2)
     image, _layout = _build(tmp_path, files)
