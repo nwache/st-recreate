@@ -5,7 +5,7 @@
  * The release build's own copy (text.c defines fmp_data_text_font from it); the pinned builds keep pointing at the
  * original's bytes (FMP_DATA, include/addrs.h), and atari/release/test_release.py checks this table against them.
  * Written, not const: fixup_font_glyphs (menu.c) thins the letters and digits at start-up.
- * The one block of the original's bytes the repository keeps outside the C tables it rebuilt: the user's call, so that
+ * The one block of the original's bytes the repository keeps outside the C tables it rebuilt: the author's call, so that
  * the release builds from this repository alone (recreate/README.md, "Build the game").
  * Included once, by text.c. */
 #ifndef FMP_TEXT_FONT_H

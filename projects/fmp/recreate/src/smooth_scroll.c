@@ -11,7 +11,7 @@
  *
  * WITHOUT THE BLITTER (an ST, the blitter off, or a PSG sample playing): no frame, the original's hex jump. The 68000
  * could only move the window by whole groups across: one frame between across, two down, about three VBLs each, so a
- * hex took 16 VBLs across and 25 down against the original's jump's 10 either way. The user chose the jump on the ST
+ * hex took 16 VBLs across and 25 down against the original's jump's 10 either way. The author chose the jump on the ST
  * (STATUS.md "The STE's hardware scroll", step 2d): as fast as the original, the same in every direction. */
 #include "smooth_scroll.h"
 

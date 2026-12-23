@@ -623,7 +623,7 @@ failed is not a pin.
 ### 12. A gate crossed by a poke is a gate whose input path never ran
 
 **Hit on iron, on the same machine as 11 and one run later.** Wonder Boy's play floppy now booted the
-user's 4 MB STE to the title screen, and **fire did not pass the title gate** with the stick confirmed
+author's 4 MB STE to the title screen, and **fire did not pass the title gate** with the stick confirmed
 in port 1. Wonder Boy's batch 44 phase H addendum has the record.
 
 **The defect itself is 11's other half** — a write to a device register that a substituted boot slice

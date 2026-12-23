@@ -1688,7 +1688,7 @@ look_at_board, with its own waits) stays unscripted.
 
 `turn_deployment` ($10480, game.c; host only). The round's banner is shown, then each active player in turn
 deploys after their turn begins: by hand (human_deploy) for a human or a computer marked in DEPLOY_BY_HAND, else
-from the deployment file. Shots are reset and the player's state saved after each. Cases follow the user's plan:
+from the deployment file. Shots are reset and the player's state saved after each. Cases follow the author's plan:
 every player human, each one's deployment a scripted session placed by poll arithmetic (release wait, banner,
 human_deploy's opening wait, idle passes, the timer's event).
 
@@ -1714,7 +1714,7 @@ A left click lands it on the hex under it when four things hold:
 The zones are drawn only on a pass whose left click failed. Once landed, the astronef and turrets go on the unit
 map, and the touchdown sound then the step sound play out (a right click cuts either short). It returns the zone.
 
-Each case is a scripted session, following the user's plan. The overview is left after one pass (TIMER_EVENT set) and
+Each case is a scripted session, following the author's plan. The overview is left after one pass (TIMER_EVENT set) and
 the descent's swaps run on the repeating tick. Then come idle passes, turns, now and then a failed left click (sea,
 a taken zone, turrets out of the zone, turrets on sea), and finally a landing on a hex prepared for it (it and its
 six neighbours land in a free zone). Each sound start that cuts a playing one is a store at play_sample's
@@ -2392,7 +2392,7 @@ into a packet that is not open, through a flipped handler offset. The reviewer f
 wording fixed).
 - **Unpinned (kit):** a table key's release (it always reads the port twice: one declaration cannot serve two
   reads), the MIDI path (status bit 7 clear: $FFFC04/06 are no slot of the hardware model; recorded out of scope,
-  the user's call 2026-11-30), and acia_interrupt's loop back (GPIP is static: bit 4 low would loop for ever).
+  the author's call 2026-11-30), and acia_interrupt's loop back (GPIP is static: bit 4 low would loop for ever).
 - Mutation (2026-11-30, the helpers named too): 35/37. **Equivalent (2):** an unlisted key's d2 as 1 for 0 (bit 5
   clear either way), os_refused's value (discarded).
 
@@ -3223,7 +3223,7 @@ proof). What verifies it is batch 126's table.
 
 ## Copy protection removed, 2026-12-06
 
-The user's call: no new original floppies will be made, so the reconstruction drops the copy protection. What the
+The author's call: no new original floppies will be made, so the reconstruction drops the copy protection. What the
 original does: game_main Supexec's `copy_protection_check_sv` ($260A8, a `bra.w` to the body at $262DC), which drives
 the floppy controller on track 79 (side 0: sector 0 and 69 more IDs, all with CRC errors on the original disk) and
 returns 0 on the original `.stx`; on a copy it returns `0x22b7` and game_main clears the eight AI buffer pointers
@@ -3264,7 +3264,7 @@ neither runs the patched slice), against 7:52 at kit 76a5a2c -- the cases added 
 
 ## Toward the native rewrite, step 1: generators on the original, batteries folded, pinned definitions (2026-12-06)
 
-The user chose a native C rewrite (plain C data and pointers, no `image + address`) for a fully relocatable program.
+The author chose a native C rewrite (plain C data and pointers, no `image + address`) for a fully relocatable program.
 Native C cannot share the original's memory on the host (64-bit little-endian pointers, its own layout), so its
 verification moves to the 68000 build (test_splice.py). Before any module changes, the tooling that still leans on
 the host C goes:
@@ -3313,7 +3313,7 @@ Results: `make test` 499 passed in 14:56 with the cache warm (508 before: the tw
 
 `make test` is now the spliced program against the original, both on Musashi (the Makefile's `TARGET_TEST = splice`,
 the kit's new hook); the host differential stays as `make host` until the first native module leaves it behind (the
-user's call). Mutants are built and judged the same way (project.toml `[batch.target]`).
+author's call). Mutants are built and judged the same way (project.toml `[batch.target]`).
 
 - **Every catalog row on the target.** The 24 rows that are not spliced (the long-arithmetic helpers, the text
   helpers, the timer A setters, the TOS trap stubs, crt0_set_a4, ikbd_send_byte, swap_screens) get a stub that nothing
@@ -3409,7 +3409,7 @@ no `image`, and read the world through C data instead of `image + FMP_ADDR(...)`
 - **The transition**: native code calling a function still on the image model passes `LEGACY_IMAGE` (0, the image
   model's own image on the ST); it goes as each callee turns native. Callers still on the image model pass
   `image + list` for build_unit's list and nothing for the rest.
-- **The host differential is retired** (the user's call, 2026-12-07: "until the first native module breaks it"): a
+- **The host differential is retired** (the author's call, 2026-12-07: "until the first native module breaks it"): a
   host caller of these functions would read the host's own, unset globals. `test/test_catalog.py` keeps the suite's
   four checks (cases for every row, names.txt names, the STATUS table, the image offset rule), run in `make test` with
   `test_oracle_patches.py`; the per-function host run is gone. The kit's suite.py keeps it for other projects.
@@ -4664,7 +4664,7 @@ $1E28A and $1DB1E): the bug is the original's, and memory decides whether it sho
   words from the sprite's first two bytes, a word count (so up to 65,535 words, 128 KB). With zeros there it copies two
   words; with what an earlier load left there it writes over the program from the slots' 0x820-byte bank.
 - Reproduced in Hatari on both programs by poking 0x7f x 0x7f into the allocated buffer's sprite before a cancel: the
-  original and the release build freeze alike, with the user's picture (the cursor's saved background, the selector's
+  original and the release build freeze alike, with the author's picture (the cursor's saved background, the selector's
   hatched button, put back by the VBL; no pointer; the set-up loop dead). The release build froze on a plain boot too:
   the block lands on bytes an earlier load left, which differ from the original's because the layout does.
 - The fix, in the release build only (`#ifndef FMP_PINNED`, so the pinned builds stay the original for the
@@ -4936,7 +4936,7 @@ measurement):
 
 ### The STE's hardware scroll (2026-12-17 to 2026-12-19)
 
-The smooth scroll above made a hex step slower than the original's jump on an STE. Its replacement there (user's
+The smooth scroll above made a hex step slower than the original's jump on an STE. Its replacement there (author's
 choice, 2026-12-17): the STE video's fine scroll. The board is drawn into a picture larger than the screen and the
 screen shows a window of it, moved every VBL by the video's registers alone, while the game draws the next picture.
 The panels, the name and timer line and the pointer stay put on screen (redrawn by the VBL at the window's place), the
@@ -4973,7 +4973,7 @@ yet (the stride stays 160 until the playfield draws):
 The release build is 83 bytes larger.
 
 **Step 2, the playfield, its panels hidden while the board glides** (branch fmp/hwscroll-hidden: one of two versions
-the user is to compare; the other, fmp/hwscroll-sync, keeps the panels on screen). src/playfield.c, include/playfield.h.
+the author is to compare; the other, fmp/hwscroll-sync, keeps the panels on screen). src/playfield.c, include/playfield.h.
 - **Detection:** ste_detect reads the cookie jar's _MCH too: the STE family (its high word 1, the STE and Mega STE)
   sets ste_present's STE_VIDEO (4), which the keys do not switch (ste_enabled stays STE_ALL's bits). The playfield runs
   with STE_VIDEO and the blitter on (the terrain's copies into a picture); otherwise the slide as before.
@@ -5024,7 +5024,7 @@ the user is to compare; the other, fmp/hwscroll-sync, keeps the panels on screen
 | release, ST | 6.00 | 16.00 | 24.85 |
 | release, STE | 6.00 | 9.75 | 8.59 |
 
-**Step 2b, the user's test (2026-12-18): the glide's pace, the pointer, the tide's dissolve.** The user found the
+**Step 2b, the author's test (2026-12-18): the glide's pace, the pointer, the tide's dissolve.** The author found the
 glide slower and hanging at each hex row with the hex borders on, jerky going up (smooth down), different left and
 right, and asked for it faster and the same every way; the pointer blinking as the mouse moves (not so in the
 original); the tide's dissolve slower than the original's, going on after its sound. This replaces step 2's speeds
@@ -5077,10 +5077,10 @@ original); the tide's dissolve slower than the original's, going on after its so
   review), the pointer's draw in a picture (its stride, CURSOR_DX) compared with nothing, the dissolve's pace measured
   by hand (a scratch tide_bench).
 
-**Step 2b, the user's second test (2026-12-18): open points.** On STE, 620a748's glide is smooth and fast and the
+**Step 2b, the author's second test (2026-12-18): open points.** On STE, 620a748's glide is smooth and fast and the
 pointer no longer blinks. Two points remain, not started:
 - **The tide's dissolve now ends before its sound** (measured 432 VBLs against the sound's 448 on STE): the game
-  moves on while the sound still plays. The user wants both to end together. Candidate: pace the dissolve on the
+  moves on while the sound still plays. The author wants both to end together. Candidate: pace the dissolve on the
   sample's own end (`sample_playing`, or the sample's length in VBLs) rather than the fixed 433 VBLs; check ST too
   (456 against 473), and the no-sound case.
 - **The panels stay shown in the deployment round (round 2) while the map scrolls.** The deployment's scroll does
@@ -5114,11 +5114,11 @@ pointer no longer blinks. Two points remain, not started:
   of the pass count, the end's tick and the music guard each caught); tide_bench.py on the final build; reviewed
   (my-code-review, high: the duplicated glide code, the music case, stale comments, fixed).
 - **Not checked / deferred:** the deployment glide in Hatari (no harness reaches round 2: a new game and its
-  landing), left to the user's STE test; a press that comes after the settle test and before select_poll is handled
+  landing), left to the author's STE test; a press that comes after the settle test and before select_poll is handled
   with the display still behind (the human turn's too: a narrow window); choose_landing (round 1) and scroll_view_to
   still jump or slide (phase 4); the no-sound dissolve (433 VBLs on _frclock) not run.
 
-**Step 2d, the ST's scroll back to the original's jump (2026-12-18).** The user found the ST's slide too slow (16 VBLs
+**Step 2d, the ST's scroll back to the original's jump (2026-12-18).** The author found the ST's slide too slow (16 VBLs
 a hex across, 25 down: one frame between across, two down, the 68000 moving the window by whole groups only) and
 wanted every direction at the same speed. Chosen: the original's hex jump wherever the blitter is not free (an ST,
 the blitter off, a PSG sample playing): smooth_scroll draws no frame there (its whole_groups rounding gone); an STE
@@ -5139,7 +5139,7 @@ with the blitter keeps its slide (landing, scroll_view_to) and its glide (the hu
   removed; stale comments (README, map_buffer.h, map_buffer.c) fixed.
 - map_buffer_slide's 68000 branch (whole groups) is now reached only by the self-test's step ends (0 or a whole hex).
 
-**The user's third test (2026-12-18).** On STE: the deployment round's glide good (step 2c). Next, phase 4 (not
+**The author's third test (2026-12-18).** On STE: the deployment round's glide good (step 2c). Next, phase 4 (not
 started): choose_landing's edge scroll on the glide (round 1; its landing marker follows the mouse, so it is drawn
 in each picture instead of hidden), and scroll_view_to's landing pan (human and computer landings) on the glide. The
 ST keeps the original's jump.
@@ -5156,7 +5156,7 @@ atari/release/landing_check.py (below):
   next frame with the descent's looping sound to refill, and the next VBLs came late (50 of 511 taken after line 64,
   none without the marker): a row costs about 1,600 cycles, and staying ahead of the beam needs under about 900.
 The gain was small: round 1 is one screen per player, and on an STE its slide (the marker in each in-between frame)
-already looks smooth to the user, at about 15 VBLs a hex. All of it reverted on the user's call; round 1 and the pan
+already looks smooth to the author, at about 15 VBLs a hex. All of it reverted on the author's call; round 1 and the pan
 keep the slide (the ST its jump). Phase 4 is closed.
 - **atari/release/landing_check.py** (kept): the release program at real speed to round 1 -- F2, the set-up keys
   (slot 1 a human, slot 2 a computer; sent once each, not checked), Return past the disk prompt, Esc until the landing
@@ -5177,8 +5177,8 @@ byte-identical; make test passed.
 
 ## The emblem editor in FULL.PRG (plan, 2026-12-19)
 
-The user's call: once EMBLEMES.TOS was named (projects/fmp/emblemes/), fold the editor into the rebuilt FULL.PRG as
-a function, since most of it is FULL.PRG's own library. Decided with the user: the editor's C is verified as the
+The author's call: once EMBLEMES.TOS was named (projects/fmp/emblemes/), fold the editor into the rebuilt FULL.PRG as
+a function, since most of it is FULL.PRG's own library. Decided with the author: the editor's C is verified as the
 game's is, spliced into EMBLEMES.TOS and run beside the original on Musashi; in the release the editor reuses the
 game's screens (and its cadre.pak) instead of allocating its own.
 
@@ -5476,7 +5476,7 @@ Added for the game:
   timing (its second Pexec, loaded faster, did it in the check too), and a worse one: the key-up reaches the child's
   driver, not FULL.PRG's, so FULL.PRG's last_key keeps F4 and its menu runs the editor again on return. One driver and
   the wait remove both;
-- the input that left the editor waited for too, before the menu's loop runs (added at the user's request, the same
+- the input that left the editor waited for too, before the menu's loop runs (added at the author's request, the same
   day, as the fix of the original's stale F4): in-process the editor and the menu share the pointer and the buttons,
   and the editor's quit button (23-46, 168-190) lies over the menu's first button (24-56, 163-193, the intro and a new
   game), so a quit click still down when the menu's loop started picked it -- the QUIT HELD run of editor_check.py
@@ -5512,9 +5512,9 @@ checks", keeps the four lessons. Reviewed (my-code-review, high): the check's ju
 missing-file guard came from it.
 
 
-## Known bugs fixed (2026-12-20, the user's call: every bug fixed, none kept as fidelity)
+## Known bugs fixed (2026-12-20, the author's call: every bug fixed, none kept as fidelity)
 
-The known bugs, as listed for the user on 2026-12-20 (the numbers this section uses), and where each stands:
+The known bugs, as listed for the author on 2026-12-20 (the numbers this section uses), and where each stands:
 
 | # | Where | Bug | Status |
 |---|---|---|---|
@@ -5541,7 +5541,7 @@ The known bugs, as listed for the user on 2026-12-20 (the numbers this section u
 | 20 | text.c draw_char | a high byte kept in the glyph index; a row cut at the top clip misread the font | fixed below |
 | 21 | files.c file_selector | page down onto an empty page; an empty row cleared the pick | fixed below |
 
-Found on the way, and fixed after (the user's call, the same day; below, "A-D"):
+Found on the way, and fixed after (the author's call, the same day; below, "A-D"):
 
 | # | Where | Bug | Status |
 |---|---|---|---|
@@ -5553,7 +5553,7 @@ Found on the way, and fixed after (the user's call, the same day; below, "A-D"):
 
 And the release's own: the 520 ST's memory, a real TOS ROM never tried, the ST tide sound.
 
-The user asked for bugs 4-10 and 16-21 fixed. Each fix is in the release build only (`#ifndef FMP_PINNED`): the pinned builds stay the original's, which the
+The author asked for bugs 4-10 and 16-21 fixed. Each fix is in the release build only (`#ifndef FMP_PINNED`): the pinned builds stay the original's, which the
 differential compares instruction for instruction, and are not shipped. Each has a check that fails without it --
 Hatari where a script reaches the bug, else atari/release/test_fixes_host.py, which cuts the function out of its
 source and runs it on the host twice: as the release (the right answer) and with -DFMP_PINNED (the original's wrong
@@ -5659,7 +5659,7 @@ that still called the fixed behaviour "kept" (draw_char, pen_number, ikbd_read_b
 file_selector, the fill's frame); this table; docs/gotchas.md "Host tests of a release fix". Checks after: make test,
 editor_check.py, emblem_cancel.py and the release smoke on the final build.
 
-**A, B: 32-row emblem files** (the user's call after the review). Every emblem the game and the editor make is 31 rows
+**A, B: 32-row emblem files** (the author's call after the review). Every emblem the game and the editor make is 31 rows
 (EMBLEMES.SPR's twelve, FLAG001.EMB, the editor's: above), so only a file made elsewhere can be 32 rows -- and the only
 emblems A and B harm. load_emblem_bank now accepts 29..31 rows (EMBLEM_ROWS_MAX): a 32-row file answers READ ERROR, so
 neither the slot overrun nor the name over the last row can happen. copy_sprite's extra word is left as the original
@@ -5686,7 +5686,7 @@ Noted, harmless, left as they are: copy_sprite's extra word reads 2 bytes past t
 (a read only), and draw_file_list_page draws up to slot `count` (one past the list: list_save_files cleared it, so an
 empty row).
 
-**13, E, 14, 15: the capture scans and the stuck flags** (the user's call; 11 and 12 were struck: misread mutants).
+**13, E, 14, 15: the capture scans and the stuck flags** (the author's call; 11 and 12 were struck: misread mutants).
 - 13, count_adjacent_combat_units and count_combat_units_next_to_pair: an off-board direction kept the previous
   neighbour and tested it again, so one unit at the board's edge counted twice -- a capture, which needs two, went
   through with one. The release skips an off-board direction (step_if_on_board answers whether it stepped;
@@ -5714,7 +5714,7 @@ and the release smoke pass; then a pull request to bring today's fixes to main (
 them). Open, the release's own: the 520 ST's memory, a real TOS ROM never tried, the ST tide sound's length.
 
 **The review of cbd6dc6, and bug F (2026-12-22).** The my-code-review gate (high, three reviewers) on 13, E, 14, 15
-found the fixes right and the pinned paths untouched, and three gaps, all fixed here (the user's call to fix F in
+found the fixes right and the pinned paths untouched, and three gaps, all fixed here (the author's call to fix F in
 the same round):
 - F, hex_step_on_board ($1685A), which the fixes skip off-board directions by (and some twenty other callers:
   pathfinding, the AI, landing, deployment, the pontoon and coast scans): its per-direction bounds are wrong at the
@@ -5738,12 +5738,12 @@ the same round):
   orient_astronef's facing write, done twice in the release, is once.
 Checks: test_fixes_host.py 12 passed (release and pinned), the release's other host tests 10, make release (144,411
 B), the release smoke (computer turn, back to a human) and landing_check.py (ste) pass in Hatari 2.6.1, reinstalled by
-the user; make test 558 + 26 passed (2 skipped; the count moves with the
+the author; make test 558 + 26 passed (2 skipped; the count moves with the
 cost packing).
 
 ## The release builds from the C alone (2026-12-23)
 
-The user's goal: anyone who clones the repository rebuilds `FULL.PRG` from the C, a step separate from the
+The author's goal: anyone who clones the repository rebuilds `FULL.PRG` from the C, a step separate from the
 reverse-engineering (taking the original apart, verifying the C against it), and the build must not need the original.
 It needed two things of it: the 8x8 font, copied from bin/FULL.PRG by `release.py --extract` into an uncommitted
 `atari/release/data.S`, and target.py's import, which read FULL.PRG and EMBLEMES.TOS for the editor's address map.
@@ -5756,13 +5756,13 @@ It needed two things of it: the 8x8 font, copied from bin/FULL.PRG by `release.p
   first use (`Profile.self_modified`). A missing original is a one-line refusal (`Profile.original_bytes`, which says
   the build does not need it) from splice.py's start, so `make test` and `make splice` stop with it; a test file run on
   its own without bin/ still fails at its first read.
-- The header holds the original's bytes, the one such block outside the rebuilt C tables: the user's call (2026-12-23),
+- The header holds the original's bytes, the one such block outside the rebuilt C tables: the author's call (2026-12-23),
   so that the release builds from the repository alone. Its sizes come from text.h's FIRST_GLYPH and GLYPH_ROWS.
 - `make release` runs `python3` when there is no venv (release.py is standard library only).
 - test_release.py: the release's font against the original's, byte for byte, in the linked program (skipped without
   bin/); and release.py run in a child whose every open under bin/ raises builds the same program. Mutants killed: one
   glyph bit changed in the header; release.py reading bin/FULL.PRG.
-- Also gone: release.py's SHA-1 check of FULL.PRG and the direct link to the disk dump (the user's call: the game's
+- Also gone: release.py's SHA-1 check of FULL.PRG and the direct link to the disk dump (the author's call: the game's
   Atarimania page is the one link). The .gitignore line for the release's old data.S stays, so a leftover one is not
   committed.
 - Docs: README.md (root) "Build Full Metal Planète from the C"; recreate/README.md "Build the game" (three tools,

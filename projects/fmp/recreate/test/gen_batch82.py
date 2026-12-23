@@ -1,5 +1,5 @@
 """Case generators for batch 82: human_choose_landing, a human player's landing site, scripted as the kit's scheduled
-writes (the user's plan for the human screens, as batches 80-81).
+writes (the author's plan for the human screens, as batches 80-81).
 
 Polls of poll_select_input are counted across the run: the opening wait for a release (one), the overview's single
 pass (two: TIMER_EVENT is set, so it leaves after it), then two a pass of the landing loop (the right-click test, then
