@@ -2,7 +2,7 @@
 """GEMDOS .PRG library: the header and DRI relocation parsers, the OS trap names and a 68000
 instruction decoder.
 
-Stdlib only. The one PRG parser of the workspace: the oracle's loader, prg_relayout, port_names and
+Stdlib only. The one PRG parser of the repository: the oracle's loader, prg_relayout, port_names and
 the splice writer all read a program through it, and the splice's call-site walk decodes instructions
 with `decode()`. Its priority is the *correct instruction length* (the 68000 effective-address
 extension-word rules), pinned by tools/recreate_kit/test/test_prg_decode.py; longwords in the
@@ -198,7 +198,7 @@ EXG_FORMS = {(0xc, 5, 0): "exg d%d,d%d", (0xc, 5, 1): "exg a%d,a%d", (0xc, 6, 1)
 # tools/recreate_kit/test/test_prg_decode.py catches); the REGISTER forms print as a perfectly ordinary
 # `add.b d0,d1` and no automatic check can see them, which is why the reference encodings in that
 # test pin the order explicitly. Missing the ABCD half cost two wrong routine NAMES in
-# atari_reverse:projects/wonderboy/names.txt ($51ac's `abcd d1,d0` read as a mask) before the bytes were re-read.
+# Wonder Boy ($51ac's `abcd d1,d0` read as a mask) before the bytes were re-read.
 PAIR_OPS = {0x8: "sbcd", 0x9: "subx", 0xb: "cmpm", 0xc: "abcd", 0xd: "addx"}
 PAIR_BYTE_ONLY = (0x8, 0xc)      # SBCD/ABCD have no .w/.l: those opmodes are EXG (C) or illegal (8)
 PAIR_EA_REGISTER, PAIR_EA_MEMORY = 0, 1

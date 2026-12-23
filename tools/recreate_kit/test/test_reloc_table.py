@@ -112,7 +112,7 @@ def test_java_refuses_a_truncated_reloc_table():
     assert TRUNCATED_BOUND_RE.search(JAVA.read_text()), (
         f"{JAVA.name}'s parseRelocs no longer throws on relocOff + {FIRST_FIXUP_BYTES} > "
         "d.length. Guarding only `relocOff >= d.length` reads past the array on a file with "
-        "1-3 spare bytes (atari_reverse:projects/bubbleghost/bin/GHOST.LOA is one).")
+        "1-3 spare bytes (Bubble Ghost is one).")
 
 
 def test_empty_reloc_table_is_no_relocations():

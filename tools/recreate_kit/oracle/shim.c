@@ -13,8 +13,8 @@
  * build if that value is ever ON. It is the kit-wide half of the pin: the -D would otherwise be
  * silently undone by a `make OCFLAGS=...`, a dropped continuation, or an upstream m68kconf.h whose
  * #ifndef guard went away, and the only thing that would notice is one project's test suite
- * (atari_reverse:projects/wonderboy/recreate/test/test_copylock.py::test_the_oracles_cpu_takes_no_trace_exception,
- * which stays as the behavioural half — it checks that Musashi HONOURS the setting). Same reasoning
+ * (Wonder Boy's,
+ * the behavioural half — it checks that Musashi HONOURS the setting). Same reasoning
  * as OS_NO_REFUSAL_TALLY below: a build flag can be forgotten where an adjacent check cannot. */
 #if M68K_EMULATE_TRACE != M68K_OPT_OFF
 #error "the oracle requires M68K_EMULATE_TRACE OFF (kit.mk OCFLAGS); see TRAP_MODEL.md"
@@ -51,7 +51,7 @@ static uint8_t  g_wseen[WSEEN_SPAN / 8];
 
 /* --- optional executed-PC coverage (off by default; osh_cov_enable turns it on) --------------
  * A bit per image byte address, accumulated ACROSS osh_run calls (reset with osh_cov_reset), so a
- * whole test session's oracle execution can be queried. tools/coverage_gap.py uses it to flag
+ * whole test session's oracle execution can be queried. A coverage-gap report uses it to flag
  * side-effecting call sites (Dosound/INITTUNE/INITFX/stop_music/... bsr sites) that no test ever
  * executes — i.e. sound/OS triggers whose effect is off-image and thus invisible to the diff.
  * Gated so it adds nothing to a normal `make test`. */
@@ -65,8 +65,7 @@ int  osh_cov_visited(uint32_t pc) { return pc < COV_SIZE && ((g_cov[pc >> 3] >> 
 /* --- optional cycle-per-PC profile (off by default; osh_prof_enable turns it on) -------------
  * One uint32 cycle tally per even PC in [0, PROF_SIZE), accumulated across osh_run_bench calls
  * (reset with osh_prof_reset). Sized for the cross-compiled recon/remaster ELFs, which link at
- * base 0 and stay well under 1 MiB of text. remaster's tools/profile.py maps the tallies back to
- * symbols. Gated so it adds nothing to a normal bench run. */
+ * base 0 and stay well under 1 MiB of text. A profiler maps the tallies back to symbols. Gated so it adds nothing to a normal bench run. */
 #define PROF_SIZE (1u << 20)                /* PCs covered: [0, 1 MiB) */
 static uint32_t g_prof[PROF_SIZE / 2];      /* tally per even PC */
 static int      g_prof_on;
@@ -195,7 +194,7 @@ uint32_t osh_sched_site_arrivals(uint32_t i) {
 /* --- IKBD 6850 ACIA (keyboard/joystick), $fffffc00/02 -> 24-bit bus alias $fffc00/02 -----
  * read_joystick busy-waits on the status TDRE bit then sends a command; the joystick reply
  * arrives via an interrupt we don't run (input state is instead scripted as an image global —
- * see HARNESS.md). The status byte used to be answered by a hard-coded `return 0x02` right here;
+ * Buggy Boy's harness notes). The status byte used to be answered by a hard-coded `return 0x02` right here;
  * since Phase 10 it is os.h's OS_HW_ACIA_STATUS — a SEEDED-READ slot whose MODEL DEFAULT is that
  * same byte, so the wait loop still terminates, a case may declare another status, and the read is
  * LEDGERED like every other modeled one instead of being invisible. os_hw_model_defaults() carries
@@ -961,8 +960,7 @@ void m68k_write_memory_32(unsigned int a, unsigned int v) {
  *
  * Pinned behaviourally on both sides, the same split as the M68K_EMULATE_TRACE #error above:
  * kit-side by tools/recreate_kit/test/test_entry_state.py, whose probe runs one `abcd` three times
- * in one process; game-side by atari_reverse:projects/wonderboy/recreate/test/test_hud.py::
- * test_the_oracle_enters_every_run_with_the_condition_codes_clear, over the packed-BCD accumulators
+ * in one process; game-side by a Wonder Boy test, over the packed-BCD accumulators
  * that surfaced the defect. */
 #define ENTRY_SR 0x2700
 
@@ -1130,7 +1128,7 @@ static void handle_trap(int vec) {
      * zero-filled vector page arrives at 0x120 on its own and the "call frame" is then read off a
      * zero stack — fn 0, retpc 0. Modeling it would hand every such run a CLEAN termination in
      * place of the loud refusal that is the only sign the program went off the rails. Measured:
-     * five of `atari_reverse:projects/joust`'s `update_egg_physics` cases reach exactly that, and each is a
+     * five of Joust's `update_egg_physics` cases reach exactly that, and each is a
      * deliberate runaway whose evidence is that it never ends. TRAP_MODEL.md, "Phase 13". */
     if (vec == 1 && fn == 0x4c) {
         event_log(OS_EVENT_PTERM, (uint16_t)m68k_read_memory_16(arg1));
@@ -1665,7 +1663,7 @@ static int bench_loop(uint32_t sentinel, uint32_t max_insns) {
         uint32_t pc = m68k_get_reg(0, M68K_REG_PC);
         if (pc == sentinel) break;
         /* ONE unsigned compare, and a disabled door (span 0) is false for free: this runs per
-         * emulated instruction, in the loop every pinned perf number in this workspace is taken
+         * emulated instruction, in the loop every pinned perf number in this repository is taken
          * with, so the door costs a subtract and a compare whether or not a project has one. */
         if ((uint32_t)(pc - g_door_base) < g_door_span) {
             g_door_pc = pc;

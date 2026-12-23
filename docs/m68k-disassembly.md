@@ -22,7 +22,7 @@ by them. It falls back to `dc.w` for unknown opcodes and annotates traps. A line
 cannot tell code from data: data regions (tables, strings, bitmaps) decode as nonsense. That is why
 the listing to read is Ghidra's (`listing.asm`, `ExportListing.java`), which follows references and
 prints instructions only where its analysis put them. The sections below on sweeps, desyncs and
-`--base` record what the old linear-sweep listing (`prg_dis.py`, in the atari_reverse workspace) taught;
+`--base` record what an earlier linear-sweep listing taught;
 they still apply to any linear decode, `decode()` included.
 
 ### A desynced sweep **drops** instructions — never take a census from a listing
@@ -61,10 +61,10 @@ To census OS calls properly, scan for each `4e4<n>` opcode word and then read th
 selector immediate a compiler emits directly in front of it — checking that *every* site has one,
 so no selector is loaded through a register where the scan could not see it. A hit with no selector
 in front of it is the tell for an ASCII (or other data) misdecode.
-`atari_reverse:projects/joust/recreate/project.toml` records exactly that scan as the evidence for its
+Joust records exactly that scan as the evidence for its
 `tos_malloc_unused` waiver — which is a claim that the game *never* allocates, and so is only worth
 scanning for when it might be true. A game that does allocate moves the arena with `heap_base`
-instead (`atari_reverse:projects/bubbleghost/recreate/project.toml` is the worked example) and needs no scan.
+instead (Bubble Ghost is the worked example) and needs no scan.
 
 ## The "impossible instruction" tell
 
@@ -179,7 +179,7 @@ constant still points inside the image, so nothing faults — the code simply re
 wrong place, and only a differential case that actually drives that store notices. Zynaps'
 `shot_to_puff` shipped with `0x5791e` for its hit-flash sprite and was caught by the first
 differential run; three neighbouring `fire_*` routines carried the same shape, and so did four
-`cmt` lines a naming pass wrote from the same listing (`grep CORRECTION atari_reverse:projects/zynaps/names.txt`).
+`cmt` lines a naming pass wrote from the same listing (Zynaps marked each `CORRECTION`).
 
 **Reading a listing generated before 2026-08-28?** Add the load base yourself to any *immediate*
 tagged `<RELOC ptr>` — `#$5791e` in a `--base 0x10000` listing means `0x6791e`. Regenerating the
@@ -279,7 +279,7 @@ difference as the value: they are different things, and here they part company a
 The same reasoning applies to `cmp`/`cmpi` followed by any of the signed conditions — the unsigned
 ones (`bhi`/`bcc`/`bcs`/`bls`) read C instead of `N xor V` and have their own boundary. A case that
 only ever seeds small in-range values will never see it; seed the extremes deliberately.
-(Worked example: `bg_scroll_raise_requests` in `atari_reverse:projects/wonderboy/recreate/src/scroll.c`, whose
+(Worked example: `bg_scroll_raise_requests` in Wonder Boy, whose
 first draft had this bug and whose `wrapped-at-the-lowest-position` case is what found it. The same
 input also breaks the routine's *own* "the distance always comes back positive" property, since
 `neg.w $7fd0` is `$8030` — reproduce that too rather than tidying it.)
@@ -433,7 +433,7 @@ Three consequences worth knowing before you meet one:
   when the PC reaches a sentinel it pushed as the return address; the skipping arm returns
   to *sentinel + n* and the run never stops. Give the runner that second stop PC, and read
   the decision back off the stack the callee rewrote — which pins the skip on the original
-  as well as on the reconstruction. `atari_reverse:projects/wonderboy/recreate/test/test_scroll.py` is
+  as well as on the reconstruction. Wonder Boy is
   the worked example; in C the callee has to become a function that RETURNS the decision.
 
 ### The other frame rewrite: a callee that pops its caller's return address
@@ -522,7 +522,7 @@ Three habits that catch it:
   the caller has to publish through that, which looks wrong until the comment says why. Pin both
   halves — the successful allocation AND the refused one — and assert the published word differs
   from the table entry the "obvious" reading would give, so a seed that happened to agree cannot
-  pass as a proof. `atari_reverse:projects/wonderboy/recreate/test/test_behavior.py` has the pair.
+  pass as a proof. Wonder Boy has the pair.
 
 ## The X flag is a RETURN VALUE, and it survives every call
 

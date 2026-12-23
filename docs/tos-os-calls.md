@@ -102,8 +102,7 @@ that wants it has to ask rather than assume. The answer is the **cookie jar**: `
 inside `Supexec` or after `Super`.
 
 The walk itself is a short loop; the **hardening around it is the part worth copying**, because the
-machines the test exists for are exactly the ones that break it (BLACK ICE's is
-`atari_reverse:atari_reverse:projects/blackice/audio/dma_sfx.c`):
+machines the test exists for are exactly the ones that break it (BLACK ICE's):
 
 - **"No jar" means "not an STE", and that is the whole test.** The jar arrived with TOS 1.06, which
   is the oldest ROM any STE shipped with (and EmuTOS always builds one), so a machine without a jar
@@ -120,18 +119,17 @@ machines the test exists for are exactly the ones that break it (BLACK ICE's is
   **scoped to those two reads** rather than switched off for the file.
 
 *(Hatari 2.6.1 + EmuTOS and TOS 1.04; the "no jar ⇒ not an STE" arm has only been exercised on
-1.04, where `$5a0` happened to be readable — `atari_reverse:atari_reverse:projects/blackice/audio/REPORT.md`, "What is
-unverified".)*
+1.04, where `$5a0` happened to be readable — BLACK ICE.)*
 
 ## `Setscreen` does three things, and two of them surprise people
 
 XBIOS `Setscreen(log, phys, rez)` is the call a game uses to point the shifter at its own buffers,
-and each of its side effects has been a bug in this workspace:
+and each of its side effects has been a bug on one of the earlier games:
 
 - **It CLEARS the screen it is given** when handed a real resolution. Switch the mode *first* and
   draw *after*: BLACK ICE blitted its HUD backdrop and then switched, and TOS wiped the strip on the
   way — which the pixel surface reported as "the HUD's rules are not at lines 160 and 168", i.e. as
-  a geometry bug (`atari_reverse:atari_reverse:projects/blackice/atari/main.c`, `enter_game_video`).
+  a geometry bug (BLACK ICE's `enter_game_video`).
 - **It sets `_v_bas_ad`**, which is what you want: TOS's own vertical blank then keeps writing *your*
   base every frame instead of restoring the desktop's.
 - **SET the resolution; do not merely save it.** Saving the old rez and passing "keep" is the shape

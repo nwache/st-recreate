@@ -52,7 +52,7 @@ BuggyBoy's `flip_screen` toggles an index and writes the base to `$ffff8200`, th
   not while `_vblsem` is set. The case to plan for is **no free slot**: accessories can take them
   all, and a program whose frame clock, page flip and music all hang off the blank has no degraded
   mode to fall back to. BLACK ICE chains the level-4 autovector in that case, which is only safe
-  because its own base-setting writes `_v_bas_ad` too (`atari_reverse:projects/blackice/atari/README.md`, "The
+  because its own base-setting writes `_v_bas_ad` too (BLACK ICE, "The
   iron list" — *iron only*: Hatari's EmuTOS always leaves slot 0 free, so the fallback has never
   run).
 - **MFP timers** (`Xbtimer`, vectors `$100+`) — often the music/timer tick.
@@ -69,7 +69,7 @@ BuggyBoy's `flip_screen` toggles an index and writes the base to `$ffff8200`, th
   taxonomy 12). And **a `Kbdvbase` handler installed by the same boot can be dead on arrival**: the
   only caller of `joyvec` is TOS's own packet parser, which lives behind the vector the game has just
   taken, so Flying Shark's `tos_joyvec_handler` is correct, installed, and unreachable
-  (`atari_reverse:projects/flyingshark/notes/frontend.md` §4).
+  (Flying Shark §4).
 - Low-memory system vars worth knowing: `0x420` memvalid, `0x4A2` _v_bas_ad (screen base),
   `0x484` **conterm** (keyboard/click config — games zero it), `0x466` _dumpflg.
 - Supervisor mode via GEMDOS `Super` or XBIOS `Supexec` is needed to touch most of this.

@@ -252,7 +252,7 @@ static void image_reset(void) {
 }
 
 /* v_opnvwk's work_in: eleven words, of which the model keeps intin[6..9]. Every entry is 1 —
- * Bubble Ghost's own call, the only real one in this workspace — but for [10], which selects raster
+ * Bubble Ghost's own call, the only real one this kit has met — but for [10], which selects raster
  * coordinates, and the four the caller names. */
 #define WORK_IN_ENTRIES     11
 #define WORK_IN_COORD_TYPE  10

@@ -8,7 +8,7 @@ overlap the loaded program, and does this poke land in the block. Those question
 Why here rather than only in a project's suite: the kit's own tests must run in a bare checkout, and
 both ``harness`` and ``emu`` load a compiled ``.so`` at import, so neither can be exercised from
 this directory. Before os_map existed the arithmetic lived inside them and the shared kit's
-protection was tested **only** by ``atari_reverse:projects/wonderboy/recreate/test/test_poked_input_guard.py`` —
+protection was tested **only** by Wonder Boy —
 deleting both guard calls left this suite entirely green. It no longer does.
 
 WHAT IS STILL NOT COVERED HERE: that the three guards actually *call* these predicates. That wiring

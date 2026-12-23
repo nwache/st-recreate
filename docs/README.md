@@ -28,7 +28,8 @@ the batch loop the reconstruction runs on. Then the doc for the task at hand.
 | [sound](sound.md) | find and read a YM2149 driver; samples; the STE mixer |
 | [on-target-execution](on-target-execution.md) | build and run the reconstruction on the ST: seams, the bug classes the harness cannot see |
 
-Packed and encrypted executables: `packed-executables.md`, kept locally in `archive/unpackers/` (not published).
+Packed and encrypted executables must be unpacked before the pipeline starts; this repository holds no unpacker
+(`binary-formats.md`, "Expect packed files").
 
-The reference docs were written in the earlier `atari_reverse` workspace; the games they cite (Buggy Boy, Joust,
-Wonder Boy, Bubble Ghost, Zynaps, BLACK ICE) and their `atari_reverse:projects/...` paths are there, not here.
+The games these docs cite besides Full Metal Planète (Buggy Boy, Joust, Wonder Boy, Bubble Ghost, Zynaps, BLACK ICE,
+Flying Shark) are where a rule was first measured, in earlier work that is not part of this repository.

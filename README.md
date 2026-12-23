@@ -57,13 +57,18 @@ To install the compiler and to play the result with the original disk's pictures
 
 - Ghidra 12 with a JDK (`tools/ghidra_env.sh` finds them beside the repository or through `GHIDRA_HOME`).
 - Python 3.11+, `clang` or `cc`, `make`; per project `cd projects/<game>/recreate && make venv`.
+- `git` and network access on the first test build: the kit clones the Musashi 68000 core from its GitHub repository
+  into `tools/recreate_kit/oracle/musashi/` (gitignored).
+- For the image tools (`tools/st_pixels.py`'s PNGs, Hatari screenshots, FMP's `.PAK` viewer): Pillow
+  (`pip install pillow`).
 - For the splice: `m68k-linux-gnu-gcc`. For the smoke run: Hatari (EmuTOS is enough).
 - Binaries and disk images are not in the repository: put a game's files in `projects/<game>/bin/`.
 - Building FMP's `FULL.PRG` from the C needs only the cross compiler of this list: "Build Full Metal Planète from the
   C" above.
 
-This repository began on 2026-11-28 from the `atari_reverse` workspace, which keeps the full history and the
-earlier games.
+The docs and the kit's comments name earlier games (Buggy Boy, Joust, Wonder Boy, Bubble Ghost, Zynaps, BLACK ICE,
+Flying Shark) where a rule was first measured; that earlier work is not part of this repository, and nothing here
+needs it. Full Metal Planète (`projects/fmp`) is the worked example.
 
 ## License
 

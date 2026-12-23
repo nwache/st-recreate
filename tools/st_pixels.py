@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Atari ST low-res pixel model: bitplane decoding, ST palettes, and PNG building.
 
-Game-agnostic, and the one place this workspace spells any of it out. Import it from a
+Game-agnostic, and the one place this repository spells any of it out. Import it from a
 project's extractor rather than re-deriving the layouts:
 
     import sys, os
@@ -26,7 +26,7 @@ background", i.e. that pixel is TRANSPARENT - the blitter ANDs the mask, then OR
 `decode_planar` returns `TRANSPARENT` for those pixels and a 0-15 colour index for the rest.
 
 A colour is one `0x0RGB` word with three bits per channel, so 0-7 per channel; `st_word_to_rgb`
-scales that to 8-bit as `value * 255 // 7` - the scaling every ST tool in this workspace needs.
+scales that to 8-bit as `value * 255 // 7` - the scaling every ST tool in this repository needs.
 
 Pillow is imported lazily, inside the image builders, so index decoding and palette reading work
 without it.
@@ -47,7 +47,7 @@ MASK_FIELDS = 1  # a masked group carries this many fields ahead of the planes
 TRANSPARENT = -1
 
 # What `tile_sheet` paints its gaps with. Palette entry 0 is the background in every ST bitmap this
-# workspace has met, so a rule drawn in it reads as a separator rather than as picture.
+# tool has met, so a rule drawn in it reads as a separator rather than as picture.
 SHEET_GAP_INDEX = 0
 
 # --- colour -----------------------------------------------------------------
@@ -103,7 +103,7 @@ def decode_planar(data, width, rows, offset=0, unit_bits=PIXELS_PER_WORD, masked
     """Interleaved bitplanes at `offset` -> `rows` lists of `width` colour indices.
 
     Masked pixels come back as TRANSPARENT. This is the one decoder: word- or byte-granular,
-    masked or not, are the two axes every ST bitmap in this workspace varies along.
+    masked or not, are the two axes every ST bitmap this tool has met varies along.
     """
     fields_per_group = _fields_per_group(masked)
     plane_at = MASK_FIELDS if masked else 0
@@ -200,8 +200,7 @@ def _pil_image():
     try:
         from PIL import Image
     except ImportError as error:
-        raise SystemExit("this needs Pillow: run it with the atari_reverse conda env's python "
-                         "(the interpreter this workspace supports), or `pip install pillow`") from error
+        raise SystemExit("this needs Pillow: `pip install pillow`") from error
     return Image
 
 

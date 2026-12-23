@@ -165,7 +165,7 @@ void g_hw_write_through(uint32_t mask);
  *
  * Width is BYTE for all three, because that is the width of every RMW instruction they stand for
  * (`bset`/`bclr` on memory are byte operations on the 68000, and `andi.b` says so). A wider RMW
- * wants a name of its own rather than one of these; none of the games in this workspace has one.
+ * wants a name of its own rather than one of these; none of the games this kit has served has one.
  *
  * The address rules are hw_write8's, unchanged and enforced through the same check: the 24-bit bus
  * form of a decoded I/O register, and everything else — an image address, an address above the

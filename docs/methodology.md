@@ -166,7 +166,7 @@ Three rules, in order of how much they buy:
   middle where a table really must show the string. This paragraph follows its own rule, which is
   why it names no example.
 
-And the reason it matters more here than in ordinary code: in this workspace the plates ARE the
+And the reason it matters more here than in ordinary code: in this repository the plates ARE the
 deliverable. A wrong comment beside right code is not cosmetic — it is the thing the next batch
 reads instead of the bytes.
 
@@ -217,7 +217,7 @@ tables, delta-coded coordinates and anything else that enumerates a range. Entro
 is a cheap *screen*, never a verdict: if it is high, go look at the bytes — the
 histogram being flat and the bytes being `00 02 04 06 08 …` are perfectly
 compatible. (What was actually in that region: a trace-decrypting Copylock. See
-`atari_reverse:projects/wonderboy/notes/architecture.md` §2.5.)
+Wonder Boy §2.5.)
 
 **Idiom density has a blind spot shaped exactly like a jump table.** The usual
 test — "code runs ~15 `rts` per 1000 words with hundreds of `bsr`/`lea`; data runs
@@ -248,7 +248,7 @@ block scores 14 `rts`. Practical rules:
   parts of a CODE region does the disassembler actually reach?** Subtract every
   function body and every unattributed instruction run from the region and read
   the holes; that one screen found 2,632 bytes of live blit code and is written
-  up in `atari_reverse:projects/wonderboy/recreate/PORTABILITY.md` §8.1.
+  up in Wonder Boy §8.1.
 
 ## Naming variables
 
@@ -289,7 +289,7 @@ stays the source of truth.
 
 `main` and the frame loop read as pseudocode; every function has a meaningful name; the
 key globals (state, buffers, tables) are labelled; jump tables and asset formats are
-documented. See `atari_reverse:projects/buggyboy/README.md` for a finished example (91/91 functions).
+documented. Full Metal Planète (`projects/fmp`) is a finished example (482 functions).
 Once it is done, one more pass becomes available that the naming loop cannot do — asking what the
 program carries and never runs: **The dead-code hunt** at the foot of this file.
 
@@ -334,7 +334,7 @@ writes them over ZEROS in the unseeded part of the destination. Both sides agree
 check sees no stray write (the *oracle* did not make one either — the mutation is in the port), and
 the case stays green.
 
-Found on Wonder Boy's `$d93a` region restore (`atari_reverse:projects/wonderboy/recreate/STATUS.md`, "The status
+Found on Wonder Boy's `$d93a` region restore ("The status
 panel's third tier"), where two mutations survived the first sweep for exactly this reason: a
 restore moving 32 rows instead of 29, and a routine that is a bare `rts` in the original quietly
 blitting a whole cell. The same probe on the *bitmap* blits in the same file kills them outright, so
@@ -362,7 +362,7 @@ model reads the byte the routine will read, the oracle reads it, the reconstruct
 case is green — while testing nothing it claims to be about.
 
 Found on Wonder Boy's `$10a2`, the collision-map step probe
-(`atari_reverse:projects/wonderboy/recreate/STATUS.md`, batch 10). The routine probes the cell at
+(batch 10). The routine probes the cell at
 `(x - half_width - STEP) asr.w #4`; the battery keyed its map pokes off `x - half_width` alone. So
 every tile a case planted sat one cell from where the routine actually looks, and each case passed
 on whatever the address-keyed filler happened to hold at the real probe. All cases green, all of
@@ -416,7 +416,7 @@ input the game's own data cannot deliver.*
 
 **The remedy is a case that pokes the input anyway, and a row that says so.** Flying Shark's first
 sprite sweep excused four survivors with "the game cannot produce that input"; all four fell to a
-case that produced it (`atari_reverse:projects/flyingshark/recreate/STATUS.md`, "Two things pinned by CONTRACT
+case that produced it (Flying Shark, "Two things pinned by CONTRACT
 COVERAGE, not by game coverage"):
 
 - an **odd scroll phase** — the phase is seeded `0x1e`, stepped `+2` under a mask, and every shipped
@@ -437,7 +437,7 @@ overlay repaint has an unguarded `dbf` whose only divergence from a guarded one 
 off the end of its buffer — so the port spells the unguarded instruction because that is the
 instruction, and the row reads *"no case separates it"* rather than *"equivalent"*. (The signed half
 of that same arithmetic **is** separated, by a negative-phase case.) A survivor argued from the
-comparison's limits is a finding about the surface (the atari_reverse workspace's `docs/agent-playbook.md` §10); a
+comparison's limits is a finding about the surface; a
 survivor argued from the shipped data is a case nobody has written yet.
 
 ## Porting a boot chain that ends in a disk controller: find the SEAM, don't model the chip
@@ -492,8 +492,8 @@ register the fix: a staged name declared present but unreadable.
 ## The dead-code hunt — what the binary HAS and never runs
 
 Once a binary is fully named, a pass is available that the naming loop itself cannot do: asking what
-the program *carries* and never executes. Zynaps' is the worked instance
-(`atari_reverse:projects/zynaps/README.md`, "Secrets and dead code", commit `d833f14`), and it turned up a dormant
+the program *carries* and never executes. Zynaps' is the worked instance,
+and it turned up a dormant
 invulnerability flag read by three death sites and written by nothing, a cut enemy whose 13-byte state
 array the shipped game still clears every section, nine finished sound effects nothing can start, and
 finished sprite art for an enemy no load site opens.

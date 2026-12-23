@@ -6,12 +6,11 @@ it is not the same as "the game runs." The last mile is compiling the verified c
 standalone GEMDOS `.PRG` and running them on a real 68000 (Hatari, or hardware). This doc is about
 that step and the class of bugs that **only** appears there.
 
-Two reference builds exist. `atari_reverse:projects/buggyboy/recreate/render/atari/` (`game_main.c` + `game_os.s`
-+ `game_build.sh`) is the older and larger; `atari_reverse:projects/joust/recreate/atari/` is the second, and
-differs in ways worth reading both for — its OS seam is the **include path** rather than the linker
-(the kit's `os_*` helpers are `static inline`, so there is no symbol to override), it keeps the
-kit's staged-file model on target instead of using real GEMDOS, and it stays in user mode. Read
-either README for the concrete wiring. This doc generalises the lessons.
+The reference builds in this repository are Full Metal Planète's (`projects/fmp/recreate/atari/`): the splice (the
+original with its verified functions replaced, `splice/`), the standalone program (`standalone/`) and the release,
+an ordinary relocatable program (`release/`); each has a README. The lessons below were learned on those and on
+earlier games (Buggy Boy, Joust: an OS seam through the linker or through the **include path**, since the kit's
+`os_*` helpers are `static inline`; the kit's staged files kept on target or real GEMDOS). This doc generalises them.
 
 **It is a long file, so here is what is in it.** *Getting there:* the harness's blindness and
 [measuring it before you choose what to port](#measure-the-blindness-before-you-choose-what-to-reconstruct);
@@ -49,10 +48,10 @@ before you suspect the reconstructed logic — the logic is the one part that *i
 ### Measure the blindness BEFORE you choose what to reconstruct
 
 That blindness is not uniform across a program, and its distribution decides the reconstruction
-order. Measure it first, with `tools/hw_scan.sh` + `tools/hw_portability.py`: they read every
-hardware access out of the Ghidra DB, sort each function into a tier by what the oracle would do
-with it, and close the tiers over the call graph. Both are game-agnostic; the worked example is
-`atari_reverse:projects/wonderboy/recreate/PORTABILITY.md`.
+order. Measure it first: read every hardware access out of the Ghidra DB (a scan over each
+function's instructions and their memory references), sort each function into a tier by what the
+oracle would do with it, and close the tiers over the call graph. (Wonder Boy was measured this way,
+with a scan this repository does not carry.)
 
 The tiers are the shim's own behaviour, restated per function:
 
@@ -70,7 +69,7 @@ The tiers are the shim's own behaviour, restated per function:
 > report has to be read against the right one:
 >
 > 1. **Tier NUMBERS changed** when `T2 PSG_SEEDED_READ` was inserted (kit Phase 6 made the PSG
->    read-back servable; `atari_reverse:projects/wonderboy/recreate/PORTABILITY.md` §0g has the old→new mapping).
+>    read-back servable; Wonder Boy §0g has the old→new mapping).
 >    **Any report generated before that uses the old six-tier numbering**, in which today's
 >    T3/T4/T5/T6 were T2/T3/T4/T5.
 > 2. **Then T2 was RENAMED, not renumbered** — `PSG_SEEDED_READ` → `SEEDED_READ` — when kit Phase 7
@@ -126,8 +125,8 @@ Three rules the measurement itself has to follow:
    understates it *silently*, as "clean, one callee, port it". Two things follow, and the second is
    the one that bites.
    * **Read the `I` ledger before you read the `E` edges.** A call the scan could not resolve is not
-     dropped: it is emitted as an `I` record (function, instruction, text) and `hw_portability.py`
-     lists every one of them under "unresolved indirect call/jump site(s)", with the standing warning
+     dropped: it is emitted as an `I` record (function, instruction, text) and the classifier
+     should list every one of them as an unresolved indirect call/jump site, with the standing warning
      that a transitive tier is a LOWER bound wherever one appears. An unresolved `jsr d16(An)` lands
      there — Wonder Boy's ledger opens with `I 0x716 0x726 jsr (0xe,A0)`. A one-callee function
      whose `I` ledger is non-empty is not a one-callee function, and that is visible without reading
@@ -141,7 +140,7 @@ Three rules the measurement itself has to follow:
      STORED AT the effective address — an opcode, in no function — and a scan that walks the flow
      references drops the site silently, while `getFlows().length != 0` keeps it out of the `I`
      ledger too. The EA the propagator really computed survives as the instruction's READ data
-     reference, which is how `HwPortabilityScan.java` now recovers the true target: when a computed
+     reference, which is how such a scan recovers the true target: when a computed
      transfer's pcode reaches its target through a `LOAD`, take the READ reference as the edge, and
      emit `I` whenever a computed transfer produced no row at all — **every call/jump in exactly one
      ledger** is the invariant a scan of this class must keep. (68000-specific by design: on x86 a
@@ -191,7 +190,7 @@ terminate, or must build twice, ending up compiled into the `.PRG`.
   build compiles into the program. On iron that would have dismissed the high-score screen after
   4,096 interrogations with nobody touching the stick, and abandoned a player at the name prompt
   after 4,096 frames. Both now go through one give-up helper whose body the target build compiles away
-  (`atari_reverse:projects/zynaps/recreate/STATUS.md`, "THE BUSY-WAIT SEAM"). **A bound that exists for the harness
+  (Zynaps, "THE BUSY-WAIT SEAM"). **A bound that exists for the harness
   belongs behind the seam; a core that spells one is shipping it.**
 - **An `#ifdef` inside a header that every verified core includes.** A trainer's keyboard tap was
   first written that way, which makes a *verified core compile differently between the two builds* —
@@ -270,7 +269,7 @@ survive and TOS may destroy**, and every wrapper must `movem.l %d2/%a2,-(%sp)` a
 
 - **Real example:** BuggyBoy's `remaster/render/atari/os.s` shipped a three-bombs-on-the-STE crash —
   TOS's `Ikbdws` returned `phystop-1` in `%d2` while GCC cached a pointer there
-  (`atari_reverse:projects/buggyboy/recreate/README.md`, "On-target register rule").
+  (Buggy Boy, "On-target register rule").
 - **Symptom:** hardware-only. One live variable in the *caller* is corrupted, so the fault surfaces
   far from the wrapper and never in emulation, because a given TOS build may leave a benign value in
   the pair. The oracle cannot see the class at all: it services traps in-process and clobbers
@@ -279,18 +278,15 @@ survive and TOS may destroy**, and every wrapper must `movem.l %d2/%a2,-(%sp)` a
   the `movem` pair. Note the argument offsets move with it (+12 rather than +4 for the first arg).
 - **Fix, and the surface that keeps it fixed:** save the pair — and add a **source scan to the
   build** that fails when a routine containing a `trap` does not, since nothing else in a project
-  can see it. `tools/assert_trap_registers.sh` is that scan, game-agnostic: it walks each routine
+  can see it. A game-agnostic scan does it: it walks each routine
   from its label to the NEXT label (not to its first `rts`, which would leave everything past a
   guard clause unread), flags one that traps *and returns* without both halves of the pair, asserts
   the COUNT of wrappers it evaluated so a rotted pattern reds rather than passing vacuously, and
   proves on every run that it can fail by re-running the same program over the source with the save
   halves stripped and again with the restore halves stripped.
-- **The class is workspace-wide; the gate currently guards ONE project.** Wonder Boy's
-  `atari/build.sh` calls it with its own wrapper count. Joust and BuggyBoy do not call it — those are
-  their projects and wiring it in is their commit — but all four sibling `os.s` files were run
-  through it by hand on 2026-08-24 and parse clean: `joust_os.s` 19 returning wrappers,
-  `buggyboy/recreate/render/atari/os.s` 8, `game_os.s` 15, `remaster/render/atari/os.s` 17, every one
-  of them saving the pair. Queued in `atari_reverse:projects/wonderboy/recreate/STATUS.md` §7.
+- **The class concerns every project with its own trap wrappers.** On the earlier games such a scan
+  found 8 to 19 returning wrappers per `os.s`, all of them saving the pair. FMP's trap wrappers are
+  hand-written assembly in one file (`projects/fmp/recreate/atari/splice/tos_trap.S`).
 
 ### 4. Compiler-vs-asm codegen — call-heavy inner loops
 
@@ -365,9 +361,9 @@ reads correctly, in the one place the harness can never look: a loop over hardwa
   through an empty `asm` constraint (`static void *opaque(void *p) { __asm__("" : "+a"(p)); return p; }`)
   stops the fold. **`volatile` does NOT** — the fold is a choice of *addressing mode*, and GCC still
   emits exactly the one store the source asked for.
-- **It is a rule, not an anecdote:** three independent sightings in this workspace — Joust's palette
-  loop, a ledger publish measured in `atari_reverse:projects/blackice/spike/REPORT.md`, and BLACK ICE meeting it again on a
-  different palette copy (`atari_reverse:projects/blackice/atari/README.md`, "Faults found on the way"). Assume any
+- **It is a rule, not an anecdote:** three independent sightings on the earlier games — Joust's palette
+  loop, a ledger publish in BLACK ICE, and BLACK ICE meeting it again on a
+  different palette copy. Assume any
   compiler-visible copy between two fixed addresses can become this instruction.
 - **Working rule:** **run the smoke tests on more than one TOS ROM.** It costs one environment
   variable and it is what turned this from "works here" into a located bug. EmuTOS is forgiving in
@@ -447,7 +443,7 @@ byte-identical framebuffer, a byte-identical palette, and a wrong picture.
   `--emit-relocs` leaves nothing stale for a `.PRG` wrapper to trip over — but the fixup count
   **RISES**, because a reference between two functions that shared one `.text`, where the assembler
   resolved it with no relocation at all, becomes an absolute 32-bit reference once the two are in
-  different sections. Worked example: `atari_reverse:projects/wonderboy/recreate/STATUS.md`, "## Performance",
+  different sections. Worked example: Wonder Boy, "## Performance",
   2026-08-26.
 - **Fix:** reserve slack and round the buffer's base up at RUN TIME, then hand that to `Setscreen`.
 - **Assert it every boot, in two instructions:** `Setscreen`, a `Vsync` (TOS applies it from its own
@@ -505,7 +501,7 @@ byte-identical framebuffer, a byte-identical palette, and a wrong picture.
 ### 9. `Super(0)` / `Super(ssp)` is not a balanced pair — TOS returns on the USP it froze
 
 **The bug.** The standard supervisor wrapper is `ssp = Super(0); …; Super(ssp);` and every project in
-this workspace ships it, commented "balanced pairs only". It is not a pair. **TOS returns to user
+this repository ships it, commented "balanced pairs only". It is not a pair. **TOS returns to user
 mode on the USP as it stood when `Super(0)` ran, and does not reload USP from the supervisor stack.**
 So the unwind is correct only while the compiler leaves `%sp` at the same depth at BOTH call sites —
 and m68k GCC defers and combines argument pops, so it very often does not.
@@ -519,10 +515,9 @@ build had measured `USP == ISP` and read that as correctness; it was the compile
 
 **The fix**, one instruction: plant the USP yourself immediately before the trap that leaves
 supervisor mode — `move.l %a0,%usp` with the SSP-to-be in `%a0` — so the value TOS returns on is the
-one you chose rather than the one it happened to freeze. Wonder Boy's is `wb_leave_supervisor` in
-`atari_reverse:projects/wonderboy/recreate/atari/wonderboy_os.s`.
+one you chose rather than the one it happened to freeze. Wonder Boy's is `wb_leave_supervisor`.
 
-**WHO ELSE IS EXPOSED.** Any project using the plain wrapper. `atari_reverse:projects/joust/recreate/atari/joust_os.s`
+**WHO ELSE IS EXPOSED.** Any project using the plain wrapper. Joust
 ships the byte-identical `Super` and `joust_main.c` leaves supervisor mode at five sites; Joust is
 recorded as closed and hardware-confirmed, which means it is *currently* lucky rather than *correct*
 — one inserted statement between its `Super(0)` and its `Super(ssp)` reproduces this. Not fixed there
@@ -583,7 +578,7 @@ if it drifted.
 ### 11. A live interrupt handler reading state whose PROTOCOL lives below a declared seam
 
 **Hit on iron.** Wonder Boy's play floppy booted a 4 MB STE to the desktop — no title screen, no
-bombs, no diagnosis — with every emulated surface green. `atari_reverse:projects/wonderboy/recreate/STATUS.md`
+bombs, no diagnosis — with every emulated surface green. Wonder Boy
 batch 44 phase H has the trace and the fix.
 
 **The bug shape, and it is a seam's second obligation.** Declaring a boundary (§"The seam pattern")
@@ -629,7 +624,7 @@ failed is not a pin.
 
 **Hit on iron, on the same machine as 11 and one run later.** Wonder Boy's play floppy now booted the
 user's 4 MB STE to the title screen, and **fire did not pass the title gate** with the stick confirmed
-in port 1. `atari_reverse:projects/wonderboy/recreate/STATUS.md`'s batch 44 phase H addendum has the record.
+in port 1. Wonder Boy's batch 44 phase H addendum has the record.
 
 **The defect itself is 11's other half** — a write to a device register that a substituted boot slice
 did not reproduce, invisible to a host differential for the same reason 11's was — and if that were
@@ -736,7 +731,7 @@ on target a slower frame draws the same pixels because a frame-locked game reads
   cycles. So two repeating `:quiet` breakpoints — the frame loop's head and the buffer flip — turn
   either binary into a timeline of (work, wait) pairs on the emulated clock, with no profiler and no
   sampling. Point them at the SAME two places on both sides and the ratio is a finding.
-  (`atari_reverse:projects/zynaps/recreate/atari/profile.py`, modes `frames` / `original-frames`.)
+  (Zynaps measured its port and its original this way.)
 - **THE NUMBER TO WATCH IS VBLANKS PER FRAME, NOT A FRAME RATE, and it is usually quantised.** A
   game that waits on a vblank-driven flag is released only when that handler clears it — every
   second vertical blank, in Zynaps' case — so a frame that overruns by one cycle costs a whole
@@ -815,7 +810,7 @@ Class 13 is about a gap no surface reports. *Sizing* it is a second problem, and
 waves are five readings of one port in which three different instruments each named a prize that was
 not there and a fourth turned a busy host into a verdict. None of the four readings was sloppy: each
 was a careful measurement, honestly taken, over the wrong span.
-`atari_reverse:projects/zynaps/recreate/src/asm/README.md` records them wave by wave; the positive method at the
+Zynaps records them wave by wave; the positive method at the
 foot of this section is what to run before any of them.
 
 **1. A profiler row that contains a BUSY-WAIT measures the wait.** Hatari charges spin cycles to the
@@ -857,7 +852,7 @@ one buffer flip — it is **exactly 1.000 send per frame on both sides** (315/31
 window had been nearly all attract on one side and nearly all gameplay on the other; the 84 was the
 original's *in-game* rate and the 7,899 our *wait-phase* rate. Different phases, so the ratio was
 never a divergence. This happened **three times in one campaign** before the per-phase split became
-routine (`atari_reverse:projects/zynaps/recreate/STATUS.md`, wave D's "what is actually left"). **Say which phase
+routine (Zynaps, wave D's "what is actually left"). **Say which phase
 every cross-binary number came from, and either make the two windows the same mixture or split them.**
 
 **3b. A wrapper's cost is its row MINUS its body's, and only the subtraction is a lever.** An
@@ -888,12 +883,12 @@ work once the pieces exist:
 
 1. **Stage one frame the game itself produced.** Walk the *oracle* playing a real section frame by
    frame, record each frame's entity load, and save the busiest image it sees (and a light one for
-   contrast). `atari_reverse:projects/zynaps/recreate/atari/census.py`; the frame it kept was section 0 frame 141,
+   contrast). On Zynaps the frame it kept was section 0 frame 141,
    14 live entities with all eleven actor slots full.
 2. **Price both sides on THAT image, through one instrument** — the original's own machine code and
    the cross-compiled port's linked ELF, both under the same CPU core, per stage and per routine.
-   `atari_reverse:projects/zynaps/recreate/atari/bench_tier.py`. One image, one instrument: no window, no mixture
-   and no average. (The precedent is `atari_reverse:projects/buggyboy/recreate/tools/bench_frame.py`.)
+   One image, one instrument: no window, no mixture
+   and no average.
 3. **Compare against the release slot, not against a frame rate.** Class 13's quantisation rule
    applies: what matters is how much of the slot the frame's work fills.
 
@@ -917,7 +912,7 @@ Four things such a table has to get right, each learned by getting it wrong firs
   — the honest denominator is the nominal 8 MHz second, 160,000 a vblank — while Hatari counts the
   PAL video frame, 512 x 313 = **160,256**, which is what a Hatari reading has to be divided by. They
   differ by 0.16% and move no column; calling them one constant would make a Musashi figure claim a
-  precision about the ST's video clock that it does not have (`bench_tier.py`'s `CPU_HZ` comment).
+  precision about the ST's video clock that it does not have.
 - **State the emulator residual.** These are one core's cycles. Hatari's model carries the ST's bus
   contention and reads the same transcribed code 1.03x-1.08x where Musashi reads 1.00x-1.01x, so
   every margin is thinner on iron. The *direction* is instrument-independent; the headroom is not.
@@ -925,7 +920,7 @@ Four things such a table has to get right, each learned by getting it wrong firs
 And the coda the last wave had to write over the one before it: **a performance campaign closes on
 the instrument it owned, not on the truth.** Zynaps' closing verdict was arithmetically right and
 substantively wrong, because a mean cannot see a cost that scales with what is on screen
-(`atari_reverse:projects/zynaps/recreate/atari/README.md`, "The verdict — and the one this section used to carry,
+(Zynaps, "The verdict — and the one this section used to carry,
 which was wrong"). Before declaring one closed, price the work on the busiest state the game itself
 produces.
 
@@ -965,9 +960,8 @@ drop-in for the original file, playable from day one, which moves to C one verif
 When class 13's answer is "the compiled C costs three times the routine it replaced", the fast
 version is already written: the original's own instruction sequence. A **twin** is a hand-written
 transcription of it for one routine, carrying the C signature of the verified core it stands in for.
-The target build links the twin; the host differential build never sees it. The full recipe, the
-add-a-twin checklist and five waves of findings are in
-`atari_reverse:projects/zynaps/recreate/src/asm/README.md` — read that before writing one. What belongs here is the
+The target build links the twin; the host differential build never sees it. The recipe was
+worked out on Zynaps, over five waves of findings; what belongs here is the
 shape of the method and the parts of it that generalise past one game.
 
 **Transcription, not optimisation, and that is the whole warrant.** The C core is already proven
@@ -1041,7 +1035,7 @@ three of its rules generalise:
   five** dropped-`X_OUT` mutations — and the honest finding is why the other four still survive: in
   every staged world a flag-destroying door call already sits between the producer and the next
   consumer, so it is the **staging** that erases the question, not the poison's determinism
-  (`atari_reverse:projects/zynaps/recreate/STATUS.md`, "WAVE C PROPOSED A CLOSURE, WAVE D BUILT IT"). When a
+  (Zynaps, "WAVE C PROPOSED A CLOSURE, WAVE D BUILT IT"). When a
   mutation survives a poison, check whether a case can reach the consumer at all before blaming the
   poison.
 - **The door charges the emulated machine nothing for the C body**, so an off-target cost reading over
@@ -1053,7 +1047,7 @@ three of its rules generalise:
 twin's seam splits by build — the target assembling the original's real spin or hardware write where
 the host build goes through the harness — the transcription pin reads the file's text and so sees the
 arm's *presence and order*, but nothing checks its **operands**. A wrong polled byte, scancode,
-register or bit number passes every off-target check in the workspace and appears on iron as a hang
+register or bit number passes every off-target check in the repository and appears on iron as a hang
 or a dead keyboard, which names nothing. Record each such instruction as a row and treat the
 on-target smoke as the twin's last check, not an optional one. The class is not hypothetical: a
 review caught `move.w %sr` sitting in one twin's on-target arm, **privileged on the 68010 and later**
@@ -1101,7 +1095,7 @@ differential, the `.S` carries no `#ifdef` at all, and **what the differential r
 instruction-for-instruction what the machine runs**. Bubble Ghost's `src/asm/sound_tick.S` is the
 worked case: the mutation that proves the surface is live is changing the data port from 2 to 3,
 which leaves the image byte-identical and reddens 31 cases on the ledger alone
-(`atari_reverse:projects/bubbleghost/recreate/STATUS.md`, wave 5b). Check what your oracle already decodes before
+(Bubble Ghost, wave 5b). Check what your oracle already decodes before
 reaching for a door — every seam you do not open is a seam that cannot drift.
 
 **AND THE `.S` IS ASSEMBLED TWICE, SO PIN THE OBJECT THAT SHIPS, not only the blob that is tested.**
@@ -1110,7 +1104,7 @@ holds the two outputs together: a twin that grew an `#ifdef` — the callback do
 guard — would be verified in one form and shipped in another with the transcription pin green over
 the wrong one. The fix is nine lines and belongs in the target build: objcopy the object about to be
 LINKED, slice it between the same `<name>_body` / `<name>_body_end` labels the test uses, and compare
-it against the same original bytes (`atari_reverse:projects/bubbleghost/recreate/atari/asm_twin_ships.py`). The
+it against the same original bytes (Bubble Ghost). The
 same gate catches the cheaper mistake of the two builds diverging by accident — a `-D` that changes
 an `.equ`, an include path that resolves differently.
 
@@ -1164,7 +1158,7 @@ A reconstruction is a GEMDOS program *inside* a TPA where the original often *wa
 memory, so "it ran on a 512 KB ST in 1988" says nothing about what the port needs. Zynaps' port
 carried the harness's full 1 MiB image as `.bss` and needed 4 MB until the budget was measured; the
 diet took it to 597,470 B against a measured 908,138 and it runs on a 1 MB ST (`5d4836d`,
-`atari_reverse:projects/zynaps/recreate/atari/README.md`, "Memory — the 1 MB diet"). The method transfers:
+Zynaps, "Memory — the 1 MB diet"). The method transfers:
 
 - **Take the budget from the basepage GEMDOS handed you, not from a spec sheet.** Latch the basepage
   and the entry stack pointer in `_start` *before* any `Super(0)` moves the stack, and publish them
@@ -1176,7 +1170,7 @@ diet took it to 597,470 B against a measured 908,138 and it runs on a 1 MB ST (`
   GEMDOS drive, so the GEMDOS figure is the conservative one; and the pinned constant is re-taken on
   every run against the machine in front of it, so a TOS build or an AUTO-folder resident that ate
   200 KB of low memory reds there instead of leaving the size gate quietly too generous.
-- **An address census, and it must fail closed** in the sense of `agent-playbook.md` §10. If you
+- **An address census, and it must fail closed**: a check that cannot run must fail, not pass. If you
   shrink the target's image bound, the claim is that no address the game can produce lands in the gap.
   Enumerate every absolute the cores can name — in **every spelling**: the headers' `#define`s *and*
   the `.equ`s any linked asm restates, which a header grep would miss — and have the build re-run the
@@ -1194,12 +1188,11 @@ diet took it to 597,470 B against a measured 908,138 and it runs on a 1 MB ST (`
   `Physbase` bounds it from above, and the two close on each other. So the target's boot harness
   asserts a MAXIMUM LOAD ADDRESS per boot, beside the size it already asserts — one number, checked
   where the machine actually put the program, rather than one somebody re-derives after a crash
-  (`atari_reverse:projects/flyingshark/tools/boot_shots.py`). Assert it every run: the headroom is small enough to
+  (Flying Shark). Assert it every run: the headroom is small enough to
   be spent by a different TOS, a resident, or a `.PRG` that grew, so it is a measurement with a date
   on it and not a property. Why such a game has an upper bound at all, what it looks like when the
   bound is missed (one correct screen, then an illegal instruction, looking exactly like a missing
-  deprotection patch), and Flying Shark's own arithmetic are told once in
-  `packed-executables.md` (kept locally in `archive/unpackers/`, not published), "Gamex hard-disk installs".
+  deprotection patch), and Flying Shark's own arithmetic were recorded with that game, not here.
 - **Say what the shrink left unpinned.** The kit's image-bounds helper (`os_in_image`,
   `tools/recreate_kit/include/os.h`) now stops at a different address on each shore, so two guards in
   verified code fail at different points off target and on. Both fail by *not writing*, the census
@@ -1231,7 +1224,7 @@ must end on a breakpoint whose action is `quit` and keep `--run-vbls` as the bac
 that hangs first. It is an instrument and not a deviation: nothing about the emulated machine
 changes. The corollary bites the other way too — **a debugger quit will flush a disk a pass did not
 mean to modify**, so a pass that claims a volume was left alone should assert its digest rather than
-trust the trap ledger. (`atari_reverse:projects/wonderboy/recreate/atari/smoke.py`, `floppy_flush_script`.)
+trust the trap ledger. (Wonder Boy, `floppy_flush_script`.)
 
 **One class these six used to be the ONLY answer for is now the differential's.** A store to a
 memory-mapped I/O register — the shifter's colour row and screen base, the MFP's in-service
@@ -1264,7 +1257,7 @@ is `0 | (1 << bit)`.)
 that is the finding** — not a reason to proceed carefully. Add the surface, or record in `STATUS.md`
 that the change is unpinned and why.
 
-Four escapes in this workspace are the evidence, and each one names a surface that did not exist yet:
+Four escapes on the earlier games are the evidence, and each one names a surface that did not exist yet:
 
 - **The EA pen shift.** A palette loop compiled to `move.w (%a0)+,(%a0,%d0.l)`; on the 68000 the
   destination EA is computed *after* the source postincrement, so every pen landed one register high
@@ -1288,7 +1281,7 @@ registers, `_v_bas_ad`, `nvbls`, `conterm` and the `_vblqueue` slots before and 
 measures *the operating system* unless the same comparison is run over a boot with **no program at
 all**: EmuTOS by itself moves palette pen 7 from `0555` to `0ddd` and installs its own routine in
 `_vblqueue` slot 0 on the way to the desktop, so a teardown check without the control has a built-in
-red it will be tempted to whitelist (`atari_reverse:projects/blackice/atari/README.md`, "The surfaces" — teardown).
+red it will be tempted to whitelist (BLACK ICE, "The surfaces" — teardown).
 The same subtraction is what makes any before/after machine-state surface mean your change.
 
 The practical form of the rule for the writes a shim makes: **read every one of them back.** A write
@@ -1314,7 +1307,7 @@ hardware" into a localised answer. All are cheap and were decisive in the BuggyB
   `--auto` can run anything, so staging a game and a benchmark in one host directory means every
   `--auto C:\BENCH.PRG` silently runs the *game* — which never terminates. Measured in BLACK ICE: the
   bench produced no ledger while looking, from outside, exactly like a hang in the renderer
-  (`atari_reverse:projects/blackice/atari/README.md`, "Faults found on the way"). Keep the emulator's GEMDOS drive
+  (BLACK ICE, "Faults found on the way"). Keep the emulator's GEMDOS drive
   free of `AUTO` and stage the bootable-floppy layout in a directory of its own. **Note this contradicts the
   floppy bullet below**, which says a GEMDOS drive gets "no desktop AUTO scan": that holds for the
   TOS ROMs, and EmuTOS is the measured exception — so a staging layout that works under one ROM is
@@ -1344,7 +1337,7 @@ hardware" into a localised answer. All are cheap and were decisive in the BuggyB
   rather than on a stopwatch: the program's own arrival in RAM (poll a dump for its
   relocation-free signature) to start it, and a breakpoint's own report to date anything after a
   gate. A fixed delay lands wherever the host's speed and the medium put it, and the picture cannot
-  tell you it landed wrong. `tools/hatari_headless.py` is where this workspace keeps all of it.
+  tell you it landed wrong. `tools/hatari_headless.py` is where this repository keeps all of it.
 
 - **Booting from a FLOPPY image instead of a GEMDOS drive — three things that bite.** A GEMDOS
   drive (`--harddrive DIR --auto C:\X.PRG`) is a host directory: no FAT12, no FDC, no TOS floppy
@@ -1442,7 +1435,7 @@ hardware" into a localised answer. All are cheap and were decisive in the BuggyB
   strongest cost instrument available, because it needs no instrumentation inside either program:
   the ORIGINAL can be measured exactly the way your port is, over a window of the same length, and
   every number then becomes a ratio instead of an emulator's arithmetic. Wonder Boy's
-  `atari/profile.py` is the worked example — 1000 vblanks of each side, opened at the frame loop,
+  profiler was the worked example — 1000 vblanks of each side, opened at the frame loop,
   with a same-name cycles-per-call table at the bottom. Ten things about it that cost a session
   each to learn:
   * **Load the symbols BEFORE `profile on`, and `symbols autoload off` before THAT.** Autoloading
@@ -1536,15 +1529,12 @@ hardware" into a localised answer. All are cheap and were decisive in the BuggyB
   (sound, a render stage) tells you by A/B whether it's the culprit — but prefer the raster bars /
   instruction counter first; they answer "which one" in a single run instead of one rebuild each.
 
-- **Coverage-gap report — find the unverified triggers before they ship.** `make coverage-gap`
-  (`recreate/tools/coverage_gap.py`) runs the differential suite with the oracle's executed-PC
-  tracking on (`osh_cov_*` in `shim.c`, dumped per xdist worker by `test/conftest.py`), then lists
-  every call site to a sound/OS *sink* (`Dosound`/`INITTUNE`/`INITFX`/`play_event_tune`/
-  `handle_marker`/`stop_music`) that **no test executed**. Those are exactly the §5-class triggers —
-  off-image or fuzz-unreached, so the image diff is blind to them. Knowingly read-verified sites go in
-  `tools/coverage_gap_allow.txt` with a reason; the tool exits non-zero on a *new* gap. This is the
-  systematic answer to "the diff is green but a sound is wrong": it would have flagged the leg-start /
-  checkpoint / collision jingles up front instead of via play-testing.
+- **Coverage-gap report — find the unverified triggers before they ship.** The oracle can track the PCs it
+  executes (`osh_cov_*` in `tools/recreate_kit/oracle/shim.c`). Run the differential suite with it on, then list
+  every call site to a sound/OS *sink* (`Dosound`, the music and effect starters) that **no test executed**. Those
+  are exactly the §5-class triggers — off-image or fuzz-unreached, so the image diff is blind to them. This is the
+  systematic answer to "the diff is green but a sound is wrong": on Buggy Boy it would have flagged the leg-start /
+  checkpoint / collision jingles up front instead of via play-testing. No report script is part of this repository.
 
 ## Making two runs of two binaries comparable
 
@@ -1681,7 +1671,7 @@ different input. Zynaps' three keys write a dormant invulnerability flag (`A_shi
 hunt catalogued it), the lives byte (`A_lives` `0x1991a`, `include/hud.h`) plus the panel's own
 repaint-request bit, and the power-up arms' own commit stores, each clamped to the constant the game
 clamps to (`WEAPON_POWER_LEVEL_MAX`, `SHIELD_LEVEL_MAX`, `SHIP_SPEED_LEVEL_MAX`). The trainer
-(`atari_reverse:projects/zynaps/recreate/atari/zynaps_cheats.c`) states the rule in its own header — *"every byte
+(Zynaps) states the rule in its own header — *"every byte
 it writes is a byte the game already reads, at an address a verified core names in one of
 `../include`'s headers"* — and the discipline shows in what it refuses
 to write: three launch-stock counters were left alone because **nothing in the image reads one**, so

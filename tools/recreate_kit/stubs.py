@@ -64,7 +64,7 @@ def seed_spans(seed, spans, guard=0):
     regions were seeded" when only one was.
 
     The merge is the whole reason this is shared rather than re-typed: it was written three times in
-    one change in atari_reverse:projects/zynaps and one of the three copies lacked it.
+    one change in Zynaps and one of the three copies lacked it.
     """
     widened = sorted([lo - guard, hi + guard] for lo, hi in spans)
     merged = []

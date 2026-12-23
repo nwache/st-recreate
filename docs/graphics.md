@@ -1,7 +1,7 @@
 # Graphics
 
 ST bitmaps are **planar**. Understanding the plane layout, palette, and any compression
-lets you extract a game's art to PNG. Reference tool: `tools/extract_graphics.py`.
+lets you extract a game's art to PNG (`tools/st_pixels.py` holds the pixel model, below).
 
 ## Low-res planar format (320×200, 16 colours)
 
@@ -15,15 +15,14 @@ lets you extract a game's art to PNG. Reference tool: `tools/extract_graphics.py
   scrambles colours but not shapes, so a greyscale-by-index render still looks "right"
   structurally — verify colour separately.
 
-`extract_graphics.py` decodes a full-screen block as 4 contiguous planes → 320×200 indices
-→ PNG. Feed it a palette (below) or it renders greyscale.
+A full-screen block stored as 4 contiguous planes decodes to 320×200 indices → PNG, with a palette (below) or as
+greyscale; `tools/st_pixels.py` (below) covers the interleaved layouts, not this one.
 
 ### The shared pixel model — `tools/st_pixels.py`
 
 The layouts above vary along exactly two axes, and `tools/st_pixels.py` is the one place this
-workspace spells either of them out — import it from a project's extractor rather than re-deriving
-them (Zynaps' `atari_reverse:projects/zynaps/tools/dat2png.py` and Wonder Boy's
-`atari_reverse:projects/wonderboy/tools/extract_gfx.py` both do).
+repository spells either of them out — import it from a project's extractor rather than re-deriving
+them.
 
 - **Granularity.** A group of interleaved planes is either **word** granular (`unit_bits=16`: four
   big-endian plane words, 16 pixels — screens, tiles, most bitmaps) or **byte** granular
@@ -51,19 +50,14 @@ built on.
   intensity = `((v&7)<<1) | ((v>>3)&1)`. If ST decoding looks too dark/off, try STE. Going the other
   way — authoring a palette for a real machine — the encode is `((i>>1)&7) | ((i&1)<<3)`, and the
   useful predicate beside it is "does this word use bit 3 in any channel?", i.e. whether the colour
-  is reproducible on a plain ST at all (`atari_reverse:projects/blackice/pipeline/stepix/palette.py`).
+  is reproducible on a plain ST at all (BLACK ICE).
 - Find palettes in the **code** (`.PRG`), not the graphics file: scan for 16 consecutive
   words with the top nibble zero and channel nibbles in range. Confirm by finding the
   `Setpalette` call and reading the pointer it passes (`a0`). Games keep a **table** of
   per-scene/leg palettes; the atlas often shares one master palette.
 
-```bash
-python3 tools/extract_graphics.py bin/GRAPHICS.GRA out/gfx \
-  --pal-file bin/GAME.PRG --pal-off 0x<palette-file-offset> [--skip 0x<header-bytes>]
-```
-
-`--skip` drops a raw header/sprite table that some files carry *before* the RLE stream —
-read the unpacker to find it (see below). Decoding without the skip prepends that table as
+Some files carry a raw header/sprite table *before* the RLE stream: skip it — read the unpacker to
+find it (see below). Decoding without the skip prepends that table as
 literals and shifts every screen; the tell-tale is a decompressed size that isn't a clean
 multiple of the screen size.
 
@@ -84,7 +78,7 @@ the stream that follows. Pass `--skip 0xd00` to line up on it. The table is **20
 `build_sprite_shifts` consumes 16 B per record and emits 16 pre-shifted copies of 16 B, so
 record *i* owns exactly `buf_b + i*0x100` and 208 × 0x100 = 0xd000 = `buf_c − buf_b`. A read
 in that shift buffer therefore names its header record without ambiguity — the property the
-usage audit (`atari_reverse:projects/buggyboy/tools/sprite_audit.py`) rests on. In the same file, page 1's
+usage audit (Buggy Boy) rests on. In the same file, page 1's
 planes 2 and 3 are `0xff` throughout and the unpacker's compaction drops them: 2-plane data in
 a 4-plane container, nothing lost.
 These 8 screens are **sprite/tile atlases** (dense source art the game composites and
@@ -118,7 +112,7 @@ bug, and the reason the rungs are transcribed as a table rather than generated f
 ## Scrolling by moving the video base, not the pixels
 
 A vertically scrolling game need not copy a byte to scroll. The shape to recognise — Flying Shark is
-the worked example (`atari_reverse:projects/flyingshark/notes/gameplay.md` §4 and `notes/frontend.md` §2) — is
+the worked example — is
 **one circular framebuffer with several bases living inside it**:
 
 - The boot carves a `0x1f900`-byte region (808 scanlines) immediately below `Physbase` and rounds the
@@ -138,7 +132,7 @@ the worked example (`atari_reverse:projects/flyingshark/notes/gameplay.md` §4 a
 Two consequences. A reconstruction must read every base **out of the image** and never compile one in
 — the region's address is a function of `Physbase`, which is the machine's answer and not the
 program's — and the whole scrolling surface is live game memory that is *not in the `.PRG` at all*,
-which a differential harness has to place deliberately (`atari_reverse:projects/flyingshark/recreate/README.md`,
+which a differential harness has to place deliberately (Flying Shark,
 "The image model"). Off target that harness can pin the *arithmetic* and not the address it lands on;
 the surface that sees a ring in the wrong place is rendered pixels — a scroll that tears or wraps at
 the wrong row ([`on-target-execution.md`](on-target-execution.md), "The observable surfaces").

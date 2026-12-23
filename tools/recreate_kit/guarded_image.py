@@ -31,8 +31,8 @@ address space and no memory.
 WHY IT IS NOT `make test`. A fault is a dead worker, not a named assertion: under `-n auto` xdist
 reports which test was running and carries on, which makes the run a CENSUS of the class rather than
 a pass/fail gate. It also cannot see a raw access that stays inside the buffer — it bounds the class,
-it does not prove the addresses right. Standing use is a periodic sweep beside
-`tools/test_hw_portability.py`, and what it finds gets pinned by an ordinary differential case.
+it does not prove the addresses right. Standing use is a periodic sweep, and what it finds gets pinned by an
+ordinary differential case.
 
 DARWIN AND BSD ONLY, and it says so up front rather than failing on the first differential: `MAP_ANON`
 is `0x1000` here and `0x20` on Linux, where `0x1000` means something else entirely.

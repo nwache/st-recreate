@@ -26,7 +26,7 @@ TRAILING_PAD = bytes.fromhex("4e71") * 8
 # (encoding, expected length in bytes, expected text)
 CASES = [
     # --- MULU/DIVU: the <ea>,Dn forms that hide in the AND (line C) and OR (line 8) groups.
-    # These three are verbatim from atari_reverse:projects/joust/bin/JOUST.PRG, inside pos_to_screen (entry at
+    # These three are verbatim from Joust, inside pos_to_screen (entry at
     # ghidra 0x182a2 = image 0x82a2), at ghidra 0x182ae / 0x182ba / 0x182c6 = image 0x82ae /
     # 0x82ba / 0x82c6. (names.txt and Ghidra use image + 0x10000; prg prints image offsets.)
     # The decoder used to print "and.w #$a0,a0" / "or.w #$10,a0" / "and.w #$8,a0" — AND and OR

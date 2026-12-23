@@ -29,7 +29,7 @@ run only where it is loaded, and the file simply ends after TEXT+DATA (sometimes
 where a table would begin). Do not treat the missing table as a truncated file: `prg.py` now
 reports it (`no reloc table (ABSFLAG=0x… set in the header)`) instead of crashing on the parse.
 Bubble Ghost's `GHOST.LOA` is the worked example — a 2,703-byte, `ABSFLAG`-set sample player that
-the game reads whole into a buffer as *data* and `jsr`s (`atari_reverse:projects/bubbleghost/notes/loader.md`).
+the game reads whole into a buffer as *data* and `jsr`s.
 
 ## DRI symbol table (14 bytes/entry)
 
@@ -75,8 +75,8 @@ why a constant that lands near the load base is worth checking against the fixup
 
 `1` is a *span* marker, not a fixup. A parser that adds an offset for it too writes `+= load_base`
 into **one longword every 254 bytes** of a program it should never have touched. This really
-happened: `tools/ghidra_scripts/PrgLoader.java` had that bug, and it hit every project in this
-workspace — Wonder Boy's `SWB.PRG` has **3** real relocations and the loader applied **539**, so
+happened: `tools/ghidra_scripts/PrgLoader.java` had that bug, and it hit every project of the time —
+Wonder Boy's `SWB.PRG` has **3** real relocations and the loader applied **539**, so
 536 longwords from `$4fa` to `$217cc` were corrupted. BuggyBoy got 93 spurious fixups, Joust 44.
 
 The damage is invisible unless you look for it, and it goes both ways:
@@ -141,9 +141,8 @@ Why it matters more than it looks:
   waiver is not a substitute for the remedy. `project.toml`'s `heap_base` (and `heap_limit`, the
   first address the arena may not reach) place the arena on both sides instead. See
   `tools/recreate_kit/README.md`, "The Malloc arena is the one region a project places".
-- **Do not reach for the Hatari dump.** This is not a packed executable (see
-  `packed-executables.md` (kept locally in `archive/unpackers/`, not published)); the bytes are already plain, only the base is
-  wrong. Entropy tells the two apart: Wonder Boy's text is 4.96 bits/byte.
+- **Do not reach for a memory dump.** This is not a packed executable (see "Expect packed files" below); the bytes are
+  already plain, only the base is wrong. Entropy tells the two apart: Wonder Boy's text is 4.96 bits/byte.
 
 ## Quick recon
 
@@ -202,7 +201,7 @@ reports which BPB field would place the root there ("sector 7 ⇒ nfats=2"). Rea
 `st_extract.py --nfats 2 IMAGE.ST`, which touches no bytes. Write the corrected byte into a **copy**
 only when something else has to mount the image too (an emulator, a mounter) — never into the dump —
 and *script* that copy so the derived tree is reproducible rather than a one-off hand edit:
-`atari_reverse:projects/zynaps/tools/make_bin.sh` is the worked example, one byte, refusing to patch unless the
+Zynaps' copy script is the worked example: one byte, and it refuses to patch unless the
 byte still reads what the master is known to hold.
 
 ### `.stx` / Pasti images (when the disk is copy-protected)
@@ -304,8 +303,8 @@ has **two causes that must not be conflated**:
   `OVALAY5B`, `OVALAY6A` and `OVALAY9A` — of which 316 / 470 / 479 / 483 bytes are actually
   wrong, the rest being zeros in the real data too.
 - **Present but failed CRC.** Cylinder 12 **sector 7** (FDC `0x08`) *is* recorded — its 512
-  bytes are in the `.stx` — and they are demonstrably the real content: diffed against a
-  crack release of the same game, **481 of the 512 bytes match exactly**, including the
+  bytes are in the `.stx` — and they are demonstrably the real content: diffed against
+  another release of the same game, **481 of the 512 bytes match exactly**, including the
   `0x0000044c` `.RAD` container header that opens `OVALAY9A.RAD` (that long is the file's
   packed length, not a magic — the container has none; see below). Only the last 31 bytes of
   the sector are corrupt, which is presumably why the CRC failed. That is why the default is
@@ -319,29 +318,13 @@ whatever it could not place, the directory entry still claims the full length, a
 `.ST` carries no marker for "this sector was never readable", and none either for "these
 bytes came from a sector that failed its CRC". The `WARNING` lines from `stx_extract` are the
 only place either fact exists, so keep them: re-deriving them later from the `.ST` alone is
-impossible. `atari_reverse:projects/wonderboy/notes/crack_differential.py` is the harness that established
-the 481/512 figure above, by diffing the converted `.ST` against a crack release and
-attributing every wrong byte to the `.ST` sector and the *cause* it came from
-(`ZERO-FILLED` / `UNVERIFIED`, read out of the `.stx` the `.ST` was converted from):
+impossible.
 
-```bash
-python3 atari_reverse:projects/wonderboy/notes/crack_differential.py wb_disk2.st --crack CRACK.ST \
-        --stx "Wonderboy … (Disk 2 of 2)[a][!].stx"        # sibling NAME.stx if omitted
-```
-
-`--crack` is required and has no default: that release is deliberately not in this repo, so
-the harness refuses to run rather than report green on nothing. The `.stx` is the second
-dependency and the *only* authority on which sectors are holes, so it is never merely assumed:
-every sector the dump read cleanly must match the `.ST` byte for byte, or the run refuses
-rather than apply another disk's hole map. Exit status is `0` clean, `1` could not run (missing
-or untrusted input) or ran with a warning, `2` the output would have overwritten an input, `3`
-`--patch` refused bytes differing inside a cleanly-read sector, `4` `--patch` left a hole lost.
-
-**Two failure modes a differential like this must not confuse.** A sector the FDC flagged is
+**Two failure modes a comparison of two dumps must not confuse.** A sector the FDC flagged is
 still *placed*, so its bytes are present but unproven; a sector nothing could be placed into is
 gone. Reporting both as "missing" makes a clean run impossible on any protected disk, and
-reporting both as "fine" hides the real loss — so the harness's `--patch` ledger counts them
-apart, and only the second is an error.
+reporting both as "fine" hides the real loss — so count them apart, and treat only the second as
+an error.
 
 ### Protection pattern: the address field claims another track
 
@@ -401,25 +384,24 @@ and keep the `.stx` as the one that is.
 leaves a fingerprint and its *absence* is a fingerprint too. Zynaps' has 19 non-zero bytes in 512:
 BRA `00 00` (no branch), OEM name six spaces, volume serial `00 00 00`, and FAT entries 0 and 1 both
 `000` where a formatter writes the media byte and `fff` — against the `NNNNNN` / `X2B` / `Loader`
-signatures the other disks in this workspace carry. That pattern says the filesystem was written
+signatures the other games' disks carry. That pattern says the filesystem was written
 numerically rather than formatted by TOS, which is a plausible reading and not a proven one.
 
-**Expect packed files — but check *whose* packing.** A cracked disk rarely holds plain
-`.PRG`s: on the Wonderboy **crack** release only the `VAPOUR2` loader starts with `601a`,
-every other file carries a crack-group `LSD!` stamp, and the real executable exists only in
-memory — see `packed-executables.md` (kept locally in `archive/unpackers/`, not published) for getting at it. The
-**original** disks of the same game are the opposite: `AUTO/SWB.PRG` is a plain `601a`
-executable and no file carries the `LSD!` magic. Both disks then use the game's *own*
-container below. Establish which release you are holding before you attribute a format to
-the game, because the two crunchers wrap the same 12-byte header shape.
+**Expect packed files — but check *whose* packing.** A re-released or modified disk often holds no
+plain `.PRG`: its files are wrapped by a packer that was not the game's, and the real executable
+exists only in memory once the wrapper has run. Such a program has to be unpacked (statically, or
+from a memory dump of the running program) before this pipeline can start; this repository holds no
+unpacker. The **original** disk of the same game may be the opposite: Wonder Boy's `AUTO/SWB.PRG` is a
+plain `601a` executable. Both then use the game's *own* container below. Establish which release you
+are holding before you attribute a format to the game, because two crunchers can wrap the same header
+shape.
 
 ## Game resource containers (a worked example: `.RAD` / `.CRU`)
 
 A game's data files usually go through a cruncher the game itself carries, and the depacker
 is therefore *in the binary* — which makes the format provable rather than guessable. Wonder
-Boy in Monsterland's `.RAD`/`.CRU` files are the worked example; the routine is transcribed in
-[`atari_reverse:projects/wonderboy/notes/rad_depacker.asm`](atari_reverse:projects/wonderboy/notes/rad_depacker.asm)
-and reimplemented in `tools/depack_rad.py`.
+Boy in Monsterland's `.RAD`/`.CRU` files are the worked example: the format below was read from
+the game's own routine and confirmed by a reimplementation of it (not part of this repository).
 
 **Container** (no magic — the game reaches these files only through its own 40-entry file
 index table, so it never needs one):
@@ -464,10 +446,6 @@ Three things here generalise to other in-game containers:
 - **A packed length that must be a multiple of 4** is the tell that the stream is walked by
   longwords. On the 68000 an unaligned one is an address error, not a wrong answer.
 
-```bash
-python3 tools/depack_rad.py IN [-o OUT]     # default output: IN.out
-```
-
 **The trap: "both sides refused it" is not "both sides took the same branch."** The original
 routine has *one* failure branch, the checksum; a host reimplementation grows a dozen guards the
 original does not have, because it must not read and write outside its buffers the way the 68000
@@ -502,8 +480,7 @@ cannot be laid out at the wrong base) instead of loading the `.PRG` at a base of
 
 Once functions are reconstructed in C, you can cross-compile them back into a runnable
 GEMDOS `.PRG` (`m68k-elf-gcc`, link at base 0 with `--emit-relocs`, `objcopy -O binary`,
-then wrap with a header + reloc table). BuggyBoy does this in
-`atari_reverse:projects/buggyboy/recreate/render/atari/` (`mkprg.py`, `tos.ld`). Two gotchas cost real
+then wrap with a header + reloc table); FMP's `atari/release/release.py` is the worked example. Two gotchas cost real
 debugging time — both manifest as the program *seeming* to run but silently corrupting:
 
 **`.bss` must abut TEXT+DATA (no alignment gap).** GEMDOS places BSS immediately at
@@ -529,7 +506,7 @@ control wrappers (`Super`/`Malloc`/`Crawio`) before them made Hatari hand back h
 
 Verify a build headlessly: run it under Hatari with a GEMDOS drive, have the shim dump a
 framebuffer / result file to `C:`, read it back and diff against the host reconstruction
-(`render/atari/run_golden.py`, `game_smoke.py`). See [`tos-os-calls.md`](tos-os-calls.md)
+(FMP's smoke run, `projects/fmp/recreate/atari/splice/smoke.py`, works this way). See [`tos-os-calls.md`](tos-os-calls.md)
 for the trap selectors and startup sequence to mirror.
 
 ## Building a bootable `.ST` (reverse direction: writing the volume back)

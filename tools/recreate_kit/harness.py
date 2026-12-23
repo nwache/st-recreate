@@ -16,7 +16,7 @@ import loader  # noqa: E402  (module access: load_image() sets loader.PROGRAM_EN
 from loader import load_image, IMAGE_SIZE  # noqa: E402
 import emu  # noqa: E402
 
-PRG = _CFG.prg                                        # e.g. atari_reverse:projects/buggyboy/bin/BUGGYBOY.PRG
+PRG = _CFG.prg                                        # e.g. projects/fmp/bin/FULL.PRG
 NAMES = _CFG.names
 LIB = _CFG.lib
 
@@ -374,7 +374,7 @@ OS_VDI_DEFAULT_FILL_STYLE = 1
 
 # Did the modeled Malloc heap sit inside this project's own program AT IMPORT? A snapshot, and the
 # one thing here that is: it is what a project's own heap-guard suite asserts to prove its waiver is
-# not vacuous (atari_reverse:projects/joust and atari_reverse:projects/zynaps, test_heap_guard.py's
+# not vacuous (Joust and Zynaps, test_heap_guard.py's
 # test_guard_is_armed_for_this_project). _vet_os_memory_map() below does NOT read it — see the note
 # under it — so moving the base in a test cannot make this line disagree with a refusal.
 #
@@ -385,7 +385,7 @@ OS_VDI_DEFAULT_FILL_STYLE = 1
 _HEAP_OVER_PROGRAM = emu.heap_overlaps_program()
 
 # The CHECK below caches neither overlap question, and reads both live through emu:
-# _vet_os_memory_map() is re-runnable — atari_reverse:projects/joust/recreate/test/test_os_traps.py pins the
+# _vet_os_memory_map() is re-runnable — Joust pins the
 # import-time check by monkeypatching loader.LOAD_BASE and calling it again, and the kit's own
 # test/test_heap_base.py does the same with emu.OS_HEAP_BASE — which a value frozen at import would
 # silently ignore. On make_image's hot path the cheap range test short-circuits ahead of the
@@ -448,7 +448,7 @@ def _vet_os_memory_map():
     checked HERE AGAINST THE PROGRAM. Both used to be covered incidentally by the `load_base >=
     0x620` floor below — every project loaded at 0x10000, so both regions were necessarily below
     every program — and the poked-input waiver removes exactly that coverage: at
-    atari_reverse:projects/wonderboy's load_base of 0x3f8, 0x500 and 0x8000 are both inside a live program. The
+    Wonder Boy's load_base of 0x3f8, 0x500 and 0x8000 are both inside a live program. The
     Kbdvbase READER is caught per run by emu._vet_no_poked_input_read, but only while the poked
     block ALSO overlaps (that guard's predicate is about the block, not about 0x500);
     Physbase/Logbase are caught by nothing at all. See TRAP_MODEL.md, "Two regions this leaves
@@ -480,8 +480,8 @@ def _vet_os_memory_map():
     heap_base = emu.OS_HEAP_BASE                 # the CONFIGURED base; live, so this is re-runnable
     heap_source = emu.heap_base_source()         # ...and where it came from: the key, or os.h
     if heap_base < OS_POKE_BLOCK_END:
-        # DELIBERATELY NOT SPELT "poked input block": atari_reverse:projects/joust's test_os_traps.py and
-        # atari_reverse:projects/wonderboy's test_poked_input_guard.py both `pytest.raises(match=...)` on that
+        # DELIBERATELY NOT SPELT "poked input block": Joust's test_os_traps.py and
+        # Wonder Boy's test_poked_input_guard.py both `pytest.raises(match=...)` on that
         # phrase to pin the OVERLAP refusal at the end of this function, and a second refusal
         # carrying it would let those cases pass on the wrong one.
         raise RuntimeError(
@@ -857,7 +857,7 @@ def make_image(pokes=None):
     a poke that is never applied changes nothing. The two builders above check earlier and more
     kindly, but they are not the whole surface: the block holds three kinds of state and the kit
     ships two builders, so hand-writing {OS_RANDOM_VALUE: ...} into a poke dict is the ONLY way to
-    stage an XBIOS Random, and that idiom is in use (atari_reverse:projects/joust/recreate/test/test_os_traps.py).
+    stage an XBIOS Random, and that idiom is in use (Joust).
     """
     img = bytearray(_DIFFERENTIAL_BASE)
     for addr, data in (pokes or {}).items():
@@ -1147,7 +1147,7 @@ def _vet_write_ledger_below_cap(entry, o_regs):
     HERE AND NOT IN `emu.run`, deliberately. Truncation fabricates nothing: the final memory is the
     run's own and so is every register. A bare `emu.run` caller that never looks at the write set is
     therefore served — a Copylock run into the blob fills the ledger honestly and is compared on its
-    MEMORY (atari_reverse:projects/wonderboy's test_copylock.py). A DIFFERENTIAL is where a write set becomes a
+    MEMORY (Wonder Boy's test_copylock.py). A DIFFERENTIAL is where a write set becomes a
     claim, so this is where it is refused. The split, and its precedent, are stated in `emu.run`.
     """
     if not o_regs.get("writes_truncated"):
@@ -1560,7 +1560,7 @@ def _vet_schedule_ran_the_same_wait(entry, o_regs):
     beside a port that moves a poll from one site to the other — and BOTH came back caught by the
     firing rule instead. No input is known that only this line catches. It stays because the day the
     firing rule stops being what it is, this is what would notice; it is not claimed as covered.
-    (atari_reverse:projects/wonderboy/recreate/STATUS.md, batch 42 phase C.) The totals are asserted below too,
+    (Wonder Boy, batch 42 phase C.) The totals are asserted below too,
     which costs nothing and catches a site list the two sides somehow ordered differently.
     """
     if not _has_sched or not (o_regs.get("sched") or o_regs.get("sched_sites")):
@@ -1617,7 +1617,7 @@ def _vet_hw_reads_are_declared(entry, hw_seed, o_regs):
     has always been served there, and only a DIFFERENTIAL refuses it. Two reasons, and they are the
     whole design:
 
-    * a bare ``emu.run`` is how this workspace drives a game's relocator, its Copylock and its
+    * a bare ``emu.run`` is how this repository drives a game's relocator, its Copylock and its
       bootstrap (``test_copylock.py``, ``test_bootstrap.py``). Those touch hardware nobody has
       enumerated, and an always-on refusal would sink runs that verify nothing and so cannot be
       falsely green;

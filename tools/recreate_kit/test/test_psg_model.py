@@ -355,7 +355,7 @@ def test_arming_the_capture_mode_does_not_inherit_a_differential_run_s_chip_stat
     selects register 10, and with only the file cleared the bare data write below landed there.
 
     Arming from off therefore clears both; re-arming an already-armed capture still clears nothing
-    (that pin lives in atari_reverse:projects/wonderboy/recreate/test/test_audio_capture.py, which has a replayer).
+    (that pin lives in Wonder Boy, which has a replayer).
     """
     assert probe["before_capture"]["file"][LEAK_PROBE] == WRITTEN, (
         "the differential run did not write the register it selected, so this case proves nothing")

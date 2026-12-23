@@ -116,7 +116,7 @@ static inline uint32_t rotate_left32(uint32_t value, unsigned count) {
  * the same VALUE for every count. The reason is cycles: the 68000's register-form rotate costs two
  * per bit turned, so a caller whose count is a small right rotation — a sprite's sub-word shift is
  * the low nibble of a screen x — pays for 0..15 bits here and for 17..32 through the mirror. Wonder
- * Boy's sprite blitters measured that difference; see atari_reverse:projects/wonderboy/recreate/STATUS.md. */
+ * Boy's sprite blitters measured that difference. */
 static inline uint32_t rotate_right32(uint32_t value, unsigned count) {
     count &= 31;
     if (count == 0)

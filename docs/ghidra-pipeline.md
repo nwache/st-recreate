@@ -23,7 +23,6 @@ interactive exploration in the GUI, see [`ghidra-gui.md`](ghidra-gui.md).
 | `SetRegisterValue.java` | Pin a register to a constant over every memory block, so the decompiler resolves register-relative operands to absolute addresses. Args: `<register> <hex value>`, e.g. `a4 0x24f1a`. Must run **before** auto-analysis — see "Small-model C" below. |
 | `ApplyNames.java` | Apply a `names.txt` map (`fn`/`var`/`cmt`) back into the DB; disassembles+creates functions for jump-only handler stubs. Strips a trailing `# ctx` confidence tag on `fn`/`var` lines. |
 | `DumpNames.java` | The reverse: export the DB's current non-default function names, data labels, and plate comments **back** to `names.txt` format — use it to recover names made/edited in the GUI. |
-| `HwPortabilityScan.java` | Dump function bodies, the call graph, and every hardware/off-image memory access (with direction, size, and whether the read steers a branch) to a TSV. Args: `<out.tsv> [image_size_hex]`. Drive it with `tools/hw_scan.sh`; classify with `tools/hw_portability.py` — see [`on-target-execution.md`](on-target-execution.md), "Measure the blindness". |
 
 > ### If your DB predates the `PrgLoader` relocation fix, RE-BOOTSTRAP IT
 >
@@ -108,12 +107,11 @@ analysis is too late.
 DATA alike, and `n(a4)` decompiles as `DAT_<boundary + n>` — signed, so negative is BSS and
 positive is DATA. No conversion in either direction, and `var` lines land on real globals. On
 Bubble Ghost this turned 10,031 `a4 + n` expressions into **zero**, and 8,166 globals into
-addressed `DAT_*` labels; see [`atari_reverse:projects/bubbleghost/README.md`](atari_reverse:projects/bubbleghost/README.md).
+addressed `DAT_*` labels.
 
-**What the rest of such a program looks like — the stack-args ABI, the two trap trampolines that file
-the caller's A1/A2, and the compiler's straight-line initialiser — is
-the atari_reverse workspace's `docs/agent-playbook.md`, "When the target is COMPILED C, not hand asm".** Read it
-before porting one; the relayout above is only the first of its five facts.
+**Compiled C has further regularities worth knowing before porting one** — its calling convention, trap trampolines
+that save the caller's A1/A2, a small-data base in a4. `projects/fmp/README.md`, "Findings so far", describes them
+for Full Metal Planète, a small-model C program that needed no relayout.
 
 ## The naming loop (the actual work)
 
@@ -264,7 +262,7 @@ call jumps straight to, which the fall-through detection does not cover. It requ
 incoming flow reference before reporting, because a value-only sweep is nearly all false
 positives — on `JOUST.PRG` it flags 4 words, every one of them a sprite bitmap row.
 
-**Result on Zynaps** (`bash atari_reverse:projects/zynaps/run.sh`):
+**Result on Zynaps:**
 
 | | before | after |
 |---|---|---|

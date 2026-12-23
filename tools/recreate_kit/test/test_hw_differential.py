@@ -11,7 +11,7 @@ their C counterparts in `kit_candidate.c`.
 
 WHAT IT PINS, and the one thing to keep in view while reading it: **PHASE 7'S REFUSAL LIVES HERE,
 NOT IN `emu.run`**. Phase 6's model refuses an undeclared PSG read for every caller; this one serves
-the fabricated 0 to a bare `emu.run` — which is how the workspace drives relocators, Copylock and
+the fabricated 0 to a bare `emu.run` — which is how the kit drives relocators, Copylock and
 bootstrap code — and refuses only where something is being VERIFIED. Both halves of that split are
 cases below, because a "fix" in either direction is the kind that looks like tidying.
 
@@ -126,7 +126,7 @@ def test_an_undeclared_hardware_read_refuses_the_differential():
 def test_a_bare_emu_run_of_the_same_routine_is_served_rather_than_refused():
     """The OTHER half of the split, and the reason the refusal is not in `emu.run`.
 
-    A bare run is how this workspace drives a game's relocator, its Copylock and its bootstrap
+    A bare run is how this repository drives a game's relocator, its Copylock and its bootstrap
     (`test_copylock.py`, `test_bootstrap.py`) — code whose hardware reads are nobody's enumerated
     list. Refusing there would sink those runs to close a false green they cannot have: nothing is
     being verified, so nothing can be falsely verified. So the read is served the 0 it has always

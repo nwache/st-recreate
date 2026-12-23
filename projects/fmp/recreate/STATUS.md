@@ -11,7 +11,7 @@ through their stubs, split into items by measured cost, plus the coverage, reach
 and `test_catalog.py` (the kit's catalog suite, `tools/recreate_kit/batch/suite.py`, on the host library, plus the
 names.txt, STATUS-table and address-sum checks). `make mutate` mutation-tests a file against its catalog cases on the
 target (project.toml `[batch.target]`), and `make batch` runs a batch's checks in one go. Sections up to batch 96 name the scripts these replaced (`test/mutate.py`,
-`test/batch_check.py`, `status_table.py`), as they stood in the atari_reverse workspace.
+`test/batch_check.py`, `status_table.py`), as they stood in the earlier workspace this project began in.
 
 ## Catalog
 

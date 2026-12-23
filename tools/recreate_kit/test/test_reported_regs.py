@@ -4,7 +4,7 @@
 OBSERVABILITY WINDOW every project's differential sees through: a routine whose outputs live in
 registers the oracle does not report cannot be pinned by a case at all, only by whatever memory it
 happens to touch. Wonder Boy stopped short of three reconstructions for exactly that reason while the
-window was D0/D1/A0/A1 (`atari_reverse:projects/wonderboy/recreate/STATUS.md`, batches 3 and 10).
+window was D0/D1/A0/A1 (Wonder Boy, batches 3 and 10).
 
 That is a KIT-WIDE property, so it is pinned here as well as in the projects that consume it — the
 placement rule `test_entry_state.py` and `test_os_map.py` follow. The same obstacle applies:

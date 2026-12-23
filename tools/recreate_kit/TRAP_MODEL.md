@@ -1,15 +1,14 @@
 # TOS trap model — what is modeled, and what is deliberately not
 
-> Game names and `atari_reverse:projects/...` paths below cite the earlier `atari_reverse` workspace, where each
-> behaviour was measured; those projects are not in this repository.
+> Game names below cite earlier work where each behaviour was measured; those projects are not in this
+> repository, and nothing here needs them.
 
 The oracle can't call real TOS, so every `trap` is serviced with fixed semantics
 (`include/os.h` + `oracle/shim.c`). This file records, per trap, **what the model does, why that
 design, and what it does NOT capture** — so a reconstruction built on top of it knows exactly which
 of its behaviour is verified and which is merely un-contradicted.
 
-It is the sibling of [`atari_reverse:projects/buggyboy/recreate/HARNESS.md`](atari_reverse:projects/buggyboy/recreate/HARNESS.md),
-which established the governing rule and applied it to the IKBD.
+It follows the governing rule Buggy Boy's harness established, which first applied it to the IKBD.
 
 ## The governing rule
 
@@ -43,7 +42,7 @@ class rather than one function's quirk:
 > green: the only input that would expose the difference is exactly the one the oracle refuses to
 > run.
 
-Measured twice in `atari_reverse:projects/joust/recreate/src/input.c`. Deleting `poll_console_key`'s `Bconstat`
+Measured twice in Joust. Deleting `poll_console_key`'s `Bconstat`
 gate outright left all 2325 cases green. `save_hiscore`'s `Fopen` is the same shape with no gate to
 delete: it hands the candidate `-1` and lets it walk the `Fcreate` fallback, while the same call
 rejects the oracle's run.
@@ -104,7 +103,7 @@ away), and the behavioural case named below catches Musashi not honouring it. Th
 point.
 `oracle/musashi/` is **gitignored and cloned from upstream HEAD** by the `$(MUSASHI)/m68kcpu.c`
 rule, so `m68kconf.h` is not under version control: leaving the setting to that header's own
-`#define ... M68K_OPT_OFF` meant the CPU the entire workspace's ground truth runs on was untracked,
+`#define ... M68K_OPT_OFF` meant the CPU the whole repository's ground truth runs on was untracked,
 unpinned, and asserted by no test — a fresh clone at a different upstream commit would have changed
 it silently. The header's `#ifndef` guard is what lets the `-D` win. (Verified when it landed: the
 rebuilt `liboracle.so` is **byte-identical** to the one the header's default produced, so the flag
@@ -114,9 +113,9 @@ changed the provenance of the setting and nothing else.)
 gap is latent rather than live: sweeping all five shipped `.PRG`s (BuggyBoy, START, Joust, GXUT20,
 SWB) for the trace vector `$24` as an operand finds **one** instruction that writes it, Wonder Boy's
 `move.l a0,$24.l` at runtime `$ee0a` — the Copylock's own — and that blob is stubbed out rather than
-executed (`atari_reverse:projects/wonderboy/recreate/PORTABILITY.md` §6.1). Every other occurrence of the value is
+executed (Wonder Boy §6.1). Every other occurrence of the value is
 table data or a `$24` struct displacement. The sweep's limit is the one every operand scan in this
-workspace has: a vector installed through a register (`lea $24.w,a0` + `move.l`) would not appear in
+repository has: a vector installed through a register (`lea $24.w,a0` + `move.l`) would not appear in
 it.
 
 **Why it is load-bearing rather than merely convenient.** That stub's witness — "did the protection
@@ -124,9 +123,8 @@ execute?" — is a memory *difference* over the blob's own bytes. A trace decryp
 **re-encrypts** one longword at a time and restores the vectors it saved, so a blob that ran to
 COMPLETION would leave almost nothing behind to see. The witness is sound because the blob cannot
 complete, and it cannot complete because of this flag. Turning it on is therefore not a local
-change: pin it against
-`atari_reverse:projects/wonderboy/recreate/test/test_copylock.py::test_the_oracles_cpu_takes_no_trace_exception`,
-which asserts the setting BEHAVIOURALLY (a probe arms the T bit and requires the trace vector never
+change: pin it behaviourally,
+as Wonder Boy did: a test that asserts the setting BEHAVIOURALLY (a probe arms the T bit and requires the trace vector never
 to be taken) rather than by reading the flag back. That case lives in a project rather than in the
 kit's own suite because the kit's suite deliberately builds no oracle.
 
@@ -161,7 +159,7 @@ convention for meeting it, not a claim about any game's own boot SR.
 
 **What it costs.** An original the *game* enters with X set cannot be reproduced from a case. Wonder
 Boy has one (`$e058`'s `subq.w #1` sets X, and `$e064` calls a BCD accumulator two instructions
-later), registered as honestly unpinned in `atari_reverse:projects/wonderboy/recreate/STATUS.md`. Modelling it
+later), registered as honestly unpinned in Wonder Boy. Modelling it
 means giving `emu.run` an entry-CCR parameter; nothing has needed one yet.
 
 **Pinned on both sides**, the same split as the trace flag above:
@@ -171,8 +169,7 @@ means giving `emu.run` an entry-CCR parameter; nothing has needed one yet.
   leaves X set — because this directory binds no project and so cannot reach the oracle from Python.
   It compiles `shim.c` itself rather than linking the shared `liboracle.so`, so a reverted force
   cannot hide behind a stale artifact;
-* game-side by
-  `atari_reverse:projects/wonderboy/recreate/test/test_hud.py::test_the_oracle_enters_every_run_with_the_condition_codes_clear`,
+* game-side, as Wonder Boy did,
   over the reconstructions that surfaced it.
 
 Reverting the force reddens both.
@@ -192,7 +189,7 @@ register-passing code, which is most 68000 leaf code. The window used to be `D0/
 a Ghidra-style calling convention returns in — and that was inherited from the first function ported,
 not chosen. It cost real coverage: Wonder Boy stopped short of **three** reconstructions for
 observability rather than difficulty, each recorded and re-run when this landed
-(`atari_reverse:projects/wonderboy/recreate/STATUS.md`, batches 3 and 10) — a five-instruction routine whose entire
+(Wonder Boy, batches 3 and 10) — a five-instruction routine whose entire
 load-bearing output is `a6/d2/d3/d7`, a plotter's outgoing `d7`, and a mutation that survived only
 because the window hid the field it corrupts.
 
@@ -255,7 +252,7 @@ cannot be set half-way.
 They used to be: every project loaded at `0x10000`, and `harness._vet_os_memory_map()` enforced
 `load_base >= OS_POKE_BLOCK_END` (`0x660` today; it was `0x620` before Phase 12's VDI state block and
 Phase 13's console key queue widened it — see the README's "widening the block" note, which is a
-change to every declaring project's waiver text). `atari_reverse:projects/wonderboy` cannot obey it — its program relocates itself to the
+change to every declaring project's waiver text). Wonder Boy cannot obey it — its program relocates itself to the
 absolute address `0x400`, and everything below that is the 68000 vector page — so it loads at
 `0x3f8` and **the block sits inside its code**. A `project.toml` may now declare
 `tos_poked_input_unused = true`, the claim that the game reads none of this state, and get that
@@ -276,7 +273,7 @@ guards key on the overlap, never on the flag**:
   and `$606` its key-sequence cursor, and without the declaration four arms of `game_key_actions` and
   `player_meter_empty_check`'s cheat arm have no differential at all. The arithmetic is pinned by
   `test/test_os_map.py` and the project's own guards by
-  `atari_reverse:projects/wonderboy/recreate/test/test_poked_input_guard.py`.
+  Wonder Boy.
 * **`emu.run()`** refuses any run in which a trap *reached* the block (`_vet_no_poked_input_read`,
   keyed on the shim's `osh_poked_input_calls` tally of `Bconstat` / `Bconin` / `Crawio` / `Random` /
   `Giaccess` / `Kbdvbase`). Reached, not read: a `Giaccess` write stores into the register file and
@@ -372,7 +369,7 @@ keystroke, clearing `OS_CON_PENDING` the way the real console does — so one po
 and a polling loop sees the letter exactly once rather than holding it down forever.
 
 **Design choice.** Keystrokes arrive on the IKBD interrupt, which the oracle never runs, so per
-HARNESS.md they become poked state rather than a simulated device. Consuming (rather than
+Buggy Boy's harness notes they become poked state rather than a simulated device. Consuming (rather than
 latching) the key was chosen because Joust's real consumers — the name-entry loop, the quit poll —
 are *loops*: a latched key would make every iteration see the same letter, which is a behaviour no
 real run has.
@@ -383,7 +380,7 @@ real run has.
 - **`Bconin` with nothing pending raises.** On real hardware it *blocks* until a key arrives, and
   there is nothing here to wait for. A test must always stage the key it expects to be read.
 - **No keystroke *sequence*.** A run delivers at most one key. A loop that reads several distinct
-  keys (Joust's name entry) has to be verified one poked key per run, exactly as HARNESS.md's
+  keys (Joust's name entry) has to be verified one poked key per run, exactly as Buggy Boy's harness
   Phase 2 did for the joystick.
 - **Every other BIOS selector still raises** — `Bconout`, `Setexc`, `Kbshift`, `Rwabs`, … — unless a case DECLARES it
   ("Declared calls"; Kbshift is refused on purpose and cannot be declared).
@@ -436,7 +433,7 @@ the model asserting anything about the chip's power-on contents. A test whose co
 on a register states it with `harness.psg_regs({...})`. This matters: Joust's `snd_poll_done`
 (`0x10a8a`) reads the **mixer** (register 7) and releases `snd_priority` to idle only when all six
 tone+noise enables are set, so the value read steers control flow. Both branches are pinned by
-`atari_reverse:projects/joust/recreate/test/test_os_traps.py::test_snd_poll_done_follows_the_staged_mixer`,
+Joust,
 which runs Joust's own function under the oracle with the mixer staged.
 
 **The PSG ledger is unchanged.** `emu.psg_writes()` still reports exactly the direct `$ff8802` byte
@@ -510,7 +507,7 @@ contents (`psg_seed={14: …}`) can now run the drive-select, and the read is se
 value rather than from a fabricated `0`. Two of its other blockers are unaffected — the routine's
 `Super` sites stay unreachable while the model never leaves supervisor mode, and a run that also
 reached `Giaccess` would still trip the mixed-path guard — so this lifts the PSG wall, not the whole
-routine. `atari_reverse:projects/joust/recreate/STATUS.md`'s row says exactly that now.
+routine. Joust's row says exactly that now.
 
 **One opt-in exception, for a job that is not the differential: `emu.audio_capture(True)`.** An
 asset extractor drives a game's music replayer tick by tick and reads its register stream out of
@@ -571,7 +568,7 @@ are per-run: the latch, or run N's `(reg,val)` pairs would be attributed to run 
 register and a `-n auto` suite would be order-dependent; the file, because a differential run must
 start from the contents its own case declares (Phase 6).
 
-Pinned by `atari_reverse:projects/wonderboy/recreate/test/test_audio_capture.py`, whose replayer holds both a
+Pinned by Wonder Boy, whose replayer holds both a
 read-back and the tempo selector, and — for the relaxations and the arm-from-off clear, which are
 properties of the shared model rather than of a game — by the kit's own `test/test_psg_model.py`.
 **A run made under the mode must opt into it**: `emu.run` refuses one that was not scoped by
@@ -579,8 +576,7 @@ properties of the shared model rather than of a game — by the kit's own `test/
 fabricated answers without ever asking for them (a block that raised on its way out, an extractor in
 the same process). A served read-back still counts toward `g_psg_direct`, so it **arms the mixed-path guard**
 exactly as a direct write does — the register file is fed by the direct path only, so a `Giaccess`
-alongside it is as stale as before. That half is pinned in `atari_reverse:projects/joust/recreate/test/
-test_os_traps.py`, Joust being the only project that reaches both paths at all.
+alongside it is as stale as before. That half was pinned by Joust's trap tests, Joust being the only project that reaches both paths at all.
 
 **The PSG ledger reports its own truncation.** `psg_writes()` is the capture's primary data feed, so
 an access past `os.h`'s `OS_PSG_LOG_MAX` cap is counted (`osh_psg_dropped`) and named by `emu.run()`
@@ -618,7 +614,7 @@ the **direct** path; doing the same for `Giaccess` would mean appending to a led
 nothing unless the oracle's were fed from the trap instead. Not taken. BuggyBoy's `g_REFRESH`
 out-params could likewise be replaced by `psg.h` now that it exists, but that reshapes a verified
 game's candidate ABI for no new coverage (its stream is already compared, frame by frame, by
-`atari_reverse:projects/buggyboy/recreate/test/test_sound.py`), so it is noted here rather than taken.
+Buggy Boy), so it is noted here rather than taken.
 
 ## Phase 4 — GEMDOS `Fcreate` (0x3c) / `Fwrite` (0x40)
 
@@ -682,7 +678,7 @@ missing from the Python entry in the first place.
 **Design choice — Random is a test INPUT, not a generator.** Real `Random` is derived from the
 system clock: time-varying, machine-dependent, and by construction not reproducible by a pure-C
 candidate. Under the governing rule that makes it exactly the same kind of thing as `input_state`
-in HARNESS.md — a value the harness supplies identically to both sides. Seeding an LCG instead
+in Buggy Boy's harness notes — a value the harness supplies identically to both sides. Seeding an LCG instead
 would have been a *second* cross-side ABI to mirror for one call site (Joust's is at `0x106b8`, in
 `init_game`, and it uses only `d0 & 0xfe`), which CLAUDE.md §2 does not justify.
 
@@ -702,7 +698,7 @@ one. It is the capability three projects' remaining sound and floppy work stands
 
 The obvious implementation is "hand back the last value written to the selected register", folding
 the ledger into a file that starts at zero. **That recreates the exact false-green class it was
-meant to fix**, and the evidence is in every binary this workspace has:
+meant to fix**, and the evidence is in every binary this kit has served:
 
 The **routine** column is the function's entry; the **read** column is the `move.b $ff8800,dn` inside
 it. They are different addresses, and an earlier revision of this table quoted the read site under
@@ -718,7 +714,7 @@ the function's name for three of the four rows — enough to send a reader to th
 Every one of them preserves bits **the game never writes**, so on the first read a replayed ledger
 has no value for them and answers `0` — a value TOS never leaves there. A reconstruction merging the
 same fabricated `0` agrees with the oracle byte for byte and is verified against `shim.c`. Worse, the
-class hides: `atari_reverse:projects/wonderboy/recreate/PORTABILITY.md` §3 records that **T1 is empty** — every
+class hides: Wonder Boy §3 records that **T1 is empty** — every
 PSG *writer* in that game also *reads* — so not one byte of its sound is verifiable through the
 ledger alone, and §4's Correction 2 records a `snd_music_tick` case that came back green only because
 control flow never reached the read.
@@ -838,7 +834,7 @@ did not name.
 * **the audio-capture file** — was a third copy; it is now **the same array**, and the mode is a
   documented *relaxation* of this model (an unknown register reads `0`, an unselected latch likewise,
   and the file and latch span runs).
-  Every pin the mode had holds unchanged (`atari_reverse:projects/wonderboy/recreate/test/test_audio_capture.py`,
+  Every pin the mode had holds unchanged (Wonder Boy,
   13 cases, and Joust's arming case): the read-back, the cross-run persistence,
   `audio_reset()` as the only clear *mid-capture*, re-arming an armed capture as a no-op, a served
   read still arming the mixed-path guard, and `osh_psg_dropped`'s truncation report. Two consequences
@@ -918,7 +914,7 @@ plus the out-params by hand rather than going through `differential()`. Converti
 with a stream mismatch that is about the ABI, not the reconstruction. The fix, when someone does it,
 is to move that candidate onto `psg_port_write()` — not to add a waiver. The same warning is
 recorded where a BuggyBoy session will meet it, in
-[`atari_reverse:projects/buggyboy/recreate/README.md`](atari_reverse:projects/buggyboy/recreate/README.md)'s "Harness gaps"
+Buggy Boy's "Harness gaps"
 section.
 
 ## Phase 7 — the SEEDED HARDWARE READ MODEL (a named set of I/O bytes)
@@ -940,7 +936,7 @@ wrong side of a branch — it collapses the whole draw to a constant, and both c
 Every other off-image read answers `0`, identically on both sides, so the differential agrees with
 itself on whatever that `0` implies. For a value that is merely *stored*, that is incompleteness. For
 a value that **steers a branch**, it is a green run whose behaviour is wrong on the machine — and
-this workspace has shipped one. `atari_reverse:projects/wonderboy/recreate/PORTABILITY.md` records the pattern
+the games this kit has served have shipped one. Wonder Boy records the pattern
 verbatim, in the game's own code at `$17c74`:
 
 ```
@@ -1027,8 +1023,8 @@ caller. Phase 7's does not. An undeclared hardware read is *served and recorded*
 `harness.differential` refuses. **This is deliberate, and it is the one asymmetry between the two
 phases.** Two reasons:
 
-* **a bare `emu.run` is not a verification.** It is how this workspace drives a game's relocator, its
-  Copylock and its bootstrap (`atari_reverse:projects/wonderboy/recreate/test/test_copylock.py`,
+* **a bare `emu.run` is not a verification.** It is how this repository drives a game's relocator, its
+  Copylock and its bootstrap (Wonder Boy,
   `test_bootstrap.py`) — code whose hardware reads are nobody's enumerated list, and which no
   reconstruction is being compared against. An always-on refusal would sink those runs to close a
   false green they cannot have: nothing is being verified, so nothing can be falsely verified.
@@ -1074,7 +1070,7 @@ Three properties follow, and each is a case in `test/test_hw_model.py`:
   declared machine, not with the game's.
 
 The fold is inert with respect to the extraction it exists for: re-running
-`atari_reverse:projects/wonderboy/tools/extract_audio.py` after it produces all 87 files (17 songs + 26 SFX, `.ym`
+Wonder Boy after it produces all 87 files (17 songs + 26 SFX, `.ym`
 and `.wav`, plus the manifest) **byte-identical** to the committed `out/audio`.
 
 ### The candidate side
@@ -1279,10 +1275,9 @@ cap is sized like the PSG's rather than like Dosound's).
 Two entries that used to stand here are now closed, and are recorded as closed rather than deleted,
 since "no consumer" was the honest state this phase shipped in. **The model has consumers**: Wonder
 Boy's `$17c74` tempo selector declares `$fffa01`/`$ff820a`, and its `rng_next` declares `$ff8209` —
-the branch shape and the arithmetic shape, one project. And **`tools/hw_portability.py` prices the
-modeled set as `T2 SEEDED_READ`**, not as the `T4 HW_READ` it priced them at when only the audio
-capture answered them; the census pins `HW_SEEDED_ADDRS` and `OS_HW_NSLOTS` against `os.h`, so a
-fifth modeled byte cannot be added while the classifier goes on under-counting it.
+the branch shape and the arithmetic shape, one project. And **a hardware scan prices the modeled set as
+`T2 SEEDED_READ`**, not as the `T4 HW_READ` it priced them at when only the audio capture answered them
+(`on-target-execution.md`, "Measure the blindness").
 
 ### The ONE slot the model declares for itself: `$fffc00`, the IKBD ACIA status
 
@@ -1372,7 +1367,7 @@ own body writes**: the IKBD ACIA interrupt stores the release code. Nothing chan
 `emu.run` is in flight and the candidate is single-threaded C, so the loop is infinite on **both**
 sides. Neither a wider register window nor a `stop_pc` helps — a checkpoint stops the run at the
 compare, and the payload below it is what the case is about. The routine sat REGISTERED-AND-REJECTED
-in `atari_reverse:projects/wonderboy/names.txt` for thirty batches with exactly this trigger written into its
+in Wonder Boy for thirty batches with exactly this trigger written into its
 plate: *a kit capability to schedule a memory poke at an instruction count or a PC.*
 
 ### Modeled
@@ -1457,7 +1452,7 @@ A port that DELETED the first wait outright passes that comparison.
 That is measured rather than argued. Wonder Boy's `flip_screen` waits twice on the same word, at
 `$6aa` and `$6d0`; batch 42 phase C restored the run-total model beside a port with the first wait
 deleted, ran the composite case, and it came back GREEN — then RED under the model below.
-(`atari_reverse:projects/wonderboy/recreate/STATUS.md`, batch 42 phase C.)
+(Wonder Boy, batch 42 phase C.)
 
 **SO A RUN DECLARES ITS WAIT SITES AND BOTH SIDES COUNT PER SITE.** A *site* is the address of the
 instruction at which the ORIGINAL's wait **re-reads the byte it spins on**:
@@ -1640,7 +1635,7 @@ plus a truncation, so for any one name both succeed (staged) or both are refused
 there is no image in which `Fopen` returns an error and `Fcreate` then returns a handle. Every
 program's "open it, else create it" idiom therefore has its create arm reproduced but unverified,
 and both `< 0` tests with it. Pinned by
-`atari_reverse:projects/joust/recreate/test/test_input.py::test_fcreate_fallback_is_unreachable_under_the_model`.
+Joust.
 Making it reachable would mean letting `Fcreate` invent staging space for a name the harness never
 declared, which is the fabrication the model exists to refuse.
 
@@ -1662,7 +1657,7 @@ diffs the same bytes — but it is no longer the only way to run such a path.
 
 **What did NOT survive is the PROOF those checkpoints are paired with.** A checkpoint diff on its own
 would pass on a routine that fell through to `rts`, so each is paired with a
-`pytest.raises(match="did not reach rts")` (`atari_reverse:projects/joust`'s `_never_returns`, and Wonder Boy's
+`pytest.raises(match="did not reach rts")` (Joust's `_never_returns`, and Wonder Boy's
 copy of it) — and over a path ending in `Pterm` the oracle now reaches the sentinel, so that proof
 passes by TERMINATING rather than by never returning, which is not what it claims. `emu.run` reports
 `out_regs["terminated"]` for exactly this: such a pair should assert the ending it got, and a
@@ -2215,8 +2210,8 @@ array pointers: AES `{contrl, global, intin, intout, addrin, addrout}`, VDI
 | 129 | `vs_clip` | stores the rectangle, normalised, and the on/off flag | none yet |
 | AES 10 / 19 / 77 / 78 | `appl_init` / `appl_exit` / `graf_handle` / `graf_mouse` | ap_id 0; success; handle 1 + four 8-pixel cell sizes; a ledger entry | Bubble Ghost (10, 77, 78) |
 
-**"Reached by" is per this workspace, and it is mostly EMPTY.** Bubble Ghost is the only GEM program
-here (`atari_reverse:projects/bubbleghost/notes/frontend.md` §1 lists its calls: VDI 100, 3, 8, 12, 22, 25, 109,
+**"Reached by" is per the games this kit has served, and it is mostly EMPTY.** Bubble Ghost is the only GEM program
+here (Bubble Ghost §1 lists its calls: VDI 100, 3, 8, 12, 22, 25, 109,
 114, 124, 128 and AES 10, 77, 78); the rest are modeled for completeness, and "none yet" is a warning
 about how much of this table only the kit's own probe has ever run. It is also why the two-door cases
 below loop the whole table rather than sampling it.
@@ -2348,7 +2343,7 @@ span 65,536 steps of nothing.
 
 `contrl[6]` is read for nothing but `v_opnvwk`'s reply. Bubble Ghost's `init_gem_and_screens` calls
 `graf_handle` four times into one scratch local and throws the result away, so the handle it passes
-to `v_opnvwk` is a BSS zero — and TOS tolerates it (`atari_reverse:projects/bubbleghost/notes/frontend.md`). A
+to `v_opnvwk` is a BSS zero — and TOS tolerates it (Bubble Ghost). A
 model that checked handles would refuse a run the real machine serves.
 
 ### What pins it
@@ -2435,7 +2430,7 @@ reads it reads as `while (Cconis()) Crawcin(); c = Cnecin();` — a FLUSH and th
 the flush empties the very queue the read then needs, and no `console_keys` staging can put a key on
 the far side of it: on a real machine the key arrives AFTER the flush, which is a MOMENT and not an
 order. A run entered before such a flush cannot reach the read; a case has to enter AT the `Cnecin`
-with its own key staged, and `atari_reverse:projects/bubbleghost/recreate/STATUS.md`'s front-end section is what
+with its own key staged, and Bubble Ghost's front-end section is what
 that costs in slices. **Closing it means a second staged stream the flush does not drain**, of
 `os_console_take_key`'s shape — the same second stream `Cauxin` below asks for, which is why the two
 are worth doing together.
@@ -2463,7 +2458,7 @@ exactly as it does with nothing staged. `harness.console_key(k)` is the one-elem
 
 **A count the queue cannot hold is ONE key.** `OS_CON_PENDING`'s contract has always been "nonzero =
 a character is waiting", and a hand-written poke dict may put any nonzero longword there
-(`atari_reverse:projects/joust/recreate/test/test_os_traps.py` does); the queue refines the field without replacing
+(Joust does); the queue refines the field without replacing
 it, so a count above `OS_CON_QUEUE_MAX` is read as that older spelling and served as a single
 keystroke. That is what keeps the one-key path writing exactly the one word it always wrote — which
 matters under a program whose own code covers this block.
@@ -2657,7 +2652,7 @@ phase parts company with TOS on purpose. `osh_run` enters its trap arms on a **P
 page arrives at `0x120` on its own, and the "call frame" is then read off a zero stack: selector 0,
 return address 0. Modeling selector 0 would end every such run **cleanly** — a truncated image
 reported as a complete one — in place of the refusal that is the only sign the program went off the
-rails. Measured (2026-09-06): with `Pterm0` modeled, five of `atari_reverse:projects/joust`'s `update_egg_physics`
+rails. Measured (2026-09-06): with `Pterm0` modeled, five of Joust's `update_egg_physics`
 cases go green, each a deliberate runaway whose entire evidence is that it never ends. A zero
 selector is what "there was no GEMDOS call here" looks like, so it stays on the `default` arm. No
 game's C library needs it: Bubble Ghost's own exit path is `Pterm`.
@@ -2762,7 +2757,7 @@ tallying reddens 2; `Pterm` returning from the trap instead of ending the run re
 fixed exit code reddens 4 and recording nothing reddens 4; the candidate's `os_pterm` recording
 nothing reddens 4; recording an event AFTER one instead of refusing it reddens 2; never setting
 `g_terminated` reddens 2 and serving a `stop_pc` the run terminated before reddens 1; and modeling
-`Pterm0` as `Pterm(0)` reddens 1 here — plus the five `atari_reverse:projects/joust` cases named in its own section
+`Pterm0` as `Pterm(0)` reddens 1 here — plus the five Joust cases named in its own section
 above, which is the measurement that decided it.
 
 **The `g_terminated` mutant SURVIVED the first sweep, and the hole was the sweep's.** `make` compares
@@ -2808,7 +2803,7 @@ shadow: it could only *reissue* the call from the composition boundary AFTER the
 have made it. Bubble Ghost shipped that, and the cost was measurable by a person and by no check:
 `show_presentation` loads the presentation's palette and then hands control to a second program that
 plays a digitised voice, so the picture was in the DESKTOP's colours for the whole length of the
-speech (`atari_reverse:projects/bubbleghost/recreate/atari/README.md`). The door removes the latency by giving the
+speech (Bubble Ghost). The door removes the latency by giving the
 target something to substitute, and the ledger is what makes the substitution verifiable.
 
 **IT FOUND THREE MISSING CALLS ON ITS FIRST RUN**, which is the argument for the phase restated as a
@@ -2990,7 +2985,7 @@ part of it.** The handler reads the port once per PASS, and its last two instruc
 interrupt can pop the port several times. Each pass is servable on its own; the LOOP is not, and it
 needs a sequence on TWO addresses: the data port's successive bytes (declarable now), and a GPIP whose
 bit 4 must change from asserted to idle for the loop to end (a STATIC slot cannot say that).
-`atari_reverse:projects/zynaps/recreate/STATUS.md` records the surviving
+Zynaps records the surviving
 mutant that leaves — a candidate that drops the loop and services exactly one byte passes every
 drivable case.
 
@@ -3002,7 +2997,7 @@ run's own store makes the seed STALE and the case is refused — correctly, beca
 the byte the chip held on ENTRY. The shape it wants is Phase 6's YM2149 register FILE one address
 over: a slot whose write updates what a later read is served, which is not a fabrication because the
 value is one the run itself produced, identically on both sides. Zynaps slices around the four spins
-rather than model them; `atari_reverse:projects/zynaps/recreate/STATUS.md` records the twenty bytes that costs.
+rather than model them; Zynaps records the twenty bytes that costs.
 
 `Dgetdrv` (0x19) appears in Joust and is **not** modeled: its answer is a property of the machine the
 harness does not have. `Pexec` (but a declared one in mode 0: "Declared calls"), `Cauxin` (0x03), `Pterm0` (0x00), GEM opcodes outside the set in

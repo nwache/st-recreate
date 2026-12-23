@@ -18,7 +18,8 @@ the check (FMP's did: `projects/fmp/recreate/oracle_patches.py` skips it in the 
 `projects/<game>/bin/` (gitignored: the binaries are not ours to publish).
 
 Check the program is a plain GEMDOS executable first (`binary-formats.md`). A packed or encrypted one has
-to be unpacked before anything else: `archive/unpackers/` holds the depackers and their notes (kept locally, not published).
+to be unpacked before anything else (statically, or from a memory dump of the running program); this repository holds
+no unpacker (`binary-formats.md`, "Expect packed files").
 
 ## 2. Map it with Ghidra: name every function
 
@@ -76,6 +77,12 @@ Work goes in batches of a few functions whose callees are already verified. Per 
 `gotchas.md` lists what has gone wrong in this loop before.
 
 ## 4. Run it on target: the splice and the smoke run
+
+**The splice is per project, not part of the kit.** FMP's is `projects/fmp/recreate/atari/splice/` (`splice.py`, its
+`test_splice.py`, the Hatari `smoke.py`), written for its program (FULL.PRG's address macros, its stubs, its symbols);
+`tools/new_project.sh` does not create one. A new project writes its own, FMP's as the model, and adds `splice` and
+`smoke` to its Makefile and project.toml. Until it does, `make batch` runs no splice step (it checks for the target)
+and `--smoke` refuses.
 
 `make splice` builds `build/splice/GAME.PRG`: the original program with every verified function replaced by its
 C, cross-compiled with `m68k-linux-gnu-gcc -mcpu=68000`, and checks it against the original on Musashi, case by

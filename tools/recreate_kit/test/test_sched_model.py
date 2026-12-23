@@ -109,7 +109,7 @@ def test_a_declared_wait_site_counts_arrivals_with_NO_SCHEDULE_AT_ALL(cases):
     against something. `oracle/shim.c` used to gate its arrival counting on the SCHEDULE's length,
     so such a case counted real polls against ZERO arrivals: an unconditional red about nothing,
     which two Flying Shark batteries worked round by carrying a dummy entry that could never come
-    due (`atari_reverse:projects/flyingshark/recreate/STATUS.md`, "Follow-ups the kit should absorb"). The gate is
+    due (Flying Shark, "Follow-ups the kit should absorb"). The gate is
     the SITE count now.
 
     A release wait cannot BE this case with more than one iteration in it — with nothing to change
@@ -389,7 +389,7 @@ def test_a_port_that_DELETES_the_first_wait_is_caught_by_the_per_site_counts(cas
     the run's Nth poll whichever body ran, so the faithful port's second wait spun one iteration
     FEWER than the original's and the first wait's poll made the sum back up — arrivals == polls, on
     a port that had deleted a whole wait. (Wonder Boy's `flip_screen` is the live arrangement;
-    atari_reverse:projects/wonderboy/recreate/STATUS.md's batch 42 phase C ran the old model against this port and
+    Wonder Boy's batch 42 phase C ran the old model against this port and
     recorded it SURVIVING.)
 
     Per site there is nothing to cancel with: site 0 is 0 polls against 1 arrival. The RUN TOTAL

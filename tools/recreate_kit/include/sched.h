@@ -73,7 +73,7 @@ uint8_t sched_poll8(uint8_t *image, uint32_t addr, uint32_t site_pc);
  *
  * A CALLER MUST HONOUR THE 0. The routine's own behaviour past a refused wait is undefined — the
  * case is already void — so the shortest correct thing is to return, which is what
- * atari_reverse:projects/wonderboy/recreate/src/game.c does. Do not carry on as though the byte had arrived. */
+ * Wonder Boy does. Do not carry on as though the byte had arrived. */
 int sched_wait8(uint8_t *image, uint32_t addr, uint8_t until, uint32_t site_pc);
 
 /* ...AND THE WORD WAIT, as ONE CAPPED ITERATION rather than as a `sched_wait16(until)`.
@@ -109,7 +109,7 @@ int sched_poll16(uint8_t *image, uint32_t addr, uint32_t site_pc, uint16_t *seen
  * `sched_poll8` plus a `be32` — Flying Shark's `render_frame` VBL wait was spelt as `sched_poll16`
  * one width down, polling the clock correctly and DISCARDING the word it handed back — and what
  * that loses is the give-up: a case whose schedule never comes due then HANGS the suite instead of
- * being refused (measured, atari_reverse:projects/flyingshark/recreate/src/sprite.c). The kit carries the width
+ * being refused (measured, Flying Shark). The kit carries the width
  * rather than every caller re-deriving the bound.
  */
 int sched_poll32(uint8_t *image, uint32_t addr, uint32_t site_pc, uint32_t *seen);

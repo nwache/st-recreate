@@ -58,7 +58,7 @@
  * shim.c, which keeps the oracle's own tally and does not link src/os_refusal.c; and any on-target
  * (real Atari) build whose cores call a refusing helper — real TOS refuses nothing, and that build
  * links the kit's src/ no more than the oracle does. Joust's PRG build is the second
- * (atari_reverse:projects/joust/recreate/atari/build.sh passes the -D): its cores call os_fopen/os_fread and the
+ * (Joust passes the -D): its cores call os_fopen/os_fread and the
  * kit's staged-file model is kept on target, so the refusing helpers really are compiled in.
  * BuggyBoy's is not — its game_build.sh excludes src/os.c, the only caller it has. The switch being
  * named for what it selects rather than for the oracle is what made that one -D the whole remedy. */
@@ -156,7 +156,7 @@ uint32_t g_os_heap_pointer(void);
 /* ---- harness-poked model state, 0x600..OS_POKE_BLOCK_END --------------------------------
  * Hardware whose real value is time-varying (a keypress arriving on an IRQ, the PSG's register
  * contents, XBIOS Random) has no analogue on the candidate side, which is pure C with no
- * interrupts. Following atari_reverse:projects/buggyboy/recreate/HARNESS.md, it is modeled at the STATE level:
+ * interrupts. Following Buggy Boy, it is modeled at the STATE level:
  * each of these is an ordinary in-image input a test pokes, so BOTH cores read the same bytes and
  * the value is differentially verifiable. The block sits just above the KBDVBASE struct, still in
  * the free low region below every program (load_base >= 0x10000) and above TOS's documented
@@ -391,7 +391,7 @@ static inline void os_pterm(uint16_t code)  { g_os_event(OS_EVENT_PTERM, code); 
  *
  * THE OTHER HALF IS ON TARGET, and it is why the group needed a door rather than a comment. A build
  * that runs on a real 68000 shadows these four names with the real traps (the include-path seam;
- * `atari_reverse:projects/bubbleghost/recreate/atari/shim_include/os.h` is the worked example), so the palette
+ * Bubble Ghost is the worked example), so the palette
  * really loads AT THE INSTANT the core asks for it. Without a door the only place a shim can reissue
  * one is the composition boundary after the slice that would have made it — a latency of one slice,
  * which for a picture shown while a second program plays a digitised voice is the whole length of
@@ -455,7 +455,7 @@ static inline void os_vsync(void) { g_os_event(OS_EVENT_VSYNC, 0); }
  * still invisible; these are singled out because the VALUE STEERS THE RUN, which is the one shape
  * where a fabricated 0 produces a green run whose behaviour is wrong on the machine (the
  * `$ffff820a` defect that survived BuggyBoy's entire differential and only appeared on real
- * hardware — see PORTABILITY.md's "the BuggyBoy defect, demonstrated concretely"). Three of the five
+ * hardware — Wonder Boy's portability notes). Three of the five
  * steer a BRANCH; the other two are summed into an arithmetic result, which is the same defect with
  * a wider blast radius — Wonder Boy's $51ac hashes the video counter into a 1..4 draw, so under a
  * fabricated 0 the whole draw collapses to a constant and the differential agrees on it.
@@ -1387,7 +1387,7 @@ static inline uint32_t os_random(const uint8_t *mem) {
  *
  * WHY ON-TARGET BUILDS KEEP THE CONSTANT. A project's own .PRG build links none of the kit's src/,
  * so an unconditional `extern` would fail at LINK for the one project that keeps this model on
- * target (atari_reverse:projects/joust). On target there is also nothing to place: real RAM, one program, and no
+ * target (Joust). On target there is also nothing to place: real RAM, one program, and no
  * liboracle.so shared with anyone. So the variable is opted into by the two OFF-TARGET builds that
  * need it — kit.mk's candidate and oracle rules both pass -DOS_FS_TABLE_RUNTIME — and every target
  * build compiles the address it always did, byte for byte. */
@@ -1569,7 +1569,7 @@ static inline uint32_t os_sched_install(uint32_t dst[][OS_SCHED_FIELDS], const u
  * polls can balance BY CANCELLATION — the second wait runs one iteration fewer on the candidate and
  * the first wait's poll makes the total up — so the comparison agrees while the two sides ran
  * different loops, and a port that DELETED the first wait passes. (Wonder Boy's `flip_screen` is the
- * arrangement; atari_reverse:projects/wonderboy/recreate/STATUS.md's batch 42 phases B and C are the measurement.)
+ * arrangement; Wonder Boy's batch 42 phases B and C are the measurement.)
  *
  * So a run DECLARES its wait sites, and both sides count per site:
  *

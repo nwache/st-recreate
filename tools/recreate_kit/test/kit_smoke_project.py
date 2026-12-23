@@ -72,7 +72,7 @@ _GIACCESS_CODE = (struct.pack(">HH", 0x3F3C, GIACCESS_REG)           # move.w #1
 
 # ---- Phase 7's routine: the tempo selector's two hardware reads ----
 # Wonder Boy's snd_music_tick opens with `btst.b #7,$fffa01` / `btst.b #1,$ff820a` and picks the
-# music tempo from them ($17c7e and $17c90; PORTABILITY.md, "the BuggyBoy defect"). These are the
+# music tempo from them ($17c7e and $17c90; Wonder Boy's portability notes). These are the
 # same two reads with the branch left out, so the routine's whole effect is off-image — which is
 # precisely why a fabricated 0 is invisible to a byte diff.
 MFP_GPIP = 0xFFFA01
@@ -120,7 +120,7 @@ _STATIC_TWICE_CODE = (struct.pack(">HI", 0x1239, MFP_GPIP)           # move.b $f
 
 # ---- Phase 10's routines: stores to memory-mapped I/O registers ----
 # Three stores of three different WIDTHS to three different registers, which is what the write
-# ledger compares — a shape every game in this workspace has (a shifter colour word, a palette
+# ledger compares — a shape every game this kit has served has (a shifter colour word, a palette
 # longword, an ACIA command byte) and which no memory diff can see, because the oracle drops all
 # three.
 SHIFTER_PEN0 = 0xFF8240
@@ -237,8 +237,8 @@ _PTERM_CODE = (struct.pack(">HH", _MOVE_W_IMM_PUSH, PTERM_EXIT_CODE)
 PTERM_AFTER_TRAP_OFFSET = 10
 
 # ---- the staged-file window: open a staged file and read the front of it ----
-# `Fopen(name, 0)` then `Fread(handle, count, buf)`, which is the shape every loader in this
-# workspace has. Both traps resolve the table at OS_FS_TABLE and copy out of the staging area above
+# `Fopen(name, 0)` then `Fread(handle, count, buf)`, which is the shape every loader this
+# kit has met has. Both traps resolve the table at OS_FS_TABLE and copy out of the staging area above
 # it, so this routine is what says a MOVED window reached the oracle: a side still looking at the
 # default table finds no such name, refuses, and `emu.run` raises.
 #

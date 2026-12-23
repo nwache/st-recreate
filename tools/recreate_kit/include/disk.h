@@ -12,7 +12,7 @@
  * everything below that routine an excluded boundary, and calls `disk_read_file` across the cut.
  * That is a DECLARED SUBSTITUTION, not a reconstruction, and a project that uses it owes its reader
  * the seam's address, its callers, and what differs from the original's own loading — see
- * atari_reverse:projects/wonderboy/recreate/STATUS.md's batch 44 phase B for this kit's first user and the shape
+ * Wonder Boy's batch 44 phase B for this kit's first user and the shape
  * of that disclosure.
  *
  * WHAT MAKES THE SUBSTITUTION CHECKABLE. Off target this is `os_fopen`/`os_fread`/`os_fclose` over

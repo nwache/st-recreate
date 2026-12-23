@@ -10,13 +10,13 @@ game-agnostic: what goes on the disk is the caller's, the filesystem is this fil
 
 WHY A BUILDER HERE AND NOT `mformat`. Three reasons, and only the first is about dependencies:
 
-  1. `mtools` is not part of this workspace's toolchain (`m68k-elf-gcc`, `hatari`, python), and a
+  1. `mtools` is not part of this repository's toolchain (`m68k-elf-gcc`, `hatari`, python), and a
      runbook step a person has to `brew install` before they can write their disk is a step that
      will be skipped.
   2. The Atari boot sector is not the DOS one. TOS EXECUTES sector 0 when its 256 big-endian words
      sum to $1234 and mounts the volume without executing it otherwise; `mformat` knows nothing
      about that sum, so it can only ever produce a mountable disk by accident — 65,535 times in
-     65,536, which is exactly the kind of rare failure this workspace refuses. `build` below picks a
+     65,536, which is exactly the kind of rare failure this repository refuses. `build` below picks a
      serial that makes the sum come out wrong ON PURPOSE, and then asserts it.
   3. A DETERMINISTIC image. Building the same file list twice produces the same bytes, so the sha256
      `build` returns can be compared against the one a person writes to a physical floppy. That diff
@@ -29,7 +29,7 @@ is not the one they were written on can fail to read.
 
 WHERE THE BPB FIELDS COME FROM, honestly split between measurement and standard:
 
-  * MEASURED off real Atari volumes — `atari_reverse:projects/wonderboy/bin/wb_disk2.st` (the game's own data
+  * MEASURED off real Atari volumes — Wonder Boy (the game's own data
     disk) and `gw/dumps/robocop/disk1/robocop_disk1.st` both carry `spc=2 res=1 nfats=2 ndirs=112
     spf=5`, and those are the numbers below.
   * STANDARD for 720 KB double-sided, and NOT evidenced by either of those volumes, because both of
@@ -91,7 +91,7 @@ FAT_ENTRY_BITS = 12
 FAT_ID_HIGH_NIBBLES = 0xF00
 
 # Directory-entry field values. `ATTR_NONE` and not DOS's archive bit because that is what a pressed
-# Atari disk carries — every root entry of `atari_reverse:projects/wonderboy/bin/wb_disk2.st` reads `attr=0`.
+# Atari disk carries — every root entry of Wonder Boy reads `attr=0`.
 ATTR_NONE = 0x00
 ATTR_VOLUME_LABEL = 0x08
 ATTR_DIRECTORY = 0x10

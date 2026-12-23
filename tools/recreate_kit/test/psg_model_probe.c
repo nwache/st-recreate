@@ -315,7 +315,7 @@ int main(void) {
     run_and_report("data_port_read");
 
     /* --- the audio-capture mode, which is this model RELAXED (and shares its one register file) ---
-     * Its own cases live in atari_reverse:projects/wonderboy (they need a real replayer); what is pinned here is
+     * Its own cases live in Wonder Boy (they need a real replayer); what is pinned here is
      * the relaxation itself, because that is a property of the shared model rather than of a game. */
     pc = emit_select(PROBE_ENTRY, LEAK_PROBE_REG);   /* a differential run SELECTS register 10... */
     pc = emit_write_data(pc, WRITE_ONLY_VALUE);      /* ...and leaves $0a in it */

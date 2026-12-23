@@ -37,7 +37,7 @@ master, `4` right, `5` left; bass and treble run 0–12 with **6** flat, master 
 `00 = −12 dB, 01 = PSG only, 10 = DMA only, 11 = PSG + DMA` — does not survive measurement, and
 getting the field wrong is silent in every register-level way: the writes look right, the trace is
 clean, the samples play, and **the music is simply gone**. BLACK ICE built its driver four times
-and recorded each run (`atari_reverse:projects/blackice/audio/REPORT.md`, "The defect this found, which no register check could have"):
+and recorded each run (BLACK ICE, "The defect this found, which no register check could have"):
 
 | mixer value | all-silent audio frames, of 700 |
 |---|---|
@@ -53,7 +53,7 @@ the LMC1992 wherever the last program left it**, so a game that does not route i
 a machine that works. And note which surface caught it: the *audio recording*, not the register
 trace — this is the class of bug that needs sound as its surface.
 
-*(Hatari 2.6.1 + EmuTOS; `atari_reverse:projects/blackice/audio/REPORT.md`'s "What is unverified" names the command
+*(Hatari 2.6.1 + EmuTOS; BLACK ICE's "What is unverified" names the command
 encoding, the mixer value and the completion poll as unmeasured on real silicon.)*
 
 **The DMA voice itself** — its control, start, end and mode registers, and the odd-address rule they
@@ -64,7 +64,7 @@ things about *driving* it belong here: the mode register's low two bits are the 
 **One tempo caveat that is not about the chip.** A driver stepped from the vertical blank is
 rate-agnostic, but its *tempo* is not: a score written against 50 Hz plays **20% fast** on a 60 Hz
 machine. If the game must sound the same on both, the tempo needs a rate divisor — a game decision,
-not a driver one (`atari_reverse:projects/blackice/audio/REPORT.md`, "What is unverified" → "A 60 Hz machine").
+not a driver one (BLACK ICE, "What is unverified" → "A 60 Hz machine").
 
 ## Digitised samples on a plain ST: the Timer A player
 
@@ -125,7 +125,7 @@ FMP's release build plays its Timer A sample player's sounds through the DMA voi
   `jsr n(a0)` entries (per-VBL tick, stop, play effect, play music) are the whole API, and
   `$ff8800`/`$ff8802` appear **nowhere else in the main program** — which is what proves the module's
   own tables *are* the game's music and effects. Give such a module its own Ghidra project at its own
-  base (`atari_reverse:projects/flyingshark/notes/sound_engine.md`).
+  base (Flying Shark).
 - Exported symbols, if present, name it for you. BuggyBoy shipped DRI symbols
   `INITTUNE`, `INITFX`, `TURNOFF`, `EGOFF`, `EGVOL`, `EGFREQ`, `EGFLAG`, `FXFLAG`,
   `MZFLAG`, `VOLUME`, `REFRESH` — a classic tune + envelope-generator (EG) + effects driver.
@@ -159,7 +159,7 @@ duration timer and ends the frame's stream read); `0x80..0x8C` index the 13-entr
 
 Names are *claims* recovered from what each handler does; the two `SET_BIT*` entries keep the
 offset+role convention because their musical intent was never grounded. The port's `SND_OP_*`
-constants (`atari_reverse:projects/buggyboy/remaster/include/sound.h`) are this table.
+constants (Buggy Boy) are this table.
 - "Play jingle N" entry points take a track id in `d0`, gate on a priority flag
   (don't interrupt a higher-priority tune), set state, and call the tune-init routine —
   these are the hooks the game triggers on events (start, crash, checkpoint, game-over).
@@ -192,10 +192,7 @@ trigger with the arguments the game's own call site passes (voice, volume, note,
 enter the ISR once per tick. All 47 definitions plus the glissando came out that way as `.ym` at 200
 frames/s and WAV at 48 kHz — 48000 rather than 44100 because it divides evenly by the 200 Hz tick.
 Registers 11–13 were written by *nothing* across the whole sweep, which measures the "no hardware
-envelope" reading rather than asserting it. See
-[`atari_reverse:projects/bubbleghost/notes/sound_engine.md`](atari_reverse:projects/bubbleghost/notes/sound_engine.md) for
-the engine, and [`../tools/ym_capture.py`](../tools/ym_capture.py) for the shared `.ym`/WAV writers
-and the "is this frame audible?" rule.
+envelope" reading rather than asserting it (Bubble Ghost's engine).
 
 ## Z80/AY heritage in an ST conversion — two gotchas that read as bugs
 
@@ -240,25 +237,23 @@ the definition of what each routine does.
 ## Hearing it (BuggyBoy)
 
 Once the driver is located you can *listen* without reimplementing it: run the original
-`REFRESH` in the Musashi oracle and render the register writes it makes. For BuggyBoy this
-lives in `atari_reverse:projects/buggyboy/recreate/sound/`:
+`REFRESH` in the Musashi oracle and render the register writes it makes. Buggy Boy did it with
+scripts of its own (not part of this repository); the method:
 
 - `tools/recreate_kit/oracle/shim.c` taps writes to `$ff8800`/`$ff8802` into an ordered `(reg,val)` log
   (`osh_psg_*`), read back per frame via `emu.psg_writes()`.
-- `sound_player.py` seeds a track with `INITTUNE` (music) or `INITFX` (effects), then calls
+- A player seeds a track with `INITTUNE` (music) or `INITFX` (effects), then calls
   `REFRESH` once per 50 Hz VBL — feeding the image forward so driver state persists — and
   captures the per-frame register stream.
-- `ym2149.py` renders that stream (3 tones + noise + envelope, mixer, ~3 dB/step volume DAC,
-  band-limited by 8x oversampling and AC-coupled like the machine's output) to a WAV in
-  `out/sound/`. Run `python sound/sound_player.py` (needs numpy). `render(normalise=False)` gives
-  the chip's own scale instead of each track's peak, which is what makes two renders comparable.
+- A YM2149 model renders that stream (3 tones + noise + envelope, mixer, ~3 dB/step volume DAC,
+  band-limited by 8x oversampling and AC-coupled like the machine's output) to a WAV. Render at the
+  chip's own scale rather than each track's peak: that is what makes two renders comparable.
 
 Timing is authentic (real driver, real 2 MHz clock, exact 50 Hz frames); only the YM DAC
 curve and envelope edge-cases are approximated. Cross-check against Hatari's audio if in doubt.
 
 **Playing it on a C64 SID.** The same captured register stream can be *transcoded* to the
-Commodore 64's SID (`sound/sid.py`, via reSID-fp / `pyresidfp`): run
-`python sound/sound_player.py --synth sid` to write `out/sound/*_sid.wav` beside the YM refs.
+Commodore 64's SID (Buggy Boy's used reSID-fp, `pyresidfp`), rendered beside the YM references.
 The chips differ, so it's a mapping, not a copy — YM square → SID 50% pulse, YM noise → SID
 noise (driven by the YM *noise* rate, since SID clocks its LFSR from the voice frequency),
 and per-channel YM volume/envelope → per-voice software amplitude scaling (SID has no
@@ -268,7 +263,7 @@ transient. It keeps BuggyBoy's exact arrangement and 50 Hz timing, rendered in S
 is *not* a re-scored native C64 tune (no filter/PWM/ring-mod craft).
 
 **Exact durations.** Each frame is 1/50 s, and the driver defines a sound's end: it clears
-`mzflag` (music) or `fxflag` (effects), or its state freezes. `sound_player.py` steps until
+`mzflag` (music) or `fxflag` (effects), or its state freezes. The player steps until
 then, so every WAV is the sound's natural length; a driver-RAM state *revisit* (period > 1)
 would flag a true loop. What this surfaces for BuggyBoy:
 
@@ -283,7 +278,7 @@ would flag a true loop. What this surfaces for BuggyBoy:
 
 ## Dumping a whole sound set (Zynaps)
 
-`atari_reverse:projects/zynaps/tools/extract_audio.py` does the same job one game over — original replayer under
+Zynaps does the same job one game over — original replayer under
 the oracle, register stream out, YM6 + WAV in `out/audio/` — and its 45-number sweep surfaced three
 things that are properties of *this kind of driver* rather than of Zynaps, and that a first attempt
 will read as bugs.
@@ -334,9 +329,8 @@ The rule above is a property of *that* driver, and the opposite driver exists. F
 sound effects hold **channel C at volume `0x10`** with envelope shape `0x09` latched and sweep the
 period underneath it, while the music never touches the generator at all — so under a
 bit-4-is-silence rule the entire effect set captures as pure silence and reads as a broken capture.
-That is why audibility is the **caller's** declaration in `tools/ym_capture.py`
-(`channel_sounds(frame, channel, envelope_is_level=)`, default unchanged) rather than a rule the
-module picks. Decide it by reading **who writes register 13**, not by looking at the volume byte.
+That is why audibility must be the **caller's** declaration in a capture tool (is the envelope a level
+on this channel?) rather than a rule the tool picks. Decide it by reading **who writes register 13**, not by looking at the volume byte.
 Three more properties of an envelope-driven effect engine, each of which a first capture gets wrong:
 
 - **Register 13 is a one-shot latch, so "not written" is a value.** This driver keeps a shadow byte
@@ -350,7 +344,7 @@ Three more properties of an envelope-driven effect engine, each of which a first
   identical across the span, the mixer's A/B gates unchanged, and channel C in envelope mode on
   frames after the injection and on none before it. Exclude the registers the claim is *about*
   (channel C's own, and the envelope generator's) with a stated reason instead of comparing the whole
-  file (`atari_reverse:projects/flyingshark/tools/extract_audio.py`, `check_sfx_preempts_channel_c`).
+  file (Flying Shark, `check_sfx_preempts_channel_c`).
 - **The entry's documented argument is a byte and its callers hand a word.** `sfx_start`/`music_start`
   take `d0.b`; the game's own sites pass a whole word straight out of a global (`move.w $1776e,d0`),
   and what makes that legal is the module's own `ext.w` overwriting the word from the byte. Reproduce
@@ -369,7 +363,7 @@ The game-side half of the same fact is "One tempo caveat" above.
 A capture-and-render pipeline cannot judge itself: it runs the original replayer under *our* oracle
 and renders the register stream with *our* synth, so a fault in either half comes out as a plausible
 `.wav`. Hatari is an independent implementation of both halves, and it will hand you both of them
-off one headless boot. `atari_reverse:projects/zynaps/tools/ref_capture.py` is the worked example.
+off one headless boot. Zynaps is the worked example.
 
 **The audio.** There is no `--wav-record` option: the destination is a *config* value and the
 recorder is a *runtime shortcut*, so you need both.

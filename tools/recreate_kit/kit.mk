@@ -29,8 +29,7 @@ SRC     := $(wildcard src/*.c) $(wildcard src/machine/*.c) $(wildcard $(KIT)/src
 
 # A VARIANT build of the same candidate — a tool that compiles the cores with an extra header or an
 # extra translation unit and wants ONE set of build rules, not a copy of them. It overrides CAND on
-# the command line and adds its flags/sources here, e.g. BuggyBoy's
-# `atari_reverse:projects/buggyboy/tools/sprite_audit.py`:
+# the command line and adds its flags/sources here, e.g. Buggy Boy's sprite audit:
 #
 #   make CAND=build/libbuggyboy_audit.so EXTRA_CFLAGS=-Ibuild/audit EXTRA_SRC=build/audit/audit.c
 #
@@ -57,7 +56,7 @@ ORACLE  := $(GENDIR)/liboracle.so
 # the oracle's CPU silently. Its `#ifndef` guard is what lets this -D win. Turning it ON would make
 # the oracle single-step self-decrypting protection code (Wonder Boy's Copylock is the live case),
 # which is what its stub's "forgetting it is loud, not silent" property rests on NOT happening —
-# see atari_reverse:projects/wonderboy/recreate/PORTABILITY.md §6.1.
+# see Wonder Boy §6.1.
 OCFLAGS := -O2 -fPIC -DM68K_EMULATE_TRACE=0 -DOS_FS_TABLE_RUNTIME \
            -I$(KIT)/include -I$(MUSASHI) -I$(GENDIR) -I$(MUSASHI)/softfloat
 
@@ -165,7 +164,7 @@ oracle: $(ORACLE)
 # (Re)build just the project's asm twins. No-op for a project that has none.
 asm: $(ASM_BIN)
 
-# Create the project venv and install the pinned Python deps (numpy, pyresidfp, pytest).
+# Create the project venv and install its requirements.txt (the template's: pytest, pytest-xdist).
 venv:
 	python -m venv .venv
 	$(PY) -m pip install -r requirements.txt

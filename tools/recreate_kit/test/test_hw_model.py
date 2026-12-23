@@ -193,7 +193,7 @@ ORACLE_CASES = {
                                "known": _known(GPIP_BIT), "nlog": 0},
                       ledger=[], file=_file(s0=DECLARED)),
     # ...including one that straddles INTO the byte from below, the case a start-address equality
-    # test misses (hw_portability.py's lattice has the same case for the PSG block).
+    # test misses (a hardware scan's lattice has the same case for the PSG block).
     # A long read whose span covers $ff8209 AND $ff820a, so it takes in TWO modeled slots — which
     # is what os_hw_slots_touched is for, and what a wide-read tally over a growing table has to
     # keep reporting rather than collapsing to the first one it meets.
