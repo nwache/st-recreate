@@ -4,9 +4,9 @@ From an Atari ST game binary to C source that compiles and recreates the same pr
 function against the original instructions.
 
 ```
-disk image ──extract──▶ GAME.PRG ──Ghidra──▶ names.txt, decomp.c, listing.asm ──batch loop──▶ src/*.c
+disk image ──extract──> GAME.PRG ──Ghidra──> names.txt, decomp.c, listing.asm ──batch loop──> src/*.c
                                                                               │
-                                             spliced GAME.PRG ◀─────splice────┘─────▶ Hatari smoke
+                                             spliced GAME.PRG <─────splice────┘─────> Hatari smoke
 ```
 
 1. **Extract** the program from its floppy image (`tools/stx_extract.py`, `tools/st_extract.py`).
@@ -22,9 +22,7 @@ disk image ──extract──▶ GAME.PRG ──Ghidra──▶ names.txt, deco
 [`docs/workflow.md`](docs/workflow.md) walks through each phase; [`docs/README.md`](docs/README.md) indexes the
 rest.
 
-Note that Claude was used at every step. Once the original program is disassembled and decompiled and the
-"functions" identified, the conversion is done iteratively in batches of several functions until everything is
-converted. In your own project you can choose to strictly stick to the original or to enhance it.
+Note that Claude was used at every step. Once the original program is decompiled and the "functions" identified, the conversion is done iteratively in batches of several functions until everything is converted. In your own project you can choose to strictly stick to the original or to enhance it.
 
 ## Projects
 
