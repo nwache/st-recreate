@@ -6,7 +6,7 @@ function against the original instructions.
 ```
 disk image ──extract──▶ GAME.PRG ──Ghidra──▶ names.txt, decomp.c, listing.asm ──batch loop──▶ src/*.c
                                                                               │
-                                           spliced GAME.PRG ◀──splice─────────┘──▶ Hatari smoke
+                                             spliced GAME.PRG ◀─────splice────┘─────▶ Hatari smoke
 ```
 
 1. **Extract** the program from its floppy image (`tools/stx_extract.py`, `tools/st_extract.py`).
@@ -22,7 +22,17 @@ disk image ──extract──▶ GAME.PRG ──Ghidra──▶ names.txt, deco
 [`docs/workflow.md`](docs/workflow.md) walks through each phase; [`docs/README.md`](docs/README.md) indexes the
 rest.
 
-## Build Full Metal Planète from the C
+Note that Claude was used at every step. Once the original program is disassembled and decompiled and the
+"functions" identified, the conversion is done iteratively in batches of several functions until everything is
+converted. In your own project you can choose to strictly stick to the original or to enhance it.
+
+## Projects
+
+| Project | Program | State |
+|---|---|---|
+| [`projects/fmp`](projects/fmp/README.md) | Full Metal Planète (1989): the game, `FULL.PRG`, and its emblem editor, `EMBLEMES.TOS` | `FULL.PRG`: all 482 functions named; 476 reconstructed and verified (the copy protection's 6 removed), 452 spliced ([STATUS](projects/fmp/recreate/STATUS.md)). `EMBLEMES.TOS`: all 198 functions named (`projects/fmp/emblemes/`) |
+
+### Build Full Metal Planète from the C
 
 The reconstructed C compiles into a new `FULL.PRG` with `make`, Python 3 and the cross compiler `m68k-linux-gnu-gcc`
 with its binutils alone: no game file, no Ghidra, no emulator.
@@ -34,12 +44,6 @@ make release            # -> build/release/FULL.PRG
 
 To install the compiler and to play the result with the original disk's pictures and sounds:
 [`projects/fmp/recreate/README.md`, "Build the game"](projects/fmp/recreate/README.md#build-the-game).
-
-## Projects
-
-| Project | Program | State |
-|---|---|---|
-| [`projects/fmp`](projects/fmp/README.md) | Full Metal Planète (1989): the game, `FULL.PRG`, and its emblem editor, `EMBLEMES.TOS` | `FULL.PRG`: all 482 functions named; 476 reconstructed and verified (the copy protection's 6 removed), 452 spliced ([STATUS](projects/fmp/recreate/STATUS.md)). `EMBLEMES.TOS`: all 198 functions named (`projects/fmp/emblemes/`) |
 
 ## Layout
 
