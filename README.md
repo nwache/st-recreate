@@ -57,7 +57,7 @@ To install the compiler and to play the result with the original disk's pictures
 
 ## Setup
 
-- Ghidra 12 with a JDK (`tools/ghidra_env.sh` finds them beside the repository or through `GHIDRA_HOME`).
+- Ghidra 12 and the JDK it asks for (Java 25 for Ghidra 12.2), for the analysis only: see "Installing Ghidra" below.
 - Python 3.11+, `clang` or `cc`, `make`; per project `cd projects/<game>/recreate && make venv`.
 - `git` and network access on the first test build: the kit clones the Musashi 68000 core from its GitHub repository
   into `tools/recreate_kit/oracle/musashi/` (gitignored).
@@ -68,9 +68,36 @@ To install the compiler and to play the result with the original disk's pictures
 - Building FMP's `FULL.PRG` from the C needs only the cross compiler of this list: "Build Full Metal Planète from the
   C" above.
 
-The docs and the kit's comments name earlier games (Buggy Boy, Joust, Wonder Boy, Bubble Ghost, Zynaps, BLACK ICE,
-Flying Shark) where a rule was first measured; that earlier work is not part of this repository, and nothing here
-needs it. Full Metal Planète (`projects/fmp`) is the worked example.
+### Installing Ghidra
+
+Needed for the analysis (`run.sh`, `reapply.sh`, the naming loop), not to build a game from its C.
+
+1. **A JDK**, the version Ghidra asks for: Java 25 or later for Ghidra 12.2 (`application.java.min` in its
+   `Ghidra/application.properties`). The full JDK, not only the runtime.
+   - Fedora: `sudo dnf install java-25-openjdk-devel`
+   - Debian / Ubuntu: `sudo apt install openjdk-25-jdk` (where the release carries it)
+   - macOS: `brew install openjdk` (or `brew install ghidra`, which brings its own)
+2. **Ghidra**: download the release zip (`ghidra_<version>_PUBLIC_<date>.zip`) from
+   <https://github.com/NationalSecurityAgency/ghidra/releases>.
+3. **Unzip it beside the repository**, in the folder that holds `st-recreate/`:
+   ```bash
+   cd ..                                   # the folder that holds st-recreate/
+   unzip ghidra_12.2_PUBLIC_<date>.zip     # -> ghidra_12.2_PUBLIC/, next to st-recreate/
+   ```
+4. **Environment variables, only if needed.** `tools/ghidra_env.sh` finds Ghidra beside the repository (the newest
+   `ghidra_*_PUBLIC`) or in Homebrew's Cellar, and the newest JDK recent enough under `/usr/lib/jvm`
+   (`java-<N>-openjdk`, `java-<N>-openjdk-<arch>`, `jdk-<N>`) or Homebrew's. Otherwise:
+   - `GHIDRA_HOME`: the folder holding `support/analyzeHeadless`, e.g. `/opt/ghidra_12.2_PUBLIC`
+   - `JAVA_HOME`: the JDK's folder, e.g. `/usr/lib/jvm/java-25-openjdk-amd64`
+5. **Check it**, from the repository's root:
+   ```bash
+   bash -c 'source tools/ghidra_env.sh && echo "$GHIDRA" && "$JAVA_HOME/bin/java" -version'
+   ```
+   It prints Ghidra's folder and the Java version, or says what is missing. The GUI is `ghidraRun` in Ghidra's
+   folder (`docs/ghidra-gui.md`).
+
+This kit was initially based on the [atari_reverse](https://github.com/geogeo28/atari_reverse) project.
+Full Metal Planète (`projects/fmp`) is the worked example.
 
 ## License
 

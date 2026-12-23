@@ -10,8 +10,8 @@ with the reproducible `names.txt` loop.
 ```
 ghidraRun
 ```
-(Homebrew's `ghidraRun` wrapper sets `JAVA_HOME` to `openjdk@21` itself — you don't need
-to.) First launch may hit a macOS Gatekeeper prompt for a bundled native lib (unsigned
+(in Ghidra's folder; Homebrew's `ghidraRun` wrapper finds its JDK itself; otherwise Ghidra uses `JAVA_HOME` or asks
+for a JDK on first launch: the root `README.md`, "Installing Ghidra"). First launch may hit a macOS Gatekeeper prompt for a bundled native lib (unsigned
 Homebrew build) → allow in System Settings → Privacy & Security.
 
 In the **Project Manager**: `File → Open Project…` →

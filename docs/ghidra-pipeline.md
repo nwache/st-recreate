@@ -5,11 +5,13 @@ Ghidra does the heavy lifting: with relocations applied it discovers functions a
 Ghidra 12 dropped bundled Jython) automate load, annotate, export, and naming. For
 interactive exploration in the GUI, see [`ghidra-gui.md`](ghidra-gui.md).
 
-## Install / launch (macOS, Homebrew)
+## Install / launch
 
-- GUI: `ghidraRun`. Headless: `.../libexec/support/analyzeHeadless`.
-- Homebrew ships `openjdk@21` keg-only; the shell scripts set `JAVA_HOME` to it. If your
-  sandbox blocks a Bash call that sets env vars, run the `.sh` yourself with `!`.
+- Installing Ghidra and its JDK: the root `README.md`, "Installing Ghidra".
+- GUI: `ghidraRun` in Ghidra's folder. Headless: `support/analyzeHeadless`, which the shell scripts run.
+- `tools/ghidra_env.sh` finds both (`GHIDRA_HOME` / `JAVA_HOME` override it) and refuses a JDK older than the
+  one Ghidra asks for (`application.java.min` in its `Ghidra/application.properties`). If your sandbox blocks a
+  Bash call that sets env vars, run the `.sh` yourself with `!`.
 
 ## The scripts
 
