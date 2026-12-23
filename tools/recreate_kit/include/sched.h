@@ -26,8 +26,8 @@
  *
  * WHAT IT IS NOT. It is not a general memory read: an ordinary field read stays a `bus_read_byte`.
  * Poll only the byte the wait is ON, and poll it exactly where the original's compare reads it —
- * a guard that reads the same address BEFORE the loop (Wonder Boy's `$638` tests the press code at
- * `$642` before spinning on the release at `$64e`) is not a poll and must not consume one.
+ * a guard that reads the same address BEFORE the loop (testing the press code before
+ * spinning on the release, say) is not a poll and must not consume one.
  *
  * THE WIDTH: A BYTE POLL IS THE CLOCK, AND A WIDER WAIT IS THAT CLOCK PLUS A WIDER READ. A wait
  * whose compare is a WORD is spelt with `sched_poll16` below, and one whose compare is a LONGWORD
@@ -73,7 +73,7 @@ uint8_t sched_poll8(uint8_t *image, uint32_t addr, uint32_t site_pc);
  *
  * A CALLER MUST HONOUR THE 0. The routine's own behaviour past a refused wait is undefined — the
  * case is already void — so the shortest correct thing is to return, which is what
- * Wonder Boy does. Do not carry on as though the byte had arrived. */
+ * the kit's callers do. Do not carry on as though the byte had arrived. */
 int sched_wait8(uint8_t *image, uint32_t addr, uint8_t until, uint32_t site_pc);
 
 /* ...AND THE WORD WAIT, as ONE CAPPED ITERATION rather than as a `sched_wait16(until)`.
@@ -86,15 +86,15 @@ int sched_wait8(uint8_t *image, uint32_t addr, uint8_t until, uint32_t site_pc);
  *
  * WHY AN ITERATOR AND NOT AN EQUALITY WAIT. `sched_wait8` can own its predicate because a byte wait
  * in this project spins until the byte EQUALS a release code. The two word waits that motivated this
- * (Wonder Boy's `flip_screen`, `$6aa` and `$6d0`) do not: one is a signed threshold and the other
+ * (a screen flip's two VBL waits) do not: one is a signed threshold and the other
  * compares against a copy the routine took an instruction earlier. An equality wrapper would fit
  * NEITHER, and a predicate enumeration would put the two callers' arithmetic inside the kit. So the
  * kit keeps the part that is game-agnostic — the poll, the store, the per-site count and the cap —
  * and the caller keeps its own compare:
  *
  *     uint16_t counter;
- *     while (sched_poll16(image, WB_VBL_COUNTER, FLIP_READY_WAIT_PC, &counter))
- *         if ((int16_t)counter >= WB_FLIP_VBL_READY)
+ *     while (sched_poll16(image, VBL_COUNTER, FLIP_READY_WAIT_PC, &counter))
+ *         if ((int16_t)counter >= FLIP_VBL_READY)
  *             return 1;
  *     return 0;                     // the cap; sched_poll16 has already tallied the refusal
  */
@@ -106,10 +106,10 @@ int sched_poll16(uint8_t *image, uint32_t addr, uint32_t site_pc, uint16_t *seen
  * again and 0 once the site has spent `OS_SCHED_POLL_MAX` polls, the refusal already tallied.
  *
  * IT EXISTS BECAUSE THE CAP IS WHAT THE WRAPPER IS FOR. A longword wait CAN be hand-rolled as a
- * `sched_poll8` plus a `be32` — Flying Shark's `render_frame` VBL wait was spelt as `sched_poll16`
+ * `sched_poll8` plus a `be32` — a frame VBL wait spelt as `sched_poll16`
  * one width down, polling the clock correctly and DISCARDING the word it handed back — and what
  * that loses is the give-up: a case whose schedule never comes due then HANGS the suite instead of
- * being refused (measured, Flying Shark). The kit carries the width
+ * being refused (measured). The kit carries the width
  * rather than every caller re-deriving the bound.
  */
 int sched_poll32(uint8_t *image, uint32_t addr, uint32_t site_pc, uint32_t *seen);

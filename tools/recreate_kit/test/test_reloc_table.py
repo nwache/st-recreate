@@ -2,14 +2,14 @@
 
 ``tools/prg.py`` (Python — the canonical one, used by the differential oracle's loader) and
 ``tools/ghidra_scripts/PrgLoader.java`` (Java — used to build every project's Ghidra DB) each
-carry a hand-written copy of the GEMDOS `.PRG` relocation stream decoder. CLAUDE.md §5 requires one
+carry a hand-written copy of the GEMDOS `.PRG` relocation stream decoder. CLAUDE.md's no-duplicated-logic rule requires one
 canonical definition with the other pinned equal by a test; they cannot import each other, so this
 parses the Java source.
 
 **Why this test exists.** The Java copy treated the stream's `1` byte as a fixup instead of a
 254-byte span, which adds one bogus `+= load_base` every 254 bytes of the program. It shipped, and
-it corrupted every project's DB — 536 spurious fixups in Wonder Boy's `SWB.PRG` (against 3 real
-ones), 93 in BuggyBoy's, 44 in Joust's — silently: it deletes hardware operands, invents others,
+it corrupted every project's DB — 536 spurious fixups in one program (against 3 real
+ones), 93 and 44 in two others — silently: it deletes hardware operands, invents others,
 and shifts immediates, with no impossible instruction and no desync to flag it. Nothing caught it,
 because no project's `make test` touches `PrgLoader` at all. Hence a source-level pin.
 """
@@ -112,7 +112,7 @@ def test_java_refuses_a_truncated_reloc_table():
     assert TRUNCATED_BOUND_RE.search(JAVA.read_text()), (
         f"{JAVA.name}'s parseRelocs no longer throws on relocOff + {FIRST_FIXUP_BYTES} > "
         "d.length. Guarding only `relocOff >= d.length` reads past the array on a file with "
-        "1-3 spare bytes (Bubble Ghost is one).")
+        "1-3 spare bytes (one real game is).")
 
 
 def test_empty_reloc_table_is_no_relocations():

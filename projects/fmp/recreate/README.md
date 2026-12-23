@@ -178,6 +178,7 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
 | `project.toml`, `test/conftest.py`, `test/harness.py` | the binding to the kit (`[batch]`: the catalog suite's facts) |
 | `emblemes/` | the emblem editor's own: `project.toml`, `catalog.py` (rows at EMBLEMES.TOS's addresses; the C in `src/emblem.c`), `test/gen_*.py`. `make splice-emblemes` splices the C into EMBLEMES.TOS (`atari/splice/target.py`: the program profiles, the address map) and runs it beside the original |
 | `STATUS.md` | per-function state: what is reconstructed and what has verified it |
+| `GOTCHAS.md` | the FMP instances (batches, functions, addresses) behind the generic rules in `docs/gotchas.md` |
 
 ## No copy protection
 

@@ -26,9 +26,7 @@ TRAILING_PAD = bytes.fromhex("4e71") * 8
 # (encoding, expected length in bytes, expected text)
 CASES = [
     # --- MULU/DIVU: the <ea>,Dn forms that hide in the AND (line C) and OR (line 8) groups.
-    # These three are verbatim from Joust, inside pos_to_screen (entry at
-    # ghidra 0x182a2 = image 0x82a2), at ghidra 0x182ae / 0x182ba / 0x182c6 = image 0x82ae /
-    # 0x82ba / 0x82c6. (names.txt and Ghidra use image + 0x10000; prg prints image offsets.)
+    # These three are verbatim compiled code (y * 160, x / 16 style coordinate arithmetic).
     # The decoder used to print "and.w #$a0,a0" / "or.w #$10,a0" / "and.w #$8,a0" — AND and OR
     # cannot target an address register, so those encodings do not exist.
     ("c0fc00a0", 4, "mulu.w #$a0,d0"),
@@ -45,8 +43,7 @@ CASES = [
     ("ccd8", 2, "mulu.w (a0)+,d6"),
     ("81f900010f2c", 6, "divs.w $10f2c.l,d0"),
     # --- EXG, which hides in AND's "Dn -> <ea>" opmodes (AND cannot target Dn or An either).
-    # The first two are verbatim from JOUST at image 0x3a62/0x3a64 = ghidra 0x13a62/0x13a64,
-    # where they bracket a bsr.
+    # The first two are verbatim compiled code, where they bracket a bsr.
     ("c141", 2, "exg d0,d1"),
     ("c14b", 2, "exg a0,a3"),
     ("c58d", 2, "exg d2,a5"),
@@ -97,8 +94,8 @@ CASES = [
     # --- MOVE to/from SR and CCR. Line 4 with the size field 11, which the CLR/NEG/NOT/TST table
     # drops. Another LENGTH bug where the ea takes an extension word: `move.w #$2700,sr` is four
     # bytes and used to decode as `dc.w $46fc` plus whatever the immediate looked like, desyncing
-    # the sweep from there. Found by the Wonder Boy boot-chain census (batch 44 phase A) — the very
-    # first instruction of that program's cold_start is the first case below.
+    # the sweep from there. Found by a boot-chain census — the very
+    # first instruction of a program's entry code is the first case below.
     ("46fc2700", 4, "move.w #$2700,sr"),
     ("46fc2300", 4, "move.w #$2300,sr"),
     ("44fc0000", 4, "move.w #$0,ccr"),
@@ -170,7 +167,7 @@ def decode_one(encoding):
 # it has to sit in data: it can be an instruction's IMMEDIATE field. The loader adds the load base
 # to it exactly as it does to an abs.l operand, so a --base listing has to print it relocated. It
 # did not until 2026-08-28, and the raw value looks perfectly plausible — it still points inside
-# the image — so two naming passes read Zynaps' `move.l #$5791e,10(a2)` as address 0x5791e when the
+# the image — so a naming pass reads `move.l #$5791e,10(a2)` as address 0x5791e when the
 # store really targets 0x6791e (see docs/m68k-disassembly.md). The first two cases below ARE that
 # instruction's immediate, in the `move.l #imm,d0` form.
 RELOC_BASE = 0x10000

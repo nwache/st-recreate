@@ -8,12 +8,13 @@ overlap the loaded program, and does this poke land in the block. Those question
 Why here rather than only in a project's suite: the kit's own tests must run in a bare checkout, and
 both ``harness`` and ``emu`` load a compiled ``.so`` at import, so neither can be exercised from
 this directory. Before os_map existed the arithmetic lived inside them and the shared kit's
-protection was tested **only** by Wonder Boy —
+protection was tested **only** by a project that loaded low —
 deleting both guard calls left this suite entirely green. It no longer does.
 
 WHAT IS STILL NOT COVERED HERE: that the three guards actually *call* these predicates. That wiring
-needs a bound project with a built candidate, and Wonder Boy is the only project the overlap exists
-for, so it stays pinned there. The block's agreement with ``include/os.h`` is pinned by
+needs a bound project with a built candidate, and only a project that loads low has the overlap.
+No project in this repository does (FMP loads at 0x10000), so the wiring is UNPINNED here: deleting a
+guard call in harness or emu leaves every suite green. The block's agreement with ``include/os.h`` is pinned by
 ``test_os_memory_map.py``, which owns this directory's one ``#define`` scraper.
 """
 import sys
@@ -24,15 +25,15 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # <repo>/tools, so `recreate_kit` imports
 from recreate_kit import os_map   # noqa: E402  (only importable after the path insert)
 
-# Two real projects' geometry, so the cases below are not free-invented numbers.
-WONDERBOY_LOAD_BASE, WONDERBOY_PROGRAM_END = 0x3f8, 0x218d0     # runs at the absolute address 0x400
-DEFAULT_LOAD_BASE, DEFAULT_PROGRAM_END = 0x10000, 0x30000       # BuggyBoy / Joust: the kit default
+# A low-loaded program's real geometry and the kit default, so the cases below are not free-invented numbers.
+LOW_LOAD_BASE, LOW_PROGRAM_END = 0x3f8, 0x218d0                 # a game that runs at the absolute address 0x400
+DEFAULT_LOAD_BASE, DEFAULT_PROGRAM_END = 0x10000, 0x30000       # the kit default
 
 POKE_LEN = 4                     # every longword the block holds (pending flag, char, Random value)
 
 
 def test_a_program_loaded_below_the_block_overlaps_it():
-    assert os_map.poked_input_overlaps_program(WONDERBOY_LOAD_BASE, WONDERBOY_PROGRAM_END)
+    assert os_map.poked_input_overlaps_program(LOW_LOAD_BASE, LOW_PROGRAM_END)
 
 
 def test_a_program_loaded_clear_of_the_block_does_not():
@@ -53,7 +54,7 @@ def test_the_last_load_base_that_overlaps_is_one_below_the_block_end():
 
 def test_no_program_loaded_overlaps_nothing():
     """loader.PROGRAM_END is None until load_image() has run; there is nothing to collide with."""
-    assert not os_map.poked_input_overlaps_program(WONDERBOY_LOAD_BASE, None)
+    assert not os_map.poked_input_overlaps_program(LOW_LOAD_BASE, None)
 
 
 def test_a_program_ending_below_the_block_does_not_overlap_it():

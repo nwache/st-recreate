@@ -439,7 +439,7 @@ def test_the_door_destroys_what_a_real_core_destroys(twins, image):
 def test_the_doors_extend_alternates_so_a_dropped_write_back_reddens(twins, image):
     """THE ONE FLAG THE DOOR MUST NOT LEAVE THE SAME WAY TWICE, and the coverage hole that says why.
 
-    Four of Zynaps' wave-C trampolines read the 68000's X in, hand it to their core as an `extend`
+    A BCD twin's trampolines read the 68000's X in, hand it to their core as an `extend`
     argument and write the core's answer back out, because the next `abcd` adds it. While the door
     set every condition code, X came back from every callback as a deterministic 1 — so a stub that
     DROPPED the write-back handed the next `abcd` the same 1 the poison would have left anyway.

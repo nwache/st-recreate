@@ -86,7 +86,7 @@ EXPECTED = {
     "high_nibble_select": dict(scalars={"d1": 0, "unseeded": 0, "no_select": 0, "unmodeled": 1,
                                         "known": MIXER_BIT, "nlog": 0},
                                ledger=[], file=_file(r7=SEED)),
-    # The routine the whole model exists for — Wonder Boy's snd_psg_silence in four instructions.
+    # The routine the whole model exists for — a PSG silence routine in four instructions.
     "rmw": dict(scalars={"d1": SILENCED, "unseeded": 0, "no_select": 0, "unmodeled": 0,
                          "known": MIXER_BIT, "nlog": 2},
                 ledger=[(READ, MIXER, SEED), (WRITE, MIXER, SILENCED)], file=_file(r7=SILENCED)),
@@ -355,7 +355,7 @@ def test_arming_the_capture_mode_does_not_inherit_a_differential_run_s_chip_stat
     selects register 10, and with only the file cleared the bare data write below landed there.
 
     Arming from off therefore clears both; re-arming an already-armed capture still clears nothing
-    (that pin lives in Wonder Boy, which has a replayer).
+    (that pin lives in a game's suite, which has a replayer).
     """
     assert probe["before_capture"]["file"][LEAK_PROBE] == WRITTEN, (
         "the differential run did not write the register it selected, so this case proves nothing")

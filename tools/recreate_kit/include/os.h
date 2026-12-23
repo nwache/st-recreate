@@ -28,8 +28,8 @@
  * records what each does and does NOT capture. OS_SCREEN_BASE is a provisional low-memory arena;
  * OS_HEAP_BASE is main's Malloc block (below).
  */
-#ifndef BB_OS_H
-#define BB_OS_H
+#ifndef RECREATE_KIT_OS_H
+#define RECREATE_KIT_OS_H
 
 #include <string.h>
 #include "machine.h"
@@ -57,10 +57,9 @@
  * binaries, and the only fact available is which translation unit is being compiled. Two callers:
  * shim.c, which keeps the oracle's own tally and does not link src/os_refusal.c; and any on-target
  * (real Atari) build whose cores call a refusing helper — real TOS refuses nothing, and that build
- * links the kit's src/ no more than the oracle does. Joust's PRG build is the second
- * (Joust passes the -D): its cores call os_fopen/os_fread and the
- * kit's staged-file model is kept on target, so the refusing helpers really are compiled in.
- * BuggyBoy's is not — its game_build.sh excludes src/os.c, the only caller it has. The switch being
+ * links the kit's src/ no more than the oracle does. A PRG build whose cores call os_fopen/os_fread
+ * with the kit's staged-file model kept on target is the second (it passes the -D), since the
+ * refusing helpers really are compiled in; a build that excludes src/os.c needs nothing. The switch being
  * named for what it selects rather than for the oracle is what made that one -D the whole remedy. */
 #ifdef OS_NO_REFUSAL_TALLY
 static inline int32_t os_refused(int32_t sentinel) { return sentinel; }
@@ -96,9 +95,8 @@ uint32_t g_os_refusal_count(void);      /* ...and raises on what it reads back *
  * appear in a case label, an array bound or a static initialiser. A build that does not link
  * src/os_heap.c (an on-target build, which allocates through real TOS) fails at LINK if it reads
  * it, rather than silently using a stale default. */
-#define OS_HEAP_BASE_DEFAULT 0x20000u /* an in-image region above the program, growing up (BuggyBoy's
-                                       * main takes a 0x5ee08-byte work block here, ending ~0x7ee08
-                                       * — the largest claim so far) */
+#define OS_HEAP_BASE_DEFAULT 0x20000u /* an in-image region above the program, growing up (a large
+                                       * work block there can end near 0x7ee08) */
 extern uint32_t g_os_heap_base;       /* the live base on the CANDIDATE side (src/os_heap.c) */
 void os_set_heap_base(uint32_t base); /* ...installed once, before any run; the shim has its own */
 #define OS_HEAP_BASE   (g_os_heap_base)
@@ -147,8 +145,8 @@ uint32_t g_os_heap_pointer(void);
 #define OS_CRAWIO_RESULT 0u      /* GEMDOS Crawio(0xff) raw non-blocking read: what it returns when
                                   * no key is pending. os_crawio() below serves the same poked
                                   * console state as Bconstat/Bconin, so this is its answer on an
-                                  * image with nothing staged. BuggyBoy's check_abort /
-                                  * console_scancode hardcode it (see os_crawio). */
+                                  * image with nothing staged. A candidate may hardcode
+                                  * it (see os_crawio). */
 #define OS_KBDVBASE    0x500u    /* XBIOS Kbdvbase() result: a fixed in-image KBDVBASE struct (free low
                                   * region, clear of the vector page and the program). install_handlers
                                   * patches its mousevec (+0x10) / joyvec (+0x18). Shared with the shim. */
@@ -156,7 +154,7 @@ uint32_t g_os_heap_pointer(void);
 /* ---- harness-poked model state, 0x600..OS_POKE_BLOCK_END --------------------------------
  * Hardware whose real value is time-varying (a keypress arriving on an IRQ, the PSG's register
  * contents, XBIOS Random) has no analogue on the candidate side, which is pure C with no
- * interrupts. Following Buggy Boy, it is modeled at the STATE level:
+ * interrupts. It is modeled at the STATE level:
  * each of these is an ordinary in-image input a test pokes, so BOTH cores read the same bytes and
  * the value is differentially verifiable. The block sits just above the KBDVBASE struct, still in
  * the free low region below every program (load_base >= 0x10000) and above TOS's documented
@@ -343,7 +341,7 @@ static inline void os_mshrink(uint32_t block, uint32_t size)
     g_os_event(OS_EVENT_MSHRINK_SIZE, size);
 }
 /* GEMDOS Mfree(block): always granted, nothing in the image changes -- so the block is logged, or a free skipped (or
- * of the wrong block) would agree with the original (FMP batch 133: unload_music's free, gone under a mutant) */
+ * of the wrong block) would agree with the original */
 static inline void os_mfree(uint32_t block) { g_os_event(OS_EVENT_MFREE, block); }
 
 /* GEMDOS Cprnout (0x05): one byte to the printer, and the one of these three with a RESULT. Real
@@ -391,7 +389,7 @@ static inline void os_pterm(uint16_t code)  { g_os_event(OS_EVENT_PTERM, code); 
  *
  * THE OTHER HALF IS ON TARGET, and it is why the group needed a door rather than a comment. A build
  * that runs on a real 68000 shadows these four names with the real traps (the include-path seam;
- * Bubble Ghost is the worked example), so the palette
+ * a GEM game is the worked example), so the palette
  * really loads AT THE INSTANT the core asks for it. Without a door the only place a shim can reissue
  * one is the composition boundary after the slice that would have made it — a latency of one slice,
  * which for a picture shown while a second program plays a digitised voice is the whole length of
@@ -454,10 +452,9 @@ static inline void os_vsync(void) { g_os_event(OS_EVENT_VSYNC, 0); }
  * DEFAULT instead — os_hw_model_defaults() below says why it is the only one that may). Everything else off-image still reads 0 and is
  * still invisible; these are singled out because the VALUE STEERS THE RUN, which is the one shape
  * where a fabricated 0 produces a green run whose behaviour is wrong on the machine (the
- * `$ffff820a` defect that survived BuggyBoy's entire differential and only appeared on real
- * hardware — Wonder Boy's portability notes). Three of the five
+ * `$ffff820a` defect that survives an entire differential and only appears on real hardware). Three of the five
  * steer a BRANCH; the other two are summed into an arithmetic result, which is the same defect with
- * a wider blast radius — Wonder Boy's $51ac hashes the video counter into a 1..4 draw, so under a
+ * a wider blast radius — a game that hashes the video counter into a 1..4 draw, so under a
  * fabricated 0 the whole draw collapses to a constant and the differential agrees on it.
  *
  * WHY A COUNTER IS ADMISSIBLE HERE and the FDC/DMA registers below are not. A per-run constant
@@ -545,9 +542,8 @@ static inline void os_vsync(void) { g_os_event(OS_EVENT_VSYNC, 0); }
 #define OS_HW_MFP_TACR     0xfffa19u
 #define OS_HW_MFP_TADR     0xfffa1fu
 /* THE FLOPPY's DMA CHIP, a second OPT-IN group (project.toml `hw_fdc_registers = true`; TRAP_MODEL.md, "Hardware sequences"):
- * what a routine that drives the WD1772 itself reads back -- FMP's copy protection (removed from FMP 2026-12-06; the group
- * stays for the next such game) sought a track, read its sector IDs by DMA and checked the controller's status and
- * how far the DMA address counter got.
+ * what a routine that drives the WD1772 itself reads back -- a copy protection that seeks a track, reads its sector
+ * IDs by DMA and checks the controller's status and how far the DMA address counter got.
  *
  * $ff8604 is a WORD register: the DMA chip routes it to the FDC register (or the sector count) the mode word at
  * $ff8606 selects, and the FDC's byte is the low half. Modeled as two byte slots (high, low) that a WORD read takes
@@ -627,9 +623,9 @@ static inline void os_vsync(void) { g_os_event(OS_EVENT_VSYNC, 0); }
  *   $fffc00..$fffcff  the two 6850 ACIAs, keyboard/IKBD and MIDI.
  *
  * THE LEDGER IS NOT "EVERY OFF-IMAGE WRITE", and the distinction is load-bearing twice over. A
- * store past the end of the 1 MiB image is usually a RUNAWAY POINTER rather than a device: Joust's
- * `update_pterodactyl` driven with a y of 0x8000 computes a screen address around $570000 and
- * stores a sprite there, and BuggyBoy's `poke_color_reg` with a wild register selector reaches
+ * store past the end of the 1 MiB image is usually a RUNAWAY POINTER rather than a device: a sprite
+ * routine driven with a y of 0x8000 computes a screen address around $570000 and
+ * stores a sprite there, and a colour-register poke with a wild register selector reaches
  * $ff95ea — unmapped on the machine in both cases, dropped by both sides as they always were.
  * Ledgering those would make a reconstruction answer for arithmetic the byte diff cannot see
  * either, on inputs the game never produces; the surface that holds a runaway store is
@@ -647,7 +643,7 @@ static inline void os_vsync(void) { g_os_event(OS_EVENT_VSYNC, 0); }
 #define OS_HW_IO_ACIA_HI     0xfffcffu
 /* The page all three blocks live in. Not a fourth block: it is the ONE comparison that rejects the
  * runaway class before the table is walked at all, which matters because a runaway store happens
- * inside a per-pixel loop (Joust's $570000 sprite) and reaches this predicate thousands of times a
+ * inside a per-pixel loop (the $570000 sprite above) and reaches this predicate thousands of times a
  * frame, while a real register store is a handful per frame. */
 #define OS_HW_IO_PAGE      0xff0000u
 #define OS_HW_IO_PAGE_MASK 0xff0000u
@@ -821,7 +817,7 @@ static inline int os_hw_word_slot(uint32_t addr, uint32_t optin) {
  * Both sides install the case's lists through os_hw_seq_install and serve through os_hw_seq_next -- one
  * implementation, for os_hw_install_seed's reason. A slot with a sequence is KNOWN; its file byte is the last
  * byte served (0 before the first read), on both sides alike. */
-#define OS_HW_SEQ_MAX 128            /* bytes a sequence may hold: FMP's protection read a counter byte 69 times */
+#define OS_HW_SEQ_MAX 128            /* bytes a sequence may hold: a protection check can read a counter byte dozens of times */
 typedef struct {
     uint8_t  vals[OS_HW_NSLOTS][OS_HW_SEQ_MAX];
     uint8_t  len[OS_HW_NSLOTS];
@@ -1090,8 +1086,7 @@ static inline int os_bconstat(const uint8_t *mem, uint16_t dev, uint32_t *out) {
  * behind it, so taking one shifts the queue up by an entry and decrements the count.
  *
  * A COUNT THE MODEL CANNOT HOLD IS ONE KEY. OS_CON_PENDING's contract has always been "nonzero = a
- * character is waiting", and a hand-written poke dict may put any nonzero longword there (Joust's
- * test_os_traps.py does); the queue refines it without replacing it, so a count above
+ * character is waiting", and a hand-written poke dict may put any nonzero longword there; the queue refines it without replacing it, so a count above
  * OS_CON_QUEUE_MAX is read as that older spelling and served as a single keystroke. That keeps the
  * one-key path writing exactly the one word it always wrote — which matters under a program that
  * covers this block, where every other longword in it is the game's own code. */
@@ -1132,13 +1127,12 @@ static inline int os_bconin(uint8_t *mem, uint16_t dev, uint32_t *out) {
  * is the same trap number, so servicing every Crawio as a read would let a program that prints a
  * character swallow the keystroke a later Bconin is waiting for. It IS console output, so it takes
  * the same OS_EVENT_CONOUT ledger entry Cconout takes — the one thing that can tell a reconstruction
- * which prints from one which does not. BuggyBoy's eight sites all pass OS_CRAWIO_READ (all
- * `move.w #$ff,-(a7)`) and Joust issues no Crawio at all, so only the read path is exercised by a
- * game today; the direction is still honoured rather than assumed.
+ * which prints from one which does not. The Crawio sites met so far all pass OS_CRAWIO_READ (all
+ * `move.w #$ff,-(a7)`), so only the read path is exercised by a game today; the direction is still
+ * honoured rather than assumed.
  *
- * BuggyBoy's candidate (src/input.c check_abort, src/os.c console_scancode) does not call this; it
- * returns OS_CRAWIO_RESULT unconditionally. That agrees with the oracle byte for byte while no test
- * stages a key — which is every BuggyBoy test, none of which pokes OS_CON_PENDING — and if one ever
+ * A candidate that does not call this and returns OS_CRAWIO_RESULT unconditionally agrees with the
+ * oracle byte for byte while no test stages a key (none pokes OS_CON_PENDING), and if one ever
  * does, the two sides differ in D0, i.e. the divergence is loud rather than silently absorbed. */
 #define OS_CRAWIO_READ 0x00ffu   /* Crawio's argument for "read"; anything else is a char to write */
 
@@ -1161,7 +1155,7 @@ static inline uint32_t os_crawio(uint8_t *mem, uint16_t w) {
 /* ---- GEMDOS console input: Cconis (0x0b) / Crawcin (0x07) / Cnecin (0x08) -------------------
  * The SAME one staged keystroke Bconstat/Bconin/Crawio serve, through GEMDOS's door rather than the
  * BIOS's — deliberately one model and not a second, disconnected one, so a program that polls with
- * `Cconis` and reads with `Cnecin` (the idiom Bubble Ghost uses everywhere) sees exactly the key a
+ * `Cconis` and reads with `Cnecin` (a GEM game's idiom) sees exactly the key a
  * case staged, once. GEMDOS's console calls take no device argument, so unlike the BIOS pair there
  * is no device to refuse.
  *
@@ -1232,7 +1226,7 @@ static inline int os_declarable(uint32_t trap, uint32_t function) {
     return trap == OS_TRAP_XBIOS;
 }
 
-/* A DECLARED Pexec (FMP's run_emblemes, 2026-12-01) is served for mode 0, LOAD AND GO, alone. As for every declared
+/* A DECLARED Pexec (a game starting a second program) is served for mode 0, LOAD AND GO, alone. As for every declared
  * call the child's EFFECTS are not modeled -- and on an ST, with no memory protection, a child can leave vectors,
  * system variables, the screen, the free pool and files on disk changed -- so a case verifies the frame and d0 and
  * nothing a caller does afterwards with what the child changed. Mode 0 is the one whose d0 is, by contract, a plain
@@ -1320,7 +1314,7 @@ static inline int os_super(uint32_t arg, uint32_t *out) {
  * The file is fed by Giaccess ONLY. Code that instead touches $ff8800/$ff8802 directly goes to the
  * shim's PSG ledger, which is off-image by design, so those accesses are invisible here; shim.c
  * therefore REFUSES any run that mixes the two paths rather than serve a read from a register file
- * it knows is stale. That is a live guard: Joust uses Giaccess for sound AND rewrites PSG port A
+ * it knows is stale. That is a live guard: a game may use Giaccess for sound AND rewrite PSG port A
  * directly in its floppy routine, so a run spanning both is rejected (see TRAP_MODEL.md). */
 #define OS_PSG_WRITE  0x80u      /* bit 7 of the register argument selects write over read */
 /* The register number is the low bits of the argument. DERIVED from OS_PSG_NREGS (a power of two,
@@ -1386,8 +1380,8 @@ static inline uint32_t os_random(const uint8_t *mem) {
  * static initialiser.
  *
  * WHY ON-TARGET BUILDS KEEP THE CONSTANT. A project's own .PRG build links none of the kit's src/,
- * so an unconditional `extern` would fail at LINK for the one project that keeps this model on
- * target (Joust). On target there is also nothing to place: real RAM, one program, and no
+ * so an unconditional `extern` would fail at LINK for a project that keeps this model on
+ * target. On target there is also nothing to place: real RAM, one program, and no
  * liboracle.so shared with anyone. So the variable is opted into by the two OFF-TARGET builds that
  * need it — kit.mk's candidate and oracle rules both pass -DOS_FS_TABLE_RUNTIME — and every target
  * build compiles the address it always did, byte for byte. */
@@ -1408,9 +1402,8 @@ void os_set_fs_table(uint32_t base);  /* ...installed once, before any run, by h
 #endif
 #define OS_FS_STAGING      (OS_FS_TABLE + OS_FS_STAGING_OFFSET)
 /* WHY 32 AND NOT 8. The table held eight entries while the games that used it opened one or two
- * files; Zynaps's boot opens about thirty in one straight line (`_start` @ 0x10000 makes 22
- * `load_file` calls before 0x10814, and each level section loads five more), and 0x101ba is where
- * the ninth would have been — a wall in that project's STATUS.md rather than a seam in the program.
+ * files; a boot can open about thirty in one straight line, and the ninth would have been a wall
+ * rather than a seam in the program.
  * Thirty-two is the next power of two above what the longest known boot needs, and the two regions
  * it has to fit between are checked below rather than left to arithmetic in a reader's head. */
 #define OS_FS_SLOTS        32
@@ -1450,10 +1443,8 @@ static inline int os_in_image(uint32_t addr, uint32_t count) {
  * EQUAL to os_in_image for every address a longword can hold, at the image's last byte as well as
  * inside it — not a loosening. What it is not equal to is os_in_image's CODE: GCC does not fold the
  * pair on its own even with the count a literal, and each surviving comparison is a branch its two
- * arms get duplicated through. Measured on Wonder Boy (2026-08-26, -O3, on the linked ELF): 8,420
- * bytes of .text over the whole program, nearly all of it the behaviour tier, where the six
- * accessors in its include/bus.h inline at ~980 call sites. Not a cycle lever — the walking frame
- * did not move — a FLOPPY one; that project's STATUS.md, "## Performance", has both halves.
+ * arms get duplicated through. Measured (-O3, on the linked ELF): kilobytes of .text over a whole
+ * program whose bus accessors inline at hundreds of call sites. Not a cycle lever — a FLOPPY one.
  *
  * The width is asserted rather than assumed: os_in_image's wrap-safety argument is what makes the
  * subtraction on the left safe here, and a width larger than the image would underflow it into a
@@ -1521,7 +1512,7 @@ static inline int os_setexc(uint8_t *mem, uint16_t number, uint32_t vector, uint
  * waits in it has two counters on each shore, keyed by the same thing: the address of the
  * instruction that re-reads the byte the wait spins on. See "WAIT SITES" below.
  */
-#define OS_SCHED_MAX      64     /* entries one run may schedule (both sides size their tables here); 64 for FMP astronef_take_off (53) */
+#define OS_SCHED_MAX      64     /* entries one run may schedule (both sides size their tables here) */
 /* THE CANDIDATE'S RUNAWAY GUARD. A reconstruction's wait is a real loop in C, so a case whose store
  * never releases it does not fail — it HANGS, and a hung suite decides nothing (six mutants in this
  * model's first sweep failed that way). Past this many polls of one wait, `sched_wait8` gives up and
@@ -1568,8 +1559,8 @@ static inline uint32_t os_sched_install(uint32_t dst[][OS_SCHED_FIELDS], const u
  * a theoretical gap: with two waits under one trigger PC the oracle's arrivals and the candidate's
  * polls can balance BY CANCELLATION — the second wait runs one iteration fewer on the candidate and
  * the first wait's poll makes the total up — so the comparison agrees while the two sides ran
- * different loops, and a port that DELETED the first wait passes. (Wonder Boy's `flip_screen` is the
- * arrangement; Wonder Boy's batch 42 phases B and C are the measurement.)
+ * different loops, and a port that DELETED the first wait passes. (A screen flip with two VBL waits is
+ * the measured arrangement.)
  *
  * So a run DECLARES its wait sites, and both sides count per site:
  *
@@ -1577,7 +1568,7 @@ static inline uint32_t os_sched_install(uint32_t dst[][OS_SCHED_FIELDS], const u
  *     instruction the loop re-executes. That is the load-bearing half: `sched_fire` applies a due
  *     store just BEFORE the instruction at the site runs, and the candidate's poll applies it just
  *     before its own read, so the two sides see the new value at the same iteration only when the
- *     site is the READ. Wonder Boy's `$6aa` is the `move.w $74a.l,d0` and not the `cmpi.w` two
+ *     site is the READ: the `move.w $74a.l,d0` and not the `cmpi.w` two
  *     instructions below it; where a wait reads and compares in ONE instruction (`cmpi.b
  *     #$99,$879.l`) the two coincide, which is what makes the looser reading easy to write down.
  *     It is the same address an AT_PC entry names as its trigger, and every AT_PC trigger must be
@@ -1597,11 +1588,11 @@ static inline uint32_t os_sched_install(uint32_t dst[][OS_SCHED_FIELDS], const u
  * reason: an uncounted poll is exactly the hole above, and quietly serving one would leave the
  * comparison blind to the wait it came from.
  *
- * A per-ADDRESS counter would not do: Wonder Boy's `game_key_actions` has two waits on the SAME
+ * A per-ADDRESS counter would not do: a key handler can have two waits on the SAME
  * byte at two addresses, so the poll's ADDRESS says nothing about which wait made it. The site is
  * the PC, always. */
-#define OS_SCHED_SITE_MAX 16     /* distinct wait sites one run may declare (both sides size here): FMP's save
-                                  * dialog waits at 9 -- a disk prompt, the file selector's 7, the screen swap */
+#define OS_SCHED_SITE_MAX 16     /* distinct wait sites one run may declare (both sides size here): a save
+                                  * dialog with a file selector can wait at 9 */
 #define OS_SCHED_NO_SITE  0xffffffffu   /* os_sched_site_index: this PC is not a declared site */
 
 /* Copy `n` site PCs into `dst`, clamped to OS_SCHED_SITE_MAX; return how many were kept.
@@ -1992,4 +1983,4 @@ static inline uint32_t os_keytbl(uint8_t *mem, uint32_t unshift, uint32_t shift,
     return OS_KEYTAB;
 }
 
-#endif /* BB_OS_H */
+#endif /* RECREATE_KIT_OS_H */

@@ -211,7 +211,7 @@ static void set_output_counts(gem_ctx_t *ctx, uint16_t ptsout_pairs, uint16_t in
  *
  * THE ATTRIBUTES COME FROM WORK_IN, which is what opening a workstation means: intin[6..9] are the
  * text colour, the fill interior, the fill style and the fill colour a real VDI installs from the
- * caller's own array. (Bubble Ghost passes 1 in every one of work_in[0..9].) The three the array
+ * caller's own array. (The one GEM game met so far passes 1 in every one of work_in[0..9].) The three the array
  * cannot express — the writing mode, the text height and the clip flag — take the VDI's defaults. */
 static int vdi_v_opnvwk(gem_ctx_t *ctx) {
     for (int i = 0; i < OS_VDI_WORK_OUT_INTS; i++) wr_word(ctx, ctx->intout, i, 0);

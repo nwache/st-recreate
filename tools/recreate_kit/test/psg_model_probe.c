@@ -51,7 +51,7 @@ const uint8_t  *osh_psg_vals(void);
 #define PSG_SELECT OS_PSG_PORT_SELECT
 #define PSG_DATA   OS_PSG_PORT_DATA
 
-/* 68000 encodings, in the forms every real PSG driver uses (Wonder Boy's snd_psg_silence at $17f30
+/* 68000 encodings, in the forms every real PSG driver uses (a PSG silence routine
  * is `move.b #7,$ff8800; move.b $ff8800,d1; ori.b #$3f,d1; move.b d1,$ff8802` verbatim). */
 #define MOVE_B_IMM_TO_ABSL 0x13fcu /* move.b #imm,(xxx).l */
 #define MOVE_B_D1_TO_ABSL  0x13c1u /* move.b d1,(xxx).l */
@@ -315,7 +315,7 @@ int main(void) {
     run_and_report("data_port_read");
 
     /* --- the audio-capture mode, which is this model RELAXED (and shares its one register file) ---
-     * Its own cases live in Wonder Boy (they need a real replayer); what is pinned here is
+     * Its own cases live in a game's suite (they need a real replayer); what is pinned here is
      * the relaxation itself, because that is a property of the shared model rather than of a game. */
     pc = emit_select(PROBE_ENTRY, LEAK_PROBE_REG);   /* a differential run SELECTS register 10... */
     pc = emit_write_data(pc, WRITE_ONLY_VALUE);      /* ...and leaves $0a in it */

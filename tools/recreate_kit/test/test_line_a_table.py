@@ -2,7 +2,7 @@
 
 ``tools/ghidra_scripts/LineAResolve.java`` names each Line-A call in the comment it writes into
 ``decomp.c``; ``docs/tos-os-calls.md`` carries the same table for the reader. They cannot import
-each other, so CLAUDE.md §5 wants one pinned equal to the other by a test — this one. The pin is
+each other, so CLAUDE.md's no-duplicated-logic rule wants one pinned equal to the other by a test — this one. The pin is
 worth having: the list that was in ``docs/hardware-map.md`` before this test had `$A00A` as "draw
 sprite" (it is *hide mouse*) and `$A00D` as "copy raster" (it is *draw sprite*).
 

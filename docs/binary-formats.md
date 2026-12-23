@@ -28,8 +28,8 @@ relocation table.
 run only where it is loaded, and the file simply ends after TEXT+DATA (sometimes one byte into
 where a table would begin). Do not treat the missing table as a truncated file: `prg.py` now
 reports it (`no reloc table (ABSFLAG=0x… set in the header)`) instead of crashing on the parse.
-Bubble Ghost's `GHOST.LOA` is the worked example — a 2,703-byte, `ABSFLAG`-set sample player that
-the game reads whole into a buffer as *data* and `jsr`s.
+A typical case is a small `ABSFLAG` player or driver that the game reads whole into a buffer as
+*data* and `jsr`s.
 
 ## DRI symbol table (14 bytes/entry)
 
@@ -46,7 +46,7 @@ Type word is a bitfield; the section bits decide the address base:
 | 0x0100 | **BSS** section → addr = base + tlen + dlen + value |
 | 0x0048 | (both set) extended/long name — next entries hold extra name chars |
 
-BuggyBoy kept 11 TEXT symbols (a sound driver's exports: `INITTUNE`, `EGVOL`…).
+A sound driver's exports (`INITTUNE`, `EGVOL`…) are a typical surviving set.
 Beware: assemblers put **inline variables in the TEXT section too**, so a TEXT symbol
 is not necessarily code — don't blindly make them functions.
 
@@ -68,16 +68,14 @@ including the immediate field of an instruction. `cmpi.l #$00007832,d0` in the f
 constant with nothing to flag it: no impossible instruction, no desync, just a magic number quietly
 short by the load base. This is why every listing should be taken from the **relocated** image, and
 why a constant that lands near the load base is worth checking against the fixup offsets. See
-[`m68k-disassembly.md`](m68k-disassembly.md) for the disassembly consequences (Joust's
-`rng_advance` is the worked example).
+[`m68k-disassembly.md`](m68k-disassembly.md) for the disassembly consequences.
 
 ### The `1` byte advances the cursor and fixes up NOTHING — get it wrong and you silently corrupt the image
 
 `1` is a *span* marker, not a fixup. A parser that adds an offset for it too writes `+= load_base`
-into **one longword every 254 bytes** of a program it should never have touched. This really
-happened: `tools/ghidra_scripts/PrgLoader.java` had that bug, and it hit every project of the time —
-Wonder Boy's `SWB.PRG` has **3** real relocations and the loader applied **539**, so
-536 longwords from `$4fa` to `$217cc` were corrupted. BuggyBoy got 93 spurious fixups, Joust 44.
+into **one longword every 254 bytes** of a program it should never have touched (a program with
+3 real relocations can come out with hundreds). `tools/ghidra_scripts/PrgLoader.java` handles it
+correctly; any other parser has to.
 
 The damage is invisible unless you look for it, and it goes both ways:
 
@@ -102,17 +100,16 @@ itself with absolute long operands (`jsr $e032.l`, `lea $44000.l`) that the relo
 does not name. The few fixups it does have are the handful of pointers that must survive wherever
 GEMDOS happened to load it — typically just the self-relocating stub's own operands.
 
-The tell, and how to read the base straight out of the entry point (Wonder Boy's `SWB.PRG`):
+The tell, and how to read the base straight out of the entry point — a self-relocating stub:
 
 ```
-+0x00000  3000                 move.w  d0,d0
-+0x00002  4ef9 000213e0        jmp     $213e0.l          <- RELOCATED (fixup at +4)
++0x00000  4ef9 <stub>          jmp     stub.l            <- RELOCATED
 ...                            ; the stub at the END of the text:
-+0x213f0  43f9 00000400        lea     $400.l,a1         ; NOT relocated -> the RUNTIME base
-+0x213f6  41f9 00000008        lea     $8.l,a0           <- RELOCATED  -> the source offset
-+0x213fc  203c 000084f6        move.l  #$84f6,d0         ; longwords to copy
-+0x21402  22d8 5380 66fa       move.l (a0)+,(a1)+ ; subq.l #1,d0 ; bne
-+0x2140a  4ef9 00000400        jmp     $400.l            ; NOT relocated
+stub      43f9 <dest>          lea     dest.l,a1         ; NOT relocated -> the RUNTIME base
+          41f9 <src_off>       lea     src_off.l,a0      <- RELOCATED  -> the source offset
+          203c <count>         move.l  #count,d0         ; longwords to copy
+          22d8 5380 66fa       move.l (a0)+,(a1)+ ; subq.l #1,d0 ; bne
+          4ef9 <dest>          jmp     dest.l            ; NOT relocated
 ```
 
 Read off `dest` (the unrelocated `lea`/`jmp` constant) and `src_off` (the relocated one), then
@@ -120,12 +117,15 @@ Read off `dest` (the unrelocated `lea`/`jmp` constant) and `src_off` (the reloca
 > **`load_base = dest - src_off`**
 
 and the loaded image *is* the runtime image: the stub's copy becomes an identity copy, every
-absolute operand resolves, and no staging step is needed. Wonder Boy: `0x400 - 8 = 0x3f8`.
+absolute operand resolves, and no staging step is needed (a stub copying from text offset 8 down to
+`$400` gives `0x400 - 8 = 0x3f8`). To enter one of its routines under an emulator, reproduce the
+stub's copy (assert the stub's bytes, so a different build cannot be laid out at the wrong base)
+rather than loading the `.PRG` at a base of your own.
 
 Why it matters more than it looks:
 
-- **Ghidra's yield is the symptom.** The same binary at `0x10000` gave 57 functions; at `0x3f8`,
-  186. Absolute operands landing outside the loaded block break the call graph, and nothing
+- **Ghidra's yield is the symptom.** At the wrong base it finds a fraction of the functions it finds
+  at the right one. Absolute operands landing outside the loaded block break the call graph, and nothing
   announces it — you just get a thin decompile.
 - **Pass the base everywhere.** `tools/headless.sh … <base>`, `names.txt` (whose addresses are then
   *runtime* addresses), and `recreate/project.toml`'s `load_base` must all agree, or one address
@@ -137,12 +137,13 @@ Why it matters more than it looks:
   the *game* that have to be evidenced, not conveniences.
 - **The Malloc arena is MOVED, not waived, for a game that allocates.** `tos_malloc_unused` is the
   claim that the game issues no GEMDOS `Malloc` at all; for a program whose bss simply covers the
-  default arena — Bubble Ghost's runs to `0x2520e`, over `0x20000` — that claim is false, and the
+  default arena (`0x20000`), that claim is false, and the
   waiver is not a substitute for the remedy. `project.toml`'s `heap_base` (and `heap_limit`, the
   first address the arena may not reach) place the arena on both sides instead. See
   `tools/recreate_kit/README.md`, "The Malloc arena is the one region a project places".
 - **Do not reach for a memory dump.** This is not a packed executable (see "Expect packed files" below); the bytes are
-  already plain, only the base is wrong. Entropy tells the two apart: Wonder Boy's text is 4.96 bits/byte.
+  already plain, only the base is wrong. Entropy tells the two apart: plain 68000 code sits around
+5 bits/byte, packed data near 8.
 
 ## Quick recon
 
@@ -152,8 +153,7 @@ h = prg.parse_header(d); print(h, len(prg.parse_reloc(d, h)), "fixups")'
 strings -n 6 projects/<name>/bin/GAME.PRG | head -40
 ```
 The header sizes and the fixup count from `tools/prg.py`, then the embedded strings; the disassembly comes
-from the Ghidra import (`listing.asm`, docs/workflow.md). Strings often reveal filenames the program loads, menu text, and author credits
-(BuggyBoy: `"coded by Martin W.Ward"`, `"COURSES.DAT"`, `"GRAPHICS.GRA"`).
+from the Ghidra import (`listing.asm`, docs/workflow.md). Strings often reveal filenames the program loads, menu text, and author credits.
 
 ## `.ST` floppy images (the container a game arrives in)
 
@@ -180,15 +180,14 @@ damaged", not as noise.
 **"0 files" usually means a wrong BPB field, not an empty disk.** The lister derives the root
 directory's position arithmetically — `reserved + nfats × fat_sectors` — so a single wrong byte
 there points it at the middle of a FAT and it finds no directory entries at all. The field that
-gets this wrong in practice is **`nfats` at offset 16**: Zynaps' 1988 disk declares `1` and really
-carries `2` FATs of 3 sectors, so its root directory starts at sector 7 and the lister was reading
-sector 4.
+gets this wrong in practice is **`nfats` at offset 16**: a disk can declare `1` and really carry `2`
+FATs (of 3 sectors, say), so its root directory starts at sector 7 while the lister reads sector 4.
 
 **Why TOS does not care, and it is not because it "reads the directory some other way".** The Atari
 BPB — the structure `Getbpb` returns and the whole BIOS works from — *has no FAT-count field at
 all*. It carries `recsiz, clsiz, clsizb, rdlen, fsiz, fatrec, datrec, numcl, bflags`, and `fatrec`
 is defined as **the sector number of the SECOND FAT**, with the data area at `fatrec + fsiz +
-rdlen`. Two FATs are baked into the layout TOS computes, whatever the DOS byte says — which on this
+rdlen`. Two FATs are baked into the layout TOS computes, whatever the DOS byte says — which on such a
 disk is exactly right, so the volume is perfectly coherent to a real ST and only a host tool that
 believes `nfats` is misled. (The root-entry count at offset 17 fixes the directory's SIZE, not its
 address, so it is not the field that saves anything here.) A disk can therefore ship like this and
@@ -200,9 +199,8 @@ it scans the early sectors for 32-byte records that have the shape of 8.3 direct
 reports which BPB field would place the root there ("sector 7 ⇒ nfats=2"). Read the volume with
 `st_extract.py --nfats 2 IMAGE.ST`, which touches no bytes. Write the corrected byte into a **copy**
 only when something else has to mount the image too (an emulator, a mounter) — never into the dump —
-and *script* that copy so the derived tree is reproducible rather than a one-off hand edit:
-Zynaps' copy script is the worked example: one byte, and it refuses to patch unless the
-byte still reads what the master is known to hold.
+and *script* that copy so the derived tree is reproducible rather than a one-off hand edit: one byte,
+refusing to patch unless the byte still reads what the master is known to hold.
 
 ### `.stx` / Pasti images (when the disk is copy-protected)
 
@@ -225,8 +223,7 @@ the data area that the descriptors' `data_offset` fields index into. The last re
 **exactly** at EOF — that is the cheapest whole-file integrity check, and `stx_extract.py`
 refuses an image that fails it.
 
-Note `track_count` is a **u8**, not a u16: offset 11 is `revision`, which is `2` on these
-images, so a little-endian u16 read at offset 10 yields `0x0252` = 594 tracks, not 82. That
+Note `track_count` is a **u8**, not a u16: offset 11 is `revision`, which is typically `2`, so a little-endian u16 read at offset 10 yields `0x0252` = 594 tracks, not 82. That
 fails loudly (the walk runs off EOF long before record 594) rather than quietly — but only
 because the exact-EOF rule is checked. Read the u8.
 
@@ -283,34 +280,17 @@ drive at Pasti level, i.e. ship the `.stx` and a Pasti-aware emulator) or **bypa
 (patch the branch the check feeds). Which one is a project decision — but record in
 `STATUS.md` that the plain `.ST` is *not* a faithful copy of the disk.
 
-Worked example — the two 1989 Wonderboy in Monsterland disks, both single-sided
-82-cylinder × 10-sector formats (80 in the FAT12 volume, 2 unformatted spares):
+A protected disk can mix two kinds of damage, and they must not be conflated:
 
-| finding | disk 1 | disk 2 |
-|---|---|---|
-| cylinders 0–4 carry 12 sectors; #11/#12 read FDC `0x88` (CRC error + fuzzy) with 1024 fuzzy bytes/track | yes | yes |
-| cylinder 12: 12 descriptors in the physical order 7, 11, 12, 3, 9, 10, 1, 2, 3, 4, 5, 6 — four unreadable (FDC `0x08`/`0x88`/`0x89`/`0x08`), three of them claiming `id_track=4`, sector ID 3 duplicated, and **no sector 8 at all** | — | yes |
-| cylinders 7–11 formatted with only **9** sectors — one deliberately absent per track (10, 8, 6, 4, 2: a descending diagonal) | — | yes |
-
-Disk 2's damage sits **inside allocated file clusters** — six `OVALAY*.RAD` files — and it
-has **two causes that must not be conflated**:
-
-- **Never formatted.** The 9-sector diagonal (cyl 7–11) and cylinder 12's missing sector 8
-  have no address field on the disk and therefore no descriptor and no bytes in the image.
-  Nothing can recover them: they were never written to the physical disk either, so a loader
-  reading them gets a read error on the original too, which is the point. The zero-filled
-  holes span one `.ST` sector each — 352 B of `OVALAY4B` (the file ends mid-sector), 512 B of
-  `OVALAY5B`, `OVALAY6A` and `OVALAY9A` — of which 316 / 470 / 479 / 483 bytes are actually
-  wrong, the rest being zeros in the real data too.
-- **Present but failed CRC.** Cylinder 12 **sector 7** (FDC `0x08`) *is* recorded — its 512
-  bytes are in the `.stx` — and they are demonstrably the real content: diffed against
-  another release of the same game, **481 of the 512 bytes match exactly**, including the
-  `0x0000044c` `.RAD` container header that opens `OVALAY9A.RAD` (that long is the file's
-  packed length, not a magic — the container has none; see below). Only the last 31 bytes of
-  the sector are corrupt, which is presumably why the CRC failed. That is why the default is
-  to place such a sector and warn, not to throw it away.
-
-(`OVALAY3A` and `OVALAY7B` lose only cluster slack past their declared length.)
+- **Never formatted.** A track formatted with one sector fewer, or a sector number skipped, has no
+  address field on the disk and therefore no descriptor and no bytes in the image. Nothing can
+  recover it: it was never written to the physical disk either, so a loader reading it gets a read
+  error on the original too, which is the point. If such a hole sits inside an allocated file, the
+  file's bytes there are lost in the `.ST` (except where the real data is zeros anyway).
+- **Present but failed CRC.** A sector the FDC flagged (status `0x08`) *is* recorded — its 512
+  bytes are in the `.stx` — and they are usually the real content: diffed against another release of
+  the same game, typically all but a few bytes match. That is why the default is to place such a
+  sector and warn, not to throw it away.
 
 **The damage is silent downstream.** The hole is *interior*: `stx_extract --to-st` zero-fills
 whatever it could not place, the directory entry still claims the full length, and
@@ -330,10 +310,9 @@ an error.
 
 The cheapest protection to format and the easiest to misread as a bad dump. A track is written
 with the **wrong track number in every sector's address field**, so a controller that seeks there
-and asks for that track gets record-not-found, while a flux-level image records all ten sectors
-perfectly. Zynaps (1988) is the worked example: cylinder 77's sectors claim track 76, cylinder
-78's claim 73 and cylinder 79's claim 72 — thirty findings, one per sector, and `read.log` fills
-with `Ignoring unexpected sector C:73 H:0 R:3 N:2`. `stx_extract.py` reports the class directly:
+and asks for that track gets record-not-found, while a flux-level image records all its sectors
+perfectly (Hatari's log fills with `Ignoring unexpected sector C:73 H:0 R:3 N:2`).
+`stx_extract.py` reports the class directly, one finding per sector:
 `cyl N side 0 sector M: address field claims track K, physically on cylinder N`.
 
 Four things to establish before drawing any conclusion from it:
@@ -342,8 +321,8 @@ Four things to establish before drawing any conclusion from it:
   *consistent* across the track, and the flux read is clean. One bad sector on one track with a CRC
   error is the other thing entirely.
 - **Whether any file lives there.** Compare the highest cluster the FAT allocates against the
-  affected cylinders. On Zynaps the last used cluster maps to cylinder 73 and cylinders 74–79 are
-  free, so the 30-sector hole in the converted `.ST` costs nothing. If the protected track *is*
+  affected cylinders. If the last used cluster maps below them, the hole in the converted `.ST`
+  costs nothing. If the protected track *is*
   allocated, the `.ST` has an interior hole and everything in "The damage is silent downstream"
   above applies.
 - **Whether the program actually reads it.** Protection on the disk does not imply a check in the
@@ -351,26 +330,24 @@ Four things to establish before drawing any conclusion from it:
   whole image for `$ff8604`/`$ff8606`/`$ff860x` at *any* alignment (not just at instruction
   boundaries a desyncing linear sweep found) and for `Floprd`/`Flopver`/`Flopfmt`/`Rwabs` trap
   sites, **and** boot the stripped `.ST` — or a GEMDOS folder with no floppy at all — and see how
-  far it gets. Zynaps has zero FDC references and four GEMDOS traps in the whole binary, and plays
-  to level 1 from a plain folder. Where the two disagree, the boot wins and the scan was
+  far it gets. Where the two disagree, the boot wins and the scan was
   incomplete.
 
 - **What the protected sectors actually hold.** Easy to skip, because the interesting question
-  looks like "does the game read them?" and the answer is usually no. Read them anyway: on Zynaps
-  each of the three cylinders turned out to be a **byte-exact whole-track clone of the track its
-  address fields name** — 0 differing bytes, three times. Two cheap tests separate a clone from a
+  looks like "does the game read them?" and the answer is usually no. Read them anyway: such a track
+  can be a **byte-exact whole-track clone of the track its address fields name**. Two cheap tests separate a clone from a
   coincidence and from a reader artifact:
   - **Sector skew.** A whole-track *image* copy carries the **source** track's skew; a
-    sector-by-sector copy would carry the destination's. Zynaps skews every track by 3, so cylinder
-    77 should start at sector 10 and starts at 3 — track 76's skew.
+    sector-by-sector copy would carry the destination's, so compare each track's first sector
+    against the disk's skew pattern.
   - **Is the named track a neighbour?** A mis-step reproduces an *adjacent* cylinder, so distance
-    settles it — Zynaps' cylinder 79 reproduces track 72, seven away, which a monotone 0→79 read
-    never revisits. **Distance settles nothing when the named track IS the neighbour** (Zynaps'
-    cylinder 77 claims track 76), and that is the case to have another measurement ready for. Two
+    settles it — a cylinder reproducing a track seven away is not something a monotone 0→79 read
+    revisits. **Distance settles nothing when the named track IS the neighbour**, and that is the
+    case to have another measurement ready for. Two
     cheap ones: **angular position**, since first-sector `bitpos` trends smoothly with the physical
     cylinder and a clone continues that trend rather than reproducing its source's value; and the
     **independent flux transition counts**, which for two surfaces holding identical data come out
-    within a fraction of a percent and never exactly equal (223,012 against 223,024 for 76 and 77).
+    within a fraction of a percent and never exactly equal.
 
   A clone tells you the hole in the `.ST` costs nothing *twice over* — the data is elsewhere on the
   disk as well. It does **not** tell you why the clone is there: a deliberate anti-copy format and a
@@ -381,70 +358,48 @@ Whatever the verdict, the `.ST` is not a faithful copy of the disk; say so in th
 and keep the `.stx` as the one that is.
 
 **The boot sector is worth an account of every byte** while you are there, because a mastering tool
-leaves a fingerprint and its *absence* is a fingerprint too. Zynaps' has 19 non-zero bytes in 512:
-BRA `00 00` (no branch), OEM name six spaces, volume serial `00 00 00`, and FAT entries 0 and 1 both
-`000` where a formatter writes the media byte and `fff` — against the `NNNNNN` / `X2B` / `Loader`
-signatures the other games' disks carry. That pattern says the filesystem was written
-numerically rather than formatted by TOS, which is a plausible reading and not a proven one.
+leaves a fingerprint and its *absence* is a fingerprint too: the OEM name (`NNNNNN`, `Loader`…), the
+volume serial, the branch word, and FAT entries 0 and 1 (a formatter writes the media byte and
+`fff`). A boot sector that is nearly all zeros — no branch, blank OEM name, zero serial, zero FAT
+entries — suggests the filesystem was written numerically rather than formatted by TOS, which is a
+plausible reading and not a proven one.
 
 **Expect packed files — but check *whose* packing.** A re-released or modified disk often holds no
 plain `.PRG`: its files are wrapped by a packer that was not the game's, and the real executable
 exists only in memory once the wrapper has run. Such a program has to be unpacked (statically, or
 from a memory dump of the running program) before this pipeline can start; this repository holds no
-unpacker. The **original** disk of the same game may be the opposite: Wonder Boy's `AUTO/SWB.PRG` is a
-plain `601a` executable. Both then use the game's *own* container below. Establish which release you
+unpacker. The **original** disk of the same game may be the opposite, a plain `601a` executable.
+Both then use the game's *own* data containers. Establish which release you
 are holding before you attribute a format to the game, because two crunchers can wrap the same header
 shape.
 
-## Game resource containers (a worked example: `.RAD` / `.CRU`)
+## Game resource containers
 
 A game's data files usually go through a cruncher the game itself carries, and the depacker
-is therefore *in the binary* — which makes the format provable rather than guessable. Wonder
-Boy in Monsterland's `.RAD`/`.CRU` files are the worked example: the format below was read from
-the game's own routine and confirmed by a reimplementation of it (not part of this repository).
+is therefore *in the binary* — which makes the format provable rather than guessable: read it from
+the game's own routine and confirm it with a reimplementation. Things that generalise across
+in-game containers:
 
-**Container** (no magic — the game reaches these files only through its own 40-entry file
-index table, so it never needs one):
-
-| offset | type | meaning |
-|---|---|---|
-| `+0` | be32 | packed length = filesize − 12 (the only thing that locates EOF) |
-| `+4` | be32 | unpacked length |
-| `+8` | be32 | checksum: XOR of every longword of the stream |
-| `+12` | … | packed stream, consumed **backwards** from EOF down to `+12` |
-
-**Compression**: backwards LZ77. Bits leave a *longword* buffer LSB-first, refilled from
-decreasing addresses; each longword carries its own end marker, so the refill (`move #$10,ccr`
-+ `roxr.l #1,dn`) rotates a fresh 1 into bit 31 and every refilled longword yields exactly 32
-data bits. The seed longword gets no injected marker, so its own top set bit ends it. Tokens,
-with the output filled backwards too:
-
-| prefix | meaning |
-|---|---|
-| `00` | literal run, 3-bit count → 1..8 bytes, each 8 bits off the stream |
-| `01` | match, length 2, 8-bit offset |
-| `1 00` | match, length 3, 9-bit offset |
-| `1 01` | match, length 4, 10-bit offset |
-| `1 10` | match, 8-bit length field → 1..256, 12-bit offset |
-| `1 11` | literal run, 8-bit count → 9..264 bytes |
-
-A match copies from `offset` bytes **above** the write pointer (already-written output),
-one byte at a time, so an offset below the length repeats a run.
-
-Three things here generalise to other in-game containers:
-
+- **There may be no magic.** A game that reaches its files only through its own file index table
+  never needs one; the header can be bare lengths and a checksum.
 - **The length field is measured from the end of the header, not from the file.** The routine
   never learns the size of the buffer the file was read into, so trailing slack — a
   cluster-rounded read, a slice of a larger file — must not change the result. Take EOF from
   the header field.
-- **A checksum field doubles as a decoder self-test.** This one is seeded into `d5` and XORed
-  with every longword read; a correct decode both fills the output exactly and returns `d5` to
-  0 with the stream pointer back at `+12`. Three independent invariants closing at once is
-  strong enough to confirm a format *before* you ever emulate the original routine. It also
-  gives the differential a *failure branch* to pin, using the disk's own damaged sectors — but
-  see the trap below, because it pins the branch on only one of the two sides.
+- **Streams are often consumed BACKWARDS** (from EOF down to the header), with the output filled
+  backwards too, and bits taken from a longword buffer whose refill (`move #$10,ccr` +
+  `roxr.l #1,dn`) rotates a marker bit in. A match copying from `offset` bytes above the write
+  pointer, one byte at a time, repeats a run when the offset is below the length.
+- **A checksum field doubles as a decoder self-test.** A correct decode fills the output exactly,
+  returns the checksum register to 0 and leaves the stream pointer back at the header. Three
+  independent invariants closing at once is strong enough to confirm a format *before* you ever
+  emulate the original routine. It also gives the differential a *failure branch* to pin, using a
+  disk's own damaged sectors — but see the trap below.
 - **A packed length that must be a multiple of 4** is the tell that the stream is walked by
   longwords. On the 68000 an unaligned one is an address error, not a wrong answer.
+- **A stored (uncompressed) form** can share the header shape with both lengths equal; detect it on
+  `packed == unpacked` and refuse, rather than decoding noise. Its header is also a natural place
+  for a game to park the palette its data is drawn with (16 words, each ≤ `$777`).
 
 **The trap: "both sides refused it" is not "both sides took the same branch."** The original
 routine has *one* failure branch, the checksum; a host reimplementation grows a dozen guards the
@@ -452,29 +407,11 @@ original does not have, because it must not read and write outside its buffers t
 happily does. On real damage those host guards fire **earlier**, so a differential that only
 checks "the 68000 returned its failure status and my depacker raised" pins the original's branch
 and *nothing at all* on the reimplementation's — deleting its checksum test outright leaves the
-run green. Wonder Boy's four damaged overlays do exactly this: two refuse on a match sourced past
-the end of the output, two on a stream underrun, and none of them reach the Python checksum test.
-Two things fix it, and both are cheap: make each refusal carry the **name of the guard** that
-fired and assert that name per file, and, for whatever is then pinned nowhere, say so in the
+run green. Two things fix it, and both are cheap: make each refusal carry the **name of the guard**
+that fired and assert that name per file, and, for whatever is then pinned nowhere, say so in the
 harness (`KNOWINGLY UNPINNED`) and pin it with a synthetic case instead. The general rule: a
 mutation test on the *reimplementation* is what tells you which side of a differential a green
 row is actually holding.
-
-**The stored form.** `SPRITES.CRU` carries the same two leading longs but they are *equal*
-(both filesize − 64): the container's uncompressed form. The game never passes it to the
-depack routine — the loader reads it to a buffer and the sprite setup indexes its body at
-load address + 64. Detect it on `packed == unpacked` and refuse, rather than decoding noise.
-Its 64-byte header is not all length fields either: `+$20..+$3f` is a 16-entry ST palette (every
-word ≤ `$777`), while the body at `+$40` is not — worth checking for, since a stored container's
-header is the natural place for a game to park the palette its data is drawn with.
-
-**Gotcha: a `.PRG` whose text is not position-independent.** `SWB.PRG` has only 3 relocation
-entries, yet its body is full of absolute references like `$5e3a` — because the entry stub
-does `Super()`, copies text `$8..` down to absolute `$400` and jumps there. Every absolute
-operand in the body therefore reads as *text offset + `$3f8`*. Two consequences: relocation
-count is not evidence of position-independence, and to enter one of its routines under an
-emulator you must reproduce the stub's copy (assert the stub's bytes, so a different build
-cannot be laid out at the wrong base) instead of loading the `.PRG` at a base of your own.
 
 ## Building a `.PRG` (reverse direction: recompiling the reconstruction)
 
@@ -499,10 +436,9 @@ successful `Fopen`/`Fcreate` returns a real handle (≥ 6; Hatari's GEMDOS-HD us
 not a missing file — and it's insidious: `Fread(0,…)` then reads the **keyboard** (blocks
 forever under headless Hatari), and `Fwrite(0,…)` writes to **stdout** (silently discarded,
 0-byte output files). If your loader "hangs in the decompressor" or writes empty dumps,
-check the handle first (`hatari --trace gemdos`). In the BuggyBoy build the trigger was the
-order of the trap wrappers in the entry `.s`: the file-I/O wrappers (`Fopen`…`Fwrite`) must
-come **first**, right after `_start`, matching the known-good demo layout — placing the
-control wrappers (`Super`/`Malloc`/`Crawio`) before them made Hatari hand back handle 0.
+check the handle first (`hatari --trace gemdos`), then the ORDER of the trap wrappers in the entry
+`.s`: the file-I/O wrappers (`Fopen`…`Fwrite`) placed **first**, right after `_start`, as in a known-good
+layout. Control wrappers (`Super`/`Malloc`/`Crawio`) placed before them have made Hatari hand back handle 0.
 
 Verify a build headlessly: run it under Hatari with a GEMDOS drive, have the shim dump a
 framebuffer / result file to `C:`, read it back and diff against the host reconstruction
@@ -543,22 +479,17 @@ A program that must start on its own goes in **`\AUTO\`** (`--auto`), not the ro
 `\AUTO\*.PRG` on the boot drive before it puts up the desktop, and a disk that has to be
 double-clicked needs a desktop, a mouse and a person. The geometry is 720 KB double-sided only — the
 10- and 11-sector extended formats hold more, and are the formats a drive that is not the one they
-were written on can fail to read. Its header keeps the BPB fields honestly split, and the split
-itself is the transferable part:
+were written on can fail to read. Its header keeps the BPB fields honestly split, and the split itself is the transferable part:
 
-- **Measured** off two real Atari volumes — `spc=2 res=1 nfats=2 ndirs=112 spf=5`, carried by both.
-- **Standard** for 720 KB double-sided, and evidenced by *neither* of them, because both are
-  single-sided: `media=0xF9`, 9 sectors a track, **2 heads**. (What they actually carry is
-  `media=0x00 spt=10 heads=1` and `media=0xF8 spt=9 heads=1` — which is why the distinction is a
-  measurement and not a hedge.)
+- **Measured** off real Atari volumes — `spc=2 res=1 nfats=2 ndirs=112 spf=5`.
+- **Standard** for 720 KB double-sided, and not evidenced by single-sided volumes:
+  `media=0xF9`, 9 sectors a track, **2 heads**.
 - **Over-provisioned but legal**: `spf=5`, where the 711 clusters need only three sectors of FAT.
-  Five is what the measured volumes and TOS's own formatter write; the spare two sectors per copy
-  cost 2 KB and buy compatibility with anything that assumes the familiar number.
+  Five is what TOS's own formatter writes; the spare two sectors per copy cost 2 KB and buy
+  compatibility with anything that assumes the familiar number.
 
 Keep that split rather than flattening it into "the BPB says" — it is the difference between a field
-you can defend and one you copied. The two volumes are Wonder Boy's `wb_disk2.st` and RoboCop disk 1,
-both **local dumps under gitignored paths**, so a fresh clone cannot chase them; `tools/st_build.py`'s
-header is where the numbers and their provenance are recorded.
+you can defend and one you copied.
 
 Running the image is [`on-target-execution.md`](on-target-execution.md)'s business — its "Booting
 from a FLOPPY image instead of a GEMDOS drive" bullet lists the three things that bite.

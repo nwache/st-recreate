@@ -5,7 +5,7 @@ a machine-dependent TPA — see the plan). Instead we validate the *CPU core its
 of small, self-contained 68000 instruction snippets on BOTH Musashi and Hatari's independent
 (WinUAE-derived) 68000, and compare. Agreement between two independent, hardware-validated cores
 is strong evidence that "verified against Musashi" means "verified against a real 68000" — for the
-exact instruction mix BuggyBoy uses (byte/word memory RMW, asr/lsl, ext, muls/divs, addx, cmp+scc).
+instruction mix typical compiled game code uses (byte/word memory RMW, asr/lsl, ext, muls/divs, addx, cmp+scc).
 
 Each case is *position-independent*: inputs are immediates, the flags (CCR) are captured with
 `move sr,(a5)+` immediately after the instruction under test, then the 32-bit result is saved via

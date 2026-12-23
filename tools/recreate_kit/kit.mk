@@ -29,9 +29,9 @@ SRC     := $(wildcard src/*.c) $(wildcard src/machine/*.c) $(wildcard $(KIT)/src
 
 # A VARIANT build of the same candidate — a tool that compiles the cores with an extra header or an
 # extra translation unit and wants ONE set of build rules, not a copy of them. It overrides CAND on
-# the command line and adds its flags/sources here, e.g. Buggy Boy's sprite audit:
+# the command line and adds its flags/sources here, e.g. a sprite audit:
 #
-#   make CAND=build/libbuggyboy_audit.so EXTRA_CFLAGS=-Ibuild/audit EXTRA_SRC=build/audit/audit.c
+#   make CAND=build/libgame_audit.so EXTRA_CFLAGS=-Ibuild/audit EXTRA_SRC=build/audit/audit.c
 #
 # EXTRA_CFLAGS goes FIRST so a shadowing -I wins over the project's and the kit's. EXCLUDE_SRC drops
 # sources the variant replaces with its own copy (batch/mutate.py: a mutant of src/x.c is built from
@@ -54,9 +54,8 @@ ORACLE  := $(GENDIR)/liboracle.so
 # HEAD by the rule below, so m68kconf.h is untracked and unpinned: were this left to the header's own
 # `#define M68K_EMULATE_TRACE M68K_OPT_OFF`, a fresh clone at a different upstream commit would change
 # the oracle's CPU silently. Its `#ifndef` guard is what lets this -D win. Turning it ON would make
-# the oracle single-step self-decrypting protection code (Wonder Boy's Copylock is the live case),
-# which is what its stub's "forgetting it is loud, not silent" property rests on NOT happening —
-# see Wonder Boy §6.1.
+# the oracle single-step self-decrypting protection code (a Copylock is the live case),
+# which is what its stub's "forgetting it is loud, not silent" property rests on NOT happening.
 OCFLAGS := -O2 -fPIC -DM68K_EMULATE_TRACE=0 -DOS_FS_TABLE_RUNTIME \
            -I$(KIT)/include -I$(MUSASHI) -I$(GENDIR) -I$(MUSASHI)/softfloat
 

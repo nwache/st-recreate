@@ -13,9 +13,9 @@ count what has not started.
 <dir>/times/<test id> keeps what each of an item's cases cost, one `case-number seconds` line per case, across runs
 (drawing is left out: the case cache makes that a one-off). plan_items() splits a function's cases into items from
 them: as many items as keep each near ITEM_BUDGET_SECONDS, the cases dealt longest first to the least loaded item, so
-one heavy case does not share an item with other heavy ones (FMP's play_turn: its cases cost from seconds to minutes,
-and a round-robin split left one item running ten minutes after the others). One function's 200 slow cases in one item
-left seven cores idle for two hours (FMP, 2026-12-07). A function never measured keeps its generator's own `shards`,
+one heavy case does not share an item with other heavy ones (cases costing from seconds to minutes, split
+round-robin, leave one item running long after the others, and one function's slow cases in one item leave the other
+cores idle). A function never measured keeps its generator's own `shards`,
 split round-robin; a fresh checkout measures every function cheaply with RECREATE_MAX_CASES=3 (the first three cases
 each, the rest estimated at their mean) before its first full run.
 

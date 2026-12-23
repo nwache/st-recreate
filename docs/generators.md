@@ -21,9 +21,10 @@ def my_function(rng, shift):
   generator's random draws change (an added `rng.random()` shifts every later case).
 - `shift` is the load-base difference the splice test uses (it loads the program `0x4000` higher). Addresses
   inside the program get `+ shift`; scratch addresses outside it do not -- and that includes a schedule's wait PCs
-  and sites, which are the original's instructions (FMP's `wait_for_press` cases stalled until they moved). A
+  and sites, which are the original's instructions and move with the program (a case whose wait PCs stay put
+stalls). A
   generator that cannot honour a shift (one that settles its cases by running the original on a scratch image at
-  the Ghidra addresses, `test/oracle_call.py`) yields nothing when `shift` is set: the splice test then runs its cases at
+  the Ghidra addresses) yields nothing when `shift` is set: the splice test then runs its cases at
   the Ghidra base.
 - `count` cases per run; keep each case fast enough that the whole suite stays a few minutes under xdist.
 - `max_insns`: the oracle's instruction cap; raise it for a function that walks the whole board or animates.
@@ -46,31 +47,29 @@ def my_function(rng, shift):
   set to a value the game never writes can make the C and the original agree on a path the game never takes.
 - If the game's data cannot reach a branch at all, do not force it: record it in STATUS.md as unpinned, with
   the reason.
-- Random states can block everything (FMP: random hex flags boxed every unit in, so no move was ever legal).
-  Derive the state through the game's own rules (FMP's `gen_batch12._terrain`, `_retide`).
+- Random states can block everything (random terrain flags that box every unit in leave no legal move).
+  Derive the state through the game's own rules.
 
 ## Ask the original, never the C
 
 A generator that needs an answer to build its case (the hex under a click, a route's costs, whether a site is taken,
 which wait sites a script reaches) runs the ORIGINAL routine on the oracle, never the reconstruction: under
-`mutate.py` the C is the mutant, and a case shaped by it lets the mutant pick its own cases. FMP's
-`test/oracle_call.py` does it with the catalog row's calling convention:
+`mutate.py` the C is the mutant, and a case shaped by it lets the mutant pick its own cases. A project helper does
+it with the catalog row's calling convention (FMP's `test/oracle_call.py` is an example):
 
 - `run(name, args, image=None, pokes=None, max_insns, shift=0, **emu.run options)` -> (final image, registers);
 - `result(...)` -> d0 masked to the row's result width; `into(memory, name, args)` runs on a bytearray in place;
 - `arrivals(name, args, pokes, schedule, sites, max_insns)` -> {site: arrivals}, or None when the run is refused for
   anything but an unused schedule entry (`only_unused_stores`): a settling run;
-- an entry with outputs by pointer goes through the original's own store-to-memory entry (`hex_at_screen` calls
-  `screen_to_hex`, its two words read back from `OUT_WORDS`).
+- an entry with outputs by pointer goes through the original's own store-to-memory entry, its words read back from
+  a fixed output buffer.
 
 **Pass the case's shift.** A splice case moves every program address by its shift and leaves its scratch buffers
 where they are; `shift=shift` loads the original at the same shifted base (`oracle_call.case_image`), so it reads the
 case's globals, and the program pointers inside them, where the case put them. Without it the question is answered
-about another scene: at shift 0x4000 FMP's handle_hotkeys forecast the pause key's easter egg from a random state
-0x4000 below the case's and spun on a release it never scheduled, and human_deploy's pins never finished, so their
-draw never ended. Two cases need no shift: a call that reads only the program's fixed tables (hex_direction_to on a
-plain image), and batch 92's `_scratch`, which moves a splice case's addresses back to the Ghidra ones itself (its
-callers read the answers there). A settling generator whose whole scene runs the original still draws at shift 0 only
+about another scene: the original reads a state `shift` bytes away from the case's, and a schedule built from its
+answer waits on a release it never sees. Two cases need no shift: a call that reads only the program's fixed tables,
+and a scratch image that moves a splice case's addresses back to the Ghidra ones itself. A settling generator whose whole scene runs the original still draws at shift 0 only
 (`while not shift`): its cases' settled schedules are the Ghidra addresses'.
 
 ## Make coverage deterministic
@@ -89,12 +88,11 @@ callers read the answers there). A settling generator whose whole scene runs the
   ```
 
 - **Cycle scenarios** rather than hoping a random draw hits a rare branch: a `SCENARIOS` tuple indexed by the
-  case number (FMP batch 96: plain, load, refused, each way a haul breaks, no haul) puts every branch in a known
+  case number (plain, refused, each way the operation can break, nothing to do) puts every branch in a known
   case.
-- **When a scenario stops reaching its branch, trace it.** FMP batch 96's "refused" cases never reached the
-  refusal: the ore they placed beside a barge landed on sea, which the game's ore-blocking bits (a tank's barred
-  bits, unit_terrain_masks[TANK]) mark untakeable, so the entry was dropped before the load. Print the state the
-  function sees at the branch's inputs.
+- **When a scenario stops reaching its branch, trace it.** A "refused" scenario can be dropped before the refusal by
+  a rule the scenario did not know about (an object placed on terrain the game marks untakeable). Print the state
+  the function sees at the branch's inputs.
 
 ## The poison pass
 
@@ -102,7 +100,7 @@ callers read the answers there). A settling generator whose whole scene runs the
 the function really read. Turn it off when:
 
 - the function overwrites bytes it first reads (a list terminator, a header it rewrites): the flip inverts it;
-- a flipped byte makes the original hang (FMP: a flipped SAMPLE_PLAYING byte makes every sound wait forever).
+- a flipped byte makes the original hang (a flipped "sample playing" flag makes every sound wait forever).
 
 ## Waits on interrupts, and hardware reads
 
@@ -116,7 +114,7 @@ A read of a YM2149 register through the direct ports ($ff8800) takes its value f
 
 A wait that should end at every poll (a sample that has always played out by then) takes one repeating entry:
 `{"pc": site, "nth": 1, "addr": FLAG, "width": 2, "value": 0, "every": True, "store": True}` stores the value at
-every arrival (without `store`, `every` ADDS it: the swap tick). FMP batch 97 uses it for a whole computer turn.
+every arrival (without `store`, `every` ADDS it: the swap tick).
 
 A binding to a call the kit has no model for (a library wrapper: push the arguments, trap, return d0) takes a
 DECLARED call in its case's pokes: `{cases.DECLARED_CALL: {"trap": 14, "function": 8, "words": 9, "result": 0}}`. Both
@@ -129,7 +127,7 @@ with `if (sched_stop_at(CALLEE_PC)) return;` just before the call. A case whose 
 C never stops there, is refused; D0 is not checked (kit README, "A case's own stop").
 
 Predicting how many waits a run makes can be impossible by hand (an animated move plays one sound per step).
-FMP's `gen_batch92._settle` runs the C on a scratch copy of the case first, counts the waits, and schedules
+Settle the case instead: run the original on a scratch copy first, count the arrivals at each wait site, and schedule
 exactly those stores. A second sound started in the same run waits for the first: without its clear scheduled,
 the original hangs.
 
@@ -142,4 +140,4 @@ the original hangs.
   settles there), on the host (`make host`) at shift 0. A case that fails only at the shift is often a generator
   asking the original about it at the Ghidra addresses (`oracle_call` without `shift=`, above).
 - A refusal (`hw_stale`, stack guard, poked-input block) is the harness saying the case left what it models;
-  the message names the cause. FMP batch 96's deep frames needed `stack_scratch = 0x800` in project.toml.
+  the message names the cause (deep call chains, for one, need a larger `stack_scratch` in project.toml).

@@ -120,7 +120,7 @@ def _stale_oracle(sym, why):
     """The error for a liboracle.so that predates ``sym``. ``why`` says what is lost without it.
 
     liboracle.so is SHARED by every project and is rebuilt only by kit.mk's $(ORACLE) rule, which
-    several consumers never reach (Buggy Boy's Makefile, the standalone
+    several consumers never reach (a project's own Makefile, the standalone
     gen_image/bench/smoke scripts) — so a stale build is a normal state to be in, and a bare ctypes
     dlsym failure names neither the file nor the fix. Say both, the way harness.py does for the
     candidate's required ABI. One spelling, so every site names the same rebuild command.
@@ -1541,7 +1541,7 @@ def run(image, entry, regs=None, max_insns=200_000, stop_pc=0, psg_seed=None, hw
         undeclared = [reg for reg in range(PSG_NREGS) if unseeded & (1 << reg)]
         # The wording keeps BOTH phrases the older cause had — "accessed the PSG ports" and "cannot
         # serve" — because a refused PSG read is matched by substring outside this file
-        # (Wonder Boy, Joust's trap battery), and a
+        # (by projects' trap batteries), and a
         # rename would silently stop those matching rather than fail loudly.
         causes.append(
             f"it accessed the PSG ports ($ff8800/$ff8802) to READ register(s) "

@@ -47,7 +47,7 @@
 // register->role map in a `cmt` instead.
 //
 // fn/var may carry a trailing confidence tag comment, e.g.
-//     fn 0x152ac draw_buggy         # confirmed by reading the body
+//     fn 0x152ac draw_car           # confirmed by reading the body
 //     fn 0x15872 draw_crash_fx      # ctx  (named from call-context, refinable)
 // Everything from the first '#' on an fn/var line is ignored.
 //

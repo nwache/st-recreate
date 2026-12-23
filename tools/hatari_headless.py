@@ -35,8 +35,8 @@ they work under SDL's dummy audio device — headless records what speakers woul
 
 *`hatari-event keydown` takes an ST SCANCODE when it is spelled "0x..", and an ASCII character when
 it is one character long*, so `key()` always spells hex. A break code is the make code with bit 7
-set. A key bound to Hatari's keyboard-as-joystick emulation is SWALLOWED headless (measured in
-BLACK ICE): the stick cannot be pressed from outside at all, and the
+set. A key bound to Hatari's keyboard-as-joystick emulation is SWALLOWED headless (measured on
+a game): the stick cannot be pressed from outside at all, and the
 only way in is to poke the byte the game's own joystick ISR writes.
 """
 import os
@@ -161,8 +161,6 @@ def require_gemdos_tos(rom):
 
     Checked BEFORE the emulator starts, because the symptom otherwise is a full run that boots to
     the desktop and never starts the --auto program, with the reason buried in one log line.
-    (Zynaps still carries its own copy of this; migrating it here is a
-    later change, kept out of the one that added this.)
     """
     version = tos_version(rom)
     if version < GEMDOS_MIN_TOS_VERSION:
@@ -222,7 +220,7 @@ def signature_window(image):
     GEMDOS rewrites every relocated longword in place as it loads, so only a FIXUP-FREE run of TEXT
     is the same in the file and in RAM, and only such a run can be searched for. The run before the
     first fixup is the natural one — it is where a program's entry code sits — but it can be too
-    short to search a megabyte with: Bubble Ghost's decrypted GHOST.PRG opens with a nine-entry
+    short to search a megabyte with: one decrypted program opens with a nine-entry
     relocated jump table and leaves two bytes. The fallback is the run after the LAST relocated
     longword IN TEXT, fixup-free by construction and, for that program, all but the first 0x36 bytes
     of it. Fixups in DATA do not count: they lie past TEXT, and counting them made that run negative.

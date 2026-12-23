@@ -135,8 +135,8 @@ def _fs_base(raw, recreate_dir):
     The staging area follows a fixed ``os_map.OS_FS_STAGING_OFFSET`` above it, so this one key
     places the whole window; the mechanism is in ../README.md, "The staged-file window is the second
     region a project places". A project sets it when the window's default place leaves too little
-    room below the stack guard for the files its boot opens — Flying Shark's opens eight totalling
-    288,551 bytes, which the default 258,048-byte window cannot hold.
+    room below the stack guard for the files its boot opens (more than the default
+    258,048-byte window can hold).
 
     None rather than the default itself, for ``_heap_base``'s reason: the default is C's
     (``OS_FS_TABLE_DEFAULT``, mirrored in ``os_map``), and ``emu`` resolves the two.
@@ -385,7 +385,7 @@ def load(recreate_dir):
         # run's own store is served it rather than refused as stale (a game that starts two samples in one run).
         hw_mfp_write_through=_bool_flag(raw, "hw_mfp_write_through", recreate_dir),
         # Optional: turn on the opt-in DMA/FDC group (os.h, OS_HW_OPTIN_FDC) -- $ff8604's word and the DMA address
-        # counter -- for a game that drives the floppy controller itself (FMP's copy protection, since removed). Off, as every other
+        # counter -- for a game that drives the floppy controller itself (a copy protection). Off, as every other
         # project has them, they stay unmodeled.
         hw_fdc_registers=_bool_flag(raw, "hw_fdc_registers", recreate_dir),
         # Optional: the batch loop's facts (BATCH_KEYS); a project that has no catalog yet leaves it out.

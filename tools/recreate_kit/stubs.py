@@ -63,8 +63,8 @@ def seed_spans(seed, spans, guard=0):
     applies a poke dict in insertion order and the later one silently wins, which reads as "both
     regions were seeded" when only one was.
 
-    The merge is the whole reason this is shared rather than re-typed: it was written three times in
-    one change in Zynaps and one of the three copies lacked it.
+    The merge is the whole reason this is shared rather than re-typed: three hand-typed copies are
+    one copy that lacks it.
     """
     widened = sorted([lo - guard, hi + guard] for lo, hi in spans)
     merged = []

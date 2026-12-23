@@ -1,14 +1,11 @@
 # TOS trap model — what is modeled, and what is deliberately not
 
-> Game names below cite earlier work where each behaviour was measured; those projects are not in this
-> repository, and nothing here needs them.
-
 The oracle can't call real TOS, so every `trap` is serviced with fixed semantics
 (`include/os.h` + `oracle/shim.c`). This file records, per trap, **what the model does, why that
 design, and what it does NOT capture** — so a reconstruction built on top of it knows exactly which
 of its behaviour is verified and which is merely un-contradicted.
 
-It follows the governing rule Buggy Boy's harness established, which first applied it to the IKBD.
+It follows one governing rule, first applied to the IKBD.
 
 ## The governing rule
 
@@ -42,10 +39,9 @@ class rather than one function's quirk:
 > green: the only input that would expose the difference is exactly the one the oracle refuses to
 > run.
 
-Measured twice in Joust. Deleting `poll_console_key`'s `Bconstat`
-gate outright left all 2325 cases green. `save_hiscore`'s `Fopen` is the same shape with no gate to
-delete: it hands the candidate `-1` and lets it walk the `Fcreate` fallback, while the same call
-rejects the oracle's run.
+Deleting a console poll's `Bconstat` gate outright can leave every case green. An `Fopen` of a save
+file is the same shape with no gate to delete: it hands the candidate `-1` and lets it walk the
+`Fcreate` fallback, while the same call rejects the oracle's run.
 
 **Closed by giving the candidate its own tally.** `os_refused()` (`include/os.h`) records each
 refusal and hands the sentinel straight back, so a helper cannot tally without also returning;
@@ -58,15 +54,13 @@ ABI, not probed-optional like the Dosound ledger: that ledger has an oracle-side
 it was needed, and this one cannot (the oracle's count is zero by construction), so a missing symbol
 would reopen the class in silence. `harness` refuses to import instead.
 
-**What that catches, and what it does not.** Deleting the `Bconstat` gate now fails two named cases
-— `test_poll_quit_key_no_key_returns_at_once` and `test_hiscore_key_input_no_key_returns_at_once` —
-because those cases really do drive the candidate into `os_bconin`. The `Fopen` instance is the same
-mechanism, but **no case in the suite reaches it**: every quit case stages `HIGH.SCO`, so
-`save_hiscore`'s `Fopen` succeeds, and the one unstaged case is oracle-only (`emu.run`, no candidate
-at all). It was verified by construction instead — a case with `hiscore_dirty = 0`, `HIGH.SCO`
-unstaged and `save_hiscore`'s early-out deleted produces **zero byte diffs** and is caught by the
-tally alone. So the tally closes the class wherever a case reaches the call; it does not invent
-cases, and the `Fcreate` fallback stays unreachable for the reason in limit 2 below.
+**What that catches, and what it does not.** Deleting a `Bconstat` gate now fails every case that
+drives the candidate into `os_bconin` with no key staged. The `Fopen` instance is the same mechanism,
+and it is caught only where a case reaches it: a case whose file is staged makes the `Fopen` succeed,
+and an unstaged case that is oracle-only (`emu.run`, no candidate) never runs the C. A case with the
+file unstaged and the guard deleted produces **zero byte diffs** and is caught by the tally alone. So
+the tally closes the class wherever a case reaches the call; it does not invent cases, and the
+`Fcreate` fallback stays unreachable for the reason in limit 2 below.
 
 Two details:
 
@@ -75,9 +69,8 @@ Two details:
   the `#define` next to the `#include` rather than in `kit.mk`, since a build flag can be forgotten
   where an adjacent line cannot. An **on-target** build whose cores call a refusing helper needs the
   same define: `os_refused` is the one non-`static inline` symbol `os.h` references, and no Atari
-  build links the kit's `src/`. None needs it today (BuggyBoy's `game_build.sh` excludes `src/os.c`,
-  its only caller, and the `.PRG` still links), but Joust's `src/input.c` *is* an ordinary core that
-  calls `os_fopen`, so a Joust on-target build will. The switch is named for what it selects rather
+  build links the kit's `src/`. A build that excludes `src/os.c` needs nothing, but a core that
+  calls `os_fopen` is an ordinary core, so an on-target build of one will. The switch is named for what it selects rather
   than for the oracle so that the remedy is one `-D` and not a redesign.
 * **`Crawio` is not a refusal.** `os_crawio` and `os_bconin` share `os_console_take_key()`, which
   only reports whether a key was there; `os_bconin` alone turns "none" into a refusal. An idle
@@ -110,11 +103,9 @@ rebuilt `liboracle.so` is **byte-identical** to the one the header's default pro
 changed the provenance of the setting and nothing else.)
 
 **What it costs.** Self-modifying code that single-steps itself cannot run under the oracle. The
-gap is latent rather than live: sweeping all five shipped `.PRG`s (BuggyBoy, START, Joust, GXUT20,
-SWB) for the trace vector `$24` as an operand finds **one** instruction that writes it, Wonder Boy's
-`move.l a0,$24.l` at runtime `$ee0a` — the Copylock's own — and that blob is stubbed out rather than
-executed (Wonder Boy §6.1). Every other occurrence of the value is
-table data or a `$24` struct displacement. The sweep's limit is the one every operand scan in this
+gap is latent rather than live: the instruction that writes the trace vector `$24` in a game is
+typically a Copylock's own (`move.l a0,$24.l`), and that blob is stubbed out rather than executed;
+other occurrences of the value are table data or a `$24` struct displacement. The sweep's limit is the one every operand scan in this
 repository has: a vector installed through a register (`lea $24.w,a0` + `move.l`) would not appear in
 it.
 
@@ -123,8 +114,7 @@ execute?" — is a memory *difference* over the blob's own bytes. A trace decryp
 **re-encrypts** one longword at a time and restores the vectors it saved, so a blob that ran to
 COMPLETION would leave almost nothing behind to see. The witness is sound because the blob cannot
 complete, and it cannot complete because of this flag. Turning it on is therefore not a local
-change: pin it behaviourally,
-as Wonder Boy did: a test that asserts the setting BEHAVIOURALLY (a probe arms the T bit and requires the trace vector never
+change: pin it with a test that asserts the setting BEHAVIOURALLY (a probe arms the T bit and requires the trace vector never
 to be taken) rather than by reading the flag back. That case lives in a project rather than in the
 kit's own suite because the kit's suite deliberately builds no oracle.
 
@@ -152,14 +142,14 @@ reset, which does *not* clear the condition codes: it touches T, the interrupt m
 `FLAG_X`/`N`/`Z`/`V`/`C` exactly as the previous run left them. Both entry points therefore used to
 inherit the CCR of whatever had run before them **in the same process**, and any original that reads
 a condition code on entry answered differently depending on run order — `abcd`/`sbcd` fold in X,
-`addx` and `roxl` likewise. It surfaced as four Wonder Boy packed-BCD cases that reddened under
-`pytest -n auto` and passed on their own, each off by one unit in the lowest digit. Determinism is
+`addx` and `roxl` likewise. It surfaced as packed-BCD cases that reddened under `pytest -n auto` and
+passed on their own, each off by one unit in the lowest digit. Determinism is
 the requirement — two identical runs must give identical answers — and `$2700` is the kit's
 convention for meeting it, not a claim about any game's own boot SR.
 
-**What it costs.** An original the *game* enters with X set cannot be reproduced from a case. Wonder
-Boy has one (`$e058`'s `subq.w #1` sets X, and `$e064` calls a BCD accumulator two instructions
-later), registered as honestly unpinned in Wonder Boy. Modelling it
+**What it costs.** An original the *game* enters with X set (a `subq.w #1` that sets X two
+instructions before a BCD accumulator is called) cannot be reproduced from a case; register it as
+unpinned. Modelling it
 means giving `emu.run` an entry-CCR parameter; nothing has needed one yet.
 
 **Pinned on both sides**, the same split as the trace flag above:
@@ -169,8 +159,7 @@ means giving `emu.run` an entry-CCR parameter; nothing has needed one yet.
   leaves X set — because this directory binds no project and so cannot reach the oracle from Python.
   It compiles `shim.c` itself rather than linking the shared `liboracle.so`, so a reverted force
   cannot hide behind a stale artifact;
-* game-side, as Wonder Boy did,
-  over the reconstructions that surfaced it.
+* game-side, by a project's cases over BCD reconstructions.
 
 Reverting the force reddens both.
 
@@ -187,11 +176,9 @@ in registers the oracle does not report cannot be pinned by a case at all — on
 it happens to touch on the way. Narrow it and the harness silently changes what "verified" means for
 register-passing code, which is most 68000 leaf code. The window used to be `D0/D1/A0/A1` — the four
 a Ghidra-style calling convention returns in — and that was inherited from the first function ported,
-not chosen. It cost real coverage: Wonder Boy stopped short of **three** reconstructions for
-observability rather than difficulty, each recorded and re-run when this landed
-(Wonder Boy, batches 3 and 10) — a five-instruction routine whose entire
-load-bearing output is `a6/d2/d3/d7`, a plotter's outgoing `d7`, and a mutation that survived only
-because the window hid the field it corrupts.
+not chosen. It cost real coverage: reconstructions stalled for observability rather than difficulty
+— a routine whose entire load-bearing output is `a6/d2/d3/d7`, a plotter's outgoing `d7`, and a
+mutation that survived only because the window hid the field it corrupts.
 
 **Why A7 is not in it.** A7 is not the function's register but the *harness's*: `osh_run` forces it to
 `sp` on entry and the run's own `rts` pops the sentinel frame back off it, so its final value states
@@ -205,7 +192,7 @@ exclude bands against — is the one fact about the stack pointer a case can use
 * **the report is at `rts` (or the `stop_pc` checkpoint) only** — no intermediate register state is
   visible, so a value a routine computes and then overwrites is unobservable;
 * **no condition codes** — a routine whose output is a flag can only be pinned through something that
-  reads the flag (Wonder Boy's scroll cases do it via the caller's rewritten return address);
+  reads the flag (via the caller's rewritten return address, for one);
 * **no FP/control registers** — irrelevant on a 68000 target, stated so the omission is a decision.
 
 **Pinned on both sides**, the same split as the two decisions above:
@@ -215,10 +202,9 @@ exclude bands against — is the one fact about the stack pointer a case can use
   mark in every reported register, a second run leaves them all at their entry values, and a canary
   one slot past the set catches a run that writes more than it declares. It compiles `shim.c` itself,
   so a narrowed report cannot hide behind a stale `liboracle.so`. The same file pins `emu.py`'s
-  mirror against `shim.c` textually (CLAUDE.md §5: the C fills the buffer, the Python allocates it,
-  and neither can import the other);
-* game-side by every case that asserts a register past `d1`/`a1` — Wonder Boy's map probes
-  (`test/test_map.py`) are the first.
+  mirror against `shim.c` textually (the C fills the buffer, the Python allocates it, and neither can
+  import the other);
+* game-side by every case that asserts a register past `d1`/`a1`.
 
 **A stale `liboracle.so` is caught rather than tolerated.** The `.so` is shared by every project and
 rebuilt only by `kit.mk`'s `$(ORACLE)` rule, so building against an old one is a normal state to be
@@ -252,8 +238,8 @@ cannot be set half-way.
 They used to be: every project loaded at `0x10000`, and `harness._vet_os_memory_map()` enforced
 `load_base >= OS_POKE_BLOCK_END` (`0x660` today; it was `0x620` before Phase 12's VDI state block and
 Phase 13's console key queue widened it — see the README's "widening the block" note, which is a
-change to every declaring project's waiver text). Wonder Boy cannot obey it — its program relocates itself to the
-absolute address `0x400`, and everything below that is the 68000 vector page — so it loads at
+change to every declaring project's waiver text). A program that relocates itself to the absolute
+address `0x400` cannot obey it — everything below that is the 68000 vector page — so it loads at
 `0x3f8` and **the block sits inside its code**. A `project.toml` may now declare
 `tos_poked_input_unused = true`, the claim that the game reads none of this state, and get that
 layout. The claim is checked rather than assumed, from both directions the hazard has, and **both
@@ -269,11 +255,10 @@ guards key on the overlap, never on the flag**:
   model also names. A poke WHOLLY inside a declared span is served; one that straddles the boundary
   is not. It permits the seeding and nothing else — the hazard is a TRAP serving one of those bytes
   back as model state, which the per-run guard below still refuses, declaration or no declaration.
-  Wonder Boy declares `[[0x604, 4]]`, which is `OS_CON_CHAR` in full: `$604` is its cheat-enable word
-  and `$606` its key-sequence cursor, and without the declaration four arms of `game_key_actions` and
-  `player_meter_empty_check`'s cheat arm have no differential at all. The arithmetic is pinned by
-  `test/test_os_map.py` and the project's own guards by
-  Wonder Boy.
+  A declaration of `[[0x604, 4]]`, say, is `OS_CON_CHAR` in full, for a game whose own variables
+  (a cheat-enable word, a key-sequence cursor) live there and whose handlers otherwise have no
+  differential at all. The arithmetic is pinned by `test/test_os_map.py` and the project's own guards
+  by the project.
 * **`emu.run()`** refuses any run in which a trap *reached* the block (`_vet_no_poked_input_read`,
   keyed on the shim's `osh_poked_input_calls` tally of `Bconstat` / `Bconin` / `Crawio` / `Random` /
   `Giaccess` / `Kbdvbase`). Reached, not read: a `Giaccess` write stores into the register file and
@@ -333,12 +318,11 @@ it.
 `OS_KBDVBASE` (`0x500`, whose KBDVBASE struct `install_handlers` patches) and `OS_SCREEN_BASE`
 (`0x8000`, what `Physbase`/`Logbase` return) have never had a check of their own. They were covered
 *incidentally* by the `load_base >= 0x10000` every project happened to use, and the waiver removes
-exactly that incidental coverage: at Wonder Boy's `0x3f8`, `0x3f8 <= 0x500` and
-`0x8000 < 0x218d0`, so **both regions are now inside a live program** and no layout check looks at
+exactly that incidental coverage: at a `0x3f8` load base, `0x3f8 <= 0x500` and `0x8000` lies inside
+any program longer than 32 KB, so **both regions are inside a live program** and no layout check looks at
 either. One of the two has a partial answer on the other side: `OS_KBDVBASE`'s only reader is XBIOS
 `Kbdvbase`, which *is* one of the six traps the tally above counts — so a program that reaches it
-reddens the run **whenever the poked block also overlaps** (Wonder Boy, the only waived project, is
-such a layout). A program covering `0x500` but not `0x600` would still not be seen, since the guard
+reddens the run **whenever the poked block also overlaps** (which a waived project's layout does). A program covering `0x500` but not `0x600` would still not be seen, since the guard
 keyed on that tally asks about the poked block, not about `0x500`.
 
 `Physbase`/`Logbase` (XBIOS `0x02`/`0x03`) are tallied by nothing, so a program that takes the
@@ -363,14 +347,13 @@ unseen, as with `0x500`.
 Before this the whole `trap #13` arm was `modeled = 0`; the BIOS branch is new.
 
 **Modeled.** `Bconstat(dev)` returns `-1L` when a character is waiting and `0` when not — the
-longword convention Joust reads with `cmp.l #$ffffffff,d0` (`poll_quit_key`, `hiscore_key_input`)
-and with `tst.b d0; blt` (`title_screen`). `Bconin(dev)` returns `OS_CON_CHAR` and **consumes** the
+longword convention a game reads with `cmp.l #$ffffffff,d0` or with `tst.b d0; blt`. `Bconin(dev)` returns `OS_CON_CHAR` and **consumes** the
 keystroke, clearing `OS_CON_PENDING` the way the real console does — so one poke is one keypress
 and a polling loop sees the letter exactly once rather than holding it down forever.
 
-**Design choice.** Keystrokes arrive on the IKBD interrupt, which the oracle never runs, so per
-Buggy Boy's harness notes they become poked state rather than a simulated device. Consuming (rather than
-latching) the key was chosen because Joust's real consumers — the name-entry loop, the quit poll —
+**Design choice.** Keystrokes arrive on the IKBD interrupt, which the oracle never runs, so they
+become poked state rather than a simulated device. Consuming (rather than
+latching) the key was chosen because a game's real consumers — the name-entry loop, the quit poll —
 are *loops*: a latched key would make every iteration see the same letter, which is a behaviour no
 real run has.
 
@@ -380,8 +363,7 @@ real run has.
 - **`Bconin` with nothing pending raises.** On real hardware it *blocks* until a key arrives, and
   there is nothing here to wait for. A test must always stage the key it expects to be read.
 - **No keystroke *sequence*.** A run delivers at most one key. A loop that reads several distinct
-  keys (Joust's name entry) has to be verified one poked key per run, exactly as Buggy Boy's harness
-  Phase 2 did for the joystick.
+  keys (a name entry) has to be verified one poked key per run (Phase 13's queue is the later remedy).
 - **Every other BIOS selector still raises** — `Bconout`, `Setexc`, `Kbshift`, `Rwabs`, … — unless a case DECLARES it
   ("Declared calls"; Kbshift is refused on purpose and cannot be declared).
 
@@ -391,15 +373,13 @@ real run has.
 `OS_SUPER_TOKEN`; `Super(OS_SUPER_TOKEN)` accepts it back and returns 0; `Super(1)` (SUP_INQUIRE)
 returns `-1` (supervisor). **Any other restore value raises.**
 
-**Design choice, from reading all six of Joust's call sites** (`0x1018a`, `0x1021a`, `0x11d38`,
-`0x152ea`, `0x15480`, `0x154a4`):
+**Design choice, from the call sites games actually have:**
 
-- three sites (`init_system` twice, `poll_quit_key` once) do `clr.l -(a7); move.w #$20,-(a7);
-  trap #1; addq #6,a7` — the returned stack pointer is **discarded**; the call exists only to stay
-  in supervisor mode while touching `$484` (conterm) and `$43e` (flock);
-- the floppy routine at `0x152dc` does `move sr,d0; btst #13,d0` to test the S bit **itself**, and
-  only if it is in user mode does it call `Super(0)`, save the result verbatim to `0x1560e`, and
-  later pass that same longword back to `Super(…)` at `0x15480`/`0x154a4`.
+- `clr.l -(a7); move.w #$20,-(a7); trap #1; addq #6,a7` — the returned stack pointer is
+  **discarded**; the call exists only to stay in supervisor mode while touching `$484` (conterm) or
+  `$43e` (flock);
+- a routine that does `move sr,d0; btst #13,d0` to test the S bit **itself**, and only in user mode
+  calls `Super(0)`, saves the result verbatim, and later passes that same longword back to `Super(…)`.
 
 So no site ever *inspects* the value; it is either dropped or round-tripped. That is exactly what a
 token satisfies, and it avoids the alternative — flipping the 68000 S bit and swapping A7 between
@@ -411,8 +391,8 @@ a site that does something else.
 - **No privilege checking whatsoever.** Musashi starts every `osh_run` in supervisor mode and the
   model never leaves it, so code that genuinely requires supervisor to touch a protected address
   is never tested for it — it simply always succeeds.
-- **Consequently, `move sr` reads S = 1 for the whole run.** Joust's floppy routine therefore takes
-  its "already supervisor" branch and its three `Super` sites are **unreachable under the oracle**.
+- **Consequently, `move sr` reads S = 1 for the whole run.** A routine that tests the S bit itself
+  takes its "already supervisor" branch, and its `Super` sites are **unreachable under the oracle**.
   A user-mode path can only be exercised by a model that really flips the S bit.
 - The cookie is not a real stack pointer. A site that did arithmetic on `Super(0)`'s result would
   be mismodeled — which is why anything other than the cookie is rejected rather than served.
@@ -430,42 +410,36 @@ by any reconstruction — the same construction that makes `os_fopen` agree on b
 
 **Initial state: all registers 0.** A fresh image is zero there, so a run is deterministic without
 the model asserting anything about the chip's power-on contents. A test whose control flow depends
-on a register states it with `harness.psg_regs({...})`. This matters: Joust's `snd_poll_done`
-(`0x10a8a`) reads the **mixer** (register 7) and releases `snd_priority` to idle only when all six
-tone+noise enables are set, so the value read steers control flow. Both branches are pinned by
-Joust,
-which runs Joust's own function under the oracle with the mixer staged.
+on a register states it with `harness.psg_regs({...})`. This matters: a sound-done poll that reads
+the **mixer** (register 7) and releases a priority flag only when all six tone+noise enables are set
+steers control flow by the value read, so both branches need a case with the mixer staged.
 
 **The PSG ledger is unchanged.** `emu.psg_writes()` still reports exactly the direct `$ff8802` byte
-writes it always did, in the same order, with the same `(reg, val)` tuples — BuggyBoy's
-`test_sound.py` and the remaster suite are untouched. `Giaccess` does **not** append to it; its
+writes it always did, in the same order, with the same `(reg, val)` tuples. `Giaccess` does **not** append to it; its
 writes are visible in the image instead.
 
 **Not captured — and guarded: the direct hardware path.** The register file is fed by `Giaccess`
 **only**. A driver that touches `$ff8800`/`$ff8802` directly is captured by the off-image ledger
 instead, and those writes deliberately do not reach the file: making them do so would put PSG bytes
-in the image on the oracle side only, since BuggyBoy's candidate emits its register stream into
+in the image on the oracle side only, since a candidate may emit its register stream into
 out-param arrays rather than into memory — the whole `test_refresh_*` battery would fail on a
 difference that has nothing to do with the reconstruction. So `osh_run` **rejects any run that uses
 both paths** (`osh_psg_mixed_paths()`), because such a run could be served a read from a register
 file it knows is stale. `emu.run` names that cause specifically, since it is otherwise a puzzling
 "unmodeled OS call" on a run whose every trap *was* modeled.
 
-**This guard is live, not hypothetical.** BuggyBoy is direct-only (no `Giaccess` anywhere), but
-**Joust reaches both**: its sound driver calls `Giaccess` ten times, while its raw-floppy routine
-selects and rewrites PSG port A directly at image `0x1553c` — the standard ST drive-select, six
-instructions:
+**This guard is live, not hypothetical.** A game can reach both: a sound driver that calls
+`Giaccess`, beside a raw-floppy routine that selects and rewrites PSG port A directly — the standard
+ST drive-select, six instructions:
 
 ```
-0x1553c  move.b #$0e,$ff8800     0x1554c  and.b  #$f8,d1
-0x15544  move.b $ff8800,d1       0x15550  or.b   d0,d1
-0x1554a  move.b d1,d2            0x15552  move.b d1,$ff8802
+move.b #$0e,$ff8800     and.b  #$f8,d1
+move.b $ff8800,d1       or.b   d0,d1
+move.b d1,d2            move.b d1,$ff8802
 ```
 
-(reached by `bsr` from `0x15342` and `0x154fc`; the enclosing subroutine starts six bytes earlier
-at `0x15536` with `move sr,-(a7); ori.w #$0700,sr`. `0x15540` is the *address operand* of the first
-instruction, not an instruction — note the `move.b d1,d2`, which saves the pre-mask port value.)
-Any single `osh_run` spanning both layers is therefore refused. The two
+(typically inside `move sr,-(a7); ori.w #$0700,sr`; note the `move.b d1,d2`, which saves the
+pre-mask port value). Any single `osh_run` spanning both layers is therefore refused. The two
 touch disjoint registers (14 vs 0–10), so a finer guard keyed on the register number would let such
 a run through; the coarse one was chosen because being over-strict fails loudly while being
 under-strict fails silently, which is the wrong way round for this contract.
@@ -478,12 +452,12 @@ the trap dispatch gives an unmodeled selector:
 
 - **any read of either port.** Reading `$ff8800` reads back the selected register on real hardware,
   and the ledger records writes only, so there is nothing correct to return. It used to be served
-  as 0, which is exactly the forbidden case: Joust's drive-select
+  as 0, which is exactly the forbidden case: the drive-select above
   (`move.b $ff8800,d1; move.b d1,d2; and.b #$f8,d1; or.b d0,d1; move.b d1,$ff8802`) would have port
   A's preserved upper bits forced to zero, and — since a run using *only* the direct path never
   trips the mixed-path guard — a reconstruction of that routine could be marked verified against the
-  fabricated read. BuggyBoy never reads the ports (`lea` + `move.b`/`clr.b` writes only, and
-  Musashi's `clr` does not emit the 68000's dummy read), so raising costs nothing.
+  fabricated read. A driver that only writes the ports (`lea` + `move.b`/`clr.b`; Musashi's `clr` does
+  not emit the 68000's dummy read) is unaffected, so raising costs it nothing.
   **Phase 6 narrows this to the DATA port `$ff8802`**: `$ff8800` is answered from a register file the
   case seeds, and a register nothing declared is still refused — the ledger's emptiness was never the
   real obstacle, the chip's *prior contents* were.
@@ -493,21 +467,18 @@ the trap dispatch gives an unmodeled selector:
   a `move.w #$0e00,$ff8800` relies on, and not the mirrors. This is what keeps the mixed-path guard
   honest: before, only the *byte* callbacks compared the address against the two ports, **by
   equality**, so a wider access, an odd address, or a mirror reached neither the ledger nor the
-  tally and could be combined with `Giaccess` without tripping the guard. Neither binary does any
-  of it today — Joust's three direct accesses are byte-sized and port-aligned — so the guard's
-  soundness was an unenforced property of the two input binaries. Now every callback width tallies
-  any overlap with the block, so a third game cannot silently disarm it.
+  tally and could be combined with `Giaccess` without tripping the guard. Programs rarely do any of
+  it, so the guard's soundness would be an unenforced property of the input binaries; every callback
+  width therefore tallies any overlap with the block, so no game can silently disarm it.
 
-**Consequence — Joust's raw-floppy routine (`0x152dc`) was unverifiable under this oracle.** Not just
+**Consequence — a raw-floppy routine like the one above was unverifiable under this oracle.** Not just
 its `Super` sites (Phase 2): the *whole* routine. Because a direct port read was rejected **on its
-own**, the `move.b $ff8800,d1` at `0x15544` sank any run that reached it, with or without a
-`Giaccess` alongside — so no `emu.run` covering `0x152dc` could ever be green.
-**Phase 6 is the "real PSG read model" that sentence was waiting for**: a case that declares port A's
-contents (`psg_seed={14: …}`) can now run the drive-select, and the read is served from the declared
-value rather than from a fabricated `0`. Two of its other blockers are unaffected — the routine's
-`Super` sites stay unreachable while the model never leaves supervisor mode, and a run that also
-reached `Giaccess` would still trip the mixed-path guard — so this lifts the PSG wall, not the whole
-routine. Joust's row says exactly that now.
+own**, the `move.b $ff8800,d1` sank any run that reached it, with or without a `Giaccess` alongside.
+**Phase 6 is the real PSG read model it was waiting for**: a case that declares port A's contents
+(`psg_seed={14: …}`) can now run the drive-select, and the read is served from the declared value
+rather than from a fabricated `0`. Two other blockers are unaffected — the routine's `Super` sites
+stay unreachable while the model never leaves supervisor mode, and a run that also reached `Giaccess`
+would still trip the mixed-path guard — so this lifts the PSG wall, not the whole routine.
 
 **One opt-in exception, for a job that is not the differential: `emu.audio_capture(True)`.** An
 asset extractor drives a game's music replayer tick by tick and reads its register stream out of
@@ -552,7 +523,8 @@ enforced, not merely stated: `harness.differential()` vets `emu.audio_capture_on
 outright. Each served answer is still fabricated with respect to a differential — the model's
 invention, not the game's data, so a reconstruction verified against it would be verified against
 `shim.c` — which is why the mode is opt-in, off by default, and changes nothing at all while off.
-Joust's `0x152dc` stays blocked: the capture mode is not a licence to run it under a differential.
+A routine the differential cannot run stays blocked: the capture mode is not a licence to run it under
+a differential.
 Everything else about the direct path is unchanged in either state, including both refusals above for
 a mirror, an odd alias, a non-byte access, and a read of the write-only **data** port `$ff8802` (the
 chip reads back through the select port; answering `$ff8802` would invent a port the hardware does
@@ -568,15 +540,15 @@ are per-run: the latch, or run N's `(reg,val)` pairs would be attributed to run 
 register and a `-n auto` suite would be order-dependent; the file, because a differential run must
 start from the contents its own case declares (Phase 6).
 
-Pinned by Wonder Boy, whose replayer holds both a
-read-back and the tempo selector, and — for the relaxations and the arm-from-off clear, which are
-properties of the shared model rather than of a game — by the kit's own `test/test_psg_model.py`.
+Pinned, for the relaxations and the arm-from-off clear, which are properties of the shared model
+rather than of a game, by the kit's own `test/test_psg_model.py`; a project with a replayer pins the
+read-back and the tempo selector in its own suite.
 **A run made under the mode must opt into it**: `emu.run` refuses one that was not scoped by
 `emu.audio_capturing()`, since the mode is oracle-global and a run can otherwise be served the mode's
 fabricated answers without ever asking for them (a block that raised on its way out, an extractor in
 the same process). A served read-back still counts toward `g_psg_direct`, so it **arms the mixed-path guard**
 exactly as a direct write does — the register file is fed by the direct path only, so a `Giaccess`
-alongside it is as stale as before. That half was pinned by Joust's trap tests, Joust being the only project that reaches both paths at all.
+alongside it is as stale as before.
 
 **The PSG ledger reports its own truncation.** `psg_writes()` is the capture's primary data feed, so
 an access past `os.h`'s `OS_PSG_LOG_MAX` cap is counted (`osh_psg_dropped`) and named by `emu.run()`
@@ -591,12 +563,11 @@ consumed once, as on real hardware. Unlike `Bconin` it never refuses — "no key
 nothing staged gives. Its argument picks the **direction** and is honoured: `OS_CRAWIO_READ`
 (`0xff`) reads, and any other value is a character to *write* to the console — no image effect and,
 crucially, no keystroke consumed, since servicing every `Crawio` as a read would let a program that
-merely prints a character swallow the key a later `Bconin` is waiting for. BuggyBoy's eight sites
-all pass `0xff`; Joust issues no `Crawio` at all — a byte scan of `JOUST.PRG` finds no `trap #1`
-with selector `0x06` anywhere — so only the read path is exercised today.
-BuggyBoy's candidate (`src/input.c` `check_abort`, `src/os.c` `console_scancode`) still hardcodes
-`OS_CRAWIO_RESULT` instead of calling `os_crawio`. That agrees byte for byte while no test stages a
-key — which is every BuggyBoy test, none of which pokes `OS_CON_PENDING` — and if one ever does,
+merely prints a character swallow the key a later `Bconin` is waiting for. The `Crawio`
+sites met so far all pass `0xff`, so only the read path is exercised today.
+A candidate that hardcodes
+`OS_CRAWIO_RESULT` instead of calling `os_crawio` agrees byte for byte while no test stages a
+key (none pokes `OS_CON_PENDING`), and if one ever does,
 the two sides differ in D0, so the gap fails loudly rather than silently.
 
 Also not captured: **nothing plays sound**. `Dosound` only logs its list pointer, and there is no
@@ -611,10 +582,10 @@ more weakly than a direct-write one: two orderings that end in the same 16 bytes
 indistinguishable. Phase 6 built "one write feeding both a register file and an ordered ledger" for
 the **direct** path; doing the same for `Giaccess` would mean appending to a ledger from
 `os_giaccess()`, which both sides share — so the two ledgers would agree by construction and prove
-nothing unless the oracle's were fed from the trap instead. Not taken. BuggyBoy's `g_REFRESH`
+nothing unless the oracle's were fed from the trap instead. Not taken. A candidate's own PSG
 out-params could likewise be replaced by `psg.h` now that it exists, but that reshapes a verified
-game's candidate ABI for no new coverage (its stream is already compared, frame by frame, by
-Buggy Boy), so it is noted here rather than taken.
+game's candidate ABI for no new coverage (its stream is already compared, frame by frame, by its
+own suite), so it is noted here rather than taken.
 
 ## Phase 4 — GEMDOS `Fcreate` (0x3c) / `Fwrite` (0x40)
 
@@ -634,7 +605,7 @@ arena's base is. The whole mechanism is written once in [`README.md`](README.md)
 window is the second region a project places"; what belongs here is why a project needs it. At the
 default place the raw bytes start at `0xc0000`, which leaves `STACK_GUARD_LO - 0xc0000` = **258,048
 bytes** for every file one case stages at once — and a boot slice that opens more than that cannot
-be replayed at all: Flying Shark's `init_load_assets` opens eight files totalling 288,551. The
+be replayed at all. The
 files' own reservations are what fills the window, so this is a limit on a CASE and not on the
 model: `stage_files` refuses the overflow loudly rather than laying one file over another.
 
@@ -662,7 +633,7 @@ alone, never a length; `harness._vet_os_memory_map()` pins it equal to the bound
 
 **Not captured.** No directories, no `Fattrib`, no attribute or mode handling (`Fopen`'s mode and
 `Fcreate`'s attr word are ignored), and one error code only — `EFILNF`, from `os_fdelete` (which Phase 13
-argues is a modeled ANSWER rather than a fabricated one) and, since FMP batch 115, from `os_fopen` for a
+argues is a modeled ANSWER rather than a fabricated one) and from `os_fopen` for a
 name DECLARED ABSENT; everything else here has exactly two outcomes, "served" and "refused". Writes do not persist beyond the run: staging is image state, so
 it is gone with the image copy. (`Fseek` and `Fdelete` were on this list until Phase 13 grew them.)
 
@@ -677,10 +648,10 @@ missing from the Python entry in the first place.
 
 **Design choice — Random is a test INPUT, not a generator.** Real `Random` is derived from the
 system clock: time-varying, machine-dependent, and by construction not reproducible by a pure-C
-candidate. Under the governing rule that makes it exactly the same kind of thing as `input_state`
-in Buggy Boy's harness notes — a value the harness supplies identically to both sides. Seeding an LCG instead
-would have been a *second* cross-side ABI to mirror for one call site (Joust's is at `0x106b8`, in
-`init_game`, and it uses only `d0 & 0xfe`), which CLAUDE.md §2 does not justify.
+candidate. Under the governing rule that makes it exactly the same kind of thing as a scripted
+`input_state` — a value the harness supplies identically to both sides. Seeding an LCG instead
+would have been a *second* cross-side ABI to mirror for a call site that typically uses only a few bits
+of the answer (`d0 & 0xfe`, say), which nothing justifies.
 
 **Not captured.** Every call in one run returns the **same** value. A program that loops until
 `Random` differs would spin — but that failure is loud, not silent: the run exceeds `max_insns` and
@@ -698,26 +669,20 @@ one. It is the capability three projects' remaining sound and floppy work stands
 
 The obvious implementation is "hand back the last value written to the selected register", folding
 the ledger into a file that starts at zero. **That recreates the exact false-green class it was
-meant to fix**, and the evidence is in every binary this kit has served:
+meant to fix**, because real PSG code reads before it writes:
 
-The **routine** column is the function's entry; the **read** column is the `move.b $ff8800,dn` inside
-it. They are different addresses, and an earlier revision of this table quoted the read site under
-the function's name for three of the four rows — enough to send a reader to the wrong instruction.
-
-| routine | the read | what it preserves | what a fabricated `0` does |
+| routine shape | the read | what it preserves | what a fabricated `0` does |
 | --- | --- | --- | --- |
-| Wonder Boy `snd_psg_silence` `$17f30` | `$17f3e` — `move.b $ff8800,d1; ori.b #$3f,d1` | mixer bits 6–7, the port A/B **I/O direction** lines | writes `$3f`: port A flips to input and the floppy drive-select lines float |
-| Wonder Boy `snd_music_tick` `$17c74` | `$17f08`, merged at `$17f12` — `eor.b d0,d3; and.b d2,d3; eor.b d0,d3` | every mixer bit outside this module's `d2` mask | collapses to `shadow & d2`, clearing bits 6–7 as above |
-| Wonder Boy `psg_set_drive_select` `$624c` | `$6254`, merged at `$625a` — `andi.b #$f8,d1; or.b d0,d1` | port A bits 3–7 (side select and the rest) | forces them to zero |
-| Joust drive-select `0x15536` | `0x15544` — `move.b d1,d2; and.b #$f8,d1; or.b d0,d1` | the same port A bits | the same |
+| a PSG silence routine | `move.b $ff8800,d1; ori.b #$3f,d1` | mixer bits 6–7, the port A/B **I/O direction** lines | writes `$3f`: port A flips to input and the floppy drive-select lines float |
+| a music tick merging its channels | `eor.b d0,d3; and.b d2,d3; eor.b d0,d3` | every mixer bit outside the module's `d2` mask | collapses to `shadow & d2`, clearing bits 6–7 as above |
+| a drive-select | `andi.b #$f8,d1; or.b d0,d1` (or `move.b d1,d2` first) | port A bits 3–7 (side select and the rest) | forces them to zero |
 
 Every one of them preserves bits **the game never writes**, so on the first read a replayed ledger
 has no value for them and answers `0` — a value TOS never leaves there. A reconstruction merging the
 same fabricated `0` agrees with the oracle byte for byte and is verified against `shim.c`. Worse, the
-class hides: Wonder Boy §3 records that **T1 is empty** — every
-PSG *writer* in that game also *reads* — so not one byte of its sound is verifiable through the
-ledger alone, and §4's Correction 2 records a `snd_music_tick` case that came back green only because
-control flow never reached the read.
+class hides: a driver in which every PSG *writer* also *reads* has **T1 empty**, so not one byte of
+its sound is verifiable through the ledger alone, and a case can come back green only because control
+flow never reached the read.
 
 > **So the chip's contents on entry are an INPUT of the run, not a consequence of it** — the same
 > kind of thing as a poked keystroke or `OS_RANDOM_VALUE`, and subject to the same governing rule:
@@ -743,9 +708,8 @@ selected a register yet. Four rules:
   otherwise start from is `shim.c`'s convention rather than the chip's state — on a real ST it holds
   whatever the last driver to touch the chip left there. **The latch is deliberately NOT seedable.**
   A seed declares what a register *contains*, which the routine cannot compute; the select is an
-  *instruction*, which the run either executes or does not, and every PSG driver in every input
-  binary selects immediately before it reads (`$17f36` before `$17f3e`, `$624c` before `$6254`,
-  `0x1553c` before `0x15544`). A seedable latch would let a case declare that an instruction ran.
+  *instruction*, which the run either executes or does not, and PSG drivers select immediately before
+  they read (`move.b #reg,$ff8800` then `move.b $ff8800,dn`). A seedable latch would let a case declare that an instruction ran.
   The remedy is to enter at or before the routine's own select — so the refusal names that, not a
   `psg_seed=`. If an input binary ever *does* read a latch it inherited, that is a new claim about
   entry state and it should arrive with the evidence, not with a keyword argument already in place.
@@ -788,7 +752,7 @@ void    psg_port_write(unsigned reg, uint8_t value);   /* select, then data */
 uint8_t psg_port_read(unsigned reg);                   /* select, then read back $ff8800 */
 ```
 
-Named for the **ports** rather than for the chip because Joust's `src/sound.c` already has
+Named for the **ports** rather than for the chip because a project's own sound code may already have
 `psg_read`/`psg_write` meaning *the `Giaccess` path*; the two are precisely what the mixed-path guard
 keeps apart, and a header declaring a clashing name would be a compile error waiting for the first
 file that includes both. A read of an undeclared register on this side — or a call naming a register
@@ -834,8 +798,7 @@ did not name.
 * **the audio-capture file** — was a third copy; it is now **the same array**, and the mode is a
   documented *relaxation* of this model (an unknown register reads `0`, an unselected latch likewise,
   and the file and latch span runs).
-  Every pin the mode had holds unchanged (Wonder Boy,
-  13 cases, and Joust's arming case): the read-back, the cross-run persistence,
+  Every pin the mode had holds unchanged: the read-back, the cross-run persistence,
   `audio_reset()` as the only clear *mid-capture*, re-arming an armed capture as a no-op, a served
   read still arming the mixed-path guard, and `osh_psg_dropped`'s truncation report. Two consequences
   of sharing the array had to be closed rather than documented:
@@ -908,14 +871,11 @@ unexercised: no input binary writes a value the real chip would truncate.
 
 **One trap for the next game, stated because nothing enforces it.** `_vet_psg_state` runs on every
 `differential()` call and compares the candidate's `psg.h` ledger — so a candidate that emits its
-register stream through a *project-specific* ABI has an empty one. BuggyBoy is exactly that
-(`g_REFRESH`'s out-params), and it stays green only because its PSG-reaching cases drive `emu.run`
-plus the out-params by hand rather than going through `differential()`. Converting them would fail
+register stream through a *project-specific* ABI (a sound driver's out-params) has an empty one, and
+stays green only while its PSG-reaching cases drive `emu.run` plus the out-params by hand rather than
+going through `differential()`. Converting them would fail
 with a stream mismatch that is about the ABI, not the reconstruction. The fix, when someone does it,
-is to move that candidate onto `psg_port_write()` — not to add a waiver. The same warning is
-recorded where a BuggyBoy session will meet it, in
-Buggy Boy's "Harness gaps"
-section.
+is to move that candidate onto `psg_port_write()` — not to add a waiver.
 
 ## Phase 7 — the SEEDED HARDWARE READ MODEL (a named set of I/O bytes)
 
@@ -928,31 +888,30 @@ when nothing declared them.
 
 The first two **steer a branch**, which is the shape the phase was built for. The counter pair is the
 same false green with a **wider blast radius**: those bytes are summed into an arithmetic result
-(Wonder Boy's `$51ac` hashes them into a 1..4 draw), so a fabricated `0` does not merely pick the
+(hashed into a small random draw, say), so a fabricated `0` does not merely pick the
 wrong side of a branch — it collapses the whole draw to a constant, and both cores then agree on it.
 
 ### The defect it is built on, which shipped
 
 Every other off-image read answers `0`, identically on both sides, so the differential agrees with
 itself on whatever that `0` implies. For a value that is merely *stored*, that is incompleteness. For
-a value that **steers a branch**, it is a green run whose behaviour is wrong on the machine — and
-the games this kit has served have shipped one. Wonder Boy records the pattern
-verbatim, in the game's own code at `$17c74`:
+a value that **steers a branch**, it is a green run whose behaviour is wrong on the machine. A music
+driver's tempo selector has the pattern verbatim:
 
 ```
-$17c7e  btst.b #7,$fffa01     ; MFP GPIP bit 7 = monochrome-monitor detect
-$17c86  bne.s  $17c90
-$17c88  move.b #$48,2274(a3)  ; -> tempo := $48   (the MONO branch)
-$17c90  btst.b #1,$ff820a     ; the 50/60 Hz sync register — BuggyBoy's exact register
-$17c98  bne.s  $17ca0
-$17c9a  move.b #$2b,2274(a3)  ; -> tempo := $2b
+btst.b #7,$fffa01     ; MFP GPIP bit 7 = monochrome-monitor detect
+bne.s  colour
+move.b #$48,tempo(a3) ; -> tempo := $48   (the MONO branch)
+colour:
+btst.b #1,$ff820a     ; the 50/60 Hz sync register
+bne.s  done
+move.b #$2b,tempo(a3) ; -> tempo := $2b
 ```
 
 Both bytes read `0`, so bit 7 clear says *monochrome* and bit 1 clear says *60 Hz*: the mono branch
-is taken unconditionally, and both sides store `$48`. **This is the `$ffff820a` defect that was
-invisible to BuggyBoy's entire differential and only surfaced on real hardware** (see the memory note
-"BuggyBoy real-hardware TOS gotcha": a hardware READ the oracle answers `0` for is invisible to the
-whole differential, by construction). It is present in Wonder Boy before a line is ported.
+is taken unconditionally, and both sides store `$48`. **This is the `$ffff820a` defect that is
+invisible to a whole differential and only surfaces on real hardware** (a hardware READ the oracle
+answers `0` for is invisible to the whole differential, by construction).
 
 > **So the byte a branch reads is an INPUT of the run, not a consequence of it** — the same governing
 > rule as Phase 6's register contents and as a poked keystroke: the harness supplies it identically
@@ -1005,8 +964,8 @@ fine while one wrongly called static serves a fabrication. Five rules:
   is that the write happened, because a later READ of the same address is then served the byte the
   case declared the machine held **on entry** while an instruction of this very run has replaced it.
   That combination — `osh_hw_stale()` — is refused, with its own message, because no declaration can
-  fix it. This is a live case, not a hypothetical: Wonder Boy writes `move.b #2,$ff820a` at `$f91c`
-  and reads bit 1 of the same address at `$17c90`, so any whole-frame run covers both.
+  fix it. This is a live case, not a hypothetical: a game that writes `move.b #2,$ff820a` in one routine
+  and reads bit 1 of the same address in its music tick has both in any whole-frame run.
 
 **The seed is the case's, and it is per-run.** `emu.run(..., hw_seed={0xfffa01: 0xb0})` /
 `harness.differential(..., hw_seed=…)` install it before **every** run — an empty one included, so a
@@ -1024,8 +983,7 @@ caller. Phase 7's does not. An undeclared hardware read is *served and recorded*
 phases.** Two reasons:
 
 * **a bare `emu.run` is not a verification.** It is how this repository drives a game's relocator, its
-  Copylock and its bootstrap (Wonder Boy,
-  `test_bootstrap.py`) — code whose hardware reads are nobody's enumerated list, and which no
+  Copylock and its bootstrap — code whose hardware reads are nobody's enumerated list, and which no
   reconstruction is being compared against. An always-on refusal would sink those runs to close a
   false green they cannot have: nothing is being verified, so nothing can be falsely verified.
   Zero regression for them was a requirement of this phase, not a hope;
@@ -1069,9 +1027,8 @@ Three properties follow, and each is a case in `test/test_hw_model.py`:
   load-bearing**: under the mode a green would mean the reconstruction agrees with `shim.c`'s
   declared machine, not with the game's.
 
-The fold is inert with respect to the extraction it exists for: re-running
-Wonder Boy after it produces all 87 files (17 songs + 26 SFX, `.ym`
-and `.wav`, plus the manifest) **byte-identical** to the committed `out/audio`.
+The fold is inert with respect to the extraction it exists for: an extraction re-run after it
+produces its files **byte-identical** to the ones before.
 
 ### The candidate side
 
@@ -1113,7 +1070,7 @@ Rows are keyed by **the modeled set** rather than by one address, because the se
 | any **other** hardware address, read or write | unchanged: `0` / dropped, silently | the model is a NAMED SET. Serving an address nobody declared would be the fabrication over again under a new name |
 | the rest of the GPIP byte (parallel busy, ring indicator, the STE DMA line) | **whatever the case declares** | the model serves a byte, not a machine. A case declaring `$b0` is declaring those bits `0`; the two bits games branch on are the reason the address is in the set at all |
 
-### The FDC/DMA registers (`$ff8604`+): a non-goal of Phase 7, an opt-in group since FMP batch 114
+### The FDC/DMA registers (`$ff8604`+): a non-goal of Phase 7, now an opt-in group
 
 > **Superseded (2026-12-01).** `$ff8604`/`$ff8605` and the DMA address counter `$ff8609`/`$860b`/`$860d` are now an
 > OPT-IN group (`hw_fdc_registers = true`), and a volatile slot may be declared a SEQUENCE, one byte per read. The
@@ -1126,12 +1083,12 @@ rather than a matter of effort, and stating it exactly matters now that the mode
 counter: **the criterion is not "the value never changes on the machine" — it is that a per-run
 constant can describe any byte read AT MOST ONCE per run.** A byte that changes between accesses is
 perfectly describable if the run only looks at it once, which is why the shifter's video counter is
-admissible: `$51ac` reads `$ff8207` once and `$ff8209` once, and one read of one address is exactly
+admissible: a routine that reads `$ff8207` once and `$ff8209` once makes one read of one address is exactly
 what one declared byte is. The criterion is also *enforced* rather than argued — the two counter
 bytes are flagged VOLATILE, and a second read of one in the same run is a refusal.
 
-An FDC poll fails that criterion by its nature, not by bad luck. `fdc_wait_irq` (`$62da`) polls
-`$fffa01` bit 5 *until it changes*; `fdc_wait_irq_bounded` polls the DMA address counter at
+An FDC poll fails that criterion by its nature, not by bad luck. A wait for the FDC interrupt polls
+`$fffa01` bit 5 *until it changes*; a bounded one polls the DMA address counter at
 `$ff8609`/`$860b`/`$860d` *until it advances*. **Reading many times per run is the whole of what a
 poll loop is**, so there is no case shape that reduces one to a single read: declaring a status
 register either terminates the loop immediately (which is what a `0` already does) or hangs it
@@ -1152,32 +1109,31 @@ the case's claim about the machine, and the model's whole contribution is to mak
 stated "a 50 Hz colour ST"; whether the machine the game shipped on was one is a documented claim
 about hardware, not a differential result.
 
-That is the same standing arrangement BuggyBoy's remaster runs under — its colour engine and its
-50/60 Hz music branch are pinned by the differential *given* the machine's answers, and the answers
-themselves are documented facts re-checked on real hardware. Phase 7 does not close that gap; it
+That is the standing arrangement for any colour engine or 50/60 Hz music branch: pinned by the
+differential *given* the machine's answers, and the answers themselves documented facts re-checked
+on real hardware. Phase 7 does not close that gap; it
 moves the fabrication out of `shim.c` and into a place a reader can see, argue with, and correct.
 Before it, the wrong branch was taken silently on both sides. After it, a case that does not say
 which machine it means is **refused**, and one that says the wrong thing is wrong *in writing*.
 
 ### What is pinned, and what is not
 
-**The repeating tick (FMP, 2026-11-25).** A schedule entry with `"every": True` on a `pc` trigger is
+**The repeating tick.** A schedule entry with `"every": True` on a `pc` trigger is
 `OS_SCHED_EVERY`: before every NTH arrival at that wait site it adds `value` to the `width`-wide value at `addr`, and it
 never retires. One entry stands for a VBL moving a frame counter at a swap wait, however many swaps a run makes,
 where an `AT_PC` entry per swap spends the OS_SCHED_MAX budget. It counts as applied once, at its first firing, so
 emu.run's came-due check reads it like any entry. The swap count stays pinned by the per-site arrival comparison.
 The scheduler probe pins it on both shores (`every_arrival_ticks`, `cand_every_poll_ticks`).
 
-**The repeating store (FMP batch 97, 2026-11-29).** `"store": True` beside `"every": True` is `OS_SCHED_EVERY_STORE`:
+**The repeating store.** `"store": True` beside `"every": True` is `OS_SCHED_EVERY_STORE`:
 the same repeating trigger, but `value` is STORED rather than added — a sample that has always played out by the next
-poll, so every wait at the site ends at its first arrival. FMP's computer_turn needs it: a take-over that finds a
-sound still playing is refused and the AI replans the same capture for ever, so no per-wait schedule can be worked
-out from a run that never ends. Both shores dispatch the two repeating kinds through os.h's `os_sched_repeat`. Pinned
+poll, so every wait at the site ends at its first arrival. A planning loop needs it: an action refused while a sound
+is still playing is replanned for ever, so no per-wait schedule can be worked out from a run that never ends. Both shores dispatch the two repeating kinds through os.h's `os_sched_repeat`. Pinned
 by the probe (`every_arrival_stores`, `cand_every_poll_stores`) and by
 [`test/test_sched_store.py`](test/test_sched_store.py): one site waited at twice ends both waits on each shore (a
 one-shot store leaves the second spinning), and `emu.schedule_entries` refuses `store` without `every`.
 
-**The write-through opt-in (FMP, 2026-11-25).** A project with `hw_mfp_registers = true` may also set
+**The write-through opt-in.** A project with `hw_mfp_registers = true` may also set
 `hw_mfp_write_through = true`: then a BYTE store to one of the opt-in MFP group's registers is kept on both
 shores (shim.c's `osh_hw_write_through`, src/hw.c's `g_hw_write_through`). A later read is served the store,
 the slot is not stale, and a second read of the volatile Timer A data register is not tallied as a re-read
@@ -1254,7 +1210,7 @@ from its ledger.
 
 **The volatile flag's own mutant makes it 19**, measured when the flag landed: `harness`'s volatile
 branch disabled — a Python-side mutant, so no relink is involved — after which
-`test_a_second_read_of_a_volatile_address_is_refused_and_not_seedable` reds with DID NOT RAISE
+`test_a_second_read_of_a_volatile_address_is_refused_without_a_sequence` reds with DID NOT RAISE
 rather than with a stream mismatch. That distinction is the finding: the run was otherwise green in
 every surface a differential has, which is exactly the false green the flag closes. The other 18
 were not re-run for it.
@@ -1273,9 +1229,9 @@ modeled reads in one run, and nothing that exists does that (an FDC poll loop co
 cap is sized like the PSG's rather than like Dosound's).
 
 Two entries that used to stand here are now closed, and are recorded as closed rather than deleted,
-since "no consumer" was the honest state this phase shipped in. **The model has consumers**: Wonder
-Boy's `$17c74` tempo selector declares `$fffa01`/`$ff820a`, and its `rng_next` declares `$ff8209` —
-the branch shape and the arithmetic shape, one project. And **a hardware scan prices the modeled set as
+since "no consumer" was the honest state this phase shipped in. **The model has consumers**: a music
+tempo selector declares `$fffa01`/`$ff820a`, and a random-number routine declares the video counter —
+the branch shape and the arithmetic shape. And **a hardware scan prices the modeled set as
 `T2 SEEDED_READ`**, not as the `T4 HW_READ` it priced them at when only the audio capture answered them
 (`on-target-execution.md`, "Measure the blindness").
 
@@ -1289,7 +1245,7 @@ it, so "TDRE set" is the state a quiescent ACIA is in on entry to any send, and 
 is the one answer the machine never settles at — it hangs the send loop for ever.
 
 `shim.c` therefore answered this address `0x02` from a hard-coded `return` **from before this phase
-existed**, so that BuggyBoy's `read_joystick` could run to its `rts` at all. What Phase 10 changed is
+existed**, so that a joystick read sending an IKBD command could run to its `rts` at all. What Phase 10 changed is
 where that byte comes from: `os_hw_model_defaults()` in `os.h`, installed by the SAME code path a
 case's `hw_seed` takes, on BOTH sides. Three consequences, and each is the point:
 
@@ -1312,7 +1268,7 @@ loop body is empty and stores nothing, so that count has no image effect.
 ### The ACIA's DATA port `$fffc02`: a VOLATILE slot, and what that does and does not buy
 
 A send loop only ever WRITES the data port, which Phase 10 compares. An ACIA **interrupt handler**
-READS it — Zynaps's `ikbd_acia_isr` @ `0x14456` is the worked example — and until that read had a
+READS it, and until that read had a
 slot it was an ordinary off-image `0`: unledgered, undeclared, and identical on both sides, so a
 handler branching on the byte took the same wrong arm twice and the differential agreed with itself.
 That is this phase's founding defect at the one address the phase had left out, so the address is a
@@ -1324,7 +1280,7 @@ answers whatever arrived after it. So one per-run constant describes exactly ONE
 
 * **a handler that reads the port once per entry is fully served.** One case declares one byte, and a
   packet or a keystroke is driven as one case per byte, each entered from the state the previous
-  entry left. That is the shape Zynaps's ISR has, and it needs nothing more than this;
+  entry left. That is the shape that ISR has, and it needs nothing more than this;
 * **a run that reads it twice is REFUSED** by the volatile re-read rule — the same rule the video
   counter's second read meets, though for a different reason: there the machine advances the byte on
   its own, here the read itself consumes it. Either way one number cannot be two, and the remedy is
@@ -1362,13 +1318,12 @@ $656  bne.s  $64e
 $658  clr.b  $879.l          <- the payload, which nothing can reach
 ```
 
-Wonder Boy's pause wait (`$638`) busy-waits on `key_last_scancode`, a byte **no instruction in its
-own body writes**: the IKBD ACIA interrupt stores the release code. Nothing changes memory while an
+A pause wait that busy-waits on a last-scancode byte waits on a byte **no instruction in its own body
+writes**: the IKBD ACIA interrupt stores the release code. Nothing changes memory while an
 `emu.run` is in flight and the candidate is single-threaded C, so the loop is infinite on **both**
 sides. Neither a wider register window nor a `stop_pc` helps — a checkpoint stops the run at the
-compare, and the payload below it is what the case is about. The routine sat REGISTERED-AND-REJECTED
-in Wonder Boy for thirty batches with exactly this trigger written into its
-plate: *a kit capability to schedule a memory poke at an instruction count or a PC.*
+compare, and the payload below it is what the case is about. Such a routine stays REGISTERED-AND-REJECTED until the kit can *schedule a memory poke at an
+instruction count or a PC*.
 
 ### Modeled
 
@@ -1405,7 +1360,7 @@ overrun.
 reads its byte through **one** call:
 
 ```c
-while (sched_poll8(image, WB_KEY_LAST_SCANCODE) != WB_KEY_PAUSE_RELEASE)
+while (sched_poll8(image, KEY_LAST_SCANCODE) != KEY_PAUSE_RELEASE)
     ;   /* the ACIA handler stores the release; off target the schedule is what stores it */
 ```
 
@@ -1421,9 +1376,9 @@ with byte-identical memory. `harness._vet_schedule_ran_the_same_wait` compares t
 against the candidate's polls, and its applied/refused tallies against the oracle's.
 
 **A poll is not a general memory read.** An ordinary field read stays a plain guarded read; poll only
-the byte the wait is ON, and only where the original's compare reads it. Wonder Boy's `$638` tests
-the *press* code at `$642` before spinning on the *release* at `$64e` — same address, and the first
-is not a poll.
+the byte the wait is ON, and only where the original's compare reads it. A routine that tests the
+*press* code before spinning on the *release* reads the same address twice, and the first is not a
+poll.
 
 **A WIDE WAIT IS A BYTE POLL PLUS A WIDER READ, and needs no capability of its own.** `sched_poll16`
 and `sched_poll32` are each ONE `sched_poll8` (the clock, which counts the arrival and applies the
@@ -1436,9 +1391,8 @@ an instruction earlier — so an equality wrapper would fit neither and a predic
 put the caller's arithmetic inside the kit. **A wide compare must never be spelt as several byte
 polls**: that is exactly the aliasing mutant, invisible at any `nth` that is a multiple of the
 polling rate. The three widths share one clock (`src/sched.c`'s `sched_tick_wide`), so the cap and
-the undeclared-site refusal cannot drift between them; **the longword** exists because Flying
-Shark's `render_frame` VBL wait had to be spelt as `sched_poll16` one width down, polling correctly
-and discarding the word it was handed.
+the undeclared-site refusal cannot drift between them; **the longword** exists because a longword
+VBL wait spelt as `sched_poll16` one width down polls correctly and discards the word it was handed.
 
 ### WAIT SITES: which wait a poll belongs to
 
@@ -1449,10 +1403,9 @@ BALANCE BY CANCELLATION: the store fires one iteration early on the second wait,
 poll makes the sum back up, and `arrivals == polls` holds over a port that ran a different loop.
 A port that DELETED the first wait outright passes that comparison.
 
-That is measured rather than argued. Wonder Boy's `flip_screen` waits twice on the same word, at
-`$6aa` and `$6d0`; batch 42 phase C restored the run-total model beside a port with the first wait
-deleted, ran the composite case, and it came back GREEN — then RED under the model below.
-(Wonder Boy, batch 42 phase C.)
+That is measured rather than argued. For a screen flip that waits twice on the same word, the
+run-total model beside a port with the first wait deleted comes back GREEN on the composite case —
+and RED under the model below.
 
 **SO A RUN DECLARES ITS WAIT SITES AND BOTH SIDES COUNT PER SITE.** A *site* is the address of the
 instruction at which the ORIGINAL's wait **re-reads the byte it spins on**:
@@ -1486,7 +1439,7 @@ service: an uncounted poll is the hole itself.
 `wait_sites=` with an EMPTY schedule, and that is an ordinary shape: "the key never comes down", or
 any loop that re-reads a byte a bounded number of times and gives up. `sched_fire` used to run under
 `if (g_sched_n && n)`, so such a case counted **zero** arrivals on the oracle while the candidate
-counted real polls — an unconditional red about nothing, worked round in two Flying Shark batteries
+counted real polls — an unconditional red about nothing, worked round in two earlier batteries
 by carrying a dummy entry that could never come due. The gate is `(g_sched_n || g_sched_site_n)`
 now, and `test_a_declared_wait_site_counts_arrivals_with_NO_SCHEDULE_AT_ALL` is what holds it:
 a counted read loop whose oracle arrivals, candidate polls and own iteration count are one number.
@@ -1495,14 +1448,13 @@ byte it leaves on its first read or never leaves — which is why the probe's ro
 loop.)
 
 **THE SITE IS THE PC AND NEVER THE ADDRESS.** A per-ADDRESS counter was this model's first registered
-remedy and it was wrong for the very case it was registered against: `game_key_actions` has two waits
-on the SAME byte, at `$5e6` and `$60e`, so the poll's address says nothing about which wait made it.
+remedy and it was wrong for the very case it was registered against: a key handler has two waits on the SAME
+byte, at two PCs, so the poll's address says nothing about which wait made it.
 
 **What is refused, and what is not.** A trigger PC that is not a declared site can never come due —
 nothing counts its arrivals — so `emu.wait_site_pcs` refuses that combination before either core
 runs, as it refuses a site list with a repeated PC (two counters keyed the same way cannot be
-compared). Two trigger PCs in one run are ordinary. `OS_SCHED_SITE_MAX` (16; 8 until FMP's save dialog
-needed 9) bounds how many sites a run may declare, and the kept count is reported and asserted on both sides, for `OS_SCHED_MAX`'s reason:
+compared). Two trigger PCs in one run are ordinary. `OS_SCHED_SITE_MAX` (16) bounds how many sites a run may declare, and the kept count is reported and asserted on both sides, for `OS_SCHED_MAX`'s reason:
 a silently dropped site leaves that wait uncounted.
 
 **AND THE ATTRIBUTION PASS IS VOID OVER A SCHEDULED BYTE.** `differential(..., poison=True)` inverts
@@ -1529,7 +1481,7 @@ stores X at iteration N".** The schedule is the case's claim about the interrupt
 `hw_seed` is its claim about the machine — explicit, shared, and arguable, instead of implicit. What
 it removes is not the assumption but the *hiding* of it: before, the routine could not be run at all,
 and the alternative on offer was to enter the candidate with the byte already released, which is a
-different arm of the original (`$638`'s press guard tests the same byte and would have refused).
+different arm of the original (a press guard testing the same byte first would have refused).
 
 **It is not a transaction model.** A byte whose value must follow a *sequence* the run reads many
 times is not this model's: one entry is one store at one moment, and a poll loop that needs three
@@ -1571,7 +1523,7 @@ the two sides stop sharing that helper.
 
 **Not pinned.** The harness-level plumbing has no `kit_smoke_project.py` case of its own yet — the
 refusals in `_vet_schedule_is_runnable` and the comparison in `_vet_schedule_ran_the_same_wait` are
-exercised by the first project to use them (Wonder Boy's pause pair) rather than by a kit-side
+exercised by the projects that use them rather than by a kit-side
 miniature the way Phase 7's `test_hw_differential.py` does. That is a gap of the same shape Phase 7
 closed for itself and it is recorded here as one.
 
@@ -1603,7 +1555,7 @@ case; it read "five rows" while there were six.)
 | what | where the oracle keeps it | what the candidate must do |
 | --- | --- | --- |
 | XBIOS `Dosound(A0)` list pointers | `shim.c`'s `g_dosound_arg` ledger | export the `g_dosound*` ledger ABI (README.md); `harness.differential` compares them |
-| direct `$ff8800`/`$ff8802` PSG accesses, **reads included** | `shim.c`'s `g_psg_kind`/`g_psg_reg`/`g_psg_val` ledger | emit the same ordered `(kind, reg, val)` stream — call `psg_port_write()` / `psg_port_read()` from `psg.h` (BuggyBoy predates it and emits through `g_REFRESH` out-params instead) |
+| direct `$ff8800`/`$ff8802` PSG accesses, **reads included** | `shim.c`'s `g_psg_kind`/`g_psg_reg`/`g_psg_val` ledger | emit the same ordered `(kind, reg, val)` stream — call `psg_port_write()` / `psg_port_read()` from `psg.h` (a candidate with its own out-param ABI for the stream has to move onto it) |
 | the YM2149's register contents, which a read-back returns | `shim.c`'s `g_psg_file` + its known mask | `psg_port_read()`/`psg_port_write()` keep the same file; `harness.differential` compares it, and the case seeds both sides with `psg_seed=` (Phase 6) |
 | reads of the modeled hardware bytes `$fffa01`, `$ff820a`, `$ff8207`, `$ff8209` | `shim.c`'s `g_hw_log_slot`/`g_hw_log_val` ledger + `g_hw_file` | emit the same ordered `(slot, val)` stream — call `hw_read8()` from `hw.h` with an `OS_HW_*` constant; the case declares both sides' bytes with `hw_seed=` (Phase 7). A VOLATILE one (`$ff8207`/`$ff8209`) may be read at most ONCE per run: a second read is refused, and the remedy is the case's shape — end it before the second read, or split it into two runs |
 | a memory byte an EXTERNAL AGENT writes while the run is in flight (an interrupt storing a scancode) | `shim.c`'s `g_sched` list, applied by arrival count per declared WAIT SITE | poll the byte through `sched_poll8()`/`sched_poll16()`/`sched_poll32()` from `sched.h`, once per wait iteration, NAMING the site (the original compare's PC); the case declares the store with `schedule=` and the sites with `wait_sites=` (Phase 8), and `harness.differential` compares the candidate's polls against the oracle's arrivals SITE BY SITE |
@@ -1616,27 +1568,22 @@ image where the diff compares it. Using `os_super()` from `os.h` gets that for f
 
 ## Four limits the input layer found
 
-Recorded here because each one is a property of the *model*, not of Joust: any game's
-reconstruction meets them, and none was written down before.
+Recorded here because each one is a property of the *model*, not of a game: any game's
+reconstruction meets them.
 
 **1. A poked constant only survives if the routine does not initialise it first.** State-level
 poking (the governing rule) puts the value in the image *before* the run, so a routine that clears
-its own input wipes it on entry and the poke buys nothing. Both of Joust's IKBD readers do exactly
-that — `read_joysticks` (`0x11d9a`) and `hiscore_joystick_input` (`0x14538`) both `clr.l
-ikbd_packet` before sending the "interrogate joysticks" command and spinning on the reply. A staged
-packet is therefore erased by the routine itself and the spin never ends. The only way in is to
-enter the oracle **at the wait loop** with the packet already staged, which is what
-`hiscore_joystick_input` does (verified from `0x1454e` onward) and what `read_joysticks` does too
-(rotated at `0x11db0`; the `control_player` it goes on to call is itself verified). So: check
+its own input wipes it on entry and the poke buys nothing. An IKBD reader that does `clr.l
+ikbd_packet` before sending the "interrogate joysticks" command and spinning on the reply erases a
+staged packet itself, and the spin never ends. The only way in is to enter the oracle **at the wait
+loop** with the packet already staged (the case's entry rotated past the clear). So: check
 whether the routine writes its own poked input before assuming state-level modelling reaches it.
 
 **2. The `Fopen` → `Fcreate` fallback is unreachable by construction.** `os_fcreate` *is* `os_fopen`
 plus a truncation, so for any one name both succeed (staged) or both are refused (not staged) —
 there is no image in which `Fopen` returns an error and `Fcreate` then returns a handle. Every
 program's "open it, else create it" idiom therefore has its create arm reproduced but unverified,
-and both `< 0` tests with it. Pinned by
-Joust.
-Making it reachable would mean letting `Fcreate` invent staging space for a name the harness never
+and both `< 0` tests with it. Making it reachable would mean letting `Fcreate` invent staging space for a name the harness never
 declared, which is the fabrication the model exists to refuse.
 
 **3. `Pterm` did not stop the run — and misreported itself. CLOSED 2026-09-06 by modeling it**
@@ -1644,7 +1591,7 @@ declared, which is the fabrication the model exists to refuse.
 `D0 = 0`, because the trap dispatch had one exit path: execution ran on past a call that should never
 return, until the instruction cap. Worse, the run could no longer stop at the sentinel even in
 principle — `Pterm`'s own `move.w #retcode,-(a7); move.w #$4c,-(a7)` lands on the sentinel long
-itself (Joust's quit path reaches `trap #1` with A7 back at `STACK_TOP + 4`), leaving `00 4c 00 00`
+itself (a quit path can reach `trap #1` with A7 back at `STACK_TOP + 4`), leaving `00 4c 00 00`
 where `00 00 00 02` was, the selector in the sentinel's **high word**. And `emu.run` tests `reached`
 *before* it tests the unmodeled causes, so what came back was `did not reach rts within 200000
 instructions` rather than the honest `unmodeled OS behaviour`.
@@ -1657,8 +1604,7 @@ diffs the same bytes — but it is no longer the only way to run such a path.
 
 **What did NOT survive is the PROOF those checkpoints are paired with.** A checkpoint diff on its own
 would pass on a routine that fell through to `rts`, so each is paired with a
-`pytest.raises(match="did not reach rts")` (Joust's `_never_returns`, and Wonder Boy's
-copy of it) — and over a path ending in `Pterm` the oracle now reaches the sentinel, so that proof
+`pytest.raises(match="did not reach rts")` (a `_never_returns` helper) — and over a path ending in `Pterm` the oracle now reaches the sentinel, so that proof
 passes by TERMINATING rather than by never returning, which is not what it claims. `emu.run` reports
 `out_regs["terminated"]` for exactly this: such a pair should assert the ending it got, and a
 checkpoint the run terminates BEFORE is refused outright.
@@ -1679,14 +1625,15 @@ landing on a value the input image already held.
 
 ## Phase 9 — the FILE-LOAD SEAM (`disk_read_file`), for a game that loads from floppy
 
-**Added by Wonder Boy's batch 44 phase B, and kit-wide rather than that game's.** It is not a trap:
+**Kit-wide, not a game's.** It is not a trap:
 it is a named CUT in a reconstruction, sitting on top of the file traps Phase 4's neighbours already
 model, and it exists so that a boot chain ending in a raw disk controller can be ported at all.
 
 **The problem.** A game that loads from floppy reaches its files through a WD1772/DMA state machine
 and whatever on-disk filesystem the publisher used. Every effect of that code is hardware, so the
 memory differential can see none of it — and a kit that modelled the controller would be modelling a
-chip in order to verify code nobody wants to read. Wonder Boy's is 1,644 bytes over 26 routines.
+chip in order to verify code nobody wants to read (typically a couple of kilobytes over a few dozen
+routines).
 
 **The cut.** Find the LOWEST routine of the chain whose inputs are FILE-SHAPED — a name and a
 destination — rather than sector-shaped, declare everything it reaches an excluded boundary with its
@@ -1717,8 +1664,7 @@ ledger here would compare the model against itself.
 **What makes the substitution checkable rather than merely declared.** A case pokes the SAME
 substitution into the oracle, hand-assembled as GEMDOS traps over the original's own seam routine.
 Both sides then go through this model and the byte diff holds the C statement and the 68000 one
-equal. Wonder Boy's `test_boot.py` (`SEAM_STUB`) is the worked example, and it decodes its own stub
-rather than trusting the comment beside it.
+equal. The project's test should decode its own stub rather than trust the comment beside it.
 
 **Not captured**, and it is the one gap left: **the model cannot say "the disk said no" to a READ.**
 A refusal sets `g_unmodeled` so `emu.run` raises before any comparison — what stops a loader reading an
@@ -1736,10 +1682,8 @@ half — what a program STORES to one.
 reconstruction cannot make it at all (computing `image + 0xff8240` would index past the buffer). So
 a candidate that makes **none** of a routine's hardware stores is byte-for-byte identical to one that
 makes every one of them, and the differential calls both verified. That is Phase 6's argument for the
-YM2149's two ports applied to the rest of the I/O map, and it is not hypothetical: before this phase,
-Zynaps carried it in six interrupt handlers, `screen_flip_buffers`, `set_palette_title` and its boot
-slices; Wonder Boy's `set_palette` has carried it since batch 12 (its own name map says so, at
-`cmt 0xe562`); BuggyBoy's `flip_screen` and `poke_color_reg` are two more.
+YM2149's two ports applied to the rest of the I/O map, and it is not hypothetical: interrupt
+handlers, screen flips, palette setters and boot slices all make such stores.
 
 ### Modeled
 
@@ -1750,8 +1694,8 @@ wrong-width or wrong-value store fails the case — and does so for **every case
 
 The **width** is compared because it is part of the instruction: `clr.w $ff8240` and `clr.l $ff8240`
 reach different registers on the machine and neither reaches the image, so nothing else could tell
-them apart. The **order** is compared because the ledger is a stream and not a set: Zynaps's screen
-publish stores the same two bytes to two registers, and swapping them is a real defect with an
+them apart. The **order** is compared because the ledger is a stream and not a set: a screen publish
+that stores the same two bytes to two registers, and swapping them is a real defect with an
 identical address set.
 
 ### What "a hardware register" means here, and what is deliberately outside it
@@ -1767,10 +1711,9 @@ image (`os.h`'s `OS_HW_IO_INTERNAL_LO/_HI`, `OS_HW_IO_MFP_LO/_HI`, `OS_HW_IO_ACI
 
 **A store above the image but OUTSIDE those blocks is a RUNAWAY POINTER, not a device**, and is
 dropped unledgered exactly as it always was — below the first block, and in the gaps between them
-(`$ff9000..$fff9ff`, `$fffb00..$fffbff`) as much as below. Both examples are measured rather than imagined: Joust's
-`update_pterodactyl` driven with a y of `0x8000` computes a screen address around `$570000` and
-stores a sprite there, and BuggyBoy's `poke_color_reg` with a wild register selector reaches
-`$ff95ea`. Ledgering those would make a reconstruction answer for arithmetic the byte diff cannot see
+(`$ff9000..$fff9ff`, `$fffb00..$fffbff`) as much as below. Both examples are measured rather than imagined: a sprite routine driven with a y of `0x8000`
+computes a screen address around `$570000` and stores a sprite there, and a colour-register poke with
+a wild register selector reaches `$ff95ea`. Ledgering those would make a reconstruction answer for arithmetic the byte diff cannot see
 either, on inputs the game never produces — and the surface that *does* hold a runaway store is
 `guarded_image.py`'s, not this one. **The residual, stated rather than hidden:** a runaway that lands
 INSIDE one of the three blocks is indistinguishable here from a deliberate register store, and is
@@ -1812,7 +1755,7 @@ applied may not be. (`bset`'s bit IS held, because `0 | (1 << bit)` is a differe
 `bclr`'s and `andi.b`'s are not, because `0 & ~bit` and `0 & mask` are `0` whatever the operand.)
 That is still a large gain (deleting the store is now a red) and an honest residual. A routine that
 needs the mask held wants its address in the READ model too — or a project-local sink for that one
-byte, which is what Zynaps's `init_shifter_mode_mask_written` is and all it now is.
+byte.
 
 ### The read-modify-write shape: `hw_bset8` / `hw_bclr8` / `hw_and8`
 
@@ -1844,8 +1787,8 @@ that is the width of every instruction they stand for.
 the ledger compares the ordered stream, so a pair diverges it for a reason that is not about the
 register (`test_splitting_a_mask_into_two_bit_clears_reds`). **A target build that does not define
 all three does not link** — which is the intended shape, since the cores can no longer express the
-defect. `hw.h` states the contract at the door; Zynaps's `include/init.h`, `include/irq.h` and
-`include/frame.h` carry the six call sites and `recreate/atari/README.md` the backend's half.
+defect. `hw.h` states the contract at the door; the project's own headers carry the call sites and its
+`recreate/atari/README.md` the backend's half.
 
 ### Why it is ON by default, and what the opt-out costs
 
@@ -1880,11 +1823,9 @@ must — each of them says the ORACLE was served a byte the model invented, whic
 whatever the candidate did, so excusing it would verify a reconstruction against a fabrication. A
 case that meets one declares a `hw_seed` or changes its shape; there is no waiver for it.
 
-Three projects needed one when the phase landed, all for the same reason and all listed in their own
-`test/harness.py`: BuggyBoy (`$fffc00`/`$fffc02`, `read_joystick` is a no-op in `src/os.c`; `$ff8200`,
-`flip_screen`'s hardware half), and Wonder Boy (`$ff8240..$ff825e` and `$ff8201`/`$ff8203`, from
-`set_palette`/`clear_palette`/`flip_screen`). Joust and Zynaps needed none — Zynaps because this
-phase is what its wave-3 batch used to close the hole.
+A project needs one where its candidate reaches the hardware through a no-op seam (an IKBD read stubbed
+in `src/os.c`, a screen flip's or a palette setter's hardware half), and lists it in its own
+`test/harness.py`.
 
 ## The callback door — how an asm twin calls a verified C core
 
@@ -1944,7 +1885,7 @@ so the body's `bsr.w door_collision_chain_walk` is **byte-identical in both buil
 simplest form the `jmp` is a TAIL jump, so on target the core's own `rts` returns straight to the
 twin's call site.
 
-**The door does not require that form**, and Zynaps's `frame.S` ships a fatter one. Its stubs save
+**The door does not require that form**, and a fatter one is legal: stubs that save
 the ABI's scratch file, push the arguments, `jsr` (not `jmp`) the callee, and then regain control to
 unwind the arguments, restore the scratch file, and set the Z or X flag the original's callee answers
 in. The stub is where that belongs precisely because the stub exists in BOTH builds — see "the
@@ -1978,7 +1919,7 @@ is not reset — Musashi's state IS the twin's). One service is:
 * the host function is called through ctypes, and its result goes to **D0** — read as a longword and
   put there whole. The one residual: a core whose C return type is NARROWER than 32 bits would land
   whatever the host left in the upper bits in D0 alongside its answer. No core any twin calls has
-  such a type (checked across Zynaps's sixteen: all `int`, `unsigned`, `uint32_t` or `void`), so the
+  such a type (all `int`, `unsigned`, `uint32_t` or `void` so far), so the
   table carries no declared return width; the day one does, that is the field to add;
 * then the stub's `rts` is simulated: the return address is popped into PC and `A7` moves on by 4.
 
@@ -2000,9 +1941,8 @@ is a property of the run and is reproducible per case.
 **Why it is not simply "rubble".** X is the one flag a stub carries ACROSS a call — it reads the
 68000's X in, hands its core an `extend` argument and writes the answer back, because the next
 `abcd` adds it. While X came back a constant 1, a stub that DROPPED that write-back handed the next
-chain the same 1 the poison would have left anyway, and the whole omission was invisible: measured
-on Zynaps' wave-C twin, deleting the write-back from all four of its X-carrying trampolines left its
-146-case suite green. Alternating removes the coincidence.
+chain the same 1 the poison would have left anyway, and the whole omission was invisible: deleting the
+write-back from X-carrying trampolines left a whole suite green. Alternating removes the coincidence.
 
 **What it does NOT buy, stated because the measurement said so.** Re-running that sweep with the
 alternation in place turned ONE of five stubs red, not four of four. The other four are blocked by
@@ -2066,7 +2006,7 @@ moved, and would execute the zeros there rather than stopping at a door.
 ## The callee-saved file, and the twin defect nothing else could see
 
 `osh_run_bench` used to report `D0` alone, so **nothing off target checked that a twin restores its
-callee-saved registers**. Measured on Zynaps's `draw_sprite_masked_asm`: drop `%d7` from both `movem`
+callee-saved registers**. Measured on a masked-sprite twin: drop `%d7` from both `movem`
 lists, correct the frame size to match, and the whole suite stays green — the image is identical, the
 return value is identical, and the cost pin gets **cheaper** — while on the machine the twin returns
 with its caller's `%d7` holding a sprite's planes. The only surface left was a play-test, whose
@@ -2081,8 +2021,8 @@ and requires each back, failing with the register's NAME. `%a5` and `%a6` are in
 rest: a twin may reserve them as base registers, but reserving one does not exempt it — it is still
 callee-saved, so the epilogue still has to put the caller's value back.
 
-The mutation above now reddens 35 Zynaps cases with
-`draw_sprite_masked_asm returned with d7 = 0x94d7f0be, not the 0xca11ed05 it was entered with`.
+The mutation above now reddens with a message naming the register
+(`<twin> returned with d7 = 0x94d7f0be, not the 0xca11ed05 it was entered with`).
 
 **One residual, recorded rather than claimed.** A store through an address register the twin forgot
 to load now lands at `0xCA11ED0x`, outside the emulated memory, where `shim.c` drops it. It was never
@@ -2193,26 +2133,25 @@ array pointers: AES `{contrl, global, intin, intout, addrin, addrout}`, VDI
 
 ### Modeled
 
-| opcode | call | what the model does | reached by |
+| opcode | call | what the model does | reached by a real program |
 | ---: | --- | --- | --- |
-| 100 | `v_opnvwk` | handle `1` into **`contrl[6]`** (where the DRI binding reads it), `intout[0..1] = 319/199`, `intout[13] = 16`, every other reported slot ZEROED; installs the attributes `work_in` asked for | Bubble Ghost |
+| 100 | `v_opnvwk` | handle `1` into **`contrl[6]`** (where the DRI binding reads it), `intout[0..1] = 319/199`, `intout[13] = 16`, every other reported slot ZEROED; installs the attributes `work_in` asked for | yes |
 | 101 | `v_clsvwk` | clears the recorded handle | none yet |
-| 3 | `v_clrwk` | clears the whole screen (320x200x4 = 32,000 bytes) to colour 0 | Bubble Ghost |
-| 8 | `v_gtext` | the string in `intin`, in the current text colour, through the synthetic font below | Bubble Ghost |
-| 12 | `vst_height` | records the requested height; answers `ptsout[0..3] = 8, 8, 8, 8` | Bubble Ghost |
-| 22 / 25 | `vst_color` / `vsf_color` | stores the pen, **clamped to 0..15**, and echoes what it set | Bubble Ghost (25) |
+| 3 | `v_clrwk` | clears the whole screen (320x200x4 = 32,000 bytes) to colour 0 | yes |
+| 8 | `v_gtext` | the string in `intin`, in the current text colour, through the synthetic font below | yes |
+| 12 | `vst_height` | records the requested height; answers `ptsout[0..3] = 8, 8, 8, 8` | yes |
+| 22 / 25 | `vst_color` / `vsf_color` | stores the pen, **clamped to 0..15**, and echoes what it set | yes (25) |
 | 23 / 24 / 32 | `vsf_interior` / `vsf_style` / `vswr_mode` | stored and echoed; the INTERIOR is read by `vr_recfl` (below), the other two by nothing | none yet |
-| 109 | `vro_cpyfm` | Phase 11's raster copy between two MFDBs | Bubble Ghost |
-| 114 | `vr_recfl` | fills `ptsin[0..3]` on the screen per the fill interior (below) | Bubble Ghost |
+| 109 | `vro_cpyfm` | Phase 11's raster copy between two MFDBs | yes |
+| 114 | `vr_recfl` | fills `ptsin[0..3]` on the screen per the fill interior (below) | yes |
 | 122 / 123 | `v_show_c` / `v_hide_c` | a Phase 13 ledger entry; the cursor is not in the image | none yet |
-| 124 | `vq_mouse` | the poked mouse state, **not consumed** | Bubble Ghost |
-| 128 | `vq_key_s` | the poked shift mask, likewise | Bubble Ghost |
+| 124 | `vq_mouse` | the poked mouse state, **not consumed** | yes |
+| 128 | `vq_key_s` | the poked shift mask, likewise | yes |
 | 129 | `vs_clip` | stores the rectangle, normalised, and the on/off flag | none yet |
-| AES 10 / 19 / 77 / 78 | `appl_init` / `appl_exit` / `graf_handle` / `graf_mouse` | ap_id 0; success; handle 1 + four 8-pixel cell sizes; a ledger entry | Bubble Ghost (10, 77, 78) |
+| AES 10 / 19 / 77 / 78 | `appl_init` / `appl_exit` / `graf_handle` / `graf_mouse` | ap_id 0; success; handle 1 + four 8-pixel cell sizes; a ledger entry | yes (10, 77, 78) |
 
-**"Reached by" is per the games this kit has served, and it is mostly EMPTY.** Bubble Ghost is the only GEM program
-here (Bubble Ghost §1 lists its calls: VDI 100, 3, 8, 12, 22, 25, 109,
-114, 124, 128 and AES 10, 77, 78); the rest are modeled for completeness, and "none yet" is a warning
+**"Reached by" is mostly EMPTY.** Only one GEM program has been run against the model (VDI 100, 3, 8,
+12, 22, 25, 109, 114, 124, 128 and AES 10, 77, 78); the rest are modeled for completeness, and "none yet" is a warning
 about how much of this table only the kit's own probe has ever run. It is also why the two-door cases
 below loop the whole table rather than sampling it.
 
@@ -2222,9 +2161,9 @@ Two facts a caller depends on and the model used not to keep.
 
 **The attributes come from `work_in`.** `intin[6..9]` are the text colour, the fill interior, the fill
 style and the fill colour a real VDI installs from the array the program passed; opening a
-workstation *is* that installation. (Bubble Ghost passes 1 in every one of `work_in[0..9]`, so its
-fills are SOLID in pen 1 — a model that installed a hollow default instead drew nothing where the
-game draws a box.) The three the array cannot express — the writing mode, the text height, the clip
+workstation *is* that installation. (A program passing 1 in every one of `work_in[0..9]` gets fills
+SOLID in pen 1 — a model that installed a hollow default instead would draw nothing where the game
+draws a box.) The three the array cannot express — the writing mode, the text height, the clip
 flag — take the VDI's own defaults.
 
 **Every reported `work_out` slot is written.** The call answers `contrl[2] = 6` pairs and
@@ -2273,7 +2212,7 @@ declares nothing draws where `Physbase`/`Logbase` already point.
 It is a declared input rather than something `Setscreen` sets, and that is a deliberate limit worth
 stating plainly: XBIOS `Setscreen` remains modeled as a **no-op** (it writes hardware, and changing
 that would alter every existing project's runs for a fact no case has ever needed). A game that moves
-its logical base — Bubble Ghost draws into `Logbase - 32000` — states the resulting address as an
+its logical base (drawing into `Logbase - 32000`, say) states the resulting address as an
 input, the same treatment every other un-modelable machine fact gets in this file. The residual is
 the standard one: **a wrong `Setscreen` is invisible to the differential**, and only shows up on
 target (`docs/on-target-execution.md`).
@@ -2341,9 +2280,8 @@ span 65,536 steps of nothing.
 
 ### Handles are NOT validated
 
-`contrl[6]` is read for nothing but `v_opnvwk`'s reply. Bubble Ghost's `init_gem_and_screens` calls
-`graf_handle` four times into one scratch local and throws the result away, so the handle it passes
-to `v_opnvwk` is a BSS zero — and TOS tolerates it (Bubble Ghost). A
+`contrl[6]` is read for nothing but `v_opnvwk`'s reply. A program that calls `graf_handle` into a
+scratch local and throws the result away passes `v_opnvwk` a BSS zero — and TOS tolerates it. A
 model that checked handles would refuse a run the real machine serves.
 
 ### What pins it
@@ -2387,10 +2325,10 @@ call that deletes rather than reads or writes.
 > BIOS `Bconout` to device 4), `OS_EVENT_GEM_MOUSE` (AES `graf_mouse`'s mode), `OS_EVENT_VDI_CURSOR`
 > (`v_show_c` / `v_hide_c`), and `OS_EVENT_PTERM` (the process ended, value = its exit code); later
 > `OS_EVENT_MSHRINK` then `OS_EVENT_MSHRINK_SIZE` (GEMDOS `Mshrink`'s block, then the size it keeps: the call is
-> always granted and changes no byte, so without them a start-up's size arithmetic -- FMP's crt0, the program's
+> always granted and changes no byte, so without them a start-up's size arithmetic -- a crt0's program
 > size from its basepage -- could be anything and agree; `test/test_mshrink_event.py`); and `OS_EVENT_MFREE`
-> (GEMDOS `Mfree`'s block: granted and changing no byte too, so a free skipped or of the wrong block would agree --
-> FMP's unload_music under a mutant; `test/test_mfree_event.py`).
+> (GEMDOS `Mfree`'s block: granted and changing no byte too, so a free skipped or of the wrong block would agree;
+> `test/test_mfree_event.py`).
 
 The kinds have ONE Python home, `os_map.py`, pinned against `os.h` by `test_os_memory_map.py` the way
 the PSG ledger's are — `harness.py` re-exports them, and the kit's own `test_os_model.py` (which runs
@@ -2424,14 +2362,11 @@ deliberately one model and not a second, disconnected one, so a program that pol
 reads with `Cnecin` sees exactly the key a case staged, once. GEMDOS's console calls take no device
 argument, so there is no device to refuse.
 
-**WHAT ONE MODEL COSTS, measured against Bubble Ghost's own idiom** (this paragraph used to cite that
-idiom as the thing the shared queue serves, and it is the thing it cannot). Every key that program
-reads it reads as `while (Cconis()) Crawcin(); c = Cnecin();` — a FLUSH and then a blocking read — so
+**WHAT ONE MODEL COSTS, measured against a common idiom.** A program that reads every key as `while (Cconis()) Crawcin(); c = Cnecin();` — a FLUSH and then a blocking read — so
 the flush empties the very queue the read then needs, and no `console_keys` staging can put a key on
 the far side of it: on a real machine the key arrives AFTER the flush, which is a MOMENT and not an
 order. A run entered before such a flush cannot reach the read; a case has to enter AT the `Cnecin`
-with its own key staged, and Bubble Ghost's front-end section is what
-that costs in slices. **Closing it means a second staged stream the flush does not drain**, of
+with its own key staged, which costs the front end of such a program in slices. **Closing it means a second staged stream the flush does not drain**, of
 `os_console_take_key`'s shape — the same second stream `Cauxin` below asks for, which is why the two
 are worth doing together.
 
@@ -2457,8 +2392,7 @@ what makes their being one model worth anything. With the walk exhausted a block
 exactly as it does with nothing staged. `harness.console_key(k)` is the one-element case.
 
 **A count the queue cannot hold is ONE key.** `OS_CON_PENDING`'s contract has always been "nonzero =
-a character is waiting", and a hand-written poke dict may put any nonzero longword there
-(Joust does); the queue refines the field without replacing
+a character is waiting", and a hand-written poke dict may put any nonzero longword there; the queue refines the field without replacing
 it, so a count above `OS_CON_QUEUE_MAX` is read as that older spelling and served as a single
 keystroke. That is what keeps the one-key path writing exactly the one word it always wrote — which
 matters under a program whose own code covers this block.
@@ -2481,8 +2415,7 @@ begin — and a negative position is not a position; both **refuse** rather than
 hands the program a cursor it did not ask for and then goes on serving reads from it.
 
 **A refusal is not an error return.** Real GEMDOS answers a bad seek with a negative error code, and
-a C library's `lseek` has a fallback path for exactly that (Bubble Ghost's `c_lseek` at `0x159dc`
-does). The model cannot tell "the call failed" from "the model cannot serve this", so it refuses the
+a C library's `lseek` can have a fallback path for exactly that. The model cannot tell "the call failed" from "the model cannot serve this", so it refuses the
 RUN, loudly and by name, rather than inventing an error code.
 
 ### BIOS `Bconout` (0x03)
@@ -2511,8 +2444,8 @@ The three doors onto the console, all three an `OS_EVENT_CONOUT` entry per byte.
 * **`Crawio`'s WRITE direction is logged too.** It is console output, so it belongs in this stream;
   leaving it out made a reconstruction that prints through it indistinguishable from one that prints
   nothing. It must not consume a staged key — the two directions share one trap number — and it is
-  not tallied as a poked-input call, since a program that merely prints reads nothing. Bubble Ghost's
-  own `Crawio` sites are all reads, and its C library prints through `Cconout`.
+  not tallied as a poked-input call, since a program that merely prints reads nothing. (C libraries usually print through `Cconout`; `Crawio`
+  sites met so far are all reads.)
 
 ### GEMDOS `Cauxout` (0x04) and `Cprnout` (0x05) — the console's two siblings
 
@@ -2540,9 +2473,8 @@ invented, so `os_cauxin()` refuses unconditionally and the oracle's dispatch lea
 `default` arm. The day a case needs to feed the line, the shape is `os_console_take_key`'s over a
 second staged stream.
 
-**Reached by:** Bubble Ghost's C library, one site each and none of them on a path the game takes —
-`c_auxout_write` @ `0x16ba8` (`c_write`'s AUX: arm) and `c_prtout_write` @ `0x16bd6` (its PRT: arm),
-both of which ignore what the trap returns; `c_conin` @ `0x16518` takes `Cauxin` on the AUX: handle.
+**Reached by:** a C library's AUX: and PRT: arms (a `write` to those handles, a `conin` on AUX:),
+typically on no path the game takes, and ignoring what the trap returns.
 
 ### GEMDOS `Fdelete` (0x41) — a file call that ANSWERS a GEMDOS error (`Fopen` does too, for a name declared absent)
 
@@ -2568,13 +2500,12 @@ like one situation and are two:
 That is the only GEMDOS error code the model answers with, and `OS_EFILNF` is the only one it spells (it is
 also the answer for a name declared absent, below).
 
-**Reached by:** Bubble Ghost's `c_unlink` @ `0x16868`, whose sole caller is `c_open`'s truncating arm
-(`mode & OPEN_MODE_TRUNCATE`) — which `c_creat` never asks for.
+**Reached by:** a C library's `unlink`, typically called from `open`'s truncating arm only.
 
-### A name DECLARED ABSENT — the disk without the file (FMP batch 115, 2026-12-01)
+### A name DECLARED ABSENT — the disk without the file
 
-**The routine it is for.** FMP's `game_disk_present` asks "is the game disk in?" by `Fopen("toutspr.pak")`, and
-the disk prompts loop on that answer until the player swaps disks. Under the model above the disk could never be
+**The routine it is for.** A game that asks "is the game disk in?" by `Fopen` of one of its files loops
+its disk prompts on that answer until the player swaps disks. Under the model above the disk could never be
 out (an unstaged Fopen refuses the run) nor change mid-run, so only the prompts' no-prompt path ran.
 
 **What it is.** Each staged-file entry has one more u32 right after the capacity, `OS_FS_OFF_ABSENT` (offset 36;
@@ -2602,7 +2533,7 @@ stale handle, the flag cleared then opened, and a search skipping it.
 run's sentinel and returns, so `osh_run`'s loop stops there and reports the run as REACHED, exactly
 as one arriving at the function's `rts` does. There is nothing after a `Pterm` to execute, so
 anything else would be a truncated run reported as a failure — and the routines that end this way
-(Bubble Ghost's `c_exit`, Joust's quit tail) have no `rts` to be diffed at otherwise. No register is
+(a C library's `exit`, a game's quit tail) have no `rts` to be diffed at otherwise. No register is
 set: on the real machine `Pterm` never comes back, so whatever `D0` held at the trap is the program's
 own leftover and not an answer the model is making. A run's registers after a `Pterm` are the
 project's business, not a claim.
@@ -2652,14 +2583,12 @@ phase parts company with TOS on purpose. `osh_run` enters its trap arms on a **P
 page arrives at `0x120` on its own, and the "call frame" is then read off a zero stack: selector 0,
 return address 0. Modeling selector 0 would end every such run **cleanly** — a truncated image
 reported as a complete one — in place of the refusal that is the only sign the program went off the
-rails. Measured (2026-09-06): with `Pterm0` modeled, five of Joust's `update_egg_physics`
-cases go green, each a deliberate runaway whose entire evidence is that it never ends. A zero
-selector is what "there was no GEMDOS call here" looks like, so it stays on the `default` arm. No
-game's C library needs it: Bubble Ghost's own exit path is `Pterm`.
+rails: with `Pterm0` modeled, deliberate runaway cases, whose entire evidence is that they never end,
+go green. A zero selector is what "there was no GEMDOS call here" looks like, so it stays on the
+`default` arm. C libraries exit through `Pterm`.
 
-**Reached by:** Bubble Ghost's `c_exit_pterm` @ `0x14d16` (and `c_exit` @ `0x14d2c`, whose tail it
-is, reached from `crt0` and from `c_conin`'s Ctrl-C arm); Joust's quit tail at `0x11d4c` and its
-title screen's Ctrl-C branch.
+**Reached by:** a C library's `exit` (from `crt0` and from a console read's Ctrl-C arm), and a game's
+quit tail.
 
 ### GEMDOS `Malloc` on the CANDIDATE side
 
@@ -2757,8 +2686,7 @@ tallying reddens 2; `Pterm` returning from the trap instead of ending the run re
 fixed exit code reddens 4 and recording nothing reddens 4; the candidate's `os_pterm` recording
 nothing reddens 4; recording an event AFTER one instead of refusing it reddens 2; never setting
 `g_terminated` reddens 2 and serving a `stop_pc` the run terminated before reddens 1; and modeling
-`Pterm0` as `Pterm(0)` reddens 1 here — plus the five Joust cases named in its own section
-above, which is the measurement that decided it.
+`Pterm0` as `Pterm(0)` reddens 1 here — plus the runaway cases named in its own section above.
 
 **The `g_terminated` mutant SURVIVED the first sweep, and the hole was the sweep's.** `make` compares
 mtimes at about one-second granularity, so a script that edits `oracle/shim.c` and immediately builds
@@ -2800,18 +2728,15 @@ reconstruction that loads a picture's palette and one that silently drops it are
 palette load is the picture the player sees — and it was reachable by nothing. A game's XBIOS
 trampoline is inside a verified core, so an on-target build with an include-path seam had no name to
 shadow: it could only *reissue* the call from the composition boundary AFTER the slice that would
-have made it. Bubble Ghost shipped that, and the cost was measurable by a person and by no check:
-`show_presentation` loads the presentation's palette and then hands control to a second program that
-plays a digitised voice, so the picture was in the DESKTOP's colours for the whole length of the
-speech (Bubble Ghost). The door removes the latency by giving the
+have made it. The cost is measurable by a person and by no check: a palette loaded just before control
+passes to a second program (a sample player) leaves the picture in the DESKTOP's colours for the whole
+time that program runs. The door removes the latency by giving the
 target something to substitute, and the ledger is what makes the substitution verifiable.
 
-**IT FOUND THREE MISSING CALLS ON ITS FIRST RUN**, which is the argument for the phase restated as a
-measurement. Bubble Ghost's `frame_blow_or_recover` and `frame_death_sequence` reproduced the trap
-trampoline's three save slots and made no call at all — the ghost's colour never changed when its
-breath ran out — and every battery over both routines was green, because the only difference was
-off-image. Adding the door reddened forty-five cases until the three `os_setcolor` calls were
-written.
+**IT FINDS MISSING CALLS**, which is the argument for the phase restated as a measurement. A
+reconstruction can reproduce a trap trampoline's save slots and make no call at all — a colour that
+never changes on screen — while every battery is green, because the only difference is off-image;
+with the door, those cases redden until the `os_setcolor` calls are written.
 
 **WHAT THE LEDGER CANNOT CARRY, and it is Setscreen's.** An event is one 32-bit value and that call
 has three arguments, so the entry is the logical base alone; the physical base and the resolution
@@ -2821,10 +2746,9 @@ than it was and it is not closed.
 
 **`tos_xbios_video_unmodeled = true`** in a `project.toml` drops the four kinds from BOTH streams
 before they are compared (`harness._vet_os_event_state`). It is for a project that models the group
-through seams of its OWN — Joust returns `Setpalette`'s table address and `Setcolor`'s colour word
-from the reconstruction so a test can compare them against the argument the ORACLE pushed; BuggyBoy
-routes all four through `src/os.c`'s empty `g_*` bodies, which its `.PRG` build replaces. Both
-declare it. The waiver reproduces exactly the coverage every project had before this phase existed,
+through seams of its OWN — returning `Setpalette`'s table address and `Setcolor`'s colour word from
+the reconstruction so a test can compare them against the argument the ORACLE pushed, or routing all
+four through `src/os.c`'s empty bodies, which its `.PRG` build replaces. The waiver reproduces exactly the coverage every project had before this phase existed,
 and retiring one is a reconstruction pass — every call site routed through its door — not a config
 change.
 
@@ -2839,8 +2763,8 @@ image holds there, as with any other vector.
 **Refused:** a number whose slot is one of the four trap vectors the oracle borrows for its own
 dispatch during a run (GEMDOS #1, GEM #2, BIOS #13, XBIOS #14). The run's view of those slots is the
 harness's magic addresses, not the program's, so a "previous vector" read there would be fabricated.
-A slot past the image is refused too. First user: Full Metal Planète's install_swap_trap /
-remove_swap_trap (trap #5, number 0x25), 2026-11-27.
+A slot past the image is refused too. (A game installing its own trap handler, `trap #5` = number
+0x25, is the typical user.)
 
 ## GEMDOS `Fgetdta` / `Fsfirst` / `Fsnext` (0x2f / 0x4e / 0x4f) — a directory search over the table
 
@@ -2865,8 +2789,8 @@ image, and an `Fsnext` with no `Fsfirst` before it.
 `Keytbl(unshift, shift, caps)` answers the KEYTAB struct (`OS_KEYTAB`, three pointers) after storing
 each argument that is not `-1`. A pointer still `0` is first given its default table at
 `OS_KEYTBL_TABLES + n * 128`. Those tables are the case's **declared keyboard layout**, poked like a
-staged keystroke (zeros when a case declares none), and the call tallies as poked input. First user:
-Full Metal Planète's detect_keyboard_layout (AZERTY when the unshifted table maps scancode $10 to 'a').
+staged keystroke (zeros when a case declares none), and the call tallies as poked input. A keyboard
+layout detection (AZERTY when the unshifted table maps scancode $10 to 'a') is the typical user.
 
 ## Interrupt handlers — an entry frame so `rte` ends the run
 
@@ -2883,14 +2807,14 @@ The ST answers the YM2149 across `$ff8800..$ff88ff` and decodes on address bit 1
 at `$ff8800 + 4k` is the select latch and `$ff8802 + 4k` the data port (shim.c `psg_decode`). That is
 what a `movep.l` to `$ff8800` reaches: its four bytes land on `$ff8800`, `$ff8802`, `$ff8804` and
 `$ff8806`, i.e. two select/data pairs. Odd bytes, and READS through a mirror, stay unmodeled. Pinned end
-to end by Full Metal Planète's sample handlers (batch 89), whose oracle ledger must match the C's
-`psg_port_write` pairs.
+to end by a project's sample handlers (FMP's), whose oracle ledger must match the C's `psg_port_write`
+pairs.
 
-## Declared calls — a call with no model, its result declared by the case (FMP batch 102, 2026-11-29)
+## Declared calls — a call with no model, its result declared by the case
 
 **The routine it is for.** A LIBRARY BINDING: a function whose whole job is to push its arguments, trap, and hand back
-d0 -- FMP's GEMDOS Fattrib / Fdup / Fforce / Frename and XBIOS Initmous / Xbtimer / Floprd / Flopwr / Flopfmt bindings,
-which the game never even calls. None of those calls has a model, and their effects (an attribute, a redirected handle,
+d0 -- a C library's GEMDOS Fattrib / Fdup / Fforce / Frename and XBIOS Initmous / Xbtimer / Floprd / Flopwr / Flopfmt
+bindings, which the game may never even call. None of those calls has a model, and their effects (an attribute, a redirected handle,
 an MFP timer, a disk sector) are each a model the kit would have to grow -- for code whose only claim to verify is its
 argument order. Refusing them leaves the bindings unverifiable for good.
 
@@ -2916,7 +2840,7 @@ the ledger, and is caught there.
   (os.h's `os_declarable`, one list for both shores and for emu's encoder): a declared Pterm0 would carry a run past a
   process exit, and a runaway PC's zero frame reads as one.
 - **Pexec is declarable in mode 0 (load and go) only** (os.h's `os_declared_frame_ok`, both shores and the encoder;
-  FMP's run_emblemes, batch 116). As for every declared call the child's effects are NOT modeled, and on an ST (no
+  a game starting a second program). As for every declared call the child's effects are NOT modeled, and on an ST (no
   memory protection) a child can leave vectors, system variables, the screen, the free pool and files changed: the case
   verifies the frame and d0, nothing a caller does afterwards with them. Mode 0 is the one whose d0 is, by contract, a
   plain exit code; every other mode (3-7) hands back or runs a basepage the parent then uses, and stays refused even
@@ -2934,14 +2858,12 @@ comparison, an undeclared call still refused, an unused declaration refused, a d
 declared unstaged Fopen still refused, the XBIOS and BIOS doors, the candidate's declaration cleared at the next arm,
 the calls refused on purpose and a malformed declaration refused by the encoder.
 
-## Hardware sequences and the DMA/FDC group (FMP batch 114, 2026-12-01)
+## Hardware sequences and the DMA/FDC group
 
-**The routine it was for.** (FMP removed its copy protection on 2026-12-06, and with it the group's only user; the
-model stays, tested by the kit's own tests, for the next game that drives the controller.) FMP's copy protection
-(`copy_protection_check_body`, $262DC) drives the WD1772 itself:
-it seeks track 79, then up to 69 times reads the track's sector IDs by DMA (`fdc_read_sector_ids`: the DMA address
-counter stored, the read command, the wait, then the counter read back, byte by byte) and the controller's status
-(`fdc_force_interrupt`: `move.w (a0),d1` at $ff8604). Each read is of a byte the drive changes between reads, and
+**The routine it is for.** A copy protection that drives the WD1772 itself (the kit's own tests pin the
+model): it seeks a protected track, then dozens of times reads the track's sector IDs by DMA (the DMA
+address counter stored, the read command, the wait, then the counter read back, byte by byte) and the
+controller's status (`move.w (a0),d1` at $ff8604). Each read is of a byte the drive changes between reads, and
 one run reads each of them dozens of times.
 
 **The group.** `$ff8604` (as two byte slots, high and low), `$ff8609`/`$860b`/`$860d` (the DMA address counter,
@@ -2966,7 +2888,7 @@ one byte describes every read of it. At most `OS_HW_SEQ_MAX` (128) bytes; the sl
 **What it does not model.** The DMA's own memory writes: the sector IDs the chip would copy into the buffer are not
 written by either side, so a case seeds the buffer, and both sides read the same bytes. Nor what the drive does: the
 lists are the case's claim about it, as every hardware seed is. A STATIC slot (GPIP) still takes one byte, so a poll
-on it can exit at the first read or never: a loop that needs GPIP to CHANGE (Zynaps's ACIA loop below) is still out.
+on it can exit at the first read or never: a loop that needs GPIP to CHANGE (the ACIA loop below) is still out.
 
 Pinned by `test/test_hw_model.py` (both shores: the word read's halves, a store not stale, a sequence served in order
 and exhausted, the group off, `hw_read16` of a non-pair refused) and `test/test_hw_write_differential.py` (at the
@@ -2979,27 +2901,27 @@ address refused).
 sequences and the DMA/FDC group"); a static slot still takes one byte, so a loop that spins until a static
 register's bit changes can be declared to exit at once or never.
 
-**Zynaps's `ikbd_acia_isr` @ `0x14456` IS the routine waiting on it, and the slot above serves only
-part of it.** The handler reads the port once per PASS, and its last two instructions are
-`btst #4,$fffffa01 / beq.s $14456` — a branch back to its own entry with no `rte` between, so one
+**An IKBD ACIA interrupt handler is the routine waiting on it, and the slot above serves only part of
+it.** A handler that reads the port once per PASS and ends `btst #4,$fffffa01 / beq.s <entry>` — a
+branch back to its own entry with no `rte` between, so one
 interrupt can pop the port several times. Each pass is servable on its own; the LOOP is not, and it
 needs a sequence on TWO addresses: the data port's successive bytes (declarable now), and a GPIP whose
-bit 4 must change from asserted to idle for the loop to end (a STATIC slot cannot say that).
-Zynaps records the surviving
-mutant that leaves — a candidate that drops the loop and services exactly one byte passes every
+bit 4 must change from asserted to idle for the loop to end (a STATIC slot cannot say that). The
+surviving mutant is a candidate that drops the loop and services exactly one byte: it passes every
 drivable case.
 
-**A REGISTER THAT READS BACK WHAT THE RUN JUST WROTE.** Zynaps's boot programs the MFP's Timer B data
+**A REGISTER THAT READS BACK WHAT THE RUN JUST WROTE.** A boot that programs the MFP's Timer B data
 register and then spins until it reads the value back (`move.b #$ac,$fffa21` / `cmpi.b #$ac,$fffa21`
-/ `bne`, at `0x10626` and `0x10664`, and twice more in `title_attract_loop`). Neither half of the
+/ `bne`). Neither half of the
 model fits: unmodeled, the read answers `0` and the spin never ends; declared as a Phase 7 slot, the
 run's own store makes the seed STALE and the case is refused — correctly, because the seed describes
 the byte the chip held on ENTRY. The shape it wants is Phase 6's YM2149 register FILE one address
 over: a slot whose write updates what a later read is served, which is not a fabrication because the
-value is one the run itself produced, identically on both sides. Zynaps slices around the four spins
-rather than model them; Zynaps records the twenty bytes that costs.
+value is one the run itself produced, identically on both sides. The Timer B data register is not in
+the opt-in MFP group (whose write-through covers IERA..TADR only), so a project slices around such
+spins rather than model them.
 
-`Dgetdrv` (0x19) appears in Joust and is **not** modeled: its answer is a property of the machine the
+`Dgetdrv` (0x19) is **not** modeled: its answer is a property of the machine the
 harness does not have. `Pexec` (but a declared one in mode 0: "Declared calls"), `Cauxin` (0x03), `Pterm0` (0x00), GEM opcodes outside the set in
 Phase 12, Fsetdta, and every BIOS selector but `Bconstat`/`Bconin`/`Bconout(dev 4)`/`Setexc` are in the same position.
 They raise. `Cauxin` and `Pterm0` have reasons of their own rather than "nobody has needed it" —

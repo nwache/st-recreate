@@ -89,7 +89,7 @@ def long_word(cases, name):
 def test_a_wait_on_a_byte_nothing_writes_does_not_return_without_a_schedule(cases):
     """RED FIRST, and the whole reason the model exists.
 
-    The planted routine is Wonder Boy's pause wait in miniature: a byte compare and a branch back to
+    The planted routine is a pause wait in miniature: a byte compare and a branch back to
     it. With nothing declared, the byte never changes and the run ends at the instruction cap with
     its memory mid-execution — which `emu.run` reports as "did not reach rts". No differential can be
     written for such a routine at all until something outside it can store.
@@ -108,8 +108,8 @@ def test_a_declared_wait_site_counts_arrivals_with_NO_SCHEDULE_AT_ALL(cases):
     times and gives up — the reconstruction still polls, and those polls still have to be compared
     against something. `oracle/shim.c` used to gate its arrival counting on the SCHEDULE's length,
     so such a case counted real polls against ZERO arrivals: an unconditional red about nothing,
-    which two Flying Shark batteries worked round by carrying a dummy entry that could never come
-    due (Flying Shark, "Follow-ups the kit should absorb"). The gate is
+    which two earlier batteries worked round by carrying a dummy entry that could never come
+    due. The gate is
     the SITE count now.
 
     A release wait cannot BE this case with more than one iteration in it — with nothing to change
@@ -364,7 +364,7 @@ def test_sites_past_the_cap_are_dropped_and_counted(cases):
 def test_two_waits_in_one_run_are_counted_separately(cases):
     """THE ARRANGEMENT THE PER-SITE COUNTERS EXIST FOR, on the oracle.
 
-    The routine is Wonder Boy's `flip_screen` in miniature: a first wait whose byte the case seeds
+    The routine is a two-wait screen flip in miniature: a first wait whose byte the case seeds
     ALREADY RELEASED, so it falls through in one arrival, and a second declared at `nth`. The two
     counts are 1 and `nth`; their SUM is what a run total would have reported, and the case below is
     what shows the sum is not enough.
@@ -388,9 +388,8 @@ def test_a_port_that_DELETES_the_first_wait_is_caught_by_the_per_site_counts(cas
     Against run TOTALS this mutant was invisible: with `nth` counted over the run, the store fired on
     the run's Nth poll whichever body ran, so the faithful port's second wait spun one iteration
     FEWER than the original's and the first wait's poll made the sum back up — arrivals == polls, on
-    a port that had deleted a whole wait. (Wonder Boy's `flip_screen` is the live arrangement;
-    Wonder Boy's batch 42 phase C ran the old model against this port and
-    recorded it SURVIVING.)
+    a port that had deleted a whole wait. (A screen flip with two VBL waits is the live arrangement;
+    the old model, run against such a port, let it SURVIVE.)
 
     Per site there is nothing to cancel with: site 0 is 0 polls against 1 arrival. The RUN TOTAL
     separates them too, and that is the per-site FIRING rule's own contribution rather than the
@@ -494,7 +493,7 @@ def test_the_longword_wait_polls_once_per_arrival_at_full_width(cases):
 
     Before it existed a longword wait had to be spelt as `sched_poll16` one width down — polling the
     clock correctly and DISCARDING the word it handed back, then re-reading the address at full
-    width (Flying Shark's `render_frame` VBL wait). That is right about the count and silent about
+    width (a frame VBL wait). That is right about the count and silent about
     the width, which is exactly the kind of thing a third caller gets wrong.
     """
     oracle = scalars(cases, "long_released_at_the_third_arrival")
@@ -572,7 +571,7 @@ def test_the_probe_and_this_suite_agree_on_the_bytes():
 
 def test_the_widths_os_sched_store_carries_are_the_ones_emu_py_mirrors():
     """`emu.SCHED_WIDTHS` is a MIRROR of a rule that lives in C — `os_sched_store`'s width guard —
-    and CLAUDE.md §5 requires the mirror to be pinned rather than duplicated. Its two neighbours
+    and CLAUDE.md's no-duplicated-logic rule requires the mirror to be pinned rather than duplicated. Its two neighbours
     already are (the sizes are read back from the `.so`, the trigger kinds are in
     test_os_memory_map.py's PINNED tuple); this is the third.
 

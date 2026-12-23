@@ -374,7 +374,7 @@ OS_VDI_DEFAULT_FILL_STYLE = 1
 
 # Did the modeled Malloc heap sit inside this project's own program AT IMPORT? A snapshot, and the
 # one thing here that is: it is what a project's own heap-guard suite asserts to prove its waiver is
-# not vacuous (Joust and Zynaps, test_heap_guard.py's
+# not vacuous (a test_heap_guard.py's
 # test_guard_is_armed_for_this_project). _vet_os_memory_map() below does NOT read it — see the note
 # under it — so moving the base in a test cannot make this line disagree with a refusal.
 #
@@ -385,7 +385,7 @@ OS_VDI_DEFAULT_FILL_STYLE = 1
 _HEAP_OVER_PROGRAM = emu.heap_overlaps_program()
 
 # The CHECK below caches neither overlap question, and reads both live through emu:
-# _vet_os_memory_map() is re-runnable — Joust pins the
+# _vet_os_memory_map() is re-runnable — a project can pin the
 # import-time check by monkeypatching loader.LOAD_BASE and calling it again, and the kit's own
 # test/test_heap_base.py does the same with emu.OS_HEAP_BASE — which a value frozen at import would
 # silently ignore. On make_image's hot path the cheap range test short-circuits ahead of the
@@ -448,7 +448,7 @@ def _vet_os_memory_map():
     checked HERE AGAINST THE PROGRAM. Both used to be covered incidentally by the `load_base >=
     0x620` floor below — every project loaded at 0x10000, so both regions were necessarily below
     every program — and the poked-input waiver removes exactly that coverage: at
-    Wonder Boy's load_base of 0x3f8, 0x500 and 0x8000 are both inside a live program. The
+    a load_base of 0x3f8, 0x500 and 0x8000 are both inside a live program. The
     Kbdvbase READER is caught per run by emu._vet_no_poked_input_read, but only while the poked
     block ALSO overlaps (that guard's predicate is about the block, not about 0x500);
     Physbase/Logbase are caught by nothing at all. See TRAP_MODEL.md, "Two regions this leaves
@@ -480,10 +480,9 @@ def _vet_os_memory_map():
     heap_base = emu.OS_HEAP_BASE                 # the CONFIGURED base; live, so this is re-runnable
     heap_source = emu.heap_base_source()         # ...and where it came from: the key, or os.h
     if heap_base < OS_POKE_BLOCK_END:
-        # DELIBERATELY NOT SPELT "poked input block": Joust's test_os_traps.py and
-        # Wonder Boy's test_poked_input_guard.py both `pytest.raises(match=...)` on that
-        # phrase to pin the OVERLAP refusal at the end of this function, and a second refusal
-        # carrying it would let those cases pass on the wrong one.
+        # DELIBERATELY NOT SPELT "poked input block": a project's tests may `pytest.raises(match=...)`
+        # on that phrase to pin the OVERLAP refusal at the end of this function, and a second
+        # refusal carrying it would let those cases pass on the wrong one.
         raise RuntimeError(
             f"the Malloc arena starts at {heap_base:#x} ({heap_source}), at or below the "
             f"console-key poke block (OS_POKE_BLOCK_END {OS_POKE_BLOCK_END:#x}, "
@@ -628,8 +627,8 @@ def _note_served_over_a_model_field(addr, length):
     """Record a served poke that lands on a field the OS model also names.
 
     The declaration says those bytes are the GAME's; it cannot say the author meant them that way
-    on the day. Wonder Boy's `$604` IS `OS_CON_CHAR` in full, so `make_image({OS_CON_CHAR: ...})` —
-    a hand-staged console key, the idiom Joust's suite uses — is now SERVED here instead of refused,
+    on the day. For a game whose own `$604` IS `OS_CON_CHAR` in full, `make_image({OS_CON_CHAR: ...})` —
+    a hand-staged console key, an idiom in use — is SERVED here instead of refused,
     and would silently become a game-data seed. Recording it is what lets that be noticed: the
     project's own battery asserts the ledger holds exactly the spans it means to stage.
     """
@@ -820,7 +819,7 @@ def set_base_image(image):
 
     THE IMAGE A DIFFERENTIAL STARTS FROM is BASE_IMAGE — the .PRG loaded and relocated — for every
     project whose functions are entered on the machine the loader leaves. Not every program is:
-    Bubble Ghost's crt0 ends by running `init_globals`, which writes some 15,700 bytes of non-zero
+    a C program's crt0 that ends by running an `init_globals` writes thousands of bytes of non-zero
     initialisers into a bss the loaded image holds as ZEROES, so a case staged on BASE_IMAGE runs
     against a program whose tables are all zero. It goes green, and it is green about a machine that
     never exists at run time.
@@ -857,7 +856,7 @@ def make_image(pokes=None):
     a poke that is never applied changes nothing. The two builders above check earlier and more
     kindly, but they are not the whole surface: the block holds three kinds of state and the kit
     ships two builders, so hand-writing {OS_RANDOM_VALUE: ...} into a poke dict is the ONLY way to
-    stage an XBIOS Random, and that idiom is in use (Joust).
+    stage an XBIOS Random, and that idiom is in use.
     """
     img = bytearray(_DIFFERENTIAL_BASE)
     for addr, data in (pokes or {}).items():
@@ -872,30 +871,23 @@ def candidate_image(img):
     A COPY of ``img``, never an alias of it: a caller that needs the reconstruction to write through
     a buffer it already holds is a different shape and must not come here.
 
-    EIGHT CALL SITES, and the number is grepped rather than remembered
+    The call sites are grepped rather than remembered
     (``grep -rn 'candidate_image(' tools projects --include='*.py'``): this module's ``differential``
-    and its attribution pass, Bubble Ghost's ``test_sound_asm.py`` (an ASM TWIN's differential, which
-    runs the C core on its own to compare the twin against), and five in Wonder Boy —
-    ``leaf.run_candidate_only`` plus the four
-    enumerations that drive the candidate directly with no oracle beside them (``test_behavior.py``'s
-    65,536 raw type values, its 256 swoop states and its 256 pickup indices, and ``test_sound.py``'s
-    refusal stepping). Those four matter most: they are the WILDEST pointers any case computes, so a
+    and its attribution pass, plus whatever a project's own tests add — an ASM TWIN's differential
+    (which runs the C core on its own to compare the twin against), or an enumeration that drives the
+    candidate directly with no oracle beside it (every raw value of a type byte, every state of a
+    table). The enumerations matter most: they are the WILDEST pointers any case computes, so a
     census taken with them outside the seam would exclude exactly the cases most likely to leave the
     image. Each used to build its own ``ctypes`` array, which meant a tool wanting the candidate's
     image placed SOMEWHERE PARTICULAR had to wrap every glue and every runner instead of replacing
     one function — and a runner it missed ran unguarded while the tool reported a clean sweep.
     ``guarded_image.py`` is that tool and this is what it replaces.
 
-    **SIX SITES IN THE SIBLING PROJECTS ARE STILL OUTSIDE IT**, registered rather than routed
-    (Wonder Boy STATUS.md, batch 43 phase C): BuggyBoy's ``test_game_update_real_course.py``,
-    ``test_object_dispatch_real.py``, ``test_obj_blit_engine.py`` and ``test_sound.py``, Joust's
-    ``test_input.py`` and ``test_player.py``, plus BuggyBoy's ``render/atari/game_smoke.py``. Three of
-    them ALIAS a caller's live buffer rather than copying one, so they are not this function's shape
-    at all and need a second seam or a change of their own. A guarded sweep of either project would
-    under-report until they are dealt with, and neither project has one.
+    A test that ALIASES a caller's live buffer rather than copying one is not this function's shape
+    and stays outside it; a guarded sweep does not see it.
 
-    Never live twice at once: the attribution pass runs strictly after the plain one, and the four
-    enumerations above hold their buffer across a loop that calls no differential — so a replacement
+    Never live twice at once: the attribution pass runs strictly after the plain one, and an
+    enumeration like those above hold their buffer across a loop that calls no differential — so a replacement
     is free to hand back the same storage every call. A new caller that breaks that must not use it.
     """
     return (ctypes.c_uint8 * IMAGE_SIZE).from_buffer(bytearray(img))
@@ -1147,7 +1139,7 @@ def _vet_write_ledger_below_cap(entry, o_regs):
     HERE AND NOT IN `emu.run`, deliberately. Truncation fabricates nothing: the final memory is the
     run's own and so is every register. A bare `emu.run` caller that never looks at the write set is
     therefore served — a Copylock run into the blob fills the ledger honestly and is compared on its
-    MEMORY (Wonder Boy's test_copylock.py). A DIFFERENTIAL is where a write set becomes a
+    MEMORY. A DIFFERENTIAL is where a write set becomes a
     claim, so this is where it is refused. The split, and its precedent, are stated in `emu.run`.
     """
     if not o_regs.get("writes_truncated"):
@@ -1551,7 +1543,7 @@ def _vet_schedule_ran_the_same_wait(entry, o_regs):
     not this comparison, and saying so is the honest reading of the measurement. Against run TOTALS a
     run with two waits balances by cancellation: the candidate's store fires an iteration early on
     the second wait and the first wait's poll makes the sum up, so a port that DELETED the first wait
-    matches (os.h, "WAIT SITES"; Wonder Boy's `flip_screen` is the arrangement). Keying the FIRING to
+    matches (os.h, "WAIT SITES"; a screen flip with two VBL waits is the arrangement). Keying the FIRING to
     the site is what breaks that — the entry now comes due on its own site's count, so the two sides'
     totals diverge as well.
 
@@ -1560,7 +1552,7 @@ def _vet_schedule_ran_the_same_wait(entry, o_regs):
     beside a port that moves a poll from one site to the other — and BOTH came back caught by the
     firing rule instead. No input is known that only this line catches. It stays because the day the
     firing rule stops being what it is, this is what would notice; it is not claimed as covered.
-    (Wonder Boy, batch 42 phase C.) The totals are asserted below too,
+    The totals are asserted below too,
     which costs nothing and catches a site list the two sides somehow ordered differently.
     """
     if not _has_sched or not (o_regs.get("sched") or o_regs.get("sched_sites")):
@@ -1623,7 +1615,7 @@ def _vet_hw_reads_are_declared(entry, hw_seed, o_regs):
       falsely green;
     * a false green needs something being VERIFIED. That is exactly what a differential is: the
       candidate and the oracle agreeing on a branch that a fabricated 0 chose for both of them,
-      which is the ``$ffff820a`` defect BuggyBoy shipped green.
+      which is how a ``$ffff820a`` defect ships green.
 
     Five shapes are refused, each with its own remedy, and they are tested NARROWEST FIRST:
 
@@ -1690,7 +1682,7 @@ def _vet_hw_reads_are_declared(entry, hw_seed, o_regs):
             f"{', '.join(f'{addr:#x}' for addr in undeclared)}, which this case does not declare — "
             f"so both sides were served a fabricated 0 and would agree on whatever branch it "
             f"chooses. That agreement is the false green this model exists to close (the $ffff820a "
-            f"music-tempo branch BuggyBoy shipped, invisible to its whole differential). Declare "
+            f"music-tempo branch, invisible to a whole differential). Declare "
             f"the byte the machine really holds, as the input it is: "
             f"hw_seed={{{', '.join(f'{addr:#x}: <byte>' for addr in undeclared)}}} "
             f"(TRAP_MODEL.md, Phase 7).")
@@ -1890,8 +1882,7 @@ def _vet_poison_is_attributable(entry, scheduled, o_writes):
     correct on both sides whether or not the reconstruction wrote it — the pass then reports an
     attribution nobody made, which is worse than not running it.
 
-    Wonder Boy's two waits are exactly this shape (`clr.b $879.l` over the byte the schedule
-    releases) and pass ``poison=False`` with seeded destinations instead; this is what stops the
+    Waits of exactly this shape (`clr.b $879.l` over the byte the schedule releases) pass ``poison=False`` with seeded destinations instead; this is what stops the
     next such case doing it by accident.
     """
     if not scheduled:
@@ -1952,7 +1943,7 @@ def _attribution_check(img, entry, regs, glue, o_final, o_writes, guard_lo, excl
     pc_final = bytes(buf)
     # Same fast path as the plain compare in differential(): the byte-by-byte walk below is ~200x
     # the cost of one bytes() compare over a 1 MiB prefix, and it is only ever needed to LOCATE a
-    # difference. Measured on Zynaps' suite, where every attribution pass is clean: 49 ms per call
+    # difference. Measured on a suite where every attribution pass is clean: 49 ms per call
     # against 0.24 ms, ~15% of the whole run.
     if bytes(po_final[:guard_lo]) == bytes(pc_final[:guard_lo]):
         bad = []

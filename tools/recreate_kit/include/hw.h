@@ -4,7 +4,7 @@
  * inventing one. The addresses live outside the memory image, so a read of one is invisible to the
  * image diff — and worse than invisible: the byte STEERS A BRANCH, so a fabricated 0 makes both
  * sides take the same wrong path and the differential agrees with itself. That is the `$ffff820a`
- * defect BuggyBoy shipped, green all the way to real hardware.
+ * defect that ships green all the way to real hardware.
  *
  * WHAT IS MODELED is a small named set, os.h's OS_HW_MFP_GPIP, OS_HW_SHIFTER_SYNC, the two
  * video-counter bytes OS_HW_SHIFTER_VCOUNT_MID/_LOW and the IKBD ACIA's two ports —

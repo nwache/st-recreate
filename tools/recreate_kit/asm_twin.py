@@ -31,7 +31,7 @@ absolutely (the shape the original itself uses, since the original IS the image)
 differential run at base 0 -- and would fault the moment the target build handed it a real pointer.
 Placing the image high is the one arrangement in which that mistake cannot survive the suite.
 
-Usage (see Zynaps for the worked case):
+Usage:
 
     twins = AsmTwins(build_dir / "asm")          # loads twins.elf + twins.bin once
     out   = twins.call(image, "scroll_emit_column_shift2_asm", workspace, page, edge)
@@ -111,7 +111,7 @@ IMAGE_GUARD_BYTES = 0x10000
 #     door_<name>:  jmp <name>                  /* on target — a TAIL jump, so the core's own
 #                                                 * `rts` returns to the twin's call site */
 #
-# A stub may be fatter than that — Zynaps's `frame.S` stubs push the arguments, `jsr` the callee and
+# A stub may be fatter than that — stubs that push the arguments, `jsr` the callee and
 # regain control to unwind them and set the flag the original's callee answers in, which is exactly
 # where such work belongs since the stub exists in both builds. All the door asks is the ordinary
 # m68k SysV frame where it is reached: the return address at A7, the C arguments at A7+4, A7+8, ...
@@ -137,7 +137,7 @@ def asm_door_flags():
 #
 # The m68k SysV ABI's callee-saved registers. A twin saves them in a `movem` prologue and restores
 # them in its epilogue, exactly as the original does — and NOTHING ELSE OFF TARGET LOOKS AT THEM.
-# Measured on Zynaps's `draw_sprite_masked_asm`: drop `%d7` from both `movem` lists, correct the
+# Measured on a masked sprite blitter twin: drop `%d7` from both `movem` lists, correct the
 # frame size to match, and `make test` stays green — the image is identical, the return value is
 # identical, and the COST PIN GETS CHEAPER — while on the machine the twin returns with its caller's
 # `%d7` holding a sprite's planes. The only surface left was a play-test, whose failure signature
@@ -348,9 +348,9 @@ class AsmTwins:
         # above those. Everything higher, up to the image, is the twin's to leave alone.
         frame_end = self.stack_top + 8 + 4 * len(args)
         # `count(0) != span` and not `any(...)`: both slice the same ~1 MB, but `count` runs in C
-        # where `any` iterates in Python. Measured 4.28 ms -> 0.51 ms a sweep on Bubble Ghost's
+        # where `any` iterates in Python. Measured 4.28 ms -> 0.51 ms a sweep on a
         # 1 MiB image, which is 8.5x of a twin call's whole cost — and a twin suite makes one call
-        # per tick per case (measured 2026-09-08, Bubble Ghost wave 5b).
+        # per tick per case.
         for lo, hi, where in ((frame_end, self.image_at, "before the start of"),
                               (self.image_at + self.image_size, self.sentinel, "past the end of")):
             if mem[lo:hi].count(0) != hi - lo:

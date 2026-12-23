@@ -12,7 +12,7 @@ own memory — a record pointer, a descriptor, a collision-map cell — reaches 
 cores then agree only while whatever is next to the buffer happens to hold what the image would have.
 That is invisible to the differential in both directions: it passes when the heap is quiet and it
 kills the pytest worker when the page is not mapped. Project headers should route such addresses
-through a bus helper (Wonder Boy's `include/bus.h`); this plugin is how you find the ones that do not.
+through a bus helper (a project's `include/bus.h`); this plugin is how you find the ones that do not.
 
 IT REPLACES `harness.candidate_image` AND NOTHING ELSE, which is the whole reason that seam exists.
 An earlier draft wrapped the `glue` argument of `harness.differential` instead and had to walk
@@ -40,12 +40,8 @@ is `0x1000` here and `0x20` on Linux, where `0x1000` means something else entire
 COST: one `memmove` of the image per candidate run, which the ordinary `bytearray` copy it replaces
 was doing anyway. Measured on the sweep below: ~50-60 s guarded against ~42 s plain.
 
-FIRST USE: Wonder Boy batch 43 phase C, whose STATUS.md section OWNS the numbers — an earlier draft
-of this docstring quoted three different totals from two different versions of this plugin, which is
-exactly the drift the single-owner rule exists for. The reading, taken with the plugin as it now
-stands and against the reconstruction restored to that batch's HEAD, is **5 crashing cases of 6,140
-and 0 after the fix**: `scene_run_frame`'s scene descriptor 2.4 GiB past the buffer,
-`actor_step_right_against_map`'s actor record at $fffff0, and the two pins written to catch them.
+What it finds is the class of a pointer computed far past the buffer (a descriptor gigabytes away, a
+record at $fffff0): a handful of crashing cases in a sweep of thousands, each then pinned.
 """
 import ctypes
 import ctypes.util

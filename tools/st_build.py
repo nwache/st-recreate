@@ -29,14 +29,14 @@ is not the one they were written on can fail to read.
 
 WHERE THE BPB FIELDS COME FROM, honestly split between measurement and standard:
 
-  * MEASURED off real Atari volumes — Wonder Boy (the game's own data
-    disk) and a Robocop disk dump both carry `spc=2 res=1 nfats=2 ndirs=112
+  * MEASURED off real Atari volumes — two games' data
+    disks both carry `spc=2 res=1 nfats=2 ndirs=112
     spf=5`, and those are the numbers below.
   * STANDARD for 720 KB double-sided, and NOT evidenced by either of those volumes, because both of
     them are SINGLE-SIDED: `media=0xF9`, 9 sectors a track, 2 heads. (Measured, so the distinction is
-    not a guess: wb_disk2.st is `media=0x00 spt=10 heads=1`, robocop_disk1.st is `media=0xF8 spt=9
+    not a guess: one is `media=0x00 spt=10 heads=1`, the other `media=0xF8 spt=9
     heads=1`.) 0xF9 is the DOS/TOS media descriptor for 720K DS and 0xF8 the one for the 360K SS
-    disk RoboCop was pressed on.
+    disk the second was pressed on.
   * OVER-PROVISIONED BUT LEGAL: `spf=5`. This layout has 711 clusters, and FAT12's byte-and-a-half
     per entry needs only 1,070 bytes — three sectors. Five is what the measured volumes carry and
     what TOS's own formatter writes; the two spare sectors per copy cost 2 KB and buy compatibility
@@ -63,7 +63,7 @@ DIR_ENTRY_BYTES = 32
 DIR_NAME_BYTES = 11                                         # eight of stem and three of extension
 DIR_STEM_BYTES, DIR_EXTENSION_BYTES = 8, 3
 # Bytes 12..21 of a directory entry: DOS later spent them on creation time and the high half of the
-# cluster number, and TOS leaves every one of them zero. `bin/wb_disk2.st`'s own entries read zero.
+# cluster number, and TOS leaves every one of them zero. A pressed game disk's own entries read zero.
 DIR_RESERVED_SPAN = 10
 ROOT_SECTORS = ROOT_ENTRIES * DIR_ENTRY_BYTES // SECTOR_BYTES
 MEDIA_BYTE = 0xF9                                           # double-sided, 9 sectors a track
@@ -91,7 +91,7 @@ FAT_ENTRY_BITS = 12
 FAT_ID_HIGH_NIBBLES = 0xF00
 
 # Directory-entry field values. `ATTR_NONE` and not DOS's archive bit because that is what a pressed
-# Atari disk carries — every root entry of Wonder Boy reads `attr=0`.
+# Atari disk carries — every root entry of a pressed game disk reads `attr=0`.
 ATTR_NONE = 0x00
 ATTR_VOLUME_LABEL = 0x08
 ATTR_DIRECTORY = 0x10

@@ -30,6 +30,3 @@ the batch loop the reconstruction runs on. Then the doc for the task at hand.
 
 Packed and encrypted executables must be unpacked before the pipeline starts; this repository holds no unpacker
 (`binary-formats.md`, "Expect packed files").
-
-The games these docs cite besides Full Metal Planète (Buggy Boy, Joust, Wonder Boy, Bubble Ghost, Zynaps, BLACK ICE,
-Flying Shark) are where a rule was first measured, in earlier work that is not part of this repository.

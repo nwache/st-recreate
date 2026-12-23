@@ -3,7 +3,7 @@
 ``tools/recreate_kit/include/os.h`` — compiled into both the oracle shim and every reconstruction's
 OS wrappers — is the canonical declaration of the staged-file table layout, the modeled Malloc base
 and the harness-poked input block. Its Python mirror is split across three files (``PY_MIRRORS``
-below says which holds what and why). CLAUDE.md §5 requires one canonical definition with the other
+below says which holds what and why). CLAUDE.md's no-duplicated-logic rule requires one canonical definition with the other
 pinned equal by a test; C and Python cannot import each other, so this parses both sources textually.
 
 Drift here is not loud on its own: os_fopen would simply look at a table address the harness never
@@ -160,7 +160,7 @@ def test_every_low_model_address_is_guarded_or_declared_unvetted():
     short list of regions this repository knows are unvetted.
 
     A region below LOW_REGION_END can land inside a program that loads at a low base — which
-    Wonder Boy does, at 0x3f8, because its game runs at the absolute address 0x400. The block
+    a program running at the absolute address 0x400 does, at 0x3f8. The block
     at [OS_CON_PENDING, OS_POKE_BLOCK_END) is guarded from both sides (harness.make_image refuses a
     poke into it; emu.run refuses a run whose traps read it). The two below are not, and are recorded
     as such in TRAP_MODEL.md — so this case exists to make a THIRD one impossible to add quietly:

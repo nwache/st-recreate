@@ -2,8 +2,8 @@
 
 `harness.make_image()` copies `harness.BASE_IMAGE` — the project's .PRG loaded and relocated — and
 every `differential()` is built on that copy. For most games that is the machine their functions are
-entered on. For a game whose startup writes its own state before `main` runs it is not: Bubble
-Ghost's crt0 ends by calling `init_globals`, which fills a bss the loaded image holds as ZEROES, so
+entered on. For a game whose startup writes its own state before `main` runs it is not: one
+game's crt0 ends by calling `init_globals`, which fills a bss the loaded image holds as ZEROES, so
 a case staged on BASE_IMAGE runs against a program whose tables are all zero and goes green about a
 machine that never exists at run time.
 

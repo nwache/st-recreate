@@ -46,7 +46,7 @@ uint32_t osh_sched_site_arrivals(uint32_t i);
  * above the code and below PROBE_SP, in the scratch image probe_common.h describes. */
 #define WATCH_ADDR   0x3000u
 #define SCRATCH_ADDR 0x3010u
-#define HELD    0x19u   /* what the byte holds while the wait is waiting (Wonder Boy's press code) */
+#define HELD    0x19u   /* what the byte holds while the wait is waiting (a key's press code) */
 #define WANT    0x99u   /* ...and the release the wait is waiting for (that code | $80) */
 #define EVERY_STEP 0x40u   /* the repeating tick's increment: HELD + 2 * EVERY_STEP == WANT */
 #define SCRATCH_LONG 0x11223344u
@@ -86,7 +86,7 @@ uint32_t osh_sched_site_arrivals(uint32_t i);
  * the case is about the kit's cap firing, and a body guard under it would fire first and hide it. */
 #define WORD_POLL_GUARD (OS_SCHED_POLL_MAX + 8u)
 
-/* 68000 encodings. The spin is the shape Wonder Boy's pause wait has at $64e: an absolute-long byte
+/* 68000 encodings. The spin is the shape a pause wait has: an absolute-long byte
  * compare against an immediate, and a short branch back to it. (MOVE_B_ABSL_TO_D1 is in
  * probe_common.h — this was its third copy across the probes, which is the file's own threshold.) */
 #define CMPI_B_IMM_ABSL   0x0c39u /* cmpi.b #imm,(xxx).l — imm in the low byte of the next word */
@@ -128,7 +128,7 @@ static void plant_spin(void) {
 
 /* THE TWO-WAIT ROUTINE, and the arrangement the per-site counters exist for: two spins one after
  * the other, the first on a byte the case seeds ALREADY RELEASED so it falls through in one
- * arrival, the second declared and spun. It is Wonder Boy's `flip_screen` in miniature — see the
+ * arrival, the second declared and spun. It is a screen flip with two waits in miniature — see the
  * cases in main(), and os.h's "WAIT SITES" for what a run TOTAL loses here. */
 #define TWO_WAIT_SITE_1 PROBE_ENTRY
 #define TWO_WAIT_SITE_2 (PROBE_ENTRY + WAIT_BYTES)
@@ -214,7 +214,7 @@ static void arm_image(void) {
     g_image[WATCH_ADDR] = HELD;
     /* WATCH2 comes in ALREADY RELEASED, always: it is the FIRST of the two-wait routine's waits, and
      * the arrangement being modelled is one whose first wait falls through in a single arrival while
-     * the second spins (Wonder Boy's `flip_screen`). No other case reads it. */
+     * the second spins (a screen flip). No other case reads it. */
     g_image[WATCH2_ADDR] = WANT;
     plant_word(WORD_ADDR, WORD_HELD);
     plant_long(LONG_ADDR, LONG_HELD);

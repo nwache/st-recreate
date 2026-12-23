@@ -13,8 +13,7 @@
  * build if that value is ever ON. It is the kit-wide half of the pin: the -D would otherwise be
  * silently undone by a `make OCFLAGS=...`, a dropped continuation, or an upstream m68kconf.h whose
  * #ifndef guard went away, and the only thing that would notice is one project's test suite
- * (Wonder Boy's,
- * the behavioural half — it checks that Musashi HONOURS the setting). Same reasoning
+ * (the behavioural half — it checks that Musashi HONOURS the setting). Same reasoning
  * as OS_NO_REFUSAL_TALLY below: a build flag can be forgotten where an adjacent check cannot. */
 #if M68K_EMULATE_TRACE != M68K_OPT_OFF
 #error "the oracle requires M68K_EMULATE_TRACE OFF (kit.mk OCFLAGS); see TRAP_MODEL.md"
@@ -33,8 +32,8 @@ static uint32_t g_size;
  * keys it by address), so `logw` records an address the first time the run stores to it and skips it after: g_wseen
  * holds a bit per address, set exactly when the address is recorded and cleared by ledger_truncate when its entry is
  * dropped (at the next run's start, and when the vector restore's own entries are rolled back). Recording every store
- * EVENT, as it did until FMP batch 97, filled the ledger with repeats: FMP's `computer_turn`, a computer player's
- * whole turn, stored past 67M bytes, half of them pushes into one stack page.
+ * EVENT fills the ledger with repeats: a long run (a computer player's whole turn) can store tens of millions of
+ * bytes, half of them pushes into one stack page.
  *
  * THE CAP, and `logw` SATURATES at it rather than wrapping — so a run past it leaves `g_wn` sitting here and every
  * further address is dropped uncounted. That silence is why the cap is EXPORTED (osh_max_writes): emu.py mirrors
@@ -42,7 +41,7 @@ static uint32_t g_size;
  * comparison made against a truncated set. `logw` sees only image addresses (a < g_size), so with each recorded
  * once a run cannot reach 1 << 24 on any image the bus can address: the cap is a safety net now, kept with its
  * refusal for an image past 16 MB. The cost is BSS, committed a page at a time as a run fills it. (It was sized
- * from events before: BuggyBoy's `unpack_graphics` made 1,315,224 and overflowed the 1 << 20 before it.) */
+ * from events before; a graphics unpacker overflowed the 1 << 20 before it.) */
 #define MAX_WRITES (1u << 24)
 #define WSEEN_SPAN (1u << 24)                /* the 68000's 24-bit address bus: every image address is below it */
 static uint32_t g_waddr[MAX_WRITES];
@@ -193,8 +192,7 @@ uint32_t osh_sched_site_arrivals(uint32_t i) {
 
 /* --- IKBD 6850 ACIA (keyboard/joystick), $fffffc00/02 -> 24-bit bus alias $fffc00/02 -----
  * read_joystick busy-waits on the status TDRE bit then sends a command; the joystick reply
- * arrives via an interrupt we don't run (input state is instead scripted as an image global —
- * Buggy Boy's harness notes). The status byte used to be answered by a hard-coded `return 0x02` right here;
+ * arrives via an interrupt we don't run (input state is instead scripted as an image global). The status byte used to be answered by a hard-coded `return 0x02` right here;
  * since Phase 10 it is os.h's OS_HW_ACIA_STATUS — a SEEDED-READ slot whose MODEL DEFAULT is that
  * same byte, so the wait loop still terminates, a case may declare another status, and the read is
  * LEDGERED like every other modeled one instead of being invisible. os_hw_model_defaults() carries
@@ -243,7 +241,7 @@ static int      g_psg_latch_known;
  * The ledger above records the ORDER of the writes; this records their EFFECT — what the chip hands
  * back to a `move.b $ff8800,dn` read of the currently selected register. It is what makes a
  * read-modify-write ("select the mixer, read it, merge in this module's channels, write it back")
- * runnable at all, and every PSG writer in Wonder Boy is one.
+ * runnable at all, and every PSG writer in a typical game is one.
  *
  * THE CASE DECLARES THE CHIP'S PRIOR CONTENTS; THE MODEL NEVER INVENTS THEM. An RMW preserves
  * exactly the bits the game does NOT write — `ori.b #$3f,d1` on register 7 keeps the two port
@@ -265,8 +263,8 @@ static uint32_t g_psg_no_select;   /* reads this run made before ANYTHING select
  * g_psg_file above and is fed by $ff8802 writes only. Neither sees the other's stores, so a run
  * that uses BOTH would be served a read from a file it knows is stale — whichever way round. Rather
  * than answer from it, count the run unmodeled and let emu.run reject it with the diagnostic
- * osh_psg_mixed_paths backs. Joust reaches both (its sound driver calls Giaccess; its floppy
- * routine at image 0x1553c selects and rewrites PSG port A directly), so this is a live guard, not
+ * osh_psg_mixed_paths backs. A game can reach both (a sound driver that calls Giaccess; a floppy
+ * routine that selects and rewrites PSG port A directly), so this is a live guard, not
  * a hypothetical one — and the seeded read model does not retire it: it gives the direct file
  * readable contents, which is a different question from the two files agreeing. */
 static uint32_t g_psg_direct;          /* direct $ff8800/$ff8802 accesses this run (any width) */
@@ -291,8 +289,7 @@ int osh_psg_mixed_paths(void) { return g_psg_direct && g_psg_giaccess_calls; }
  *     (select latch, then data) is modeled — not the odd-address decoding a `move.w #$0e00,$ff8800`
  *     relies on, and not the mirrors. Tallying these is also what stops such an idiom from slipping
  *     past the byte callback's equality test and silently DISARMING the mixed-path guard. No game
- *     does it (Joust's three direct accesses are byte-sized and port-aligned; BuggyBoy reaches the
- *     ports by `lea` + byte ops; Wonder Boy's 35 are all byte-sized on the canonical pair), so the
+ *     met so far does it (every direct access seen is byte-sized and port-aligned), so the
  *     guard no longer rests on that property of the inputs. */
 static uint32_t g_psg_unmodeled;
 
@@ -960,7 +957,7 @@ void m68k_write_memory_32(unsigned int a, unsigned int v) {
  *
  * Pinned behaviourally on both sides, the same split as the M68K_EMULATE_TRACE #error above:
  * kit-side by tools/recreate_kit/test/test_entry_state.py, whose probe runs one `abcd` three times
- * in one process; game-side by a Wonder Boy test, over the packed-BCD accumulators
+ * in one process; game-side by a project's test, over the packed-BCD accumulators
  * that surfaced the defect. */
 #define ENTRY_SR 0x2700
 
@@ -1127,9 +1124,8 @@ static void handle_trap(int vec) {
      * the trap arms are entered on a PC MATCH against MAGIC_GEMDOS, so a runaway PC walking the
      * zero-filled vector page arrives at 0x120 on its own and the "call frame" is then read off a
      * zero stack — fn 0, retpc 0. Modeling it would hand every such run a CLEAN termination in
-     * place of the loud refusal that is the only sign the program went off the rails. Measured:
-     * five of Joust's `update_egg_physics` cases reach exactly that, and each is a
-     * deliberate runaway whose evidence is that it never ends. TRAP_MODEL.md, "Phase 13". */
+     * place of the loud refusal that is the only sign the program went off the rails. A deliberate
+     * runaway case reaches exactly that, and its only evidence is that it never ends. TRAP_MODEL.md, "Phase 13". */
     if (vec == 1 && fn == 0x4c) {
         event_log(OS_EVENT_PTERM, (uint16_t)m68k_read_memory_16(arg1));
         g_terminated = 1;
@@ -1494,7 +1490,7 @@ int osh_run(uint8_t *mem, uint32_t size, uint32_t entry,
          * of "the key is never pressed" and of any bounded poll loop — and its arrivals have to be
          * counted all the same, because the candidate's polls at that site are counted and the
          * harness compares the two. Keyed on g_sched_n alone this counted 0 against a real poll
-         * count: an unconditional red about nothing, which two Flying Shark batteries worked round
+         * count: an unconditional red about nothing, which two earlier batteries worked round
          * by carrying a dummy entry that could never come due. */
         if ((g_sched_n || g_sched_site_n) && n) sched_fire(pc, (uint32_t)n);
         if (g_cov_on && pc < COV_SIZE) g_cov[pc >> 3] |= (uint8_t)(1u << (pc & 7));   /* coverage */
@@ -1607,8 +1603,7 @@ uint32_t osh_bench_door_poison(void) { return OSH_DOOR_SCRATCH_POISON; }
  * an `extend` argument, and writes the core's answer back out. With every flag SET, X came back from
  * every callback as a deterministic 1 — so a stub that DROPPED that write-back handed the next
  * `abcd` the same 1 the poison would have left anyway, and the whole thing was green. Measured on
- * Zynaps' wave-C twin: deleting the X write-back from all four of its X-carrying trampolines left
- * its 146-case suite passing.
+ * asm twins: deleting the X write-back from X-carrying trampolines left their suite passing.
  *
  * Alternating X per callback removes the coincidence: a dropped write-back now agrees with the core
  * on at most half the callbacks, and any case making two of them differs. The other four bits stay
@@ -1689,7 +1684,7 @@ static int bench_loop(uint32_t sentinel, uint32_t max_insns) {
  * with a distinctive value, and a routine that forgot one in its `movem` list comes back with the
  * seed missing from it. Nothing else off target can see that — the image is identical, the return
  * value is identical, and the cost pin gets CHEAPER — while on the machine the caller's register is
- * gone (measured on Zynaps's draw_sprite_masked_asm; see asm_twin.AsmTwins.call). */
+ * gone (measured on a masked sprite blitter twin; see asm_twin.AsmTwins.call). */
 static uint32_t g_bench_seed[OSH_OUT_REGS];
 static int      g_bench_seed_on;
 

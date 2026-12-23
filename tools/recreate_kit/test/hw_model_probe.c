@@ -49,7 +49,7 @@ uint32_t        osh_hw_exhausted(void);
 
 #define PROBE_MAX_INSNS  32u       /* the routines are a handful of instructions */
 
-/* 68000 encodings. The byte read is the shape Wonder Boy's tempo selector has at $17c7e
+/* 68000 encodings. The byte read is the shape a music tempo selector has
  * (`btst.b #7,$fffa01`, which the 68000 executes as an absolute-long byte read); the word and long
  * forms are the same instruction widened, which is the shape the model refuses. */
 #define MOVE_W_ABSL_TO_D1  0x3239u /* move.w (xxx).l,d1 */
@@ -66,8 +66,7 @@ uint32_t        osh_hw_exhausted(void);
 /* A byte the machine cannot answer while it also answers DECLARED_BYTE — used where a case must
  * show WHICH declaration was installed. */
 #define OTHER_BYTE    0xa5u
-/* What the write-then-read case stores into the sync register: the game's own `move.b #2,$ff820a`
- * at Wonder Boy's $f91c. The model drops it, which is exactly why a read after it is refused. */
+/* What the write-then-read case stores into the sync register: a game's own `move.b #2,$ff820a`. The model drops it, which is exactly why a read after it is refused. */
 #define SYNC_50HZ     0x02u
 /* An address the model does not name while the DMA/FDC opt-in group is off (the default, and how these cases run):
  * the FDC's word register. */
@@ -283,7 +282,7 @@ int main(void) {
     seed(0, DECLARED_BYTE);
     run_and_report("undeclared_read");          /* ...and withdrawing it restores the 0 */
 
-    /* --- THE VIDEO COUNTER, the pair added for Wonder Boy's $51ac. Its two bytes are read once
+    /* --- THE VIDEO COUNTER, the pair added for a game that sums it. Its two bytes are read once
      * each per call and summed into an arithmetic result rather than branched on, so what a
      * fabricated 0 costs is not a wrong branch but a draw that collapses to a constant. Same three
      * shapes as the pair above, over the two new slots, so that "the model grew" is a claim about

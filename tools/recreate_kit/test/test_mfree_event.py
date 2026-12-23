@@ -1,5 +1,5 @@
 """Pin GEMDOS Mfree's OS event (os.h OS_EVENT_MFREE): the call is always granted and changes nothing in the image, so
-without it a free skipped, or of the wrong block, would agree (FMP batch 133: unload_music's free, gone under a mutant).
+without it a free skipped, or of the wrong block, would agree.
 kit_smoke_project's MFREE_ENTRY against kit_candidate.c's g_mfree; skips whole without the shared oracle or a C
 compiler."""
 import ctypes

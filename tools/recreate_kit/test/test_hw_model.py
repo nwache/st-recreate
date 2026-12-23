@@ -136,7 +136,7 @@ ORACLE_CASES = {
                             ledger=[(GPIP, FABRICATED)], file=_file()),
     # Declaring ONE address declares one address. The mask is per-slot, so a case that seeds the
     # GPIP and reads the sync byte is as undeclared as one that seeds nothing.
-    # THE VIDEO COUNTER, the pair the model grew for Wonder Boy's $51ac. Declared, both bytes are
+    # THE VIDEO COUNTER, the pair the model grew for a game that sums it. Declared, both bytes are
     # served and both land in the ordered ledger under their own slots.
     "vcount_pair_declared": dict(scalars={"d1": DECLARED, "unseeded": 0, "stale": 0, "wide": 0,
                                           "known": _known(VMID_BIT | VLOW_BIT), "nlog": 2},
@@ -201,8 +201,8 @@ ORACLE_CASES = {
                                              "wide": SYNC_BIT | VLOW_BIT,
                                              "known": _known(GPIP_BIT), "nlog": 0},
                                     ledger=[], file=_file(s0=DECLARED)),
-    # The run WROTE the address and then read it back — Wonder Boy's own shape, `move.b #2,$ff820a`
-    # at $f91c and `btst #1,$ff820a` at $17c90, so any whole-frame run covers both. The write is
+    # The run WROTE the address and then read it back — a whole-frame run's shape, `move.b #2,$ff820a`
+    # in one routine and `btst #1,$ff820a` in another, so any whole-frame run covers both. The write is
     # dropped (the model reproduces what these addresses ANSWER, not what storing to them does), so
     # the read is served the ENTRY declaration, which an instruction of this very run has
     # contradicted. Recorded in `stale`, its own cause because its remedy is its own: no declaration

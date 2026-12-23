@@ -38,29 +38,28 @@ value. Whether any of this exists is the **cookie jar**'s answer, not an assumpt
 Low-res = 320×200, 16 colours, **4 bitplanes, word-interleaved**, 32000 bytes. Physical
 screen base is set via XBIOS `Setscreen`/`Physbase` or by writing `$ffff8201/8203`
 directly. **Double buffering** = keep two screen buffers and flip the base each frame:
-BuggyBoy's `flip_screen` toggles an index and writes the base to `$ffff8200`, then Vsyncs.
+A typical `flip_screen` toggles an index and writes the base to `$ffff8200`, then Vsyncs.
 
 ## Interrupts & low memory
 
 - **VBL** (50/60 Hz vertical blank) drives per-frame work. Games chain a handler onto the
   VBL queue: `_nvbls` at **`0x454`** (count), `_vblqueue` at **`0x456`** (pointer to the
-  routine-pointer array). BuggyBoy installs its **sound `REFRESH`** routine here.
+  routine-pointer array). A sound driver's **`REFRESH`** routine is typically installed here.
   **Prefer a queue slot to taking vector `$70` outright**: TOS's own level-4 handler reloads the
   shifter's screen base from `_v_bas_ad`, runs the cursor and mouse timers, honours `_vblsem` and
   counts `_frclock`, so owning `$70` means reproducing all of that or breaking it — while a queue
   entry runs after the housekeeping, in supervisor mode (which the PSG and DMA registers need), and
   not while `_vblsem` is set. The case to plan for is **no free slot**: accessories can take them
   all, and a program whose frame clock, page flip and music all hang off the blank has no degraded
-  mode to fall back to. BLACK ICE chains the level-4 autovector in that case, which is only safe
-  because its own base-setting writes `_v_bas_ad` too (BLACK ICE, "The
-  iron list" — *iron only*: Hatari's EmuTOS always leaves slot 0 free, so the fallback has never
-  run).
+  mode to fall back to. Chaining the level-4 autovector is the fallback, and it is only safe if the
+  program's own base-setting writes `_v_bas_ad` too. Test it on real TOS: Hatari's EmuTOS always
+  leaves slot 0 free, so under emulation the fallback never runs.
 - **MFP timers** (`Xbtimer`, vectors `$100+`) — often the music/timer tick.
 - **The IKBD ACIA vector `$118`** (MFP channel 6) is the other vector games take outright, and one
   interrupt delivers exactly **one byte**, so a handler that needs multi-byte packets is written as a
-  **state machine that re-vectors `$118` itself**. Flying Shark's `acia_ikbd_isr` reads `$fffffc02`
-  and, on the joystick packet headers `$FE`/`$FF`, points `$118` at a one-shot continuation which
-  stores the *next* byte into `joy0_state`/`joy1_state` and puts the main handler back; every arm ends
+  **state machine that re-vectors `$118` itself**: the ISR reads `$fffffc02` and, on the joystick
+  packet headers `$FE`/`$FF`, points `$118` at a one-shot continuation which stores the *next* byte
+  into the joystick state and puts the main handler back; every arm ends
   `bclr #6,$fffffa11` (clear the MFP in-service bit) then `rte`. Two things follow, and both look like
   puzzles until you expect them. **Those packets exist only because the program asked for them** —
   BIOS `Bconout(4, $14)`, set joystick event reporting — so the ISR's first two compares are
@@ -68,8 +67,7 @@ BuggyBoy's `flip_screen` toggles an index and writes the base to `$ffff8200`, th
   somewhere the game is not looking ([`on-target-execution.md`](on-target-execution.md),
   taxonomy 12). And **a `Kbdvbase` handler installed by the same boot can be dead on arrival**: the
   only caller of `joyvec` is TOS's own packet parser, which lives behind the vector the game has just
-  taken, so Flying Shark's `tos_joyvec_handler` is correct, installed, and unreachable
-  (Flying Shark §4).
+  taken, so such a handler is correct, installed, and unreachable.
 - Low-memory system vars worth knowing: `0x420` memvalid, `0x4A2` _v_bas_ad (screen base),
   `0x484` **conterm** (keyboard/click config — games zero it), `0x466` _dumpflg.
 - Supervisor mode via GEMDOS `Super` or XBIOS `Supexec` is needed to touch most of this.
@@ -77,8 +75,8 @@ BuggyBoy's `flip_screen` toggles an index and writes the base to `$ffff8200`, th
 ## Line-A
 
 The ST's low-level graphics primitives, invoked by opcodes `$A000–$A00F` — illegal
-instructions the OS traps. Treat an `$A0xx` word as a Line-A call, not data. BuggyBoy's
-loader uses `$A000`/`$A00A`/`$A00D` = **init / hide mouse / draw sprite**.
+instructions the OS traps. Treat an `$A0xx` word as a Line-A call, not data. Loaders
+typically use `$A000`/`$A00A`/`$A00D` = **init / hide mouse / draw sprite**.
 
 Full opcode table: [`tos-os-calls.md`](tos-os-calls.md), "Line-A". A Line-A word also
 **halts Ghidra's disassembler** — see [`ghidra-pipeline.md`](ghidra-pipeline.md),

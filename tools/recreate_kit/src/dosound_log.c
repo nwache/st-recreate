@@ -10,7 +10,7 @@
  * ../README.md — and kit.mk links it into every project's candidate, so the three exported symbols
  * are present and identical for every game instead of being copied per project.
  *
- * Off-target only: a reconstruction built for the real Atari (e.g. BuggyBoy's PRG shim) supplies its
+ * Off-target only: a reconstruction built for the real Atari (e.g. a project's PRG shim) supplies its
  * own g_dosound that issues the real XBIOS trap, and does not compile this file.
  */
 #include <stdint.h>
