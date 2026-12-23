@@ -91,7 +91,7 @@ can colour pixels the grid never shows (`flood_fill_emblem`'s comment).
   the tests run the original with the same slice skipped (`recreate/oracle_patches.py`). The check and its
   reconstruction (verified, batch 114) are in the history before that date.
 - **Which binary.** The reference is the `.stx` (Pasti): the only image that keeps the
-  protection track, and the one the original check passes on. `bin/FULL.PRG` (SHA-1 `5a64c886…`) is
+  protection track, and the one the original check passes on. `bin/FULL.PRG` is
   its `FULL.PRG`, byte-identical to the `[b2]` `.st`'s (a plain `.st` cannot hold track 79, hence
   the TOSEC "bad dump" flag). The other two images are not originals: the unflagged `.st`'s
   `AUTO/FULL1.PRG` is this binary CRACKED (`copy_protection_check_sv` opens with `moveq #0,d0 / rts`,
