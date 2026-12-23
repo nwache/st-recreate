@@ -56,7 +56,7 @@ def test_a_run_gives_the_result_a_clear_entry_ccr_produces(results, run):
 
 def test_two_identical_runs_agree_across_one_that_sets_the_extend_bit(results):
     """The defect stated as the property it broke: identical runs must give identical answers
-    whatever ran between them. This is what a differential rests on, and what made four Wonder Boy
+    whatever ran between them. This is what a differential rests on, and what made BCD
     cases redden under `-n auto` and pass on their own."""
     assert results["first_zero_add"] == results["second_zero_add"], (
         "the same run answered differently either side of one that set the extend bit — the oracle "

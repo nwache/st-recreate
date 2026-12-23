@@ -83,7 +83,7 @@ def test_both_run_clean_under_the_real_cap():
     assert diffs == [], "the differential this file refuses when truncated does not pass otherwise"
 
 
-# ---- EACH ADDRESS ONCE PER RUN (FMP batch 97) -------------------------------------------------------------------
+# ---- EACH ADDRESS ONCE PER RUN -------------------------------------------------------------------------------
 # shim.c's `logw` records an address the first time a run stores to it, marking it in a bitset that ledger_truncate
 # clears when the entry is dropped. Planted code: `move.l #imm,addr.l` (0x23FC imm32 abs32) and `rts`.
 PLANT = 0x80000                     # where the planted routine runs from: clear of the smoke image's code and data
@@ -120,7 +120,7 @@ def test_the_next_run_records_the_same_address_again():
 
 def test_a_trap_vector_store_is_recorded_after_another_run():
     """osh_run restores the trap vectors after each run and rolls their entries back; their marks must go too, or a
-    later routine's own store to a vector is missing from its write set (the bug the batch 97 review found)."""
+    later routine's own store to a vector is missing from its write set."""
     _written(RAM)
     assert set(range(TRAP_VECTOR, TRAP_VECTOR + LONG)) <= set(_written(TRAP_VECTOR)), (
         "the previous run's vector restore left its marks, and this run's store to the vector went unrecorded")

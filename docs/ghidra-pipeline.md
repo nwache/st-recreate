@@ -5,11 +5,13 @@ Ghidra does the heavy lifting: with relocations applied it discovers functions a
 Ghidra 12 dropped bundled Jython) automate load, annotate, export, and naming. For
 interactive exploration in the GUI, see [`ghidra-gui.md`](ghidra-gui.md).
 
-## Install / launch (macOS, Homebrew)
+## Install / launch
 
-- GUI: `ghidraRun`. Headless: `.../libexec/support/analyzeHeadless`.
-- Homebrew ships `openjdk@21` keg-only; the shell scripts set `JAVA_HOME` to it. If your
-  sandbox blocks a Bash call that sets env vars, run the `.sh` yourself with `!`.
+- Installing Ghidra and its JDK: the root `README.md`, "Installing Ghidra".
+- GUI: `ghidraRun` in Ghidra's folder. Headless: `support/analyzeHeadless`, which the shell scripts run.
+- `tools/ghidra_env.sh` finds both (`GHIDRA_HOME` / `JAVA_HOME` override it) and refuses a JDK older than the
+  one Ghidra asks for (`application.java.min` in its `Ghidra/application.properties`). If your sandbox blocks a
+  Bash call that sets env vars, run the `.sh` yourself with `!`.
 
 ## The scripts
 
@@ -20,22 +22,14 @@ interactive exploration in the GUI, see [`ghidra-gui.md`](ghidra-gui.md).
 | `SeedFunctions.java` | Create a function at the start of every run of disassembled code that belongs to none — branch-only entry points and jump-table arms Ghidra reached but never attributed, which `ExportDecompC` would otherwise skip. Never seeds from a linear sweep. |
 | `AtariOsTrapAnnotate.java` | Comment every `trap` with its call name (GEMDOS/BIOS/XBIOS from the pushed selector; GEM AES/VDI from `d0`), and rename thin single-trap wrappers. |
 | `ExportDecompC.java` | Decompile every function to a text file (arg 1), with a function index. This is your reading material. |
-| `SetRegisterValue.java` | Pin a register to a constant over every memory block, so the decompiler resolves register-relative operands to absolute addresses. Args: `<register> <hex value>`, e.g. `a4 0x24f1a`. Must run **before** auto-analysis — see "Small-model C" below. |
+| `SetRegisterValue.java` | Pin a register to a constant over every memory block, so the decompiler resolves register-relative operands to absolute addresses. Args: `<register> <hex value>`, e.g. `a4 0x30e6e` (FMP's). Must run **before** auto-analysis — see "Small-model C" below. |
 | `ApplyNames.java` | Apply a `names.txt` map (`fn`/`var`/`cmt`) back into the DB; disassembles+creates functions for jump-only handler stubs. Strips a trailing `# ctx` confidence tag on `fn`/`var` lines. |
 | `DumpNames.java` | The reverse: export the DB's current non-default function names, data labels, and plate comments **back** to `names.txt` format — use it to recover names made/edited in the GUI. |
-| `HwPortabilityScan.java` | Dump function bodies, the call graph, and every hardware/off-image memory access (with direction, size, and whether the read steers a branch) to a TSV. Args: `<out.tsv> [image_size_hex]`. Drive it with `tools/hw_scan.sh`; classify with `tools/hw_portability.py` — see [`on-target-execution.md`](on-target-execution.md), "Measure the blindness". |
 
-> ### If your DB predates the `PrgLoader` relocation fix, RE-BOOTSTRAP IT
->
-> `PrgLoader` used to treat the DRI relocation table's `1` byte as a fixup instead of a 254-byte
-> span, corrupting one longword every 254 bytes of every program it loaded. Measured spurious
-> fixups: **BuggyBoy 93, Joust 44, Wonder Boy 536** (against 3 real ones). `reapply.sh` does *not*
-> re-import, so a DB built before the fix stays corrupt however many times you re-apply names, and
-> the corruption is silent — it deletes hardware operands, invents others, and shifts immediates.
-> Reconstructions are unaffected (the differential oracle always used `prg.parse_reloc`, which
-> was correct), but every `decomp.c`, every disassembly read out of the GUI, and any name derived
-> from a corrupted operand are suspect. `ghidra_proj/` and `decomp.c` are gitignored, so the fix
-> costs only time: `bash projects/<name>/run.sh` then `bash projects/<name>/reapply.sh`.
+> **`reapply.sh` never re-imports.** A fix to `PrgLoader` (or to anything else that runs at import) does not reach
+> an existing Ghidra DB however many times names are re-applied: re-run `bash projects/<name>/run.sh` then
+> `reapply.sh`. A loader that mishandles the relocation table's `1` span byte corrupts the DB silently (it deletes
+> hardware operands, invents others, shifts immediates; `binary-formats.md`, "Relocation table").
 
 ## Bootstrap (once per game)
 
@@ -66,13 +60,13 @@ pre-script invocation, each passed as a single word-split string and inserted af
 
 ```bash
 bash tools/headless.sh "$PROJ" name "$PRG" 0x10000 decomp.c 68000:BE:32:default \
-  "SetRegisterValue.java a4 0x24f1a" \
+  "SetRegisterValue.java a4 0x30e6e" \
   "ApplyNames.java out/seed_functions.txt"
 ```
 A project that needs none passes none, so every existing `run.sh` is unaffected. Use it for
 anything analysis itself must see: a tracked register value (below), or an `fn` seed for a
-function only reached indirectly (Bubble Ghost's global-data initialiser is called through
-`jsr 48(a5)`, so flow analysis never disassembles the 1 KB behind it).
+function only reached indirectly (a global-data initialiser called through `jsr 48(a5)` is never
+disassembled by flow analysis).
 
 ## Small-model C: when every global is `n(a4)`
 
@@ -106,14 +100,12 @@ analysis is too late.
 
 **The address rule that results.** *Ghidra address == run-time address*, for TEXT, BSS and
 DATA alike, and `n(a4)` decompiles as `DAT_<boundary + n>` — signed, so negative is BSS and
-positive is DATA. No conversion in either direction, and `var` lines land on real globals. On
-Bubble Ghost this turned 10,031 `a4 + n` expressions into **zero**, and 8,166 globals into
-addressed `DAT_*` labels; see [`atari_reverse:projects/bubbleghost/README.md`](atari_reverse:projects/bubbleghost/README.md).
+positive is DATA. No conversion in either direction, and `var` lines land on real globals: every
+`a4 + n` expression becomes an addressed `DAT_*` label.
 
-**What the rest of such a program looks like — the stack-args ABI, the two trap trampolines that file
-the caller's A1/A2, and the compiler's straight-line initialiser — is
-the atari_reverse workspace's `docs/agent-playbook.md`, "When the target is COMPILED C, not hand asm".** Read it
-before porting one; the relayout above is only the first of its five facts.
+**Compiled C has further regularities worth knowing before porting one** — its calling convention, trap trampolines
+that save the caller's A1/A2, a small-data base in a4. `projects/fmp/README.md`, "Findings so far", describes them
+for Full Metal Planète, a small-model C program that needed no relayout.
 
 ## The naming loop (the actual work)
 
@@ -149,8 +141,7 @@ clash, without aborting the script.
 
 **`local` lines do not rebuild on a fresh import.** The decompiler splits and merges a function's
 variables around what the database already holds, so a fresh import, which holds nothing, shows other
-temps under other numbers. Full Metal Planète measured it: 1595 `local` lines left 232 generic names
-on a fresh import, against 64 in the database that had been named. The durable form is the
+temps under other numbers, and many `local` lines no longer match anything. The durable form is the
 database's own committed variables, which `tools/dump_locals.sh` (`DumpLocals.java`) writes into a
 marked block at the end of `names.txt`:
 ```
@@ -217,22 +208,20 @@ python3 tools/port_names.py SRC.PRG src/names.txt src/decomp.c DST.PRG dst/names
 A body matches only where the target has fixups at the same relative positions, so short code does
 not port by chance. Names reached through a matched body's reloc slots, and identical copies paired
 by address order, come out tagged `# ctx`. `--shared` adds comment lines listing *unnamed* functions
-both programs share — name them in either project and re-run. (Full Metal Planète: `FULL.PRG` →
-`EMBLEMES.TOS`, 52/55 named functions ported, 50 more shared bodies found.)
+both programs share — name them in either project and re-run.
 
 ## Line-A opcodes (`$aXXX`) — one word can hide a whole program
 
 **Symptom.** Auto-analysis finds a handful of functions in a 40 KB program, and the log
-carries `WARN Decompiling <addr>, pcode error at <addr>: Unable to resolve constructor`.
-On ZYNAPS17.PRG that was **44 functions** found, `_start` exported as 16 bytes, and 1 of
-its 4 trap sites annotated.
+carries `WARN Decompiling <addr>, pcode error at <addr>: Unable to resolve constructor`;
+`_start` exports as a few bytes, and most trap sites go unannotated.
 
 **Mechanism.** The 68000 has no instruction in the `$Axxx` row — it takes the Line-A
 exception, which TOS routes to its graphics API (`$a000` init, `$a00a` hide mouse, … see
 [`tos-os-calls.md`](tos-os-calls.md), "Line-A"). Games call them inline, mid-function.
 Ghidra's 68000 SLEIGH has no constructor for `$aXXX`, so **disassembly halts at that
-word**. Zynaps' `_start` hides the mouse at `0x10010`, five instructions in; everything
-reached through its ~150 `bsr.w` calls stayed undiscovered.
+word**. A `_start` that hides the mouse five instructions in leaves everything reached through
+its calls undiscovered.
 
 **What `LineAResolve` does.** For each instruction whose fall-through lands on an
 undisassembled `$aXXX` word: define the word as 2-byte data with an EOL comment naming
@@ -256,26 +245,17 @@ decompiles as a read of **`tbl+2`** when the hardware reads `Line-A_var_block+2`
 trust `d0`–`d2`/`a0`–`a2` across a site without reading the comment the script leaves
 there — a pre-comment at the resume address, so it lands in `decomp.c`, not just in the
 GUI listing (the decompiler's EOL-comment option is off by default). A site whose
-registers are all reloaded before use — Zynaps' single `$a00a` — is unaffected. What you
+registers are all reloaded before use — a lone `$a00a` — is unaffected. What you
 get either way is a `_start` that decompiles end to end instead of truncating.
 
 The script also reports any `$a00x` word it could **not** resolve: one that a branch or
 call jumps straight to, which the fall-through detection does not cover. It requires an
 incoming flow reference before reporting, because a value-only sweep is nearly all false
-positives — on `JOUST.PRG` it flags 4 words, every one of them a sprite bitmap row.
+positives (sprite bitmap rows, mostly).
 
-**Result on Zynaps** (`bash atari_reverse:projects/zynaps/run.sh`):
-
-| | before | after |
-|---|---|---|
-| functions | 44 | 159 |
-| trap sites annotated | 1 | 4 (every real one) |
-| `decomp.c` lines | 1,416 | 8,273 |
-
-The remaining trap sites a linear sweep reports are not misses: three are ASCII inside
-string tables (`"CODING"` → `4e47` = `trap #7`), and the XBIOS `Xbtimer` at `0x16abe` sits
-in a routine with **no reference anywhere in the image** — dead code no flow-based
-analysis can reach. Chase those by hand in the GUI, not by seeding from a linear sweep.
+The trap sites a linear sweep still reports after it are usually not misses: ASCII inside
+string tables (`"CODING"` → `4e47` = `trap #7`), or a call in a routine with **no reference
+anywhere in the image** — dead code no flow-based analysis can reach. Chase those by hand in the GUI, not by seeding from a linear sweep.
 
 ## Gotchas
 
@@ -307,8 +287,8 @@ analysis can reach. Chase those by hand in the GUI, not by seeding from a linear
   custom-storage signature read off the asm: a `proto`, or `sig`/`arg` lines when the function
   returns a value (`sig 0x1f670 custom __stdcall register:00000002:2 /short` + `arg 0x1f670 0
   Stack[0x4]:2 type /short` + `arg 0x1f670 1 Stack[0x6]:4 list /byte *`; `8(a5)` is `Stack[0x4]`).
-  Full Metal Planète: 24 of 26 such failures decompiled after it, and the bodies showed that a good
-  number of the blind-written names were wrong. What it does not fix is a body that jumps through a
+  Most such failures decompile after it, and the bodies often show that names written blind were
+  wrong. What it does not fix is a body that jumps through a
   vector Ghidra cannot follow (`jmp -0x7ffe(a4)`).
 - **Register-argument runtime helpers** (`lmul32`, `ldiv_signed`: d0/d1 in, d0 out) show as
   `lmul32()` at every call site, their operands lost, until they get register signatures (`arg

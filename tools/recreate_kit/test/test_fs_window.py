@@ -2,8 +2,8 @@
 
 `include/os.h` fixes the model's memory map kit-wide, but a second region of it has to move. The
 table at `OS_FS_TABLE_DEFAULT` leaves `[0xc0000, STACK_GUARD_LO)` = 258,048 bytes for staged file
-bytes, and a boot that opens more than that cannot be replayed whole: Flying Shark's opens eight
-files totalling 288,551. `project.toml`'s optional `fs_base` places the table (the staging area
+bytes, and a boot that opens more than that (eight files totalling 288,551, say) cannot be replayed
+whole. `project.toml`'s optional `fs_base` places the table (the staging area
 follows a fixed `OS_FS_STAGING_OFFSET` above it), and `recreate_kit.harness` installs it into both
 `.so` files at import — os.h is compiled into two shared objects, so a `#define` cannot answer
 "where" per project.
@@ -45,8 +45,8 @@ from recreate_kit import os_map, project   # noqa: E402
 
 RECREATE_DIR = Path("/nowhere/projects/example/recreate")      # only ever formatted into a message
 
-# Where Flying Shark's own window starts, and the value that made this mechanism necessary: its
-# program ends at 0x5aede and its `abi` scratch map runs to 0xb1000, so 0xb7000 is the lowest table
+# A representative geometry: a program ending at 0x5aede with an `abi` scratch map up to 0xb1000,
+# so 0xb7000 is the lowest table
 # that clears both — and it buys 290,816 staging bytes where the default buys 258,048.
 MOVED_BASE = 0xB7000
 

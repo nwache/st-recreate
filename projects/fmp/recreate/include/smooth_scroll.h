@@ -5,7 +5,7 @@
  *
  * WHICH BUILDS. The release build alone (not FMP_PINNED: the pinned builds keep the original's hex jump). On an STE
  * with the blitter free (on, and no PSG sample playing) two in-between frames, a third and two thirds of the step;
- * otherwise (an ST, the blitter off) none: the original's hex jump, the user's choice (src/smooth_scroll.c, THE
+ * otherwise (an ST, the blitter off) none: the original's hex jump, the author's choice (src/smooth_scroll.c, THE
  * FRAMES). None either when the terrain buffer is not taken (too little memory). STATUS.md "The smooth scroll". */
 #ifndef FMP_SMOOTH_SCROLL_H
 #define FMP_SMOOTH_SCROLL_H

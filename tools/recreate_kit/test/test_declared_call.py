@@ -1,4 +1,4 @@
-"""DECLARED CALLS (os.h): the one opt-in call with no model, its result a case's declared input (FMP batch 102).
+"""DECLARED CALLS (os.h): the one opt-in call with no model, its result a case's declared input.
 
 A planted GEMDOS Fattrib on the oracle's side, test/kit_candidate.c's g_declared_fattrib on the candidate's: with the
 call declared both return its result and log the call and its four argument words, so a binding that swaps two words
@@ -6,7 +6,7 @@ differs only in the event ledger -- which is what the differential has to catch.
 still raises, a declaration the run never uses is refused, a declared MODELED call stays on its model, and the
 encoder refuses a malformed declaration or one of the calls refused on purpose (Pterm0, Cauxin, Kbshift). The
 XBIOS and BIOS doors are planted too, and the candidate's clearing between cases, and results at every width. Pexec is
-declarable in mode 0 (load and go) only, on both sides (FMP batch 116).
+declarable in mode 0 (load and go) only, on both sides.
 
 Skips whole when the shared oracle or a C compiler is absent, as test_write_ledger.py does.
 """

@@ -2,7 +2,7 @@
 """GEMDOS .PRG library: the header and DRI relocation parsers, the OS trap names and a 68000
 instruction decoder.
 
-Stdlib only. The one PRG parser of the workspace: the oracle's loader, prg_relayout, port_names and
+Stdlib only. The one PRG parser of the repository: the oracle's loader, prg_relayout, port_names and
 the splice writer all read a program through it, and the splice's call-site walk decodes instructions
 with `decode()`. Its priority is the *correct instruction length* (the 68000 effective-address
 extension-word rules), pinned by tools/recreate_kit/test/test_prg_decode.py; longwords in the
@@ -32,7 +32,7 @@ BIOS = {0x00: "Getmpb", 0x01: "Bconstat", 0x02: "Bconin", 0x03: "Bconout",
 # Key = the XBIOS opcode NUMBER. TOS references print these in DECIMAL (Dosound 32, Vsync 37,
 # Supexec 38) — convert before writing the key here. The original table pasted several decimal
 # numbers straight in as hex literals (0x20 "Supexec", when 0x20 = 32 = Dosound), which mislabelled
-# Joust's whole sound layer until the body reads caught it — see docs/tos-os-calls.md's warning.
+# a whole sound layer — see docs/tos-os-calls.md's warning.
 # Hand-mirrored in AtariOsTrapAnnotate.java; change both together.
 XBIOS = {0x00: "Initmous", 0x02: "Physbase", 0x03: "Logbase", 0x04: "Getrez",
          0x05: "Setscreen", 0x06: "Setpalette", 0x07: "Setcolor", 0x08: "Floprd",
@@ -197,8 +197,8 @@ EXG_FORMS = {(0xc, 5, 0): "exg d%d,d%d", (0xc, 5, 1): "exg a%d,a%d", (0xc, 6, 1)
 # -(An) forms at least LOOK impossible (`and.b d1,a0` writes an address register, which the sweep in
 # tools/recreate_kit/test/test_prg_decode.py catches); the REGISTER forms print as a perfectly ordinary
 # `add.b d0,d1` and no automatic check can see them, which is why the reference encodings in that
-# test pin the order explicitly. Missing the ABCD half cost two wrong routine NAMES in
-# atari_reverse:projects/wonderboy/names.txt ($51ac's `abcd d1,d0` read as a mask) before the bytes were re-read.
+# test pin the order explicitly. Missing the ABCD half names routines wrongly
+# (an `abcd d1,d0` read as a mask).
 PAIR_OPS = {0x8: "sbcd", 0x9: "subx", 0xb: "cmpm", 0xc: "abcd", 0xd: "addx"}
 PAIR_BYTE_ONLY = (0x8, 0xc)      # SBCD/ABCD have no .w/.l: those opmodes are EXG (C) or illegal (8)
 PAIR_EA_REGISTER, PAIR_EA_MEMORY = 0, 1
@@ -355,7 +355,7 @@ def decode(d, p, base, fixes=None):
         # past the CLR/NEG/NOT/TST table below — whose `size == 3` arm drops straight through to
         # `dc.w`. This is a LENGTH bug and not only a missing mnemonic: `move.w #$2700,sr` is FOUR
         # bytes, so a listing that reported two decoded the immediate as an instruction of its own
-        # and desynced from there. Wonder Boy's `cold_start` ($400) opens with exactly that.
+        # and desynced from there. Almost every program's entry code opens with exactly that.
         # THE EA MUST BE GATED, and the first draft of this block did not gate it — which put a NEW
         # desync into data, the exact bug it was written to remove. `MOVE from SR` takes a DATA
         # ALTERABLE destination, so `$40fa`/`$40fb`/`$40fc` (d16-PC, indexed-PC, immediate) are not

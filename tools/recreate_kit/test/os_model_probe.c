@@ -252,7 +252,7 @@ static void image_reset(void) {
 }
 
 /* v_opnvwk's work_in: eleven words, of which the model keeps intin[6..9]. Every entry is 1 —
- * Bubble Ghost's own call, the only real one in this workspace — but for [10], which selects raster
+ * the only real call this kit has met — but for [10], which selects raster
  * coordinates, and the four the caller names. */
 #define WORK_IN_ENTRIES     11
 #define WORK_IN_COORD_TYPE  10
@@ -751,7 +751,7 @@ int main(void) {
 
     /* ---- v_opnvwk: the handle, the work_out fields, the counts, and the state work_in sets ----
      * Run twice with DIFFERENT work_in arrays, because the interesting failure is not "an attribute
-     * was not installed" but "the wrong slot was". The first is Bubble Ghost's own call (every entry
+     * was not installed" but "the wrong slot was". The first is the real call met so far (every entry
      * 1); the second gives all four distinct values, so swapping two reddens. */
     {
         struct { const char *name; uint16_t text, interior, style, fill; } opens[] = {

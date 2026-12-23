@@ -6,12 +6,12 @@ What it cannot reach is the layer between them — `_seed_candidate_hw`, `_vet_h
 candidate at import, and this directory deliberately binds no project.
 
 `kit_smoke_project.bind()` is what supplies one (see that module for why it is shared): its `.PRG`
-holds Wonder Boy's tempo-selector reads as hand-assembled 68000 code, and its candidate `.so` holds
+holds a tempo selector's reads as hand-assembled 68000 code, and its candidate `.so` holds
 their C counterparts in `kit_candidate.c`.
 
 WHAT IT PINS, and the one thing to keep in view while reading it: **PHASE 7'S REFUSAL LIVES HERE,
 NOT IN `emu.run`**. Phase 6's model refuses an undeclared PSG read for every caller; this one serves
-the fabricated 0 to a bare `emu.run` — which is how the workspace drives relocators, Copylock and
+the fabricated 0 to a bare `emu.run` — which is how the kit drives relocators, Copylock and
 bootstrap code — and refuses only where something is being VERIFIED. Both halves of that split are
 cases below, because a "fix" in either direction is the kind that looks like tidying.
 
@@ -33,7 +33,7 @@ import pytest
 
 # The two the .PRG does NOT plant, spelled once here so the table pin below is an EQUALITY and not
 # a prefix: the counter's MID byte has no routine, since one volatile address is enough to measure
-# the flag and Wonder Boy is where the pair is really read; and the ACIA's status byte, whose model
+# the flag and a game is where the pair is really read; and the ACIA's status byte, whose model
 # DEFAULT (os.h's os_hw_model_defaults) is exercised by the projects that send an IKBD command.
 VCOUNT_MID = 0xFF8207
 ACIA_STATUS = 0xFFFC00
@@ -66,7 +66,7 @@ BOTH_THE_SAME = {MFP_GPIP: SAME_BYTE, SHIFTER_SYNC: SAME_BYTE}
 def test_the_smoke_prg_reads_the_addresses_the_model_actually_names():
     """`kit_smoke_project` spells the two addresses as literals, because it plants them into 68000
     code before anything is bound and cannot ask the `.so`. Pin them equal to the model's own table
-    here, where `emu` IS bound (CLAUDE.md §5: one canonical definition, the other pinned by a test).
+    here, where `emu` IS bound (CLAUDE.md, no duplicated logic: one canonical definition, the other pinned by a test).
 
     Unpinned, an address corrected in `os.h` would leave the `.PRG` reading one the model no longer
     names — and the failure would read as "the oracle did not read the tempo pair", sending the
@@ -111,7 +111,7 @@ def test_an_undeclared_hardware_read_refuses_the_differential():
 
     Undeclared, both sides read a fabricated 0: GPIP bit 7 clear says "monochrome monitor" and sync
     bit 1 clear says "60 Hz", so the reconstruction and the original take the same wrong branch and
-    the diff agrees with itself. That is the `$ffff820a` defect BuggyBoy shipped — green through its
+    the diff agrees with itself. That is the `$ffff820a` defect — green through an
     entire differential, and only visible on real hardware.
 
     The remedy is named in the message, with the addresses to declare, because a refusal a reader
@@ -126,7 +126,7 @@ def test_an_undeclared_hardware_read_refuses_the_differential():
 def test_a_bare_emu_run_of_the_same_routine_is_served_rather_than_refused():
     """The OTHER half of the split, and the reason the refusal is not in `emu.run`.
 
-    A bare run is how this workspace drives a game's relocator, its Copylock and its bootstrap
+    A bare run is how this repository drives a game's relocator, its Copylock and its bootstrap
     (`test_copylock.py`, `test_bootstrap.py`) — code whose hardware reads are nobody's enumerated
     list. Refusing there would sink those runs to close a false green they cannot have: nothing is
     being verified, so nothing can be falsely verified. So the read is served the 0 it has always
@@ -230,7 +230,7 @@ def test_a_candidate_without_the_hardware_abi_is_refused_by_name(monkeypatch):
 
 
 def test_a_read_after_the_run_wrote_the_address_is_refused_and_not_seedable():
-    """Wonder Boy writes `move.b #2,$ff820a` at $f91c and reads bit 1 of the same address at $17c90,
+    """A game can write `move.b #2,$ff820a` in one routine and reads bit 1 of the same address in another,
     so a run covering both is a real case rather than a hypothetical one.
 
     The model drops hardware writes, so such a read is served the byte the case declared the machine

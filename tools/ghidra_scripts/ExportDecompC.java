@@ -1,6 +1,6 @@
 // Exports decompiled C for every function to a text file, plus a function index.
 // Intended as a headless post-script; the output path is the first script arg
-// (defaults to ./buggyboy_decomp.c in the project dir if omitted).
+// (defaults to ./decomp.c in the project dir if omitted).
 //
 //@category Atari.ST
 //@menupath Tools.Atari.Export decompiled C
@@ -18,7 +18,7 @@ public class ExportDecompC extends GhidraScript {
     @Override
     public void run() throws Exception {
         String[] args = getScriptArgs();
-        String outPath = args.length > 0 ? args[0] : "buggyboy_decomp.c";
+        String outPath = args.length > 0 ? args[0] : "decomp.c";
 
         DecompInterface ifc = new DecompInterface();
         ifc.openProgram(currentProgram);

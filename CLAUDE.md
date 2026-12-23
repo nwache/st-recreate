@@ -41,7 +41,7 @@ If a name is changed in the Ghidra GUI, run `tools/dump_names.sh` and merge into
 - Mutation-test the batch (`make batch` does); a surviving mutant is either pinned by seeding real data, or
   explained in STATUS.md (equivalent, or unreachable from the game's data, with the reason).
 - One reviewer agent per batch (Sonnet) reads the C against `listing.asm`. Kit or tooling changes outside a
-  batch get the `my-code-review` skill at `high` instead.
+  batch get the `my-code-review` skill at `high` instead (`.claude/skills/my-code-review/`).
 
 ## Docs move with the change
 
@@ -51,7 +51,7 @@ layout or the commands change.
 
 ## Commits and branches
 
-- Work on a topic branch (`fmp/dev` for FMP), never directly on `main`. Pushing, and where, is the user's call.
+- Work on a topic branch (`fmp/dev` for FMP), never directly on `main`. Pushing, and where, is the maintainer's call.
 - Title at most 70 characters; body grouped (Reconstruction / Harness / Docs / Deferred) when useful.
 - **No `Co-Authored-By` footer.** The researcher commits as themselves.
 - `git add <paths>`, then read `git status --short` (a new file left untracked is a test the commit claims and

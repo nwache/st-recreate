@@ -18,7 +18,8 @@ the check (FMP's did: `projects/fmp/recreate/oracle_patches.py` skips it in the 
 `projects/<game>/bin/` (gitignored: the binaries are not ours to publish).
 
 Check the program is a plain GEMDOS executable first (`binary-formats.md`). A packed or encrypted one has
-to be unpacked before anything else: `archive/unpackers/` holds the depackers and their notes (kept locally, not published).
+to be unpacked before anything else (statically, or from a memory dump of the running program); this repository holds
+no unpacker (`binary-formats.md`, "Expect packed files").
 
 ## 2. Map it with Ghidra: name every function
 
@@ -77,6 +78,12 @@ Work goes in batches of a few functions whose callees are already verified. Per 
 
 ## 4. Run it on target: the splice and the smoke run
 
+**The splice is per project, not part of the kit.** FMP's is `projects/fmp/recreate/atari/splice/` (`splice.py`, its
+`test_splice.py`, the Hatari `smoke.py`), written for its program (FULL.PRG's address macros, its stubs, its symbols);
+`tools/new_project.sh` does not create one. A new project writes its own, FMP's as the model, and adds `splice` and
+`smoke` to its Makefile and project.toml. Until it does, `make batch` runs no splice step (it checks for the target)
+and `--smoke` refuses.
+
 `make splice` builds `build/splice/GAME.PRG`: the original program with every verified function replaced by its
 C, cross-compiled with `m68k-linux-gnu-gcc -mcpu=68000`, and checks it against the original on Musashi, case by
 case. A function whose callers read registers GCC code does not keep stays out (`splice=False`).
@@ -84,9 +91,8 @@ case. A function whose callers read registers GCC code does not keep stays out (
 A project can make that its `make test` (kit README, "The target"): `TARGET_TEST := splice` in its Makefile and a
 `[batch.target]` table in project.toml. Every catalog function is then verified on the target, the unspliced ones
 through stubs nothing in the program jumps to, the mutants are built as splices, and the host differential stays as
-`make host` until the project retires it (FMP did at batch 128, when its native C began reading pinned globals). FMP
-made the switch when its C began turning native (plain C data, which the host library cannot share with the
-original's image).
+`make host` until the project retires it. The switch is worth making when the C begins turning native (plain C
+data, which the host library cannot share with the original's image).
 
 **A second program that shares the library** (FMP's `EMBLEMES.TOS`, the emblem editor) is verified the same way,
 spliced into itself: the kit binds one program per process, so it gets its own `project.toml`, catalog and
@@ -99,7 +105,7 @@ really are shared (FMP's `tools/compare_routines.py`: equal bytes, addresses asi
 
 The smoke run (`atari/splice/smoke.py`, `make batch ARGS="... --smoke"`) boots the spliced program in Hatari
 from the original disk image and plays until the functions it watches have run. It catches what neither the
-host nor Musashi can: an odd-address long access faults on a real 68000 (FMP batch 95 found one that way).
+host nor Musashi can: an odd-address long access faults on a real 68000.
 
 A program built from C alone, with no original code left, is the end point; `on-target-execution.md` covers the
 on-target build, its seams and the bug classes the differential cannot see.

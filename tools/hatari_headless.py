@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Drive a headless Hatari from Python: start it, push commands into its FIFO, read back what it did.
 
-This is the shared half of every "boot the real binary and watch it" driver in this workspace
-(`projects/*/atari/*.py`, `projects/*/tools/boot_shots.py`). It knows Hatari and the GEMDOS
+This is the shared half of every "boot the real binary and watch it" driver (FMP's
+`projects/fmp/recreate/atari/splice/smoke.py` and its `atari/release/*_check.py`). It knows Hatari and the GEMDOS
 executable format and nothing about any game: the media matrix, the timeline and the success gate
 belong to the caller.
 
@@ -35,8 +35,8 @@ they work under SDL's dummy audio device — headless records what speakers woul
 
 *`hatari-event keydown` takes an ST SCANCODE when it is spelled "0x..", and an ASCII character when
 it is one character long*, so `key()` always spells hex. A break code is the make code with bit 7
-set. A key bound to Hatari's keyboard-as-joystick emulation is SWALLOWED headless (measured in
-atari_reverse:projects/blackice/atari/play_headless.py): the stick cannot be pressed from outside at all, and the
+set. A key bound to Hatari's keyboard-as-joystick emulation is SWALLOWED headless (measured on
+a game): the stick cannot be pressed from outside at all, and the
 only way in is to poke the byte the game's own joystick ISR writes.
 """
 import os
@@ -116,7 +116,7 @@ NO_FIXUPS = 0                   # ...or with a single zero longword when there a
 FIXUP_BYTES = 4                 # every fixup relocates one longword
 # The rest of the table is one byte per step. A byte of 1 is NOT a fixup: it advances 254 bytes with
 # nothing relocated there, and reading it as one is the trap that silently corrupted every Ghidra
-# database in this workspace (docs/binary-formats.md).
+# database in this repository (docs/binary-formats.md).
 RELOC_END = 0
 RELOC_SPAN_BYTE = 1
 RELOC_SPAN_BYTES = 254
@@ -161,8 +161,6 @@ def require_gemdos_tos(rom):
 
     Checked BEFORE the emulator starts, because the symptom otherwise is a full run that boots to
     the desktop and never starts the --auto program, with the reason buried in one log line.
-    (atari_reverse:projects/zynaps/tools/boot_shots.py still carries its own copy of this; migrating it here is a
-    later change, kept out of the one that added this.)
     """
     version = tos_version(rom)
     if version < GEMDOS_MIN_TOS_VERSION:
@@ -222,7 +220,7 @@ def signature_window(image):
     GEMDOS rewrites every relocated longword in place as it loads, so only a FIXUP-FREE run of TEXT
     is the same in the file and in RAM, and only such a run can be searched for. The run before the
     first fixup is the natural one — it is where a program's entry code sits — but it can be too
-    short to search a megabyte with: Bubble Ghost's decrypted GHOST.PRG opens with a nine-entry
+    short to search a megabyte with: one decrypted program opens with a nine-entry
     relocated jump table and leaves two bytes. The fallback is the run after the LAST relocated
     longword IN TEXT, fixup-free by construction and, for that program, all but the first 0x36 bytes
     of it. Fixups in DATA do not count: they lie past TEXT, and counting them made that run negative.

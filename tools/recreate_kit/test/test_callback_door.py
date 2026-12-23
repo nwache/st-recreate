@@ -99,7 +99,7 @@ SUM_EXPECTED = SUM_A + 2 * SUM_B + 4 * SUM_C
 PROBE_SUM_INSNS = 12
 # ...and what osh_run_bench counts on top: Musashi's first m68k_execute() after a reset spends the
 # reset's cycles and executes NO instruction, so every bench run's tally is one high (shim.c says so
-# where it counts, and every pinned perf number in this workspace includes it).
+# where it counts, and every pinned perf number in this repository includes it).
 RESET_OBSERVATION = 1
 
 _ASM = f"""
@@ -439,7 +439,7 @@ def test_the_door_destroys_what_a_real_core_destroys(twins, image):
 def test_the_doors_extend_alternates_so_a_dropped_write_back_reddens(twins, image):
     """THE ONE FLAG THE DOOR MUST NOT LEAVE THE SAME WAY TWICE, and the coverage hole that says why.
 
-    Four of Zynaps' wave-C trampolines read the 68000's X in, hand it to their core as an `extend`
+    A BCD twin's trampolines read the 68000's X in, hand it to their core as an `extend`
     argument and write the core's answer back out, because the next `abcd` adds it. While the door
     set every condition code, X came back from every callback as a deterministic 1 — so a stub that
     DROPPED the write-back handed the next `abcd` the same 1 the poison would have left anyway.
@@ -465,7 +465,7 @@ def test_the_doors_extend_alternates_so_a_dropped_write_back_reddens(twins, imag
     # function of `nth`, so every assertion above would still hold if `osh_run_bench` stopped
     # zeroing `g_door_calls` — the phase would simply accumulate across every `twins.call()` in the
     # worker, and each case would inherit whatever parity the cases before it left. That is
-    # order-dependence in every twin differential in the workspace, arriving as a flake under
+    # order-dependence in every twin differential in the repository, arriving as a flake under
     # `-n auto`. A SECOND run must start the schedule again from callback 0.
     again = twins.call(image, "probe_extend_pair")
     assert _u16(again.image, EXTEND_FIRST_AT) & EXTEND_BIT == flags[0] & EXTEND_BIT, (

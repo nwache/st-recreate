@@ -17,9 +17,14 @@
 #include "tos.h"
 #include "sched.h"
 #include "fmp_at.h"
+#include "text_font.h"
 
-/* the 8x8 font in TEXT, pinned (batch 145: menu.c's fixup_font_glyphs reads it natively) */
+/* the 8x8 font in TEXT, pinned (batch 145: menu.c's fixup_font_glyphs reads it natively); the release build's own copy
+ * from include/text_font.h (the pinned builds point at the original's) */
 FMP_DATA_DECLARE(text_font);
+#ifndef FMP_PINNED
+uint8_t fmp_data_text_font[TEXT_FONT_BYTES] = TEXT_FONT_INITIALISER;
+#endif
 FMP_AT(0x2a604) uint8_t *text_font = (uint8_t *)(uintptr_t)FMP_DATA(0x272b2u, text_font);
 FMP_AT(0x2a608) int16_t text_opaque = (int16_t)TEXT_OPAQUE_ON;
 FMP_AT(0x2728a) uint8_t text_ink_planes[PLANES] = {0xff, 0xff, 0x00, 0xff};

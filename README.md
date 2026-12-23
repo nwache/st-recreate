@@ -4,9 +4,9 @@ From an Atari ST game binary to C source that compiles and recreates the same pr
 function against the original instructions.
 
 ```
-disk image ──extract──▶ GAME.PRG ──Ghidra──▶ names.txt, decomp.c, listing.asm ──batch loop──▶ src/*.c
+disk image ──extract──> GAME.PRG ──Ghidra──> names.txt, decomp.c, listing.asm ──batch loop──> src/*.c
                                                                               │
-                                           spliced GAME.PRG ◀──splice─────────┘──▶ Hatari smoke
+                                             spliced GAME.PRG <─────splice────┘─────> Hatari smoke
 ```
 
 1. **Extract** the program from its floppy image (`tools/stx_extract.py`, `tools/st_extract.py`).
@@ -22,11 +22,26 @@ disk image ──extract──▶ GAME.PRG ──Ghidra──▶ names.txt, deco
 [`docs/workflow.md`](docs/workflow.md) walks through each phase; [`docs/README.md`](docs/README.md) indexes the
 rest.
 
+Note that Claude was used at every step. Once the original program is decompiled and the "functions" identified, the conversion is done iteratively in batches of several functions until everything is converted. In your own project you can choose to strictly stick to the original or to enhance it.
+
 ## Projects
 
 | Project | Program | State |
 |---|---|---|
 | [`projects/fmp`](projects/fmp/README.md) | Full Metal Planète (1989): the game, `FULL.PRG`, and its emblem editor, `EMBLEMES.TOS` | `FULL.PRG`: all 482 functions named; 476 reconstructed and verified (the copy protection's 6 removed), 452 spliced ([STATUS](projects/fmp/recreate/STATUS.md)). `EMBLEMES.TOS`: all 198 functions named (`projects/fmp/emblemes/`) |
+
+### Build Full Metal Planète from the C
+
+The reconstructed C compiles into a new `FULL.PRG` with `make`, Python 3 and the cross compiler `m68k-linux-gnu-gcc`
+with its binutils alone: no game file, no Ghidra, no emulator.
+
+```bash
+cd projects/fmp/recreate
+make release            # -> build/release/FULL.PRG
+```
+
+To install the compiler and to play the result with the original disk's pictures and sounds:
+[`projects/fmp/recreate/README.md`, "Build the game"](projects/fmp/recreate/README.md#build-the-game).
 
 ## Layout
 
@@ -42,14 +57,47 @@ rest.
 
 ## Setup
 
-- Ghidra 12 with a JDK (`tools/ghidra_env.sh` finds them beside the repository or through `GHIDRA_HOME`).
+- Ghidra 12 and the JDK it asks for (Java 25 for Ghidra 12.2), for the analysis only: see "Installing Ghidra" below.
 - Python 3.11+, `clang` or `cc`, `make`; per project `cd projects/<game>/recreate && make venv`.
+- `git` and network access on the first test build: the kit clones the Musashi 68000 core from its GitHub repository
+  into `tools/recreate_kit/oracle/musashi/` (gitignored).
+- For the image tools (`tools/st_pixels.py`'s PNGs, Hatari screenshots, FMP's `.PAK` viewer): Pillow
+  (`pip install pillow`).
 - For the splice: `m68k-linux-gnu-gcc`. For the smoke run: Hatari (EmuTOS is enough).
 - Binaries and disk images are not in the repository: put a game's files in `projects/<game>/bin/`.
-- To build FMP's playable `FULL.PRG` from the C: `projects/fmp/recreate/README.md`, "Build the game".
+- Building FMP's `FULL.PRG` from the C needs only the cross compiler of this list: "Build Full Metal Planète from the
+  C" above.
 
-This repository began on 2026-11-28 from the `atari_reverse` workspace, which keeps the full history and the
-earlier games.
+### Installing Ghidra
+
+Needed for the analysis (`run.sh`, `reapply.sh`, the naming loop), not to build a game from its C.
+
+1. **A JDK**, the version Ghidra asks for: Java 25 or later for Ghidra 12.2 (`application.java.min` in its
+   `Ghidra/application.properties`). The full JDK, not only the runtime.
+   - Fedora: `sudo dnf install java-25-openjdk-devel`
+   - Debian / Ubuntu: `sudo apt install openjdk-25-jdk` (where the release carries it)
+   - macOS: `brew install openjdk` (or `brew install ghidra`, which brings its own)
+2. **Ghidra**: download the release zip (`ghidra_<version>_PUBLIC_<date>.zip`) from
+   <https://github.com/NationalSecurityAgency/ghidra/releases>.
+3. **Unzip it beside the repository**, in the folder that holds `st-recreate/`:
+   ```bash
+   cd ..                                   # the folder that holds st-recreate/
+   unzip ghidra_12.2_PUBLIC_<date>.zip     # -> ghidra_12.2_PUBLIC/, next to st-recreate/
+   ```
+4. **Environment variables, only if needed.** `tools/ghidra_env.sh` finds Ghidra beside the repository (the newest
+   `ghidra_*_PUBLIC`) or in Homebrew's Cellar, and the newest JDK recent enough under `/usr/lib/jvm`
+   (`java-<N>-openjdk`, `java-<N>-openjdk-<arch>`, `jdk-<N>`) or Homebrew's. Otherwise:
+   - `GHIDRA_HOME`: the folder holding `support/analyzeHeadless`, e.g. `/opt/ghidra_12.2_PUBLIC`
+   - `JAVA_HOME`: the JDK's folder, e.g. `/usr/lib/jvm/java-25-openjdk-amd64`
+5. **Check it**, from the repository's root:
+   ```bash
+   bash -c 'source tools/ghidra_env.sh && echo "$GHIDRA" && "$JAVA_HOME/bin/java" -version'
+   ```
+   It prints Ghidra's folder and the Java version, or says what is missing. The GUI is `ghidraRun` in Ghidra's
+   folder (`docs/ghidra-gui.md`).
+
+This kit was initially based on the [atari_reverse](https://github.com/geogeo28/atari_reverse) project.
+Full Metal Planète (`projects/fmp`) is the worked example.
 
 ## License
 

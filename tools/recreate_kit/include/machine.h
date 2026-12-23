@@ -71,12 +71,11 @@ static inline uint32_t addr_add(uint32_t base, uint32_t delta) { return base + d
  * A `dbf Dn,loop` loop is the SAME function with `Dn + 1`, not the same argument: `dbf` decrements
  * and then exits at -1 rather than at 0, so a register holding N makes N+1 passes. A caller
  * transcribing a `dbf` therefore hands this the passes the register stands for, which is usually
- * already what the surrounding arithmetic computed — Zynaps' `lsr.w #1,d2 / sub.w #$1,d2 / dbf`
+ * already what the surrounding arithmetic computed — a `lsr.w #1,d2 / sub.w #$1,d2 / dbf`
  * leaves `d2 = words - 1` and the reconstruction passes `words`.
  *
- * Both projects previously carried byte-identical private copies of this (joust.h, zynaps.h) whose
- * comments disagreed about which instruction it modelled; that is why the semantics are stated here
- * and nowhere else. */
+ * The semantics are stated here and nowhere else, so that no project carries a private copy whose
+ * comments disagree about which instruction it models. */
 #define COUNT_MASK_BYTE 0xffu     /* `subq.b #1,Dn` + `bne`: 0 means 256 passes */
 #define COUNT_MASK_WORD 0xffffu   /* `subq.w #1,Dn` + `bne`: 0 means 65536 passes */
 
@@ -97,9 +96,8 @@ static inline unsigned loop_passes(uint32_t count, uint32_t size_mask) {
  *     MEANING 8, so a caller transcribing the raw count field out of a disassembly must decode it
  *     first; handing this the field would rotate by nothing where the original rotates by a byte.
  *
- * No reconstruction reaches a count >= 32 today: the wonderboy scroll's runtime count is a phase word
- * the game masks to a nibble (plus the literal 16 the right edge substitutes for phase 0) and every
- * other caller passes a literal, so the mask is totality rather than a pinned case. */
+ * A typical runtime count is a phase word masked to a nibble (or a literal), so a count >= 32 is rare:
+ * the mask is totality rather than a pinned case. */
 static inline uint32_t rotate_left32(uint32_t value, unsigned count) {
     count &= 31;
     if (count == 0)
@@ -115,8 +113,8 @@ static inline uint32_t rotate_left32(uint32_t value, unsigned count) {
  * It is spelt as the right rotate it is rather than as `rotate_left32(value, 32 - count)`, which is
  * the same VALUE for every count. The reason is cycles: the 68000's register-form rotate costs two
  * per bit turned, so a caller whose count is a small right rotation — a sprite's sub-word shift is
- * the low nibble of a screen x — pays for 0..15 bits here and for 17..32 through the mirror. Wonder
- * Boy's sprite blitters measured that difference; see atari_reverse:projects/wonderboy/recreate/STATUS.md. */
+ * the low nibble of a screen x — pays for 0..15 bits here and for 17..32 through the mirror, which a sprite
+ * blitter measures. */
 static inline uint32_t rotate_right32(uint32_t value, unsigned count) {
     count &= 31;
     if (count == 0)
@@ -129,7 +127,7 @@ static inline uint32_t rotate_right32(uint32_t value, unsigned count) {
  * clamp, and it makes a count of 0 the 68000's no-op where C's `value >> 16` is undefined. The
  * immediate form's 0-means-8 encoding applies here too — decode the count field before calling.
  *
- * `rotate_right16` is Zynaps' sprite pre-shifter, which turns one bitmap word into a bank of
+ * `rotate_right16` is the shape of a sprite pre-shifter, which turns one bitmap word into a bank of
  * phase-shifted copies; `rotate_left16` has no caller yet and is here for the same reason the
  * 32-bit pair is a pair — an asymmetric set reads as an oversight at the call site that needs the
  * other direction. */
@@ -230,10 +228,8 @@ static inline unsigned long_sub_extend(uint32_t minuend, uint32_t subtrahend) {
  * plain `+r` is GENERAL_REGS on m68k — data registers included — and the m68k allocator takes it up:
  * it parks the cursor in a DATA register and shuffles it back, `move.l a0,d0 / movea.l d0,a0`, 8
  * cycles a time. How far it goes depends on how much else the body is holding, so the constraint is
- * pinned rather than trusted: measured on Wonder Boy's background blit (2026-08-26), `+r` puts two
- * such shuffles inside every scanline of the wrapped half and costs 64 bytes across src/scroll.c;
- * measured on the shape that run had BEFORE its sixteen bodies were split out, it put one around
- * EVERY copy — 248 bytes of body for what `+a` assembled in 126. `+a` is the address-register class
+ * pinned rather than trusted: on a background blit `+r` can put such shuffles inside every scanline,
+ * or around EVERY copy — about twice the body `+a` assembles. `+a` is the address-register class
  * the postincrement addressing needs, so it is what the target asks for and there is nothing to
  * re-measure. `__m68k__` is what m68k-elf-gcc defines; every other host has no such class and takes
  * the generic barrier, where the run is portable C either way and only the differential's answers
@@ -244,8 +240,8 @@ static inline unsigned long_sub_extend(uint32_t minuend, uint32_t subtrahend) {
  * source is not a counter to it at all: over a CONSTANT number of iterations it re-derives the
  * loop's end and spends `moveq #16 / subq.w #1,dN / bne` (14 cycles), or folds the test into the
  * ENCLOSING loop's as a `dbne` (26). An empty `asm` on the counter hides the literal and the loop
- * comes back as the `dbf` (10) the original closes with — measured on Wonder Boy's background fill
- * (src/scroll.c's clear_cells and draw_tiles), whose sixteen scanlines are a literal.
+ * comes back as the `dbf` (10) the original closes with (a fill over a literal sixteen scanlines,
+ * say).
  *
  * ITS CLASS IS `+d`, and pinned for the mirror of the reason above: `dbf` counts a DATA register, so
  * a `+r` the m68k allocator chose to satisfy with an ADDRESS register would hold a register the loop

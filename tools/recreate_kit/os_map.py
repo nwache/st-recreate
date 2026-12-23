@@ -105,8 +105,8 @@ def poked_input_overlaps_program(load_base, program_end):
     """Does the poked-input block intersect a program loaded at ``[load_base, program_end)``?
 
     True only for a program loaded below ``OS_POKE_BLOCK_END`` — which no project can avoid when the
-    game runs at a fixed low address (``atari_reverse:projects/wonderboy`` runs at 0x400, and below that is the
-    68000 vector page). While it holds, every poke into the block writes the game's own code, and
+    game runs at a fixed low address (below 0x400 there is only the 68000
+    vector page). While it holds, every poke into the block writes the game's own code, and
     every trap that reads the block reads the game's own code, on BOTH sides — so the guards keyed on
     this predicate are what keep such a run from coming back green while proving nothing.
 
@@ -173,7 +173,7 @@ def poke_hits_poked_input(addr, length):
     Keyed on the RANGE, not on which builder produced it: ``harness.console_key()`` and
     ``harness.psg_regs()`` are only two of the three kinds of state the block holds — there is no
     builder for ``OS_RANDOM_VALUE``, so hand-writing the address into a poke dict is the only way any
-    project stages one, and that idiom is in use (``atari_reverse:projects/joust/recreate/test/test_os_traps.py``).
+    project stages one, and that idiom is in use.
 
     A zero-length poke writes nothing and so hits nothing; said explicitly because the half-open
     intersection below is degenerate for an empty range and would otherwise answer True for every

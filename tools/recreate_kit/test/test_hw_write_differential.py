@@ -350,8 +350,8 @@ def test_sending_on_the_acia_does_not_make_a_later_receive_stale():
     Every other modeled address is one register, so "the run wrote it and then read it back" means
     the seed no longer describes what a read yields, and the model refuses. `$fffc02` is not one
     register: a write lands in the 6850's TRANSMIT register and a read pops its RECEIVE register.
-    So the send-then-service shape every real IKBD routine has — and every Zynaps slice that composes
-    `ikbd_send_cmd` with ACIA servicing will have — is a legitimate run, and refusing it would be a
+    So the send-then-service shape every real IKBD routine has — and every slice that composes
+    an IKBD send with ACIA servicing will have — is a legitimate run, and refusing it would be a
     diagnosis that does not hold with a remedy (end the case before the write) that throws the case
     away.
 
@@ -368,7 +368,7 @@ def test_sending_on_the_acia_does_not_make_a_later_receive_stale():
 # ---------------------------------------------------------------- the widened staged-file table
 
 def test_the_staged_file_table_holds_its_full_slot_count():
-    """`OS_FS_SLOTS` grew from 8 to 32 for Zynaps's boot, which opens about thirty files in one
+    """`OS_FS_SLOTS` grew from 8 to 32 for boots that open about thirty files in one
     straight line. Stage the full count and check every one resolves to its own handle — the table
     is written entry by entry, so a slot that ran past the end would take the next file's bytes with
     it (os.h's compile-time check is the other half of this)."""

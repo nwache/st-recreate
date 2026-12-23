@@ -48,9 +48,9 @@ extern unsigned char fmp_ghidra_zero[];
 #define FMP_TOKEN(ghidra_address, name)  ((uint32_t)(unsigned long)&fmp_token_##name)
 #endif
 
-/* The original's data the C points at without defining it (the 8x8 font): pinned, its address; in the release build
- * a symbol of the data the release build extracts from the original program (atari/release/, not committed, as
- * atari/standalone/data.S is not), fmp_data_<name>. FMP_DATA_DECLARE(name) once beside it. */
+/* The original's data the pinned builds point at without defining it (the 8x8 font): pinned, its address; in the
+ * release build the C's own copy, fmp_data_<name> (text.c's, from include/text_font.h). FMP_DATA_DECLARE(name) once
+ * beside it. */
 #define FMP_DATA_DECLARE(name)   extern unsigned char fmp_data_##name[]   /* written: fixup_font_glyphs */
 #ifdef FMP_PINNED
 #define FMP_DATA(ghidra_address, name)   FMP_ADDR(ghidra_address)

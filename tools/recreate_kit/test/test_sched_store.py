@@ -1,4 +1,4 @@
-"""The repeating STORE (OS_SCHED_EVERY_STORE, FMP batch 97), behaviourally on both shores and through emu's encoder.
+"""The repeating STORE (OS_SCHED_EVERY_STORE), behaviourally on both shores and through emu's encoder.
 
 test_sched_model.py's probe pins a repeating store ending a wait at its first arrival; with one wait that is also what
 a one-shot store does. Here one site is waited at TWICE, the watched byte put back between: a repeating store ends

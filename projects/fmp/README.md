@@ -17,8 +17,7 @@ Both belong to this project:
 `Pexec(0, "emblemes.tos", A4-0x7f79, A4-0x7f7a)` through `gemdos_trap`. The rebuilt release `FULL.PRG` runs the
 editor in-process instead (`recreate/src/emblem.c`, `emblem_editor`; `recreate/README.md`, "Fixes of the original").
 
-An earlier, separate project (`projects/fmp-emblemes`, never committed) has been removed: the
-editor is part of this project, in **`emblemes/`**. It is a second load image with its own
+The editor is part of this project, in **`emblemes/`**. It is a second load image with its own
 addresses, so it is a second program, `EMBLEMES.TOS`, in the same Ghidra project (`ghidra_proj/`,
 beside `FULL.PRG`), with its own names file and exports:
 
@@ -91,7 +90,7 @@ can colour pixels the grid never shows (`flood_fill_emblem`'s comment).
   the tests run the original with the same slice skipped (`recreate/oracle_patches.py`). The check and its
   reconstruction (verified, batch 114) are in the history before that date.
 - **Which binary.** The reference is the `.stx` (Pasti): the only image that keeps the
-  protection track, and the one the original check passes on. `bin/FULL.PRG` (SHA-1 `5a64c886…`) is
+  protection track, and the one the original check passes on. `bin/FULL.PRG` is
   its `FULL.PRG`, byte-identical to the `[b2]` `.st`'s (a plain `.st` cannot hold track 79, hence
   the TOSEC "bad dump" flag). The other two images are not originals: the unflagged `.st`'s
   `AUTO/FULL1.PRG` is this binary CRACKED (`copy_protection_check_sv` opens with `moveq #0,d0 / rts`,
@@ -164,6 +163,7 @@ Found while reading the program, not checked against the manual, so a "hidden" k
 `recreate/STATUS.md`; `make -C projects/fmp/recreate venv test`).
 `modules.txt` maps the binary back to its source files (address ranges, one line per module);
 `reapply.sh` then also writes `decomp/<module>.c/.h` (generated, not committed, like `decomp.c`).
-`bin/` (game files, not distributed — bring your own disk), `names.txt`, `run.sh` (bootstrap,
-wipes names), `reapply.sh` (apply `names.txt`, re-export `decomp.c`). The headless scripts need
-`GHIDRA_HOME` and `JAVA_HOME` set (see `tools/ghidra_env.sh`).
+`bin/` (game files, not distributed, needed by the analysis and the checks but not by the build — where to get the
+disk image and how to unpack it: `recreate/README.md`, "Play it"), `names.txt`, `run.sh` (bootstrap,
+wipes names), `reapply.sh` (apply `names.txt`, re-export `decomp.c`). The headless scripts find Ghidra and its JDK
+through `tools/ghidra_env.sh` (the root `README.md`, "Installing Ghidra").

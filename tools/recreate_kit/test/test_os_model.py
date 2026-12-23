@@ -320,7 +320,7 @@ def test_v_opnvwk_zeroes_every_work_out_slot_it_reports(cases, case):
 
 
 @pytest.mark.parametrize("case, text, interior, style, fill", (
-    ("opnvwk", 1, 1, 1, 1),                  # Bubble Ghost's own call: every work_in entry is 1
+    ("opnvwk", 1, 1, 1, 1),                  # the real call met so far: every work_in entry is 1
     ("opnvwk_work_in", 4, 0, 3, 7),          # ...and four distinct values, so a swapped slot shows
 ))
 def test_v_opnvwk_installs_the_attributes_work_in_asked_for(cases, case, text, interior, style, fill):
@@ -746,9 +746,8 @@ def test_pterm0_is_refused_rather_than_read_as_pterm_zero(cases):
     instruction, so a RUNAWAY pc walking the zero-filled vector page arrives there by itself and the
     "call frame" is then read off a zero stack: selector 0, return address 0. Modeling it would end
     every such run CLEANLY — a truncated image reported as a complete one — in place of the refusal
-    that is the only sign the program went off the rails. Measured on atari_reverse:projects/joust: five
-    `update_egg_physics` cases, each a deliberate runaway whose whole evidence is that it never
-    ends, reach exactly that frame. So the run is refused, and the trap RETURNS (the store after it
+    that is the only sign the program went off the rails. A deliberate
+    runaway case, whose whole evidence is that it never ends, reaches exactly that frame. So the run is refused, and the trap RETURNS (the store after it
     runs), which is what an unmodeled selector has always done."""
     assert cases["trap_pterm0"]["scalars"]["unmodeled"] == 1
     assert cases["trap_pterm0"]["ledger"] == []

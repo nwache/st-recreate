@@ -5,7 +5,7 @@ Stdlib only. Reuses ``tools/prg.py`` for the header and the DRI relocation strea
 there is exactly one relocation parser on the Python side.
 
 **Why.** TOS loads a .PRG as ``[TEXT][DATA][BSS]``, but the Alcyon/DRI C startup immediately
-rearranges it. Bubble Ghost's crt0 (`GHOST_PLAIN.PRG` @ image 0x36) is the textbook case::
+rearranges it. A typical crt0 (here at image 0x36)::
 
     movea.l 24(a5),a0 / movea.l 24(a5),a1 / adda.l 28(a5),a1   ; a0=p_bbase, a1=p_bbase+p_blen
     move.b -(a0),-(a1) ... dbf                                 ; p_dlen bytes: DATA moves UP by p_blen
@@ -37,7 +37,7 @@ one initialised block at the load base.
 is *stale*: TOS relocates it against the FILE layout and this crt0 re-fixes nothing afterwards,
 so the pointer keeps aiming at where the segment used to be. Such a program would be broken, and
 the DRI small model is built so it cannot happen — the compiler reaches data through ``a4``, not
-through absolute pointers (GHOST_PLAIN.PRG's nine fixups are the nine `jmp $xxxx.l` of its jump
+through absolute pointers (that crt0's program has nine fixups: the nine `jmp $xxxx.l` of its jump
 table, all targeting TEXT). This tool rewrites those targets to the intended run-time address and
 prints a warning naming each one, because an image that quietly reproduces a dangling pointer is
 useless to read; if you ever see the warning, check the crt0 for a re-fix pass before trusting it.

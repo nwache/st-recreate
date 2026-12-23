@@ -2,7 +2,7 @@
 
 ``tools/prg.py`` (Python, the PRG library) and
 ``tools/ghidra_scripts/AtariOsTrapAnnotate.java`` (Java, the Ghidra annotator) each carry a
-hand-written copy of the GEMDOS/BIOS/XBIOS function-number -> name maps. CLAUDE.md §5 requires
+hand-written copy of the GEMDOS/BIOS/XBIOS function-number -> name maps. CLAUDE.md's no-duplicated-logic rule requires
 one canonical definition with the other pinned equal by a test; they cannot import each other,
 so this test parses the Java source's ``put(TABLE, 0xNN, "Name")`` calls and compares.
 

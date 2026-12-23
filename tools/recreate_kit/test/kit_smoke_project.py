@@ -44,7 +44,7 @@ LOAD_BASE = 0x10000
 IMAGE_SIZE = 0x100000
 
 # ---- Phase 6's routine: the read-modify-write of the YM2149 mixer ----
-# In the form Wonder Boy's snd_psg_silence has it at $17f36 (TRAP_MODEL.md, Phase 6): select the
+# In the form a PSG silence routine has it (TRAP_MODEL.md, Phase 6): select the
 # mixer, read it back, merge the silence mask, write it back. `>H` words, big-endian.
 PSG_SELECT = 0xFF8800
 PSG_DATA = 0xFF8802
@@ -52,7 +52,7 @@ MIXER_REG = 7
 SILENCE_MASK = 0x3F
 PORT_DIR_BITS = 0xC0                  # what the case declares the chip held: port A/B direction
 SILENCED = PORT_DIR_BITS | SILENCE_MASK
-GIACCESS_REG = 14                     # PSG port A — the register Joust's floppy routine drives
+GIACCESS_REG = 14                     # PSG port A — the register a floppy routine drives
 
 _RMW_CODE = (struct.pack(">HHI", 0x13FC, MIXER_REG, PSG_SELECT)      # move.b #7,$ff8800.l
              + struct.pack(">HI", 0x1239, PSG_SELECT)                # move.b $ff8800.l,d1
@@ -71,8 +71,8 @@ _GIACCESS_CODE = (struct.pack(">HH", 0x3F3C, GIACCESS_REG)           # move.w #1
                   + struct.pack(">H", 0x4E75))                       # rts
 
 # ---- Phase 7's routine: the tempo selector's two hardware reads ----
-# Wonder Boy's snd_music_tick opens with `btst.b #7,$fffa01` / `btst.b #1,$ff820a` and picks the
-# music tempo from them ($17c7e and $17c90; PORTABILITY.md, "the BuggyBoy defect"). These are the
+# A music tick that picks its tempo opens with `btst.b #7,$fffa01` / `btst.b #1,$ff820a` and picks the
+# music tempo from them. These are the
 # same two reads with the branch left out, so the routine's whole effect is off-image — which is
 # precisely why a fabricated 0 is invisible to a byte diff.
 MFP_GPIP = 0xFFFA01
@@ -90,7 +90,7 @@ _SYNC_ONLY_CODE = (struct.pack(">HI", 0x1239, SHIFTER_SYNC)          # move.b $f
                    + struct.pack(">H", 0x4E75))                      # rts
 
 # ...and one that WRITES the sync byte and then reads it back, which is the shape a whole-frame run
-# of Wonder Boy has ($f91c writes it, $17c90 reads it) and which no declaration can describe.
+# of such a game has (one routine writes it, the music tick reads it) and which no declaration can describe.
 _WRITE_THEN_READ_CODE = (struct.pack(">HHI", 0x13FC, SYNC_50HZ, SHIFTER_SYNC)  # move.b #2,$ff820a.l
                          + struct.pack(">HI", 0x1239, SHIFTER_SYNC)            # move.b $ff820a.l,d1
                          + struct.pack(">H", 0x4E75))                          # rts
@@ -120,7 +120,7 @@ _STATIC_TWICE_CODE = (struct.pack(">HI", 0x1239, MFP_GPIP)           # move.b $f
 
 # ---- Phase 10's routines: stores to memory-mapped I/O registers ----
 # Three stores of three different WIDTHS to three different registers, which is what the write
-# ledger compares — a shape every game in this workspace has (a shifter colour word, a palette
+# ledger compares — a shape every game this kit has served has (a shifter colour word, a palette
 # longword, an ACIA command byte) and which no memory diff can see, because the oracle drops all
 # three.
 SHIFTER_PEN0 = 0xFF8240
@@ -166,8 +166,7 @@ _ACIA_SEND_THEN_RECEIVE_CODE = (struct.pack(">HHI", 0x13FC, IKBD_COMMAND, ACIA_D
                                 + struct.pack(">H", 0x4E75))              # rts
 
 # ...and Phase 10's READ-MODIFY-WRITE trio, the shape `hw_bset8`/`hw_bclr8`/`hw_and8` exist for.
-# All three are Zynaps's own instructions (`_start` @ 0x1068e and 0x10056, `mfp_ack_timer_b` @
-# 0x1076c), and all three read a register the seeded READ model does not name — so the oracle serves
+# All three are the shapes a program's entry code and its Timer B acknowledge use, and all three read a register the seeded READ model does not name — so the oracle serves
 # a fabricated 0 for the read half and stores what that 0 produces. That is the byte the candidate
 # side must ledger, and the reason a reconstruction may not spell these as a plain store: on the
 # machine the read half is the byte the chip really holds.
@@ -237,8 +236,8 @@ _PTERM_CODE = (struct.pack(">HH", _MOVE_W_IMM_PUSH, PTERM_EXIT_CODE)
 PTERM_AFTER_TRAP_OFFSET = 10
 
 # ---- the staged-file window: open a staged file and read the front of it ----
-# `Fopen(name, 0)` then `Fread(handle, count, buf)`, which is the shape every loader in this
-# workspace has. Both traps resolve the table at OS_FS_TABLE and copy out of the staging area above
+# `Fopen(name, 0)` then `Fread(handle, count, buf)`, which is the shape every loader this
+# kit has met has. Both traps resolve the table at OS_FS_TABLE and copy out of the staging area above
 # it, so this routine is what says a MOVED window reached the oracle: a side still looking at the
 # default table finds no such name, refuses, and `emu.run` raises.
 #

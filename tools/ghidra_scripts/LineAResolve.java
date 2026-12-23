@@ -18,7 +18,7 @@
 // $a000 RETURNS the Line-A variable block in a0 (font header in a1, tables in a2). So
 // `lea tbl,a0 / dc.w $a000 / move.l 2(a0),d1` decompiles as a read of tbl+2 when the
 // hardware reads Line-A_var_block+2. Check the comment before trusting d0-d2/a0-a2
-// across a site. A site whose registers are all reloaded before use (Zynaps' single
+// across a site. A site whose registers are all reloaded before use (a lone
 // $a00a) is unaffected.
 //
 // Args: `reanalyze` — re-run auto-analysis over the changes each pass. Pass it in the
@@ -154,7 +154,7 @@ public class LineAResolve extends GhidraScript {
     // Self-report the known gap: only fall-through sites are resolved, so a Line-A word that a
     // branch or call jumps straight to is left alone (disassembly of that target failed silently).
     // An incoming FLOW reference is what separates such a site from the many $a00x words that are
-    // simply data — on JOUST.PRG a value-only sweep flags 4 words, all of them sprite bitmap rows.
+    // simply data — a value-only sweep flags mostly sprite bitmap rows.
     private void reportUnresolved() throws Exception {
         List<Address> left = new ArrayList<>();
         for (MemoryBlock block : currentProgram.getMemory().getBlocks()) {

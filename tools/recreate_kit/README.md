@@ -1,9 +1,5 @@
 # recreate_kit — the shared differential harness
 
-> Game names in this kit's comments and docs (Buggy Boy, Joust, Wonder Boy, Bubble Ghost, Zynaps, Flying
-> Shark) and `atari_reverse:projects/...` paths cite the earlier `atari_reverse` workspace, where the rule
-> was measured. Those projects are not in this repository; its history is there.
-
 The game-agnostic half of a `projects/<game>/recreate/` reconstruction: load a GEMDOS `.PRG`
 into a flat image, run the original 68000 code under Musashi, run the reconstruction's C on the
 same image, and diff. Every game-specific part (the `src/` cores, `include/addrs.h`, the catalog and
@@ -78,7 +74,8 @@ tools/recreate_kit/
 3. `projects/<game>/recreate/test/harness.py` — a 16-line shim that binds the kit and
    star-re-exports it, so every test can keep saying `from harness import differential, report` —
    and `test/conftest.py`, which puts recreate/ and the kit on the path and binds the kit first.
-   Copy both from `projects/fmp/recreate/test/`.
+   `tools/new_project.sh` writes all of these from `tools/project_template/`; do not copy FMP's, whose harness also
+   loads its own oracle patches.
 
 4. The batch loop (see "The batch loop" below): `catalog.py` at recreate/'s root, a two-line
    `test/test_catalog.py`, a `STATUS.md` with the catalog markers, and a `[batch]` table in
@@ -116,14 +113,13 @@ calls `disk_read_file` (`include/disk.h`) across the cut. `src/disk.c` supplies 
 `os_fopen`/`os_fread`/`os_fclose`; an on-target build defines its own with the real GEMDOS traps and
 does not compile this file, exactly as it does not compile `src/hw.c`. It exports NO ledger — every
 byte of the staged-file model lives in the image, so the ordinary diff already compares it. See
-[`TRAP_MODEL.md`](TRAP_MODEL.md)'s Phase 9 for the boundary discipline the seam obliges, and
-`atari_reverse:projects/wonderboy/recreate/STATUS.md`'s batch 44 phase B for the first game to use it.
+[`TRAP_MODEL.md`](TRAP_MODEL.md)'s Phase 9 for the boundary discipline the seam obliges.
 
 The harness still treats the group as *optional* at import (it probes the three accessors once), so
 a candidate built outside `kit.mk` keeps working: it is then served without the ledger while the
 oracle issues no `Dosound` at all, and `differential()` fails with that diagnostic the moment one
 appears. A reconstruction built for the real Atari supplies its own `g_dosound` that issues the
-real trap and does not compile this file — see `atari_reverse:projects/buggyboy/recreate/render/atari/game_main.c`.
+real trap and does not compile this file.
 
 The SECOND group is the **refused-`os_*`-call tally**, from `src/os_refusal.c` (likewise linked into
 every candidate by `kit.mk`). Unlike the ledger above it is **required**, not optional:
@@ -265,8 +261,8 @@ The modeled READ set is exactly `$fffa01` (MFP GPIP), `$ff820a` (shifter sync), 
 `OS_HW_*` constants, which is what `hw_read8` takes. Three of them **steer a branch**; the counter
 pair is an **arithmetic input** (a routine hashes it for entropy). Either way the `0` every other
 off-image read answers is not merely incomplete: it makes the reconstruction and the original take
-the same wrong path, or hash the same fabricated constant, and the diff agrees with itself. That is
-the `$ffff820a` defect BuggyBoy shipped green.
+the same wrong path, or hash the same fabricated constant, and the diff agrees with itself (a
+`$ffff820a` 50/60 Hz branch, for one, ships green this way).
 
 The ACIA status is the ONE slot the model declares for itself, with TDRE set — a send loop leaves on
 its first poll and serving `0` would hang both sides for ever. A case may override it like any other
@@ -313,7 +309,7 @@ the witness — a case that declares one against a candidate lacking the group i
 | `g_case_stop_reset` / `g_case_stop_hits` | | install the case's stop (0 = none) before each candidate run; the times the candidate stopped |
 
 This is the only group that is not about a value a run READS. A routine that busy-waits on a byte
-**no instruction in its own body writes** — Wonder Boy's pause wait spinning on the scancode the IKBD
+**no instruction in its own body writes** — a pause wait spinning on the scancode the IKBD
 interrupt will store — cannot be run by a differential at all: nothing changes memory while a run is
 in flight, so the loop is infinite on both sides. The case declares the store instead, with
 `differential(..., schedule=[{"pc": 0x64e, "nth": 3, "addr": 0x879, "width": 1, "value": 0x99}])`,
@@ -404,9 +400,8 @@ the case's own declaration back; while armed the profile wins, which is why `emu
 The full contract — exactly which reads are served and which stay refused, why the register file and
 select latch span runs, and why none of it narrows the differential's guarantee — is in
 [`TRAP_MODEL.md`](TRAP_MODEL.md). Pinned by
-`atari_reverse:projects/wonderboy/recreate/test/test_audio_capture.py` (the kit's own suite binds no project, so it
-has no 68000 code to run the mode against) plus one case in
-`atari_reverse:projects/joust/recreate/test/test_os_traps.py` for the mixed-path guard.
+the projects that use it (the kit's own suite binds no project, so it
+has no 68000 code to run the mode against).
 
 Three regions of the image are **harness-poked inputs** rather than program memory, so that
 hardware whose real value is time-varying still reaches both cores identically:
@@ -418,7 +413,7 @@ hardware whose real value is time-varying still reaches both cores identically:
 
 `include/os.h` fixes the modeled Malloc heap (`OS_HEAP_BASE`), the staged-file window
 (`OS_FS_TABLE` / `OS_FS_STAGING`, `OS_FS_SLOTS` entries — 32 of them, sized by the longest boot the
-workspace has met, Zynaps's ~30 opens) and the poked-input block above at kit-wide addresses, mirrored
+kit has met, ~30 opens) and the poked-input block above at kit-wide addresses, mirrored
 in Python by `harness.py` — except the three PER-PROJECT addresses (`OS_HEAP_BASE`, `OS_FS_TABLE`,
 `OS_FS_STAGING`), which sit in `oracle/emu.py` where the per-run guards below need them, and the
 poked-input block plus the window's own default place, which sit in `os_map.py` because `harness.py`
@@ -443,7 +438,7 @@ the game's candidate.
 `project.toml` — is a pointer here plus the one fact a reader of that file needs.
 
 The heap is the exception to a kit-wide map, because a program can simply *be* where the default
-arena is — Bubble Ghost's runs to `0x2520e`, over `0x20000` — and `os.h` is compiled into two
+arena is (a bss running past `0x20000`) — and `os.h` is compiled into two
 **shared objects** (`liboracle.so`, which every project links, and the game's candidate), so a
 `#define` cannot answer "where" per project. Both ends of the arena are therefore installed or
 resolved **at run time**:
@@ -485,7 +480,7 @@ lands at the configured base on **both** sides.
 
 One waiver exists for the heap: only a GEMDOS `Malloc` ever writes at `OS_HEAP_BASE`, so a game
 that issues none can set `tos_malloc_unused = true` in its `project.toml` (justifying it there) and
-let its program cover that region — `atari_reverse:projects/joust/recreate/project.toml` is the worked example. A
+let its program cover that region. A
 game that *does* allocate moves the arena with `heap_base` instead; the waiver is not a substitute
 for it.
 `OS_FS_TABLE` has no waiver: the harness stages files itself, so an overlap there is always live.
@@ -508,13 +503,12 @@ It keys on the *overlap*, never on the flag, so it stays correct if `heap_base` 
 flag itself must be a real TOML boolean (`project.py` rejects anything else: a quoted `"false"` is
 truthy in Python and would silently waive the check). What it does *not* cover: a program that
 reaches `OS_HEAP_BASE` through some other route than the modeled `Malloc` — nothing here watches
-plain writes into that region. `atari_reverse:projects/joust/recreate/test/test_heap_guard.py` exercises the whole
-guard, since Joust is the only project it is armed for.
+plain writes into that region. A project that sets the waiver exercises the whole
+guard in its own suite.
 
 A **second waiver**, `tos_poked_input_unused`, exists for the poked-input block and is built the
 same way. `load_base >= OS_POKE_BLOCK_END` (`0x660`) is impossible for a program that runs at a
-fixed low address — `atari_reverse:projects/wonderboy/` loads at `0x3f8`, because its `.PRG` relocates itself to
-absolute `0x400` and there is nothing below that but the 68000 vector page. A game that reads
+fixed low address — a `.PRG` that relocates itself to absolute `0x400` loads at `0x3f8`, and there is nothing below that but the 68000 vector page. A game that reads
 **none** of the poked state (no `Bconstat`/`Bconin`/`Crawio`, no `Random`, no `Giaccess`, no
 `Kbdvbase`, no `trap #2`) can declare the flag and let its program cover the block.
 
@@ -524,8 +518,7 @@ queue to `0x660`) — each time swallowing more of a low-loading program. Before
 re-read every `project.toml` whose `poked_input_overlaps_program` is true (`tos_poked_input_unused`
 names them), check the new span against the game's own map, and update the waiver's prose — it
 states which of the game's bytes the block now covers, and a stale one describes a smaller region
-than the code enforces. Wonder Boy's waiver names `fn 0x638 game_unpause_on_key_release`, which the
-block reached only when it grew past `0x620`.
+than the code enforces (a function the block reached only when it grew).
 
 Like the heap waiver it buys a layout and not a green run, and for the same reason: the claim is
 about the *game*, so it is re-tested rather than trusted. Two guards, covering the two directions
@@ -544,15 +537,15 @@ the hazard has, both keyed on the **overlap** and never on the flag:
   has DECLARED that span to be its own program's data (below). It sits where
   pokes are *applied*, which is the layer nothing can go round: the block holds three kinds of state
   and the kit ships two builders, so hand-writing `{OS_RANDOM_VALUE: …}` into a poke dict is the
-  only way any project stages an XBIOS `Random` — an idiom already in use in Joust's suite — and it
+  only way any project stages an XBIOS `Random` — an idiom already in use — and it
   is seen exactly like a `console_key()` one.
 * **`project.toml`'s `poked_input_program_data`** is the one way past it, and only for a project
   whose program covers the block: a list of `[address, length]` spans that are the GAME's own
   variables at an address the model also names. A poke lying WHOLLY inside a declared span is served;
   one that straddles the boundary is not. It permits the SEEDING and nothing else — the hazard is a
   TRAP serving one of those bytes back as model state, and that stays refused per run by
-  `emu._vet_no_poked_input_read`, declaration or no declaration. Wonder Boy declares `[[0x604, 4]]`,
-  which is `OS_CON_CHAR` in full, and its `project.toml` carries the evidence.
+  `emu._vet_no_poked_input_read`, declaration or no declaration. A game that declares `[[0x604, 4]]`
+  (`OS_CON_CHAR` in full) carries the evidence in its `project.toml`.
 
 `console_key()` / `psg_regs()` refuse as well (`_vet_poked_input_available()`), but only as a
 friendlier early error naming what was staged; they are not the guard. A project whose `load_base`
@@ -563,7 +556,7 @@ The block's Python mirror lives in **`os_map.py`**, its own module: `harness.py`
 both guard it and neither can import the other, and it must stay importable with nothing built so
 that the kit's own suite can pin the geometry (`test/test_os_map.py`). What that suite still cannot
 reach is the *wiring* — both guards live in modules that load a compiled `.so` at import — so that
-half stays pinned in `atari_reverse:projects/wonderboy/recreate/test/test_poked_input_guard.py`, the only project
+half stays pinned in a project that loads low, the only kind
 the overlap exists for.
 
 #### The staged-file window is the second region a project places
@@ -575,9 +568,8 @@ it — `os.h`, `shim.c`, `src/os_fs.c`, `emu.py`, `harness.py`, `TRAP_MODEL.md`,
 The window is the arena's twin, for the same structural reason and a different practical one: a
 program's **boot** can simply need more staging space than the default place leaves. The table at
 `OS_FS_TABLE_DEFAULT` (`0xbf000`) puts the raw file bytes at `0xc0000`, which leaves
-`STACK_GUARD_LO - 0xc0000` = **258,048 bytes**; Flying Shark's `init_load_assets` opens eight files
-totalling **288,551**, so its boot slice could not be staged at all. `fs_base = 0xb7000` moves the
-table below its program's scratch map and buys 290,816.
+`STACK_GUARD_LO - 0xc0000` = **258,048 bytes**; a boot that opens more than that cannot be staged at all. `fs_base` moves the
+table lower (below the program's scratch map) and buys the difference (`fs_base = 0xb7000` gives 290,816).
 
 | | |
 |---|---|
@@ -592,8 +584,8 @@ table below its program's scratch map and buys 290,816.
 **Off target only, and that is deliberate.** `os.h` makes the two a variable *only* under
 `-DOS_FS_TABLE_RUNTIME`, which `kit.mk` passes on both off-target builds (the candidate `.so` and
 `liboracle.so`) and no project's own `.PRG` build passes at all. A target build links none of the
-kit's `src/`, so an unconditional `extern` would fail at link for the one project that keeps this
-model on target (`atari_reverse:projects/joust`) — and on target there is nothing to place: real RAM, one program,
+kit's `src/`, so an unconditional `extern` would fail at link for a project that keeps this
+model on target — and on target there is nothing to place: real RAM, one program,
 and no shared `liboracle.so`. `test/probe_build.py` and `test/kit_smoke_project.py` pass the same
 `-D`, so every off-target build compiles the same `os.h`.
 
@@ -739,7 +731,7 @@ Planète's three stubs at $27A10..$27A86 park a1, a2 and the return address at $
 verified against. It is `harness.BASE_IMAGE`, the `.PRG` loaded and relocated, by default.
 
 **That default is wrong for a program whose own startup writes state before its functions run.**
-Bubble Ghost's crt0 ends by calling `init_globals`, which writes some 15,700 bytes of non-zero
+A C program's crt0 that ends by calling an `init_globals` writes its non-zero
 initialisers into a bss the loaded image holds as ZEROES — so a case staged on `BASE_IMAGE` runs
 against a program whose tables are all zero. It comes back green, about a machine that never exists
 at run time.
@@ -783,11 +775,11 @@ The differential proves the cores produce the original's **memory image**. It ca
 runs, because everything the oracle models as a no-op — the palette, the shifter, the PSG, the IKBD,
 TOS's own variables — leaves no image bytes to compare, and a reconstruction can be byte-perfect
 under `make test` while displaying nothing. Building the verified cores into a real GEMDOS `.PRG`
-and running it under Hatari is a separate discipline with its own failure modes, and both worked
-examples (`atari_reverse:projects/buggyboy/recreate/render/atari/`, `atari_reverse:projects/joust/recreate/atari/`) are on the
+and running it under Hatari is a separate discipline with its own failure modes, and the worked
+examples are on the
 kit. Read [`docs/on-target-execution.md`](../../docs/on-target-execution.md) before starting one —
 in particular "The observable surfaces", which enumerates the six things an on-target run can be
-watched on and states the rule this workspace's pre-commit gate now carries: every on-target change
+watched on and states the rule this repository's pre-commit gate now carries: every on-target change
 names the surface that would catch its failure, and a change that names none has found something.
 
 ## Asm twins: the original's own instructions, diffed against the C
@@ -845,10 +837,10 @@ Two more things the runner does, both because a twin has no other surface for th
   could see it — the image, the return value and the cost are all a correct twin's — and on the
   machine the caller's register is simply gone (`TRAP_MODEL.md`, "The callee-saved file").
 
-`atari_reverse:projects/zynaps/recreate/src/asm/` is the worked example, and its `README.md` is the recipe: where
-the seam goes (a `ZY_SCROLL()`-style macro at the CALL SITE, so the C reference stays compiled), how
-the build gate proves the twins are what the game actually calls, and the four checks a new twin
-needs. Zynaps' scroll path came out at 1.002x-1.014x of the original's per-call cycles.
+The recipe, in short: the seam goes at the CALL SITE (a macro, so the C reference stays compiled),
+the build gate proves the twins are what the game actually calls, and a new twin needs the checks
+`docs/on-target-execution.md`, "The asm twin", lists. A faithful twin comes out within a percent or
+so of the original's per-call cycles.
 
 ## The guarded-image sweep, and the seam it hangs on
 
@@ -872,7 +864,7 @@ step of that one, because a fault is a dead worker and not a named assertion. Un
 class rather than a gate; what it finds gets pinned afterwards by an ordinary differential case. It
 cannot see a raw access that stays INSIDE the buffer. Darwin/BSD only — it refuses at
 `pytest_configure` elsewhere rather than failing on the first differential, and the docstring says
-why. First use: Wonder Boy batch 43 phase C, 5 crashing cases of 6,140 before the fix and 0 after.
+why.
 
 **`harness.candidate_image` EXISTS FOR IT, and that is the point of the seam.** It is the one place a
 candidate's mutable image is allocated — `differential`, its attribution pass and a project's own
@@ -917,17 +909,14 @@ process-wide, so `kit_smoke_project.bind()` is memoized and whichever suite asks
 which is also why this directory's `make test` runs serially.
 
 `test_write_ledger.py` pins a SPLIT rather than a model, and the ledger's dedup. `shim.c`'s write ledger records each
-address once per run (since FMP batch 97: a whole computer turn stored past 67M bytes, mostly repeats) and saturates
+address once per run (a long run can store tens of millions of bytes, mostly repeats) and saturates
 at `MAX_WRITES`, counting nothing past it, so a run that overflows reports a
 truncated write set as a complete one; `emu.run` therefore REPORTS the saturation
 (`out_regs["writes_truncated"]`) without refusing — the run's memory and registers are exact, and a
 bare caller that never spends the write set is entitled to it — while `harness.differential`
 REFUSES, because a differential is where a write set becomes a claim. Both arms are cases, because a
 "fix" in either direction reads as tidying. The cap itself is exported (`osh_max_writes`) so
-`emu.py`'s mirror is checked at import rather than kept by hand. It was sized from the largest real run when the
-ledger counted events (BuggyBoy's `unpack_graphics`, 1,315,224), which overflowed the previous cap by a quarter and
-had been comparing against a truncated set unnoticed until this guard landed; with each address once, no image the
-24-bit bus can address reaches it. The dedup's cases: a repeated store recorded once, the marks cleared between runs,
+`emu.py`'s mirror is checked at import rather than kept by hand. With each address recorded once, no image the 24-bit bus can address reaches it. The dedup's cases: a repeated store recorded once, the marks cleared between runs,
 and a trap vector store recorded after the previous run's vector restore.
 
 Everything else must keep running in a bare checkout — no oracle build, no candidate `.so` — which is

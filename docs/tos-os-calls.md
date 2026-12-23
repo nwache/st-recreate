@@ -38,8 +38,8 @@ and `AtariOsTrapAnnotate` never sees it. Registers, not the stack, carry the arg
 in `a0` (screen base, resolution, font and table pointers; `a1`/`a2` get the font header
 and the function tables), and must be called before any other Line-A call. Games that
 drive the hardware directly still use a couple of these, most often `$a000` and
-`$a009`/`$a00a` to show/hide the TOS mouse pointer at startup. Zynaps' `_start` hides the
-mouse with `$a00a` four instructions in.
+`$a009`/`$a00a` to show/hide the TOS mouse pointer at startup, often a few instructions into
+`_start`.
 
 A Line-A word **stops Ghidra's 68000 disassembler dead** (there is no SLEIGH constructor
 for it), which can hide most of a program — see
@@ -60,20 +60,17 @@ These lists are the *common* selectors, not the full tables — the canonical on
 actually annotates from are the `GEMDOS`/`BIOS`/`XBIOS` dicts in `tools/prg.py` (mirrored in
 `AtariOsTrapAnnotate.java`). A selector missing *here* is not evidence that an annotation is wrong.
 
-> **Trap-table warning (learned on Joust, 2026-07-27):** XBIOS opcodes are usually written in
-> DECIMAL in TOS references (Dosound = 32, Vsync = 37, Supexec = 38). An early version of this
-> doc — and of `tools/prg.py` + `AtariOsTrapAnnotate.java` — copied several decimal numbers
-> as if they were hex (`0x20` labelled Supexec when XBIOS 0x20 = 32 = **Dosound**), which
-> mislabelled every trap in Joust's sound layer and produced a whole family of wrong function
-> names until body reads caught it. When a trap annotation drives a naming decision, check the
+> **Trap-table warning:** XBIOS opcodes are usually written in
+> DECIMAL in TOS references (Dosound = 32, Vsync = 37, Supexec = 38). Copy one as if it were hex
+> (`0x20` labelled Supexec when XBIOS 0x20 = 32 = **Dosound**) and a whole sound layer is mislabelled,
+> with a family of wrong function names to follow. When a trap annotation drives a naming decision, check the
 > selector against a decimal-keyed TOS reference first — an annotation is an anchor only if the
 > table behind it is right.
 >
-> **The fix does not self-heal an existing project.** `AtariOsTrapAnnotate` runs only during the
+> **A table fix does not self-heal an existing project.** `AtariOsTrapAnnotate` runs only during the
 > `run.sh` bootstrap; `reapply.sh` is `-noanalysis` and never re-runs it. So a Ghidra DB imported
-> under the old table keeps its stale EOL trap comments and any `xbios_<wrongname>` symbol that
-> `renameWrappers()` minted (BuggyBoy's DB still carries `xbios_supexec` on a wrapper at `0x12eec`
-> that is really **Dosound**). `renameWrappers()` only touches functions still named `FUN_*`, so a
+> under a wrong table keeps its stale EOL trap comments and any `xbios_<wrongname>` symbol that
+> `renameWrappers()` minted. `renameWrappers()` only touches functions still named `FUN_*`, so a
 > re-run won't correct it either. `names.txt` overrides the display, which is why nothing downstream
 > is mis-reported — but treat a pre-existing DB's trap comments as untrusted until re-imported.
 
@@ -86,7 +83,7 @@ block's control array, so trace the `contrl` setup to name it precisely.
 - **Mshrink prologue**: read basepage at `4(sp)`, compute `tlen+dlen+blen+0x100`, `Mshrink`
   to free RAM above the program. Almost every game opens with this.
 - **GEM init then bail to hardware**: `appl_init → graf_handle → v_opnvwk` to get a screen
-  handle, then the game bangs hardware directly (BuggyBoy does exactly this).
+  handle, then the game bangs hardware directly.
 - **Custom loader** (a small `.PRG` that runs the game): `Fopen`/`Fread` the payload,
   apply its relocation table by hand, fabricate a basepage, `jmp` into it — instead of
   `Pexec` — so it can show a title screen first. Recognize it by the filename string +
@@ -102,8 +99,7 @@ that wants it has to ask rather than assume. The answer is the **cookie jar**: `
 inside `Supexec` or after `Super`.
 
 The walk itself is a short loop; the **hardening around it is the part worth copying**, because the
-machines the test exists for are exactly the ones that break it (BLACK ICE's is
-`atari_reverse:atari_reverse:projects/blackice/audio/dma_sfx.c`):
+machines the test exists for are exactly the ones that break it:
 
 - **"No jar" means "not an STE", and that is the whole test.** The jar arrived with TOS 1.06, which
   is the oldest ROM any STE shipped with (and EmuTOS always builds one), so a machine without a jar
@@ -120,18 +116,16 @@ machines the test exists for are exactly the ones that break it (BLACK ICE's is
   **scoped to those two reads** rather than switched off for the file.
 
 *(Hatari 2.6.1 + EmuTOS and TOS 1.04; the "no jar ⇒ not an STE" arm has only been exercised on
-1.04, where `$5a0` happened to be readable — `atari_reverse:atari_reverse:projects/blackice/audio/REPORT.md`, "What is
-unverified".)*
+1.04, where `$5a0` happened to be readable.)*
 
 ## `Setscreen` does three things, and two of them surprise people
 
 XBIOS `Setscreen(log, phys, rez)` is the call a game uses to point the shifter at its own buffers,
-and each of its side effects has been a bug in this workspace:
+and each of its side effects is a bug waiting to happen:
 
 - **It CLEARS the screen it is given** when handed a real resolution. Switch the mode *first* and
-  draw *after*: BLACK ICE blitted its HUD backdrop and then switched, and TOS wiped the strip on the
-  way — which the pixel surface reported as "the HUD's rules are not at lines 160 and 168", i.e. as
-  a geometry bug (`atari_reverse:atari_reverse:projects/blackice/atari/main.c`, `enter_game_video`).
+  draw *after*: a backdrop blitted before the switch is wiped on the way, and the pixel surface reports
+  it as a geometry bug ("the HUD's rules are not where they belong").
 - **It sets `_v_bas_ad`**, which is what you want: TOS's own vertical blank then keeps writing *your*
   base every frame instead of restoring the desktop's.
 - **SET the resolution; do not merely save it.** Saving the old rez and passing "keep" is the shape
@@ -179,9 +173,8 @@ it as `Pterm(0)`. The oracle enters its GEMDOS arm on a PC match rather than on 
 instruction, so a runaway PC walking the zero-filled vector page arrives there on its own and the
 "call frame" is read off a zero stack: selector 0, return address 0. Modelling selector 0 would
 end every such run **cleanly** — a truncated image reported as a complete one — in place of the
-refusal that is the only sign the program left the rails. Measured on Joust's `update_egg_physics`
-cases: five of them are deliberate runaways whose entire evidence is that they never end, and all
-five go green the moment `Pterm0` is served.
+refusal that is the only sign the program left the rails: a deliberate runaway case, whose whole
+evidence is that it never ends, would go green the moment `Pterm0` were served.
 
 ## Validating a trap model against real TOS (headless)
 

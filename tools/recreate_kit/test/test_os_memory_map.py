@@ -3,7 +3,7 @@
 ``tools/recreate_kit/include/os.h`` — compiled into both the oracle shim and every reconstruction's
 OS wrappers — is the canonical declaration of the staged-file table layout, the modeled Malloc base
 and the harness-poked input block. Its Python mirror is split across three files (``PY_MIRRORS``
-below says which holds what and why). CLAUDE.md §5 requires one canonical definition with the other
+below says which holds what and why). CLAUDE.md's no-duplicated-logic rule requires one canonical definition with the other
 pinned equal by a test; C and Python cannot import each other, so this parses both sources textually.
 
 Drift here is not loud on its own: os_fopen would simply look at a table address the harness never
@@ -157,10 +157,10 @@ def test_python_mirror_matches_os_h():
 
 def test_every_low_model_address_is_guarded_or_declared_unvetted():
     """Every low-memory region os.h fixes is either inside the guarded poked-input block, or on the
-    short list of regions this workspace knows are unvetted.
+    short list of regions this repository knows are unvetted.
 
     A region below LOW_REGION_END can land inside a program that loads at a low base — which
-    atari_reverse:projects/wonderboy does, at 0x3f8, because its game runs at the absolute address 0x400. The block
+    a program running at the absolute address 0x400 does, at 0x3f8. The block
     at [OS_CON_PENDING, OS_POKE_BLOCK_END) is guarded from both sides (harness.make_image refuses a
     poke into it; emu.run refuses a run whose traps read it). The two below are not, and are recorded
     as such in TRAP_MODEL.md — so this case exists to make a THIRD one impossible to add quietly:
@@ -168,13 +168,13 @@ def test_every_low_model_address_is_guarded_or_declared_unvetted():
 
     The scan cannot tell an address from a size or a selector, so it takes every `OS_*` integer in
     [VECTOR_PAGE_END, LOW_REGION_END) — above the 68000 vector page, which no model region may sit
-    in, and below the workspace's default load_base, above which no program is low. Most other
+    in, and below the kit's default load_base, above which no program is low. Most other
     constants in os.h are small sizes, offsets or selectors well under 0x400; the few LARGE ones that
     are not addresses at all are named in NOT_ADDRESSES, which is the classification this case
     demands rather than an escape from it — over-strict fails loudly, which is the right way round.
     """
     VECTOR_PAGE_END = 0x400         # below this is the 68000's exception vector table
-    LOW_REGION_END = 0x10000        # the workspace's default load_base: above it, no program is low
+    LOW_REGION_END = 0x10000        # the kit's default load_base: above it, no program is low
     NOT_ADDRESSES = {
         # 4096 entries — the direct-PSG ledger's cap on both sides, not a place in the image. It is
         # this large because that ledger is also the audio-capture mode's data feed (a whole VBL
@@ -224,7 +224,7 @@ def test_every_low_model_address_is_guarded_or_declared_unvetted():
            and name not in UNVETTED and name not in NOT_ADDRESSES}
     assert not (NOT_ADDRESSES & UNVETTED), (
         f"{sorted(NOT_ADDRESSES & UNVETTED)} is on both lists — a constant is either an address "
-        f"this workspace knows is unvetted or not an address at all, and listing it twice lets a "
+        f"this repository knows is unvetted or not an address at all, and listing it twice lets a "
         f"real region hide in the wrong one")
     unclassified = {name: value for name, value in low.items()
                     if not os_map.OS_CON_PENDING <= value < os_map.OS_POKE_BLOCK_END}

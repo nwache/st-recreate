@@ -1,4 +1,4 @@
-"""Case generators for batch 81: turn_deployment, the deployment turn -- the user's plan for the human screens: every
+"""Case generators for batch 81: turn_deployment, the deployment turn -- the author's plan for the human screens: every
 player human, each one's human_deploy a scripted session.
 
 Polls of poll_select_input are counted across the whole run, so each player's script is placed by arithmetic: its

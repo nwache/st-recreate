@@ -50,7 +50,7 @@ public class AtariOsTrapAnnotate extends GhidraScript {
         // Key = the XBIOS opcode NUMBER. TOS references print these in DECIMAL (Dosound 32,
         // Vsync 37, Supexec 38) — convert before writing the key here. The original table pasted
         // several decimal numbers straight in as hex literals (0x20 "Supexec", when 0x20 = 32 =
-        // Dosound) — it mislabelled Joust's whole sound layer.
+        // Dosound) — which mislabels a whole sound layer.
         // Hand-mirrored from tools/prg.py's XBIOS dict; change both together.
         put(XBIOS, 0x0E, "Iorec"); put(XBIOS, 0x0F, "Rsconf"); put(XBIOS, 0x11, "Random");
         put(XBIOS, 0x14, "Scrdmp"); put(XBIOS, 0x18, "Bioskeys"); put(XBIOS, 0x19, "Ikbdws");

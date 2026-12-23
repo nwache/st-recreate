@@ -52,7 +52,7 @@ projects/*/ghidra_proj_module/
 archive/
 
 
-# the standalone's and the release build's data: the original's bytes, written locally (extract_data.py,
-# release.py --extract)
+# the standalone build's data: the original's bytes, written locally (extract_data.py)
 /projects/fmp/recreate/atari/standalone/data.S
+# the release build's former data.S (the font, now include/text_font.h): never written now; ignored so an old one stays out
 /projects/fmp/recreate/atari/release/data.S

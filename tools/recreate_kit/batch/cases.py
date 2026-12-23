@@ -76,7 +76,7 @@ def case(name, count=200, poison=True, max_insns=MAX_INSNS, shards=1):
 # folder (the game's data files the generators stage), the kit's Python but for the modules that only run or report on
 # cases (NOT_GENERATION), and the oracle library. Anything else changing is a miss and a fresh draw: an edit to one
 # generator redraws the functions whose generators import it, not the whole cache (a single fingerprint over every
-# file used to throw away 3.4 GB of settled cases at each kit edit, FMP 2026-12-07). The candidate (C) library
+# file would throw away gigabytes of settled cases at each kit edit). The candidate (C) library
 # is NOT in it -- which is why a project opts in only when no generator calls the C (so mutate.py's mutants reuse the
 # cases too). The first shard to want a stream draws it under a lock while the others wait for the file.
 CASE_CACHE_DIR = "build/cases"
@@ -155,7 +155,7 @@ def generation_fingerprint(generator_file=None):
 def drawn(name, generator, seed, shift, limit, on_case=None):
     """the generator's first `limit` cases for `seed` and `shift`: drawn here, or read from the case cache when the
     project keeps one (see above). Never more than `limit` is drawn: a generator's later cases may only exist under
-    conditions the caller never asks for (FMP's human_deploy pins, drawn at the splice's shift, would redraw for ever),
+    conditions the caller never asks for (drawn at the splice's shift, a stream could redraw for ever),
     and a settled case costs minutes. A cached stream records how far it was drawn and whether the generator ran out;
     a request it cannot serve draws the stream again, to the new limit. `on_case(n)` follows a draw case by case (a
     progress line: batch/progress.py); a stream read from the cache calls it not at all."""

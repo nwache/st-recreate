@@ -10,8 +10,8 @@ with the reproducible `names.txt` loop.
 ```
 ghidraRun
 ```
-(Homebrew's `ghidraRun` wrapper sets `JAVA_HOME` to `openjdk@21` itself — you don't need
-to.) First launch may hit a macOS Gatekeeper prompt for a bundled native lib (unsigned
+(in Ghidra's folder; Homebrew's `ghidraRun` wrapper finds its JDK itself; otherwise Ghidra uses `JAVA_HOME` or asks
+for a JDK on first launch: the root `README.md`, "Installing Ghidra"). First launch may hit a macOS Gatekeeper prompt for a bundled native lib (unsigned
 Homebrew build) → allow in System Settings → Privacy & Security.
 
 In the **Project Manager**: `File → Open Project…` →
@@ -50,11 +50,10 @@ Pick a discipline:
 
 - **Recommended:** GUI = read-only exploration; do all naming in `names.txt` +
   `reapply.sh`. Reproducible, reviewable, survives a re-import.
-- **If you rename in the GUI**, recover those edits with `dump_names.sh`
-  (`projects/<name>/dump.sh` → `out/names_dump.txt`), then diff and merge new/changed
-  lines into `names.txt`:
+- **If you rename in the GUI**, recover those edits with `tools/dump_names.sh`
+  (→ `out/names_dump.txt`), then diff and merge new/changed lines into `names.txt`:
   ```bash
-  bash projects/<name>/dump.sh
+  bash tools/dump_names.sh projects/<name>/ghidra_proj <name> <PROGRAM> projects/<name>/out/names_dump.txt
   diff <(grep -E '^(fn|var|cmt) ' projects/<name>/names.txt | sort) \
        <(grep -E '^(fn|var|cmt) ' projects/<name>/out/names_dump.txt | sort)
   ```
@@ -65,7 +64,7 @@ Pick a discipline:
 while the GUI has the program open. Close the program tab (or the project) before running
 the headless scripts, then reopen.
 
-## Running the workspace scripts from the GUI
+## Running the repository's scripts from the GUI
 
 `Window → Script Manager` → the "Manage Script Directories" (bundle) icon → add
 `<repo>/tools/ghidra_scripts` → refresh. The scripts appear under category **Atari.ST**.

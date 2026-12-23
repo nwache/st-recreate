@@ -1,7 +1,7 @@
 """The Malloc arena's base is PER PROJECT, and both sides must allocate from the same place.
 
 `include/os.h` fixes the model's memory map kit-wide, but one region of it has to move: a program
-whose bss covers 0x20000 (atari_reverse:projects/bubbleghost's runs to 0x2520e) cannot share the default arena, and
+whose bss covers 0x20000 (to 0x2520e, say) cannot share the default arena, and
 os.h is compiled into two shared objects — the oracle every project links and the game's own
 candidate — so a `#define` cannot answer "where" per project. `project.toml`'s optional `heap_base`
 does, and `recreate_kit.harness` installs it into both `.so` files at import.
@@ -170,7 +170,8 @@ def test_the_waiver_still_covers_a_base_inside_the_program(monkeypatch):
     """`tos_malloc_unused` waives exactly what it always did — the overlap, and nothing else.
 
     Its per-run half is unchanged too: `emu._vet_no_malloc_over_program` still fails any run that
-    serves a Malloc while the overlap holds (atari_reverse:projects/joust's test_heap_guard.py exercises it).
+    serves a Malloc while the overlap holds. No suite in this repository exercises that per-run half:
+    it needs a bound project whose program covers the arena, and FMP's does not.
     """
     monkeypatch.setattr(emu, "OS_HEAP_BASE", LOAD_BASE + 2)
     monkeypatch.setattr(project.current(), "tos_malloc_unused", True)
@@ -204,9 +205,8 @@ def test_a_base_on_the_poked_input_block_is_refused_by_name(monkeypatch):
     """The other end of the image: a block handed out below 0x620 covers the model's own console,
     Random and PSG state, which both sides then read as a game's allocation.
 
-    The phrase is "console-key poke block", NOT "poked input block": two sibling suites
-    (atari_reverse:projects/joust's test_os_traps.py, atari_reverse:projects/wonderboy's test_poked_input_guard.py) match the
-    latter to pin the OVERLAP refusal at the end of _vet_os_memory_map, and a second refusal
+    The phrase is "console-key poke block", NOT "poked input block": a project's suite
+    may match the latter to pin the OVERLAP refusal at the end of _vet_os_memory_map, and a second refusal
     carrying it would let those cases pass on this one.
     """
     monkeypatch.setattr(emu, "OS_HEAP_BASE", harness.OS_CON_PENDING)
