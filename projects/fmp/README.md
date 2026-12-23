@@ -89,14 +89,6 @@ can colour pixels the grid never shows (`flood_fill_emblem`'s comment).
   made): game_main skips the check and its reaction, so the programs built from the C run from any disk, and
   the tests run the original with the same slice skipped (`recreate/oracle_patches.py`). The check and its
   reconstruction (verified, batch 114) are in the history before that date.
-- **Which binary.** The reference is the `.stx` (Pasti): the only image that keeps the
-  protection track, and the one the original check passes on. `bin/FULL.PRG` is
-  its `FULL.PRG`, byte-identical to the `[b2]` `.st`'s (a plain `.st` cannot hold track 79, hence
-  the TOSEC "bad dump" flag). The other two images are not originals: the unflagged `.st`'s
-  `AUTO/FULL1.PRG` is this binary CRACKED (`copy_protection_check_sv` opens with `moveq #0,d0 / rts`,
-  plus single bytes changed at `$279F1` and `$29F89`), and the `[b]` `.st`'s is DAMAGED (4.6 KB of
-  corrupt bytes at `$27BE4..$28DE3`, and the signature compares at `$263A6`/`$263AC` nopped).
-  `EMBLEMES.TOS` is the same on all four.
 - **`.PAK` files.** File header: packed size, unpacked size (two big-endian longs), then blocks of a
   byte-pair dictionary scheme with byte reuse (`decompress_pak_data`). The unpacked payload is a
   container: `word count; long offset[count];` then the entries, and
