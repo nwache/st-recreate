@@ -193,6 +193,17 @@ The pinned builds (the splice and the standalone program) keep the original's be
 differential compares them with it. The release build fixes a bug of the original when it is behind `#ifndef FMP_PINNED`,
 says so where it is fixed, and has a Hatari check that fails without the fix:
 
+- **Saving on a hard disk** (src/dialogs.c, prompt_save_disk; src/emblem.c): before a save the original asks for the
+  save disk until the game disk is gone, which on a hard disk is never. The release asks for no disk when it runs from
+  C: or up, where the saves go in the game's folder; on floppies the swaps are the original's.
+- **Loading cancelled** (src/disk.c, choose_saved_game; src/menu.c): the original started the game before it asked for
+  the saved one, and asked again after a cancel, for ever. The release asks from the menu, and a cancel goes back to it.
+- **A full disk** (src/disk.c, transfer_game_file; src/emblem.c, save_whole_file): a save that did not fit was called
+  saved, and a file cut short loaded. The release shows WRITE ERROR, deleting what was written, or READ ERROR. Saving over
+  a file still replaces it first: a failed save loses the old one.
+- **A folder of more than 230 saves** (src/files.c, list_save_files) was listed past the end of its memory; the release
+  lists the first 229. These four: `python3 atari/release/disk_check.py` (a hard disk, and floppies swapped) and, for the
+  last two, `test_fixes_host.py`.
 - **The emblem dialog's freeze** (src/setup.c, player_setup_screen): cancelling the emblem file selector on the set-up
   screen copied a never-filled buffer's sprite, sized by whatever memory held, over the program; the screen froze with
   a piece of the dialog left and the pointer gone. The buffer is now cleared when allocated.

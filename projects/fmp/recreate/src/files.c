@@ -248,7 +248,7 @@ int16_t input_text_field(char *buffer, int16_t col, int16_t y, int16_t max_len)
 
 /* $1E44A: the names `pattern` matches (Fsfirst / Fsnext, attribute `attr`) into SAVE_NAME_SLOT-byte slots at `names`,
  * the whole SAVE_NAMES_BYTES cleared first; each name copied from the DTA up to its NUL (not bounded by the slot). The
- * count. */
+ * count. The original lists every match, past the area's end from the 231st; the release stops at SAVE_NAMES_MAX. */
 int16_t list_save_files(int16_t attr, const char *pattern, char *names)
 {
     const char *dta = (const char *)(uintptr_t)gemdos_fgetdta();
@@ -257,6 +257,10 @@ int16_t list_save_files(int16_t attr, const char *pattern, char *names)
         names[n] = 0;
     int16_t count = 0;
     for (; !status; names += SAVE_NAME_SLOT) {
+#ifndef FMP_PINNED
+        if (count == SAVE_NAMES_MAX)
+            break;
+#endif
         count++;
         char *to = names;
         const char *from = dta + DTA_NAME;

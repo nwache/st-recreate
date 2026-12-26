@@ -824,7 +824,7 @@ static void play_turns_from(int16_t from)
  * disk asked for, the sprites, sounds and dir.spr loaded; the save buffer, the board maps, the unit table (its
  * first record past unit 0), the path maps and each player's AI score map, unit list (cleared) and command list
  * allocated. The game state reset, the emblem bank allocated. A saved game: the save disk asked for until
- * save_or_load_dialog loads one, the hold counts recounted, the board set up, then the turns from the saved one. A
+ * save_or_load_dialog loads one (the release: the one the menu already read), the hold counts recounted, the board set up, then the turns from the saved one. A
  * new game: the set-up screen, the game disk, the alliances; each player active with one astronef and a new view
  * record, the unit table and lists, the board and the ore set up, then the turns from 1. Never returns: end_of_game
  * halts. */
@@ -863,6 +863,7 @@ void game_main(void)
     emblem_sprites = allocate(EMBLEM_BANK_BYTES);
     int loading = loading_saved_game != 0;
     if (loading) {
+#ifdef FMP_PINNED
         do {
             set_mouse_hidden(1);
             xbios_setpalette(game_palette);
@@ -873,6 +874,9 @@ void game_main(void)
             set_mouse_hidden(0);
             wait_for_press();
         } while (save_or_load_dialog(0) < 0);
+#else
+        restore_saved_game();                    /* chosen from the menu, where it can be cancelled (disk.c) */
+#endif
         current_player = 1;
         for (int16_t player = 1; player <= num_players; player++)
             player_hold_counts[player] = count_unit_list(player_unit_lists[player]);

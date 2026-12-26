@@ -299,6 +299,14 @@ static void main_menu_loop(void)
             break;
         case MENU_LOAD_GAME:
             prompt_game_disk();
+#ifndef FMP_PINNED
+            if (!choose_saved_game()) {          /* cancelled: back to the menu (disk.c), its picture on the game disk */
+                prompt_game_disk();
+                wait_input_released();           /* the prompt's press, no choice of the menu's */
+                draw_main_menu();
+                break;
+            }
+#endif
             loading_saved_game = 1;
             intro_chosen = 0;
             leave_menu(block);

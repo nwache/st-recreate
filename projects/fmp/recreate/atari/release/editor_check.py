@@ -28,7 +28,8 @@ original, the game's in the release):
      screen A0;
   2. F2 twice and F3 (the third stock emblem copied in), a palette swatch, three pen dots on the grid, F5 and a fill,
      F7 (the fill undone), F6, F10 and "ABC" Return (the name): screen A;
-  3. F8: the save disk asked for while the game disk is in -- TOUTSPR.PAK renamed on the host drive, a key -- then
+  3. F8: the original asks for the save disk while the game disk is in -- TOUTSPR.PAK renamed on the host drive, a key
+     (the release asks for none on a hard disk; the file is renamed there too, for step 5's prompt) -- then
      the file selector: F1 (FLAG001.EMB, the only *.EMB) and Return: the emblem written;
   4. F9 (the emblem cleared), then F4: the selector, F1 and Return: the file read back: screen B;
   5. Esc: the game disk asked for (TOUTSPR.PAK put back, a key), the menu drawn again; the menu's pointer put in one
@@ -230,14 +231,20 @@ class Run:
         self.tap(FILL_AT)
         self.keys(F7, F6, F10, *NAME_KEYS, RETURN)
         self.screen("A")
-        # 3. save: the save disk prompt, the selector, FLAG001.EMB
-        prompt = self.marker("save_prompt", self.editor_at(EMB_PROMPT, "editor_prompt_insert_disk"))
-        if not self.step(F8, [prompt], "pressing F8 (save)"):
-            return
+        # 3. save: the save disk prompt (the original's alone: the release asks for none on a hard disk), the selector,
+        # FLAG001.EMB
         selector = self.marker("save_selector", self.editor_at(EMB_FILE_SELECTOR, "file_selector"))
-        (self.drive / GAME_DISK_FILE).rename(self.drive / MOVED_AWAY)
-        if not self.step(RETURN, [selector], "passing the save disk prompt"):
-            return
+        if self.original:
+            prompt = self.marker("save_prompt", self.editor_at(EMB_PROMPT, "editor_prompt_insert_disk"))
+            if not self.step(F8, [prompt], "pressing F8 (save)"):
+                return
+            (self.drive / GAME_DISK_FILE).rename(self.drive / MOVED_AWAY)
+            if not self.step(RETURN, [selector], "passing the save disk prompt"):
+                return
+        else:
+            if not self.step(F8, [selector], "pressing F8 (save, no disk asked for)"):
+                return
+            (self.drive / GAME_DISK_FILE).rename(self.drive / MOVED_AWAY)
         session.wait(smoke.MENU_SETTLE_SECONDS)
         self.keys(F1, RETURN)
         session.wait(smoke.MENU_SETTLE_SECONDS)

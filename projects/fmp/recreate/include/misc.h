@@ -161,10 +161,17 @@ void wait_2s(void);                                                             
 void wait_click_or_4s(void);                                                            /* $10450 */
 #define GAME_DISK_FILE      "toutspr.pak"        /* the original's at $1D268, in TEXT: on the game disk only */
 int32_t game_disk_present(void);                                                        /* $1D238 */
+#ifndef FMP_PINNED
+#define FIRST_HARD_DRIVE    2                    /* Dgetdrv: 0 A:, 1 B:, then the hard disk's partitions from C: */
+int on_hard_disk(void);                          /* the release's: the game runs from C: or up, no disk to swap (dialogs.c) */
+int choose_saved_game(void);                     /* the release's load dialog, from the menu: 1 a game read, 0 cancelled (disk.c) */
+void restore_saved_game(void);                   /* ...and that game put in place, once the game's buffers exist */
+#endif
 uint8_t *load_file(const char *name, uint8_t *buffer);                                 /* $19414 */
 #define SAVE_NAMES_BYTES    3000                 /* list_save_files: the name slots' area, cleared first */
 #define SAVE_NAME_SLOT      13                   /* ...a name per 13 bytes (8.3 and its NUL) */
 #define DTA_NAME            0x1e                 /* the found file's name in a GEMDOS DTA */
+#define SAVE_NAMES_MAX      (SAVE_NAMES_BYTES / SAVE_NAME_SLOT - 1)   /* the release's most: draw_file_list_page reads one slot more */
 int16_t list_save_files(int16_t attr, const char *pattern, char *names);                /* $1E44A */
 #define FSEEK_FROM_END      2
 /* ---- draw_overview_legend: the overview's right-hand side ---- */

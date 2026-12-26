@@ -251,9 +251,14 @@ int editor_prompt_game_disk(void)
     return editor_prompt_insert_disk(game_disk_prompt, PROMPT_WHILE_ABSENT);
 }
 
-/* $11340: editor_prompt_insert_disk("INSERT SAVE GAME DISK") while the game disk is in: before a save */
+/* $11340: editor_prompt_insert_disk("INSERT SAVE GAME DISK") while the game disk is in: before a save. The release asks
+ * nothing on a hard disk (prompt_save_disk's fix, dialogs.c) */
 int editor_prompt_save_disk(void)
 {
+#ifndef FMP_PINNED
+    if (on_hard_disk())
+        return 1;
+#endif
     return editor_prompt_insert_disk(save_disk_prompt, PROMPT_WHILE_PRESENT);
 }
 
@@ -332,16 +337,26 @@ int32_t load_whole_file(const char *name)
     return buffer;
 }
 
-/* $11262: Fcreate, Fwrite of length bytes, Fclose: 0, or -1 when it will not create or the write fails */
+/* $11262: Fcreate, Fwrite of length bytes, Fclose: 0, or -1 when it will not create or the write fails. The original
+ * takes a full disk's short write for a success and leaves the file open on a failure; the release wants every byte
+ * written, closes the file, and deletes what a failure left of it */
 int32_t save_whole_file(const char *name, const void *buffer, uint32_t length)
 {
     int32_t created = gemdos_fcreate(name, 0);
     if ((int16_t)created < 0)
         return -1;
+#ifdef FMP_PINNED
     if (gemdos_fwrite((int16_t)created, buffer, length) < 0)
         return -1;
     gemdos_fclose((int16_t)created);
     return 0;
+#else
+    int whole = gemdos_fwrite((int16_t)created, buffer, length) == (int32_t)length;
+    if (gemdos_fclose((int16_t)created) >= 0 && whole)
+        return 0;
+    gemdos_fdelete(name);
+    return -1;
+#endif
 }
 
 /* the *.EMB dialogs' strings, where the original keeps them after each routine */

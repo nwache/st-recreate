@@ -322,3 +322,37 @@ def test_a_step_is_on_the_board_when_the_hex_it_lands_on_is(tmp_path):
                      | {(col, bottom - 1, 2) for col in even if col < BOARD_COLS - 1}
                      | {(col, bottom, 3) for col in even if col < BOARD_COLS - 1}
                      | {(col, bottom, 5) for col in even if col > 0}), sorted(wrong)
+
+
+GAME_FILE_BYTES, EMBLEM_FILE_BYTES = 7410, 0x222        # a saved game (PROBLEM1.FUL's size), an emblem as the editor saves it
+SAVE_NAME_SLOTS = 230                                   # list_save_files' area holds this many names
+
+
+def game_file_part():
+    """transfer_game_file with the parts and the two movers it uses, cut out of disk.c"""
+    text = (RECREATE / "src" / "disk.c").read_text()
+    parts = text[text.index("struct file_part {"):text.index("/* $1D510")]
+    return [parts, cut("disk.c", "static int16_t open_game_file("), cut("disk.c", "static int32_t move_game_bytes("),
+            cut("disk.c", "int32_t transfer_game_file(")]
+
+
+def test_a_save_on_a_full_disk_is_an_error(tmp_path):
+    """a full disk's Fwrite answers the bytes that fitted, no error: the original called the cut file saved (and a cut
+    file loaded). The release fails, the file closed, and deleted when it was being saved"""
+    parts = game_file_part() + [cut("emblem.c", "int32_t save_whole_file("), cut("files.c", "int16_t list_save_files(")]
+
+    def run(pinned, *args):
+        return build_and_run(tmp_path, "save_file_host.c", parts, pinned, ("-no-pie",), [str(arg) for arg in args],
+                             ("world_state.h", "players.h"))
+    saved, cut_short, not_read = ("result 0, open handles 0, deleted 0\n", "result -1, open handles 0, deleted 1\n",
+                                  "result -1, open handles 0, deleted 0\n")
+    for what, size in (("game", GAME_FILE_BYTES), ("emblem", EMBLEM_FILE_BYTES)):
+        assert run(False, what, size) == saved
+        assert run(False, what, size - 1) == cut_short
+        assert run(True, what, size - 1) == saved       # the original's: a truncated file, no error
+    assert run(False, "load", GAME_FILE_BYTES) == saved
+    assert run(False, "load", GAME_FILE_BYTES - 1) == not_read
+    # the selector's list: a hard disk's folder can hold more files than its area
+    assert run(False, "list", 3) == "count 3, past the area 0\n"
+    assert run(False, "list", 2 * SAVE_NAME_SLOTS) == f"count {SAVE_NAME_SLOTS - 1}, past the area 0\n"
+    assert not run(True, "list", 2 * SAVE_NAME_SLOTS).endswith("past the area 0\n")

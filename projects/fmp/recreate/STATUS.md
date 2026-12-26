@@ -5549,6 +5549,10 @@ Found on the way, and fixed after (the author's call, the same day; below, "A-D"
 | B | emblem.c save_emblem | the name, saved at 0x202, covers a 32-row sprite's last 4 bytes: its bottom row in the game | fixed below |
 | C | files.c file_selector | F10's relist kept the pick: OK returned its slot, past the new list too | fixed below |
 | D | platform.c load_file | a failed Fseek sized the read; a failed Malloc read over low memory; a failed read left the file open | fixed below |
+| G | dialogs.c prompt_save_disk, emblem.c editor_prompt_save_disk | on a hard disk the save disk asked for for ever: no save | fixed ("Hard disk, step 1") |
+| H | game.c game_main | a cancelled load asked again for ever | fixed ("Hard disk, step 1") |
+| I | disk.c transfer_game_file, emblem.c save_whole_file | a full disk's short write, a cut file's short read, taken for a success; the file left open on an error | fixed ("Hard disk, step 1") |
+| J | files.c list_save_files | more than 230 matches written past the names' block | fixed ("Hard disk, step 1") |
 | F | hex.c hex_step_on_board | bottom edge: (even, 22) -> (even, 23), a real hex, refused; four kinds of step onto a half hex allowed | fixed below |
 
 And the release's own: the 520 ST's memory, a real TOS ROM never tried, the ST tide sound.
@@ -5774,3 +5778,28 @@ the font 212 B earlier, so it differs from the extracted-font build in layout on
 back to a human) passes in Hatari, its text drawn with the thinned font; make test 561 + 26 passed (2 skipped) before
 the review's fixes, test_release.py 8 passed after them. Review (my-code-review, high): applied as listed; the
 no-game-file test was its suggestion.
+
+## Hard disk, step 1: the saves and the disk prompts (2026-12-26)
+
+The release ran from a hard disk but could not save there. The plan (the author's go-ahead, 2026-12-26), release build only:
+1 this; 2 the files found from the program's folder or its parent, a missing one named; 3 a clean exit to TOS (from the
+menu, from a game with a confirmation, after the scores); 4 a start from the desktop (medium resolution, a monochrome
+monitor, GEM's mouse, disk error alerts); 5 a real hard disk image in the checks; 6 the README's two installs. The
+author's choices: a cancelled load goes back to the menu; saves stay in the game's folder. Target: 1 MB or more.
+
+- **on_hard_disk** (dialogs.c): Dgetdrv, C: or up. The two save disk prompts then ask nothing. From A: or B: they are
+  unchanged.
+- **choose_saved_game / restore_saved_game** (disk.c): the menu's "load a game" picks the file and reads it whole into a
+  block before the game takes its memory, so a cancel only redraws the menu; game_main moves the block's parts into place.
+  Refused with READ ERROR: a short file, or one whose player count or turn is out of range. On floppies: the save disk,
+  then the game disk asked for again -- by game_main, or after a cancel, the menu's picture being on it.
+- **Whole transfers** (transfer_game_file, save_whole_file): every byte or an error; the file always closed, a failed
+  save deleted. A save over an old file still truncates that first (Fcreate): a full disk then loses both. Not changed: a
+  temporary file would need room for two on a floppy.
+- **list_save_files** stops at 229 names (the area holds 230; the list's drawing reads one slot past the last).
+
+Checks: `atari/release/disk_check.py` (new): in Hatari under EmuTOS, on C: (Hatari's folder drive) a cancelled load, a
+load, a save with no prompt and a second boot loading it; on 720 KB floppies the swaps, a save, a cancelled load, and
+WRITE ERROR on a full disk with nothing left there. test_fixes_host.py: short transfers and the long list, each wrong
+in the pinned build. editor_check.py's release run now saves without the prompt. Not tried: a hard disk image with a
+driver (step 5), a real TOS ROM, a real machine.
