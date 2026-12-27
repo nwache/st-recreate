@@ -48,6 +48,7 @@ void playfield_settle_on_input(slide_extras *draw, void *context);
 /* the pictures' bytes still to take on a machine that glides (0 once taken; -1 on a machine that does not glide, or
  * when they could not be had): the terrain buffer takes its taller rows only when it leaves them (map_buffer_rows) */
 int32_t playfield_memory(void);
+void playfield_reset_sv(void);                   /* the STE's video as TOS has it, at the program's end (supervisor) */
 void playfield_vbl(void);                        /* the glide, from the VBL (mouse_cursor_vbl), first */
 void playfield_off_sv(void);                     /* (supervisor) the screens swapped as usual: the playfield ends */
 int playfield_gliding(void);                     /* a picture shown or about to be */

@@ -23,6 +23,17 @@ int16_t find_rect_at(int16_t x, int16_t y, const int16_t *table);
 #define MENU_FLASH_WIDTH    31                   /* flash_menu_button: the outline from the button's top left */
 #define MENU_FLASH_HEIGHT   30
 #define MENU_FLASH_COLOUR   11
+/* the release's quit button (menu.c) */
+#define QUIT_BUTTON_X       270
+#define QUIT_BUTTON_Y       8
+#define QUIT_BUTTON_RIGHT   311                  /* inclusive, as fill_rect's and find_rect_at's */
+#define QUIT_BUTTON_BOTTOM  23
+#define QUIT_EDGE_COLOUR    3                    /* the menu picture's palette: greys ... */
+#define QUIT_RIM_COLOUR     10
+#define QUIT_FACE_COLOUR    5
+#define QUIT_TEXT           "%I%CBQUIT"          /* ... and the layout button's yellow, 11 */
+#define QUIT_TEXT_DX        5
+#define QUIT_TEXT_DY        4
 void flash_menu_button(int16_t button);                                                /* $11B9A */
 
 /* fixup_font_glyphs $115E0: clears bit 4 of every row of the A-Z and 0-9 glyphs of the 8x8 font (T loses row 1,

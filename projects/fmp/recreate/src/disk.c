@@ -234,9 +234,7 @@ int choose_saved_game(void)
     xbios_setpalette(game_palette);
     xbios_vsync();
     if (!on_hard_disk()) {
-        copy_32000_bytes(screen_front, screen_back);
-        show_message(SAVE_DISK_PROMPT);
-        swap_screens();
+        show_banner(SAVE_DISK_PROMPT);
         wait_for_press();
         wait_input_released();
     }

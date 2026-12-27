@@ -4,6 +4,8 @@
  *   "game" ROOM, "emblem" ROOM: a save on a disk with ROOM bytes free: Fwrite writes what fits and answers that count,
  *     as GEMDOS does on a full disk. Prints "result R, open handles H, deleted D";
  *   "load" ROOM: a game read from a file of ROOM bytes, the same line;
+ *   "choose" BYTES PLAYERS TURN: the menu's load of a file of BYTES bytes that starts with those two words, then its parts
+ *     moved into place. Prints "refused" or how many parts hold the file's bytes, the open handles, the blocks left;
  *   "list" FILES: a folder of FILES matches. Prints "count C, past the area P" (P: the bytes written past
  *     SAVE_NAMES_BYTES). */
 #include <stdint.h>
@@ -47,7 +49,26 @@ int32_t gemdos_fopen(const char *name, int16_t mode) { (void)name; (void)mode; o
 int32_t gemdos_fclose(int16_t handle) { (void)handle; open_handles--; return 0; }
 int32_t gemdos_fdelete(const char *name) { (void)name; deleted++; return 0; }
 int32_t gemdos_fwrite(int16_t handle, const void *buffer, uint32_t count) { (void)handle; (void)buffer; return moved(count); }
-int32_t gemdos_fread(int16_t handle, void *buffer, uint32_t count) { (void)handle; (void)buffer; return moved(count); }
+static uint8_t *file_bytes;                      /* "choose": what the file holds */
+int32_t gemdos_fread(int16_t handle, void *buffer, uint32_t count)
+{
+    (void)handle;
+    int32_t now = moved(count);
+    if (file_bytes)
+        memcpy(buffer, file_bytes, (size_t)now);
+    return now;
+}
+
+static int blocks;
+int32_t gemdos_malloc(uint32_t bytes)
+{
+    static uint8_t block[1 << 16];               /* linked without PIE: below 4 GB */
+    blocks++;
+    return bytes <= sizeof block ? (int32_t)(uintptr_t)block : 0;
+}
+int32_t gemdos_mfree(const void *block) { (void)block; blocks--; return 0; }
+void crt_memmove(const void *from, void *to, uint16_t count) { memmove(to, from, count); }
+uint8_t *unpack_game_state(void) { return save_buffer; }
 int32_t gemdos_fgetdta(void) { return (int32_t)(uintptr_t)dta; }
 int32_t gemdos_fsnext(void) { return files-- > 0 ? 0 : -49; }
 int32_t gemdos_fsfirst(const char *pattern, int16_t attr) { (void)pattern; (void)attr; return gemdos_fsnext(); }
@@ -66,15 +87,50 @@ static int list(void)
     return 0;
 }
 
+#ifndef FMP_PINNED
+struct file_part { void *at; uint32_t bytes; };
+const struct file_part *game_parts(void);
+uint8_t *read_game_file(const char *name);
+void restore_saved_game(void);
+extern uint8_t *chosen_game;
+#define GAME_PARTS 10
+
+static int choose(int players, int turn)
+{
+    static uint8_t bytes[1 << 16];
+    for (size_t n = 0; n < sizeof bytes; n++)
+        bytes[n] = (uint8_t)(n * 7 + n / 251 + 1);   /* no two parts alike */
+    bytes[0] = 0, bytes[1] = (uint8_t)players, bytes[2] = 0, bytes[3] = (uint8_t)turn;   /* the 68000's words */
+    file_bytes = bytes;
+    int right = 0;
+    chosen_game = read_game_file("A.FUL");
+    if (chosen_game) {
+        restore_saved_game();
+        const uint8_t *from = bytes;
+        for (const struct file_part *part = game_parts(); part < game_parts() + GAME_PARTS; from += part->bytes, part++)
+            right += !memcmp(part->at, from, part->bytes);
+        printf("read, parts right %d of %d", right, GAME_PARTS);
+    } else {
+        printf("refused");
+    }
+    printf(", open handles %d, blocks %d\n", open_handles, blocks);
+    return 0;
+}
+#endif
+
 int main(int argc, char **argv)
 {
-    if (argc != 3)
+    if (argc < 3)
         return 2;
     room = files = atol(argv[2]);
     if (!strcmp(argv[1], "list"))
         return list();
     static uint8_t emblems[EMBLEM_BANK_BYTES], state[SAVE_BUFFER_BYTES];
     emblem_sprites = emblems, save_buffer = state;
+#ifndef FMP_PINNED
+    if (!strcmp(argv[1], "choose") && argc == 5)
+        return choose(atoi(argv[3]), atoi(argv[4]));
+#endif
     int32_t result = !strcmp(argv[1], "game") ? transfer_game_file("A.FUL", GEMDOS_FCREATE_ENTRY, GEMDOS_FWRITE_ENTRY)
                    : !strcmp(argv[1], "load") ? transfer_game_file("A.FUL", GEMDOS_FOPEN_ENTRY, GEMDOS_FREAD_ENTRY)
                                               : save_whole_file("A.EMB", emblems, EMBLEM_SAVE_BYTES);

@@ -298,6 +298,14 @@ void playfield_off_sv(void)
         ending = 1;
 }
 
+void playfield_reset_sv(void)
+{
+    if (!(ste_present & STE_VIDEO))
+        return;
+    *HSCROLL = 0;
+    *LINE_WIDTH = 0;
+}
+
 void playfield_vbl(void)
 {
     if (ending) {                                /* the usual screens back: the front screen, no shift or extra width */

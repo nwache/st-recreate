@@ -206,6 +206,23 @@ involved, are in [`projects/fmp/recreate/GOTCHAS.md`](../projects/fmp/recreate/G
   arrives: if the child installed its own, the parent's last-key state keeps the key after the child exits. Hatari
   holds a scripted key longer than a GEMDOS drive takes to start a child, so the parent sees a key nobody is pressing.
 
+- **`--auto` does not reach a disk image.** Hatari's `--auto` works through its folder drive; on an ACSI image, EmuTOS
+  starts a program named by a `#Z 01 C:\PATH\PROG.PRG@` line in the image's `EMUDESK.INF`.
+- **A program read off a real file system is in RAM twice**, once in a disk buffer, so a search for its TEXT finds two
+  copies. A test program with one GEMDOS fixup tells them apart: only the loaded copy has it relocated.
+
+## A game that goes back to the desktop
+
+- **A key held across the program's start repeats for ever after its exit.** The key that opened the program is let go
+  under the game's own keyboard driver; TOS never sees the release and repeats the key once its driver is back. Before
+  taking the keyboard, wait until no key repeats (Cconis empty for longer than Kbrate's delay).
+- **The current folder may be the parent's too.** Under Hatari's folder drive a child's Dsetpath outlives it: put back
+  the folder Dgetpath gave at the start.
+- **A disk error raises the desktop's alert over the game** unless etv_critic is replaced: Setexc 0x101 with a handler
+  that returns the error it was given in d0; put the old one back before Pterm.
+- **GCC may index two objects from one base outside the program** (a hardware register block and a buffer walked in one
+  loop), and no GEMDOS fixup may hold such an address. Hide one pointer from the optimiser (`__asm__("" : "+a"(p))`).
+
 ## Host tests of a release fix
 
 - **A fix with no Hatari path can still be shown to bite.** Cut the fixed function out of its source by its

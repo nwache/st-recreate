@@ -124,6 +124,9 @@ void ikbd_remove_sv(void)
     *vbl_slot_holding(IKBD_VBL) = 0;
     wr32(LOW_MEMORY + ACIA_VECTOR, saved_acia_vector);
     ikbd_send_byte(IKBD_CMD_RESET);
+#ifndef FMP_PINNED
+    ikbd_send_byte(IKBD_CMD_RESET_ARG);          /* A FIX OF THE ORIGINAL: $80 alone resets nothing, the IKBD waits for $01 */
+#endif
     ikbd_installed = 0;
 }
 

@@ -248,6 +248,12 @@ int editor_prompt_insert_disk(const char *text, int16_t prompt_while)
 /* $1150A: editor_prompt_insert_disk("INSERT FULL METAL PLANETE DISK") while the game disk is out: before going back */
 int editor_prompt_game_disk(void)
 {
+#ifndef FMP_PINNED
+    if (on_hard_disk()) {
+        set_mouse_hidden(0);                     /* as the prompt's end: emblem_editor hid it, the menu wants it */
+        return 1;
+    }
+#endif
     return editor_prompt_insert_disk(game_disk_prompt, PROMPT_WHILE_ABSENT);
 }
 

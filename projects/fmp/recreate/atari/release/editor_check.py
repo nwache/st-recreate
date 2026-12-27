@@ -7,7 +7,7 @@
 THE RUNS, on smoke.py's machine, each from its own copy of the game's files on C: (EMBLEMES.TOS among them):
   - ORIGINAL: bin/FULL.PRG (its .stx in A: for its copy check), whose menu Pexecs EMBLEMES.TOS;
   - RELEASE: build/release/FULL.PRG, whose menu runs the editor in-process (src/emblem.c, emblem_editor);
-  - NO DIR.SPR: the release again, dir.spr missing from C:: F4 must bring the menu straight back;
+  - NO DIR.SPR: the release again, dir.spr taken from C: once the menu is up: F4 must bring the menu straight back;
   - BAD FILES: the release again, FLAG001.EMB rewritten on the host as a file longer than the editor's 600-byte block,
     then as one of the right length with a 127 x 127 sprite header: each load must answer READ ERROR (the original
     read the first past the block and trusted the second's header for every pixel), the editor and the menu alive;
@@ -29,10 +29,10 @@ original, the game's in the release):
   2. F2 twice and F3 (the third stock emblem copied in), a palette swatch, three pen dots on the grid, F5 and a fill,
      F7 (the fill undone), F6, F10 and "ABC" Return (the name): screen A;
   3. F8: the original asks for the save disk while the game disk is in -- TOUTSPR.PAK renamed on the host drive, a key
-     (the release asks for none on a hard disk; the file is renamed there too, for step 5's prompt) -- then
+     (the release asks for none on a hard disk) -- then
      the file selector: F1 (FLAG001.EMB, the only *.EMB) and Return: the emblem written;
   4. F9 (the emblem cleared), then F4: the selector, F1 and Return: the file read back: screen B;
-  5. Esc: the game disk asked for (TOUTSPR.PAK put back, a key), the menu drawn again; the menu's pointer put in one
+  5. Esc: the original asks for the game disk (TOUTSPR.PAK put back, a key), the release does not; the menu drawn again; the menu's pointer put in one
      place in both (the original's child moved its own pointer, the in-process editor moves the game's): screen C;
   6. the editor a second time. The release: F4, screen A2, Esc. The original: F4, Backspace (its faster second Pexec
      lets editor_loop see F4 still down, which opens the load dialog: Backspace cancels it and is no editor command),
@@ -43,10 +43,10 @@ the editor again (a hazard of the original's, by timing: a human lets go before 
 WHAT IS JUDGED:
   - every step's marker reached; no fault (smoke.program_faults);
   - the shown screen's 32000 bytes -- read through the program's screen_front: _v_bas_ad holds the BACK screen after
-    a swap -- and the palette registers, at A0, A, B and C, the same in both runs; within each, B equal to A above
+    a swap -- and the palette registers, at A0, A, B and C, the same in both runs (C but for the release's quit button); within each, B equal to A above
     the buttons' frames (rows 0-168: the save and the load round-trip the emblem and its name);
   - FLAG001.EMB as written, the same 0x222 bytes from both;
-  - the release alone: no key or button left down at C (nothing to clear there); the game's screen_front, screen_back,
+  - the release alone: no key or button left down at C (nothing to clear there), the pointer shown there; the game's screen_front, screen_back,
     dir_sprites and emblem_choice_sprites back as they were before F4, and screen_back not the shown screen (the
     hand-back); A2 equal to A0 and the editor's four blocks (emblem_bank, undo_bank, dir.spr, emblemes.spr) at the
     same addresses the second time (all freed: a block kept would move the next ones); in the NO DIR.SPR run, the menu
@@ -106,15 +106,21 @@ BAD_HEADER = bytes((0, 0, 0, 4, 0x7f, 0x7f))       # the offset right, then a sp
 BAD_FILES = (("long", b"\0\0\0\4\2\x20" + bytes(4 * EDITOR_BANK_BYTES)),       # an emblem header, 4 blocks long
              ("bad-header", BAD_HEADER + bytes(SAVED_BYTES - len(BAD_HEADER))))
 QUIT_BUTTON = (34, 179)                            # editor_buttons id 0 (23-46, 168-190), inside the menu's first button
+MENU_QUIT_ROWS, MENU_QUIT_BYTES = range(8, 24), range(128, 160)   # the release's own menu button (include/menu.h
+                                                   # QUIT_BUTTON_*), its rows and the 16-pixel groups it covers
 QUIT_HOLD_SECONDS = 4.0                            # (24-56, 163-193): longer than the menu takes to come back
+
+
+def in_quit_button(at):
+    row, column = divmod(at, SCREEN_BYTES // 200)
+    return row in MENU_QUIT_ROWS and column in MENU_QUIT_BYTES
 
 
 class Run:
     def __init__(self, name, prg, original, missing=()):
         self.name, self.original, self.work = name, original, smoke.OUT / name
         self.drive = smoke.stage_drive(name, prg)
-        for file in missing:
-            (self.drive / file).unlink()
+        self.missing = missing                   # taken away once the menu is up: the release starts only with every file
         argv = smoke.hatari_command(smoke.STX if original else None) + ["--harddrive", str(self.drive)]
         self.session = HeadlessSession(argv, log_path=self.work / "hatari.log", fifo_path=self.work / "hatari.fifo",
                                        work_dir=self.work / "work")
@@ -244,7 +250,6 @@ class Run:
         else:
             if not self.step(F8, [selector], "pressing F8 (save, no disk asked for)"):
                 return
-            (self.drive / GAME_DISK_FILE).rename(self.drive / MOVED_AWAY)
         session.wait(smoke.MENU_SETTLE_SECONDS)
         self.keys(F1, RETURN)
         session.wait(smoke.MENU_SETTLE_SECONDS)
@@ -259,16 +264,20 @@ class Run:
         self.keys(F1, RETURN)
         self.screen("B")
         # 5. Esc: the game disk asked for, then the menu
-        prompt = self.marker("game_prompt", self.editor_at(EMB_PROMPT, "editor_prompt_insert_disk"))
-        if not self.step(ESC, [prompt], "pressing Esc (quit)"):
-            return
         redrawn = self.marker("menu_again", self.full_at(FULL_DRAW_MAIN_MENU, "draw_main_menu"))
-        self.menu_input_let_go()
-        (self.drive / MOVED_AWAY).rename(self.drive / GAME_DISK_FILE)
-        if not self.step(RETURN, [redrawn], "passing the game disk prompt"):
+        if self.original:
+            prompt = self.marker("game_prompt", self.editor_at(EMB_PROMPT, "editor_prompt_insert_disk"))
+            if not self.step(ESC, [prompt], "pressing Esc (quit)"):
+                return
+            self.menu_input_let_go()
+            (self.drive / MOVED_AWAY).rename(self.drive / GAME_DISK_FILE)
+            if not self.step(RETURN, [redrawn], "passing the game disk prompt"):
+                return
+        elif not self.step(ESC, [redrawn], "pressing Esc (quit, no disk asked for)"):
             return
         session.wait(smoke.MENU_SETTLE_SECONDS)
         if not self.original:
+            self.facts["pointer_shown"] = self.read("cursor_visible", 1)
             self.facts["held"] = {"last_key": self.read("last_key", 1), "mouse_buttons": self.read("mouse_buttons", 1)}
             self.facts["after"] = self.pointers(GAME_POINTERS)
         x, y = MENU_POINTER
@@ -299,6 +308,8 @@ class Run:
         """the NO DIR.SPR run: F4, and the menu back without the editor's loop"""
         if not self.boot():
             return
+        for file in self.missing:
+            (self.drive / file).unlink()
         self.facts["before"] = self.pointers(GAME_POINTERS)
         editor = self.marker("editor", self.full_at(0, "editor_loop"))
         redrawn = self.marker("menu_again", self.full_at(FULL_DRAW_MAIN_MENU, "draw_main_menu"))
@@ -442,7 +453,8 @@ def main():
             print(f"screen {label}: not taken in both runs")
             ok = False
             continue
-        diff = sum(a != b for a, b in zip(original.screens[label], release.screens[label]))
+        diff = sum(a != b for at, (a, b) in enumerate(zip(original.screens[label], release.screens[label]))
+                   if label != "C" or not in_quit_button(at))
         ok &= judge(f"screen {label} the same in both", not diff, f" ({diff} bytes differ)" if diff else "")
         ok &= judge(f"palette at {label} the same in both", original.palettes[label] == release.palettes[label],
                     f" ({original.palettes[label].hex()} / {release.palettes[label].hex()})")
@@ -455,6 +467,7 @@ def main():
     facts = release.facts
     if {"before", "after", "held", "blocks", "blocks_second", "after_second"} <= facts.keys():
         ok &= judge("release: no key or button left down on return", not any(facts["held"].values()), f" {facts['held']}")
+        ok &= judge("release: the pointer shown on return", facts["pointer_shown"] != 0)
         ok &= judge("release: the game's pointers handed back", facts["after"] == facts["before"],
                     f" {facts['before']} -> {facts['after']}")
         ok &= judge("release: screen_back not the shown screen", facts["after"]["screen_back"] != facts["after"]["screen_front"])

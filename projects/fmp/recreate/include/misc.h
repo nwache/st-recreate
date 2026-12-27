@@ -163,6 +163,7 @@ void wait_click_or_4s(void);                                                    
 int32_t game_disk_present(void);                                                        /* $1D238 */
 #ifndef FMP_PINNED
 #define FIRST_HARD_DRIVE    2                    /* Dgetdrv: 0 A:, 1 B:, then the hard disk's partitions from C: */
+void show_banner(const char *text);              /* the release's: a message over the shown screen, till swap_screens (dialogs.c) */
 int on_hard_disk(void);                          /* the release's: the game runs from C: or up, no disk to swap (dialogs.c) */
 int choose_saved_game(void);                     /* the release's load dialog, from the menu: 1 a game read, 0 cancelled (disk.c) */
 void restore_saved_game(void);                   /* ...and that game put in place, once the game's buffers exist */

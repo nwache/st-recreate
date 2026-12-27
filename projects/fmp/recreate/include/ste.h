@@ -37,6 +37,7 @@ void ste_vbl(void);                              /* the flash's end and the DMA'
 void ste_sound_started(void);                    /* src/ste_sound.c: start_timer_a's tail */
 void ste_timer_rate(uint16_t rate);              /* ...set_timer_a_rate's word */
 void ste_sound_vbl(void);
+void ste_sound_stop_sv(void);                    /* ...the DMA stopped, at the program's end (supervisor) */
 int32_t ste_sound_init_sv(void);                 /* ...the LMC1992 set, at start-up (supervisor) */
 /* src/ste_blit.c */
 int ste_blitter_free(void);                      /* 1: the blitter on, and no PSG sample needing its 65 us ticks */
