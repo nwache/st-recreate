@@ -358,11 +358,23 @@ This function is protected by the "secret" trapdoor, which gives the other human
 
 *See the "DIPLOMACY" function.*
 
+## INSTALLING ON A HARD DISK (ATARI)
+
+1. Create a folder for the game, for example `C:\FMP`, and copy all the files from the disk into it.
+2. Put the program `FULL.PRG` in this folder or in a folder inside it (for example `C:\FMP\AUTO`).
+3. Open `FULL.PRG` from the desktop.
+
+You need a colour monitor, in low or medium resolution, and 1 MB of memory.  
+If one of the game's files is missing, its name is displayed and you return to the desktop.  
+Games and flags are saved in the game's folder. You are never asked for a disk.
+
 ## STARTING A GAME
 
 First prepare a formatted disk which will receive any saved games.
 
 **ATARI**: Switch off your computer for a few seconds. Switch on and insert the disk.
+
+**ATARI, with a hard disk**: Open `FULL.PRG` from the desktop. No floppy disk is needed.
 
 **The first screen offers 6 icons:**
 
@@ -376,6 +388,8 @@ First prepare a formatted disk which will receive any saved games.
 - "keyboard" icon (F6): allows to switch from AZERTY to QWERTY keyboard and vice versa
 
 The selected option is confirmed by a yellow frame.
+
+The "QUIT" button (ESC, Undo or K key) lets you quit the game and return to the desktop.
 
 ### FULL METAL SELECT
 
@@ -498,11 +512,16 @@ You can have a glimpse of the intermediate situation by keeping the R key presse
 Starting from turn 3, you can save the game with all parameters (emblems, names, etc.).  
 Just press the S key. The saved situation is the one at the end of the last turn and not the one at the time of saving. When invited to "insert save game disk", insert a formatted disk and click.
 
+**On a hard disk**, this message does not appear: the save window opens directly on the game's folder.
+
 ### LOADING A SAVED GAME
 
 You can access this function from the first screen of the game.  
-After a program has loaded (original disk), the message "Insert save game disk" appears.  
+As soon as the "disk" icon is selected, the message "Insert save game disk" appears.  
 Insert the disk containing the game you wish to continue, and click.
+
+**On a hard disk**, this message does not appear: the load window opens directly on the game's folder.  
+If you cancel loading, you return to the first screen.
 
 ### DISK UTILIZATION
 
@@ -513,6 +532,8 @@ If you want to give a new name, click in the empty rectangle (or F5), type in a 
 If the disk is not the right one, you can replace it by another. Then press F10.  
 Click on the black and yellow striped zone to cancel the operation (Backspace key).  
 After saving or loading, put in the original disk again.
+
+**On a hard disk**, there are no disks to change.
 
 ### SO YOU'RE A HOTSHOT, HUH?
 
@@ -696,6 +717,8 @@ take off! What a pity!
 - PAUSE: P key
 - DIPLOMACY: D key
 - RESULT: R key
+- QUIT THE GAME: Undo or K key
+- ATARI STE OPTIONS: V, C and X keys
 - J and CTRL: see Advanced utilization
 
 #### THE "PAUSE" FUNCTION
@@ -733,6 +756,27 @@ If you're not sure of the type of a particular hex, you can check it by position
 2. Select the unit
 3. Select the adjacent hex where the unit will run aground/be bogged down (it is then neutralized).
 
+#### THE "QUIT" FUNCTION
+
+1. Press the Undo or K key, during the game or in FULL METAL SELECT. The clock stops and the message "QUIT THE GAME ? (Y/N)" appears.
+2. Press the Y key to quit the game and return to the desktop. Any other key (or a click) resumes the game.
+
+During a robot player's turn, the question is only asked at the end of that turn.
+
+Beware! The game is not saved automatically: remember the S key before you quit.
+
+#### ATARI STE OPTIONS
+
+On an Atari STE, the game uses the blitter (faster display and map scrolling) and DMA sound. They are switched on automatically at the start. Three keys let you switch them off or on again:
+
+- V: blitter
+- C: DMA sound
+- X: both at once
+
+The background colour of the screen turns green for one second when something is switched on, red when it is switched off.
+
+A key for equipment your machine does not have has no effect.
+
 #### DOUBLE COMMANDS (accessible by both icons and keys)
 
 - Enter or Return: left mouse click
@@ -769,6 +813,8 @@ Use the yellow and black striped icon (ESC key) to quit the program.
 ## PROBLEMS
 
 The original disk contains two saved games with problems for you to solve! To load one or the other, you will have to choose the "Disk" icon from the first screen (F5). When the message "Insert save game disk" appears, leave the original disk in the drive, click, then select PROBLEM1 or PROBLEM2...
+
+**On a hard disk**, select PROBLEM1 or PROBLEM2 directly in the load window.
 
 **PROBLEM1**: In only one turn of 25 points you should be able to conquer the "Rebel" base...
 

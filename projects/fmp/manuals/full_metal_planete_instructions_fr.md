@@ -358,11 +358,23 @@ Cette fonction est protégée par la trappe "secret" qui donne le temps aux autr
 
 *Voir la commande Diplomatie.*
 
+## INSTALLATION SUR DISQUE DUR (ATARI)
+
+1. Créer un dossier pour le jeu, par exemple `C:\FMP`, et y copier tous les fichiers de la disquette.
+2. Placer le programme `FULL.PRG` dans ce dossier ou dans un dossier qu'il contient (par exemple `C:\FMP\AUTO`).
+3. Ouvrir `FULL.PRG` depuis le bureau.
+
+Il faut un moniteur couleur, en basse ou moyenne résolution, et 1 Mo de mémoire.  
+Si un fichier du jeu manque, son nom est affiché et on revient au bureau.  
+Les parties et les drapeaux sont sauvés dans le dossier du jeu. Aucune disquette n'est demandée.
+
 ## DEMARRAGE D'UNE PARTIE
 
 Commencez par formater une disquette qui sera le support des sauvegardes éventuelles.
 
 **ATARI** : Eteignez l'ordinateur quelques secondes. Allumez-le et introduisez la disquette.
+
+**ATARI, avec disque dur** : Ouvrez `FULL.PRG` depuis le bureau. Aucune disquette n'est nécessaire.
 
 **Le premier écran chargé propose 6 icônes :**
 
@@ -376,6 +388,8 @@ Commencez par formater une disquette qui sera le support des sauvegardes éventu
 - Icône "clavier" (F6) : permet de basculer (clavier Azerty ou Qwerty)
 
 L'option choisie est validée par un carré jaune.
+
+Le bouton "QUIT" (touche ESC, Undo ou K) permet de quitter le jeu et de revenir au bureau.
 
 ### FULL METAL SELECT
 
@@ -498,11 +512,16 @@ On peut obtenir une situation intermédiaire par appui maintenu sur la touche R.
 A partir du 3ème tour, on peut sauver la partie et tous les éléments constitutifs (emblèmes, noms, etc...).  
 Pour cela il suffit d'appuyer sur la touche S. La situation sauvée est celle existant à la fin du tour précédent et non au moment de la sauvegarde. Il faudra alors, à la demande "insert save game disk", introduire une disquette formatée puis cliquer.
 
+**Sur disque dur**, ce message n'apparait pas : la fenêtre de sauvegarde s'ouvre directement sur le dossier du jeu.
+
 ### CHARGEMENT DE PARTIES EN COURS
 
 Cette fonction est accessible depuis le premier écran du jeu.  
-Après le chargement d'un programme (disquette originale), le message "Insert save game disk" apparait.  
+Dès que l'icône "disquette" est choisie, le message "Insert save game disk" apparait.  
 Introduisez alors la disquette sur laquelle se trouve la partie et cliquez.
+
+**Sur disque dur**, ce message n'apparait pas : la fenêtre de chargement s'ouvre directement sur le dossier du jeu.  
+Si on annule le chargement, on revient au premier écran.
 
 ### UTILISATION DISQUETTE
 
@@ -513,6 +532,8 @@ Si on veut donner un nom nouveau, il suffit de cliquer dans le rectangle vide (o
 Si la disquette ne convient pas, on peut en changer. Il faut appuyer ensuite sur F10.  
 Cliquer sur la zone zébrée noire et jaune annule la manoeuvre (touche Backspace).  
 Après sauvegarde ou chargement, remettre la disquette originale.
+
+**Sur disque dur**, il n'y a aucune disquette à changer.
 
 ### VOUS ETES DEVENU UN EXPERT ?
 
@@ -696,6 +717,8 @@ décoller ! Dommage !
 - PAUSE : touche P
 - DIPLOMATIE : touche D
 - RESULTAT : touche R
+- QUITTER LE JEU : touche Undo ou K
+- OPTIONS DE L'ATARI STE : touches V, C et X
 - J et CTRL : voir Utilisation avancée
 
 #### COMMANDE PAUSE
@@ -733,6 +756,27 @@ En cas de doute sur la nature d'une case, on peut procéder à la vérification 
 2. Sélectionner la pièce
 3. Sélectionner la case contigüe où va s'immobiliser la pièce (elle est alors neutralisée).
 
+#### COMMANDE QUITTER
+
+1. Appuyer sur la touche Undo ou K, pendant la partie ou dans FULL METAL SELECT. Le chronomètre s'arrête et le message "QUIT THE GAME ? (Y/N)" apparait.
+2. Appuyer sur la touche Y pour quitter le jeu et revenir au bureau. Toute autre touche (ou un clic) reprend la partie.
+
+Pendant le tour d'un joueur-robot, la question n'est posée qu'à la fin de son tour.
+
+Attention ! La partie n'est pas sauvée automatiquement : pensez à la touche S avant de quitter.
+
+#### OPTIONS DE L'ATARI STE
+
+Sur un Atari STE, le jeu utilise le blitter (affichage et défilement de la carte plus rapides) et le son DMA. Ils sont mis en marche automatiquement au démarrage. Trois touches permettent de les arrêter ou de les remettre en marche :
+
+- V : blitter
+- C : son DMA
+- X : les deux à la fois
+
+La couleur de fond de l'écran devient verte pendant une seconde pour une mise en marche, rouge pour un arrêt.
+
+Une touche dont la machine n'a pas l'équipement reste sans effet.
+
 #### DOUBLE-COMMANDES (accessibles par icônes et par touches)
 
 - Enter ou Return : clic gauche de la souris
@@ -769,6 +813,8 @@ L'icône zébrée jaune et noire (touche ESC) permet de sortir du programme.
 ## PROBLEMES
 
 La disquette d'origine comporte deux parties sauvegardées que nous vous proposons comme problèmes à résoudre ! Pour charger l'un ou l'autre, il faut passer par l'écran de début et choisir l'icône "Disquette" (F5). Quand le message "Insert save game disk" apparaît, il faut laisser la disquette originale, cliquer, puis choisir PROBLEM1 ou PROBLEM2...
+
+**Sur disque dur**, choisir directement PROBLEM1 ou PROBLEM2 dans la fenêtre de chargement.
 
 **PROBLEM1** : En un seul tour de 25 points, vous devez être capable de vous emparer de la base "Rebel"...
 

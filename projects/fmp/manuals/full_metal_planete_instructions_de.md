@@ -358,11 +358,23 @@ Diese Funktion wird durch eine "Geheimklappe" geschützt. Die übrigen menschlic
 
 *Siehe Funktion DIPLOMATIE.*
 
+## INSTALLATION AUF FESTPLATTE (ATARI)
+
+1. Einen Ordner für das Spiel anlegen, zum Beispiel `C:\FMP`, und alle Dateien der Diskette hineinkopieren.
+2. Das Programm `FULL.PRG` in diesen Ordner oder in einen darin enthaltenen Ordner legen (zum Beispiel `C:\FMP\AUTO`).
+3. `FULL.PRG` vom Desktop aus öffnen.
+
+Erforderlich sind ein Farbmonitor, in niedriger oder mittlerer Auflösung, und 1 MB Speicher.  
+Fehlt eine Datei des Spiels, wird ihr Name angezeigt und man kehrt zum Desktop zurück.  
+Partien und Flaggen werden im Ordner des Spiels abgespeichert. Es wird nie nach einer Diskette gefragt.
+
 ## BEGINN EINER PARTIE
 
 Zuerst formatieren Sie eine Diskette, die der Träger von eventuell zu sichernden Partien wird.
 
 **ATARI**: Schalten Sie den Computer für einige Sekunden aus. Schalten Sie ihn wieder ein und legen Sie die Diskette ein.
+
+**ATARI, mit Festplatte**: Öffnen Sie `FULL.PRG` vom Desktop aus. Es ist keine Diskette nötig.
 
 **Der erste Bildschirm bietet die Auswahl unter 6 Icons:**
 
@@ -376,6 +388,8 @@ Zuerst formatieren Sie eine Diskette, die der Träger von eventuell zu sichernde
 - Icon "Tastatur" (F6): um zwischen AZERTY- und QWERTY-Tastatur umzuschalten
 
 Die gewählte Funktion wird durch ein gelbes Quadrat bestätigt.
+
+Mit dem Knopf "QUIT" (Taste ESC, Undo oder K) verläßt man das Spiel und kehrt zum Desktop zurück.
 
 ### FULL METAL SELECT
 
@@ -498,11 +512,16 @@ Einen Zwischenstand erhält man, indem man die Taste R gedrückt hält.
 Ab der 3. Runde kann man die Partie mit allen ihren Bestandteilen (Embleme, Namen usw.) abspeichern.  
 Dazu genügt es, die Taste S zu drücken. Abgespeichert wird die Situation am Ende der vorhergehenden Runde und nicht die zum Zeitpunkt des Abspeicherns. Bei der Aufforderung "insert save game disk" legen Sie dann eine formatierte Diskette ein und klicken.
 
+**Auf Festplatte** erscheint diese Mitteilung nicht: das Fenster zum Abspeichern öffnet sich direkt mit dem Ordner des Spiels.
+
 ### LADEN EINER LAUFENDEN PARTIE
 
 Diese Funktion ist vom ersten Bildschirm des Spiels aus erreichbar.  
-Nach dem Laden des Programms (Originaldiskette) erscheint die Mitteilung "Insert save game disk".  
+Sobald das Icon "Diskette" gewählt ist, erscheint die Mitteilung "Insert save game disk".  
 Legen Sie dann die Diskette ein, auf der sich die Partie befindet, und klicken Sie.
+
+**Auf Festplatte** erscheint diese Mitteilung nicht: das Fenster zum Laden öffnet sich direkt mit dem Ordner des Spiels.  
+Bricht man das Laden ab, kehrt man zum ersten Bildschirm zurück.
 
 ### DISKETTENVERWENDUNG
 
@@ -513,6 +532,8 @@ Will man einen neuen Namen vergeben, genügt es, in das leere Rechteck zu klicke
 Ist die Diskette nicht die richtige, kann man sie wechseln. Danach die Taste F10 drücken.  
 Ein Klick auf die schwarz-gelb gestreifte Zone bricht den Vorgang ab (Taste Backspace).  
 Nach dem Abspeichern oder Laden die Originaldiskette wieder einlegen.
+
+**Auf Festplatte** muß keine Diskette gewechselt werden.
 
 ### SIND SIE EIN EXPERTE GEWORDEN?
 
@@ -696,6 +717,8 @@ Abheben! Schade!
 - PAUSE: Taste P
 - DIPLOMATIE: Taste D
 - RESULTAT: Taste R
+- SPIEL VERLASSEN: Taste Undo oder K
+- OPTIONEN DES ATARI STE: Tasten V, C und X
 - J und CTRL: siehe Fortgeschrittene Verwendung
 
 #### PAUSENFUNKTION
@@ -733,6 +756,27 @@ Bei Zweifeln an der Geländeart eines Feldes kann durch Anpeilen des entsprechen
 2. Die Einheit anwählen
 3. Das Nachbarfeld anwählen, auf dem die Einheit stranden oder sich festfahren wird (sie ist dann neutralisiert).
 
+#### FUNKTION "SPIEL VERLASSEN"
+
+1. Die Taste Undo oder K drücken, während der Partie oder in FULL METAL SELECT. Die Stoppuhr hält an und die Mitteilung "QUIT THE GAME ? (Y/N)" erscheint.
+2. Die Taste Y drücken, um das Spiel zu verlassen und zum Desktop zurückzukehren. Jede andere Taste (oder ein Klick) setzt die Partie fort.
+
+Während der Runde eines Roboter-Spielers wird die Frage erst am Ende seiner Runde gestellt.
+
+Achtung! Die Partie wird nicht automatisch abgespeichert: denken Sie vor dem Verlassen an die Taste S.
+
+#### OPTIONEN DES ATARI STE
+
+Auf einem Atari STE nutzt das Spiel den Blitter (schnellere Anzeige und schnelleres Ablaufen der Karte) und den DMA-Sound. Sie werden beim Start automatisch eingeschaltet. Mit drei Tasten kann man sie aus- oder wieder einschalten:
+
+- V: Blitter
+- C: DMA-Sound
+- X: beide zugleich
+
+Die Hintergrundfarbe des Bildschirms wird beim Einschalten eine Sekunde lang grün, beim Ausschalten rot.
+
+Eine Taste, für die dem Gerät die Ausstattung fehlt, bleibt ohne Wirkung.
+
 #### DOPPELBEFEHLE (über Icons und Tasten aufrufbar)
 
 - Enter oder Return: linker Mausklick
@@ -769,6 +813,8 @@ Mit dem gelb-schwarz gestreiften Icon (Taste ESC) verläßt man das Programm.
 ## PROBLEME
 
 Die Originaldiskette enthält zwei abgespeicherte Partien, die wir Ihnen als Problemstellung vorschlagen! Um eine der beiden zu laden, müssen Sie auf dem ersten Bildschirm das Icon "Diskette" wählen (F5). Wenn die Mitteilung "Insert save game disk" erscheint, lassen Sie die Originaldiskette im Laufwerk, klicken und wählen PROBLEM1 oder PROBLEM2...
+
+**Auf Festplatte** wählen Sie PROBLEM1 oder PROBLEM2 direkt im Fenster zum Laden.
 
 **PROBLEM1**: In einer einzigen Runde von 25 Punkten müssen Sie die "Rebel"-Basis einnehmen können...
 

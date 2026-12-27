@@ -155,6 +155,7 @@ Found while reading the program, not checked against the manual, so a "hidden" k
 `recreate/STATUS.md`; `make -C projects/fmp/recreate venv test`).
 
 `manuals/` holds the game's manual in Markdown, in French, English and German; the three match line for line.
+They also cover what the release build adds: the hard disk, quitting to the desktop, the STE's keys.
 `modules.txt` maps the binary back to its source files (address ranges, one line per module);
 `reapply.sh` then also writes `decomp/<module>.c/.h` (generated, not committed, like `decomp.c`).
 `bin/` (game files, not distributed, needed by the analysis and the checks but not by the build — where to get the
