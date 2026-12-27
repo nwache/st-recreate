@@ -26,6 +26,27 @@ make release
 
 The result is `build/release/FULL.PRG` (about 145 KB), an ordinary relocatable GEMDOS program.
 
+### Which version to build
+
+The same C builds the game with improvements or close to the original. Two compiler defines choose, and the build
+scripts set them:
+
+| Version | Build it with | Defines | Result |
+|---|---|---|---|
+| Improved: the original's bugs fixed, hard disk, quit to TOS, the STE's extras | `make release` | `FMP_STE` | `build/release/FULL.PRG` |
+| Improved, without the STE's extras | `python3 atari/release/release.py --no-ste` | none | `build/release/FULL.PRG` too: the last one built |
+| Close to the original: its behaviour, bugs included, without the copy protection | `python3 atari/standalone/standalone.py` | `FMP_PINNED` | `build/standalone/FULL.PRG` |
+
+- **`FMP_PINNED`** keeps the original's behaviour and places the data at the original's addresses. It turns every fix off
+  at once; there is no switch for a single one. "Fixes of the original" below lists them. Adding it to the release build
+  does not work: this version has its own link (`atari/standalone/README.md`).
+- **`FMP_STE`** adds the blitter, the DMA sound and the hardware scroll ("On an STE" below, `include/ste.h`).
+
+Unlike the other two, the version close to the original needs the original game: its data file, `atari/standalone/data.S`,
+is not in the repository. To write it once, put the game's files in `../bin/`, export `../listing.asm` with Ghidra
+(`../run.sh`, then `../reapply.sh`), then run `python3 atari/splice/splice.py` and
+`python3 atari/standalone/extract_data.py`.
+
 ### Play it
 
 The new `FULL.PRG` replaces only the program: the pictures, sounds and maps it loads are the original disk's other
