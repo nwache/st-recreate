@@ -153,6 +153,8 @@ Found while reading the program, not checked against the manual, so a "hidden" k
 
 `recreate/` is the C reconstruction, wired to the shared differential harness (`recreate/README.md`,
 `recreate/STATUS.md`; `make -C projects/fmp/recreate venv test`).
+
+`manuals/` holds the game's manual in Markdown, in French, English and German; the three match line for line.
 `modules.txt` maps the binary back to its source files (address ranges, one line per module);
 `reapply.sh` then also writes `decomp/<module>.c/.h` (generated, not committed, like `decomp.c`).
 `bin/` (game files, not distributed, needed by the analysis and the checks but not by the build — where to get the
