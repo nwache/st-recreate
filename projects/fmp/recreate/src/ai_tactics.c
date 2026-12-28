@@ -381,18 +381,31 @@ static void back_from_candidate_hex(uint8_t *unit, const uint8_t own[2])
     unit[UNIT_COL] = own[0], unit[UNIT_ROW] = own[1];
 }
 
-/* path_search from hex `start` over movement class `class`'s graph of a set (ai_graph_list_ends / _neighbours, or
- * the _2 set), into the two maps */
-static void search_graph(int16_t *cost_map, int16_t *from_map, int16_t start, int16_t *const *ends, uint8_t *const *neighbours,
-                         int16_t class)
+/* the planners' shortcuts: work skipped only where no plan can come of it, so the plans are the original's. Not in the
+ * pinned builds, whose maps and graphs are compared with the original's; FMP_AI_EXHAUSTIVE leaves them out of a release
+ * build too, which atari/release/test_ai_plans.py compares with the real one */
+#if defined(FMP_PINNED) || defined(FMP_AI_EXHAUSTIVE)
+#define AI_SHORTCUTS        0
+#else
+#define AI_SHORTCUTS        1
+#endif
+
+/* how far a planner's search goes when it rejects a move this turn cannot pay for: to the turn's points, where every
+ * farther hex stays COST_UNREACHED and is rejected all the same */
+#define TURN_REACH          (AI_SHORTCUTS ? action_points : COST_UNREACHED)
+
+/* path_search_within `most` steps from hex `start` over movement class `class`'s graph of a set (ai_graph_list_ends /
+ * _neighbours, or the _2 set), into the two maps */
+static void search_graph(int16_t most, int16_t *cost_map, int16_t *from_map, int16_t start, int16_t *const *ends,
+                         uint8_t *const *neighbours, int16_t class)
 {
-    path_search(cost_map, from_map, start, ends[class], (int16_t *)neighbours[class]);
+    path_search_within(most, cost_map, from_map, start, ends[class], (int16_t *)neighbours[class]);
 }
 
-/* ...from the unit's hex over its type's class (type - 1) */
+/* ...within the turn's reach from the unit's hex over its type's class (type - 1) */
 static void search_from_unit(const uint8_t *unit, int16_t *cost_map, int16_t *from_map, int16_t *const *ends, uint8_t *const *neighbours)
 {
-    search_graph(cost_map, from_map, hex_number((int8_t)unit[UNIT_COL], (int8_t)unit[UNIT_ROW]), ends, neighbours,
+    search_graph(TURN_REACH, cost_map, from_map, hex_number((int8_t)unit[UNIT_COL], (int8_t)unit[UNIT_ROW]), ends, neighbours,
                  (int16_t)(unit[UNIT_TYPE] - 1));
 }
 
@@ -404,7 +417,8 @@ static int16_t *entry_word(int16_t *map, const int16_t *entry)
 
 /* $2374E: for each enemy astronef with no turret left, the hexes next to its turrets, and for each the
  * cheapest of the player's shooter candidates (ai_find_shooters, each tried from its candidate hex) to reach it;
- * a move within this turn's points marks a capture possible, and the cheapest goes into `plan`. No shooter at
+ * a move within this turn's points marks a capture possible, and the cheapest goes into `plan` (of equal ones the
+ * original's first, by hex and then by shooter; it searched again for every hex, here once a shooter). No shooter at
  * all returns 0 straight away, whatever an earlier astronef found. */
 int16_t ai_plan_astronef_capture(struct ai_plan *plan)
 {
@@ -427,28 +441,31 @@ int16_t ai_plan_astronef_capture(struct ai_plan *plan)
                                           (int8_t)astronef[UNIT_ROW], end);
         }
         *end = (int16_t)HEX_LIST_END;
-        for (const int16_t *hex = hexes; hex[0] >= 0; hex += HEX_PAIR_WORDS)
-            for (int16_t n = 0; n < shooter_count; n++) {
-                uint8_t *unit = shooter_units[n];
-                uint8_t own[2];
-                int elsewhere = to_candidate_hex(unit, n, own);
-                search_from_unit(unit, path_cost_map, path_from_map, ai_graph_list_ends, ai_graph_neighbours);
-                int16_t col = (int8_t)unit[UNIT_COL], row = (int8_t)unit[UNIT_ROW];
+        if (hexes[0] < 0)
+            continue;
+        const int16_t *best_hex = hexes;         /* the best plan's entry; an earlier astronef's keeps a tie */
+        for (int16_t n = 0; n < shooter_count; n++) {
+            uint8_t *unit = shooter_units[n];
+            uint8_t own[2];
+            int elsewhere = to_candidate_hex(unit, n, own);
+            search_from_unit(unit, cost_map, path_from_map, ai_graph_list_ends, ai_graph_neighbours);
+            for (const int16_t *hex = hexes; hex[0] >= 0; hex += HEX_PAIR_WORDS) {
                 int16_t cost = *entry_word(cost_map, hex);
-                if (cost <= (int16_t)(action_points - 1)) {
-                    found = 1;
-                    if (cost < best) {
-                        best = cost;
-                        plan->score = cost;
-                        plan->unit = unit;
-                        plan->col = hex[0], plan->row = hex[1];
-                        plan->target = player_astronef[p];
-                        plan->from_col = col, plan->from_row = row;
-                    }
-                }
-                if (elsewhere)
-                    back_from_candidate_hex(unit, own);
+                if (cost > (int16_t)(action_points - 1))
+                    continue;
+                found = 1;
+                if (cost > best || (cost == best && hex >= best_hex))
+                    continue;
+                best = cost, best_hex = hex;
+                plan->score = cost;
+                plan->unit = unit;
+                plan->col = hex[0], plan->row = hex[1];
+                plan->target = player_astronef[p];
+                plan->from_col = (int8_t)unit[UNIT_COL], plan->from_row = (int8_t)unit[UNIT_ROW];
             }
+            if (elsewhere)
+                back_from_candidate_hex(unit, own);
+        }
     }
     return found;
 }
@@ -1089,11 +1106,11 @@ int16_t ai_choose_astronef_move(struct ai_plan *plan, const int16_t *hexes, cons
             continue;
         if (mode)
             open = 0, best = (int16_t)PLAN_SCORE_LOW;
-        int16_t class = move_class_of_type[type];
-        search_graph(cost_map, path_from_map, hex_number((int8_t)unit[UNIT_COL], (int8_t)unit[UNIT_ROW]), ai_graph_list_ends,
+        int16_t class = move_class_of_type[type], most = mode ? COST_UNREACHED : TURN_REACH;
+        search_graph(most, cost_map, path_from_map, hex_number((int8_t)unit[UNIT_COL], (int8_t)unit[UNIT_ROW]), ai_graph_list_ends,
                      ai_graph_neighbours, class);
         if (type == BARGE)
-            search_graph(barge_map, path_map_4, hex_number((int8_t)unit[UNIT_COL2], (int8_t)unit[UNIT_ROW2]), ai_graph_list_ends,
+            search_graph(most, barge_map, path_map_4, hex_number((int8_t)unit[UNIT_COL2], (int8_t)unit[UNIT_ROW2]), ai_graph_list_ends,
                          ai_graph_neighbours, class);
         const int16_t *astronef = astronefs;
         for (const int16_t *hex = hexes; hex[0] >= 0; hex += HEX_PAIR_WORDS, astronef++) {
@@ -1136,7 +1153,8 @@ int16_t ai_choose_astronef_move(struct ai_plan *plan, const int16_t *hexes, cons
         if (!mode || !open || best >= CLOSE_IN_WORST)
             continue;
         chose = 1;
-        search_graph(cost_map, path_from_map, hex_number(plan->from_col, plan->from_row), ai_graph_list_ends, ai_graph_neighbours, class);
+        search_graph(COST_UNREACHED, cost_map, path_from_map, hex_number(plan->from_col, plan->from_row), ai_graph_list_ends,
+                     ai_graph_neighbours, class);
         trace_path(cost_map, path_from_map, hex_number(plan->col, plan->row), path_cols, path_rows, 1);
         move_along_path(unit_no, 1);
         computer_view_update();

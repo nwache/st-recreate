@@ -83,13 +83,14 @@ def refuse_increment_hazards(objects):
                          + "\n  ".join(found))
 
 
-def compile_and_link(build, ste=True, selftest=False, map_selftest=False):
+def compile_and_link(build, ste=True, selftest=False, map_selftest=False, defines=(), extra=(), roots=()):
+    """release.elf in `build`; for a test, with more -D flags, `extra` C sources and the functions they are entered by"""
     build.mkdir(parents=True, exist_ok=True)
     flags = [flag for flag in splice.CFLAGS if flag != PINNED_FLAG] + ([STE_FLAG] if ste else []) \
-        + ([SELFTEST_FLAG] if ste and selftest else []) + ([MAP_SELFTEST_FLAG] if map_selftest else [])
+        + ([SELFTEST_FLAG] if ste and selftest else []) + ([MAP_SELFTEST_FLAG] if map_selftest else []) + list(defines)
     (build / "stubs.S").write_text(splice.stub_source(splice.STUBBED, standalone.shadowed(), release=True))
     objects = []
-    sources = [*splice.C_SOURCES, *RELEASE_SOURCES, *(STE_SOURCES if ste else []), *splice.TARGET_SOURCES,
+    sources = [*splice.C_SOURCES, *RELEASE_SOURCES, *(STE_SOURCES if ste else []), *splice.TARGET_SOURCES, *extra,
                build / "stubs.S", ENTRY_S]
     for source in sources:
         obj = build / (source.stem + ("_s" if source.suffix == ".S" and source.stem == "entry" else "") + ".o")
@@ -98,7 +99,7 @@ def compile_and_link(build, ste=True, selftest=False, map_selftest=False):
     refuse_increment_hazards([obj for obj, source in zip(objects, sources) if Path(source).suffix == ".c"])
     (build / "release.ld").write_text(linker_script())
     elf = build / "release.elf"
-    splice.run([splice.CROSS + "ld", "-q", "-nostdlib", "--gc-sections", "-T", build / "release.ld",
+    splice.run([splice.CROSS + "ld", "-q", "-nostdlib", "--gc-sections", *(f"--undefined={root}" for root in roots), "-T", build / "release.ld",
                 "-Map", build / "release.map", "-o", elf, *objects])
     return elf
 

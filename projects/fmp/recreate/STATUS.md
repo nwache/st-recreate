@@ -5884,3 +5884,24 @@ now; the original's asm takes 2,192,000.
 Mutants: 26 of 31 killed. The five left are equivalent: a narrower inner region sends hexes through build_hex_list, with the
 same list (four), and build_graph_busy's value while it runs, cleared before the return. hex_on_board's body, now in hex.h,
 is unchanged.
+
+**path_search** (pathfind.c) by pointers, its maps cleared two words at a time: the same C in the pinned builds (which also
+clear the queue, as the original; nothing reads an entry it did not write). **ai_plan_astronef_capture** searched from every
+shooter again for every hex around the turrets, over the same graphs; now once a shooter, equal costs settled by the hex's
+place in the list, then the shooter's: the original's first. Compared with the original's, maps included.
+
+**The planners' shortcuts** (ai_tactics.c, AI_SHORTCUTS): the release's alone, since the pinned builds' maps are compared
+with the original's. Each skips work only where no plan can come of it. The first, TURN_REACH: a search whose caller rejects
+any move past this turn's points (the capture, the shot, the astronef capture, boarding) stops at those points; the hexes
+beyond stay COST_UNREACHED and are rejected all the same. The routes and the ore hauls still search the whole board.
+
+test_ai_plans.py (in `make test`) checks that no plan changes: the release linked as it ships and with
+-DFMP_AI_EXHAUSTIVE, both on Musashi over 240 boards made of the two saved problems (units moved into fights, turrets razed,
+points, tide and kind of computer drawn); after each planner the answer, the plan, the best scores, the unit table, the unit
+map and hex_flags must be equal. `.venv/bin/python atari/release/test_ai_plans.py [boards]` prints the cycles of both.
+
+The capture's cases (gen_batch34.py) now include races over open ground by none to three shooters: without them no case had
+two shooters at the same cost, and a mutant of the tie rule survived. Mutants left: path_search_within, 3 of 22 (the busy
+flag's value while it runs, the static assert's divisor, and `>=` for the limit, which differs at COST_UNREACHED or at the
+points themselves alone, a cost every caller rejects); ai_plan_astronef_capture, 2 of 38 (a byte more of frame; the list's
+terminator told by its row, which a listed hex never has negative).

@@ -28,6 +28,8 @@ extern int16_t *ai_graph_list_ends[AI_MOVE_CLASSES];         /* $2B13E: each mov
 extern int16_t *ai_graph_list_ends_2[AI_MOVE_CLASSES];         /* $2B14A: a second set (read at $21810) */
 void alloc_path_maps(void);                                                            /* $163BC */
 
+void path_search_within(int16_t most, int16_t *cost_map, int16_t *from_map, int16_t start, const int16_t *list_end,
+                        const int16_t *neighbours);     /* path_search, to `most` steps from the start */
 void path_search(int16_t *cost_map, int16_t *from_map, int16_t start, int16_t *list_end, int16_t *neighbours);  /* $16474 */
 int16_t build_move_graph(int16_t block_mask, int16_t *list_end, int16_t *neighbours);  /* $165A4 */
 void update_move_graph_around(int16_t col, int16_t row, int16_t block_mask, int16_t *list_end,
