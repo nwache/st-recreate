@@ -174,6 +174,13 @@ int32_t xbios_setpalette(const void *table);                                    
 int32_t xbios_setcolor(int16_t index, int16_t colour);                                  /* $2783C */
 int32_t gemdos_malloc_largest(void);                                                    /* $27858 */
 int32_t gemdos_malloc(uint32_t size);                                                   /* $27870 */
+/* the release's: a block of `bytes` when `largest` (the largest free block) leaves `reserve` bytes beside it, else 0 */
+static inline uint8_t *malloc_leaving(uint32_t reserve, int32_t largest, uint32_t bytes)
+{
+    if (largest < (int32_t)(bytes + reserve))
+        return 0;
+    return (uint8_t *)(uintptr_t)tos_malloc(bytes);
+}
 int32_t gemdos_mfree(const void *block);                                                /* $27888 */
 int32_t gemdos_fgetdta(void);                                                           /* $28C74 */
 int32_t gemdos_fsfirst(const char *pattern, int16_t attr);                              /* $28C88 */

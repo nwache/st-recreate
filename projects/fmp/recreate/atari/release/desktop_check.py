@@ -287,12 +287,20 @@ def computer(run):
     run.ended("K in the computer's turn, and Y")
 
 
+def function_at(symbols, name):
+    """a symbol's address, also when GCC renamed the static function it specialised (name.isra.0, name.constprop.0)"""
+    found = [at for symbol, at in symbols.items() if symbol == name or symbol.startswith(name + ".")]
+    if len(found) != 1:
+        raise StepFailed(f"{name}: {len(found)} symbols of that name")
+    return found[0]
+
+
 def scores(run):
     run.start()
     run.load()
     # both presses made by breakpoints, at once: the program ends with the fanfare still playing
-    at = {name: smoke.runtime(run.base, run.symbols[name]) for name in ("press_waited", "draw_scores", "desktop_leave", "last_key",
-                                                                        "sample_playing")}
+    at = {name: smoke.runtime(run.base, function_at(run.symbols, name))
+          for name in ("press_waited", "draw_scores", "desktop_leave", "last_key", "sample_playing")}
     playing = run.session.work / "playing.bin"
     playing.unlink(missing_ok=True)
     press, let_go = poke_byte(at["last_key"], RETURN), poke_byte(at["last_key"], 0)

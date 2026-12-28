@@ -7,6 +7,10 @@
 #include <stdint.h>
 
 #ifndef FMP_PINNED
+/* the free memory the game wants in one block once loaded, from its Mallocs (STATUS.md "Room on a 520 ST"): 309,132 bytes
+ * for the intro with its music, 305,442 for a game with the file dialog open. desktop_enter refuses to start with less;
+ * what the STE's extras take must leave it (src/ste.c, ste_buffer) */
+#define MEMORY_WANTED_KB    303
 /* fmp_main's first call: the machine and the game's files checked (a message and back to TOS when the game cannot run),
  * the screen in low resolution, what desktop_leave puts back kept */
 void desktop_enter(void);

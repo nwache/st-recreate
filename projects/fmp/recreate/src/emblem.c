@@ -18,6 +18,7 @@
 #include "turn.h"
 
 _Static_assert(EDITOR_BANK_BYTES <= EMBLEM_BLOCK_MAX, "load_emblem_bank's scratch block must hold the editor's bank");
+_Static_assert(FILL_FRAME_WORDS * 2 <= SCREEN_ROW_BYTES * SCREEN_ROWS, "flood_fill's seed list must fit spare_screen");
 EMB_AT(0x15716) uint8_t *editor_screen;
 EMB_AT(0x1571a) uint8_t *spare_screen;
 EMB_AT(0x1571e) uint8_t *emblem_bank;
@@ -158,14 +159,15 @@ static int seed_row(int16_t *frame, const uint8_t *sprite, int16_t y, uint16_t t
 /* $10AE6: a scan-line flood fill of the region of (x, y)'s colour with colour, within x_min..x_max and
  * y_min..y_max (included); nothing when (x, y) is that colour already. Each seed popped is widened to its run
  * (fill_emblem_span), then the runs of the old colour in the rows above and below it are pushed. The seeds live in
- * the original's frame layout (FILL_FRAME_WORDS) */
+ * the original's frame layout (FILL_FRAME_WORDS); the release's longer list in spare_screen, which only holds something
+ * while a dialog is open (save_editor_screen writes it before restore_editor_screen reads it) */
 void flood_fill(uint8_t *sprite, int16_t x, int16_t y, int16_t x_min, int16_t y_min, int16_t x_max, int16_t y_max,
                 int16_t colour)
 {
 #ifdef FMP_PINNED
     int16_t frame[FILL_FRAME_WORDS];
 #else
-    static int16_t frame[FILL_FRAME_WORDS];      /* the release's larger seed list: static, not 4 KB of stack */
+    int16_t *frame = (int16_t *)spare_screen;    /* not 4 KB of stack or of BSS */
 #endif
     uint16_t target = get_emblem_pixel(sprite, x, y);
     if (target == (uint16_t)colour)

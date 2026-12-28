@@ -334,9 +334,9 @@ def game_file_part():
     parts = text[text.index("struct file_part {"):text.index("/* $1D510")]
     return [parts, cut("disk.c", "static int16_t open_game_file("), cut("disk.c", "static int32_t move_game_bytes("),
             cut("disk.c", "int32_t transfer_game_file("),
-            "\n".join(["#ifndef FMP_PINNED", "uint8_t *chosen_game;", cut("disk.c", "static uint32_t game_file_bytes("),
-                       cut("disk.c", "static int game_file_valid("), "uint8_t *read_game_file(const char *name);",
-                       cut("disk.c", "static uint8_t *read_game_file(").replace("static ", "", 1),
+            "\n".join(["#ifndef FMP_PINNED", "extern uint8_t *pak_screen_buffer;", cut("disk.c", "static uint32_t game_file_bytes("),
+                       cut("disk.c", "static int game_file_valid("), "int read_game_file(const char *name);",
+                       cut("disk.c", "static int read_game_file(").replace("static ", "", 1),
                        cut("disk.c", "void restore_saved_game("), "const struct file_part *game_parts(void);",
                        "const struct file_part *game_parts(void)", "{", "    static struct file_part all[10];",
                        "    const struct file_part parts[] = GAME_FILE_PARTS;",
@@ -386,3 +386,77 @@ def test_the_quit_question_takes_the_keyboards_own_y(tmp_path):
     assert not yes(Y_AT_US, 0, Y_AT_GERMAN)
     assert yes(Y_AT_GERMAN, 0, Y_AT_GERMAN)
     assert yes(Y_AT_GERMAN, 1, W_AT_FRENCH) and not yes(Y_AT_GERMAN, 1, Y_AT_GERMAN)   # swapped by the driver: undone
+
+
+# a QWERTY keyboard's letters, each row's scancodes in a run, and the comma's key; the French one's by the same letters
+QWERTY_ROWS = {0x10: "QWERTYUIOP", 0x1e: "ASDFGHJKL", 0x2c: "ZXCVBNM,"}
+FRENCH_ROWS = {0x10: "AZERTYUIOP", 0x1e: "QSDFGHJKLM", 0x2c: "WXCVBN"}
+
+
+def test_every_letter_is_its_own_key_on_both_keyboards(tmp_path):
+    """bug M: on a QWERTY keyboard the original took the comma's key for M, and M for nothing"""
+    parts = [cut_table("files.c", "FMP_AT(0x29d54) const uint8_t key_ascii["),
+             "#ifdef FMP_PINNED" + cut_table("ikbd.c", "\n#define REMAP_RIGHT_OF_L 0x33"),
+             cut("ikbd.c", "static uint8_t scancode(uint8_t code)"), "uint8_t press(uint8_t code) { return scancode(code); }"]
+
+    def typed(pinned, remap, rows):
+        codes = [first + n for first, letters in rows.items() for n in range(len(letters))]
+        return build_and_run(tmp_path, "keyboard_host.c", parts, pinned, (), [str(remap), *map(str, codes)], ("ikbd.h", "text.h")).strip()
+    qwerty, french = "".join(QWERTY_ROWS.values()), "".join(FRENCH_ROWS.values())
+    assert typed(False, 1, QWERTY_ROWS) == qwerty.replace(",", ".")
+    assert typed(False, 0, FRENCH_ROWS) == french
+    assert typed(True, 1, QWERTY_ROWS) == qwerty.replace("M,", ".M")   # the original's
+
+
+SYSTEM_DMA_SOUND, SYSTEM_BLITMODE = 1, 2         # src/ste.c, what read_system_sv answers
+RING_BYTES, MASK_BYTES = 4096, (4096 + 1) * 2    # src/ste_sound.c; src/ste_blit.c, a word past the mask included
+
+
+def test_the_starts_memory_is_handed_out_once(tmp_path):
+    """start_memory: nothing before the menu is left; then even blocks, one after the other, to the last byte; Malloc for
+    what does not fit, and the rest still there for a smaller one"""
+    text = (RECREATE / "src" / "game.c").read_text()
+    parts = [text[text.index("extern uint8_t fmp_start_only[]"):text.index("void start_memory_open(void)")],
+             cut("game.c", "void start_memory_open("), cut("game.c", "uint8_t *start_memory("),
+             "uint8_t *allocate(uint32_t bytes);", cut("game.c", "static uint8_t *allocate(").replace("static ", "", 1)]
+
+    def ask(*sizes):
+        return build_and_run(tmp_path, "start_memory_host.c", parts, False, ("-no-pie", '-DROOM_TEXT="100"', "-Wno-int-to-pointer-cast"),
+                             [str(size) for size in sizes], ("start_memory.h",))
+    assert ask(73, 20, 8, 6, 2) == " malloc 73 open 0 74 malloc 8 94 malloc 2 again 0\n"
+    assert ask(100, 1) == " malloc 100 open 0 malloc 1 again 0\n"
+    assert ask(101, 99) == " malloc 101 open malloc 101 0 again malloc 101\n"
+
+
+def source_defines(source, *names):
+    """the #define lines of `names` in src/`source`, without their comments"""
+    text = (RECREATE / "src" / source).read_text()
+    return "\n".join(re.search(rf"^#define {name}\b.*?(?=\s*/\*|$)", text, re.M).group(0) for name in names)
+
+
+def test_the_ste_extras_take_only_memory_the_game_can_spare(tmp_path):
+    """ste_detect: the DMA sound's ring and the blitter's mask are Malloc'd on the machines that have the hardware, when
+    MEMORY_WANTED_KB stays free beside them; else the PSG plays and the 68000 draws the sprites, the mixer set all the
+    same"""
+    blit = (RECREATE / "src" / "ste_blit.c").read_text()
+    sprite = blit[blit.index("static struct {\n    const uint8_t *src;\n    uint8_t *dst;\n    uint16_t groups, rows, skip"):]
+    parts = ["int32_t read_system_sv(void);", "int32_t sprite_sv(void);", "static int8_t *ring;", "static uint16_t *mask;",
+             sprite[:sprite.index("} sprite;") + 9],
+             source_defines("ste.c", "XBIOS_BLITMODE", "BLITMODE_ASK", "BLITMODE_PRESENT", "SYSTEM_DMA_SOUND", "SYSTEM_BLITMODE",
+                            "SYSTEM_STE_VIDEO"),
+             source_defines("ste_blit.c", "SKEW_BITS", "ALL_BITS", "WORD_BYTES", "MASK_WORDS", "SPRITE_MIN_WORDS"),
+             source_defines("ste_sound.c", "RING_BYTES"), cut("ste.c", "uint8_t *ste_buffer("), cut("ste_sound.c", "int ste_sound_alloc("),
+             cut("ste_blit.c", "void ste_blit_alloc("), cut("ste_blit.c", "int ste_blit_sprite("), cut("ste.c", "void ste_detect(")]
+
+    def detect(system, blitter, free):
+        return build_and_run(tmp_path, "ste_detect_host.c", parts, False, ("-no-pie", "-DFMP_STE", "-Wno-pointer-to-int-cast"),
+                             [str(system), str(blitter), str(free)], ("gfx.h", "desktop.h", "ste.h"))
+    wanted = header_define("desktop.h", "MEMORY_WANTED_KB") * 1024
+    ste, st = SYSTEM_DMA_SOUND | SYSTEM_BLITMODE, 0
+    assert detect(ste, 1, wanted + RING_BYTES + MASK_BYTES) == \
+        f"present 3 enabled 3 mixer 1 blocks {RING_BYTES} {MASK_BYTES} sprite by the blitter\n"
+    assert detect(ste, 1, wanted + RING_BYTES + MASK_BYTES - 1) == f"present 3 enabled 3 mixer 1 blocks {RING_BYTES} sprite by the 68000\n"
+    assert detect(ste, 1, wanted + RING_BYTES - 1) == "present 1 enabled 1 mixer 1 blocks sprite by the 68000\n"
+    assert detect(SYSTEM_BLITMODE, 1, wanted + MASK_BYTES) == f"present 1 enabled 1 mixer 0 blocks {MASK_BYTES} sprite by the blitter\n"
+    assert detect(st, 1, 2 * wanted) == "present 0 enabled 0 mixer 0 blocks sprite by the 68000\n"
+    assert detect(SYSTEM_BLITMODE, 0, 2 * wanted) == "present 0 enabled 0 mixer 0 blocks sprite by the 68000\n"

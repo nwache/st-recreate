@@ -29,6 +29,7 @@
 #include "ste.h"
 #include "map_buffer.h"
 #include "desktop.h"
+#include "start_memory.h"
 
 /* per pair of player kinds (0 human, 1-6 a computer), whether they start allied */
 FMP_AT(0x28e7c) const uint8_t kind_alliances[PLAYER_KINDS][PLAYER_KINDS] = {
@@ -760,9 +761,36 @@ int16_t turn21_take_off_decision(void)
  * -1, panel_buttons_enabled 0, view_players 15, the view at (0, 0) */
 static const uint16_t new_view_record[PLAYER_VIEW_RECORD / 2] = {0xf0, 0, 0, 0xffff, 0xffff, 0, 0, 0, 0xf, 0, 0, 0};
 
-/* a block of `bytes` from Malloc, its address as the original keeps it */
+#ifndef FMP_PINNED
+/* the start's memory (include/start_memory.h), handed out from its beginning */
+extern uint8_t fmp_start_only[], fmp_start_only_end[];   /* atari/release/merge.py's marks */
+static uint8_t *start_next;                      /* the first free byte; 0 while the menu still needs it all */
+
+void start_memory_open(void)
+{
+    start_next = fmp_start_only;
+}
+
+uint8_t *start_memory(uint32_t bytes)
+{
+    uint8_t *block = start_next;
+    bytes = (bytes + 1) & ~1u;                   /* the next block even: words at an odd address fault */
+    if (!block || bytes > (uint32_t)(fmp_start_only_end - block))
+        return 0;
+    start_next = block + bytes;
+    return block;
+}
+#endif
+
+/* a block of `bytes` from Malloc, its address as the original keeps it (the release: from the start's memory while it
+ * lasts). None is ever freed */
 static uint8_t *allocate(uint32_t bytes)
 {
+#ifndef FMP_PINNED
+    uint8_t *block = start_memory(bytes);
+    if (block)
+        return block;
+#endif
     return (uint8_t *)(uintptr_t)(uint32_t)gemdos_malloc(bytes);
 }
 
@@ -849,9 +877,6 @@ void game_main(void)
     randomize_tides();
     prompt_game_disk();
     load_sprites();
-#ifdef FMP_MAP_SELFTEST
-    map_selftest();                              /* the test build's: tiles, maps and overlay bank now exist */
-#endif
     load_sounds();
     dir_sprites = load_file(GAME_DIR_SPR_NAME, 0);
     save_buffer = allocate(SAVE_BUFFER_BYTES);
@@ -862,7 +887,9 @@ void game_main(void)
     unit_table = allocate(UNIT_TABLE_SAVE_BYTES);
     unit_first = unit_table + UNIT_RECORD_BYTES;
     zone_overlay_map = (uint8_t *)hex_flags_scratch;
-    alloc_path_maps();
+#ifdef FMP_PINNED
+    alloc_path_maps();                           /* the release's: below, once the set-up screen has freed its blocks */
+#endif
     for (int player = 1; player <= MAX_PLAYERS; player++) {
         ai_hex_scores[player] = allocate(HEX_MAP_BYTES);
         player_unit_lists[player] = allocate(UNIT_LIST_LEN);
@@ -897,6 +924,9 @@ void game_main(void)
         prompt_game_disk();
         init_alliances();
     }
+#ifndef FMP_PINNED
+    alloc_path_maps();
+#endif
     set_action_mode(0);
     if (loading) {
         init_player_bits();
@@ -904,7 +934,8 @@ void game_main(void)
         apply_tide_to_board();
         redraw_board();
 #ifdef FMP_MAP_SELFTEST
-        slide_selftest();                        /* the test build's: a saved game's units now on the board */
+        map_selftest();                          /* the test build's. Not before restore_saved_game: it draws in */
+        slide_selftest();                        /* pak_screen_buffer, which holds the chosen game until then */
 #endif
         status_panel_shown = 1;
         play_turns(turn_number);
@@ -943,6 +974,9 @@ void game_main(void)
  * then the game. Never returns (end_of_game) */
 void start_game(void)
 {
+#ifndef FMP_PINNED
+    start_memory_open();
+#endif
     uint8_t *bank = hex_overlay_bank = allocate(OVERLAY_RECORD_BYTES);
     wr32(bank, OVERLAY_HEADER_LONG);
     bank[OVERLAY_COUNT_AT] = 1;

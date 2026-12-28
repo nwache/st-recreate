@@ -1,7 +1,7 @@
 # Full Metal Planète — C reconstruction
 
-The goal: readable C that rebuilds the same game, compiled for an ST or STE (68000). The original ran in 512 KB;
-the release program with its extras wants 1 MB (STATUS.md "Memory on a 512 KB machine") and says so on less.
+The goal: readable C that rebuilds the same game, compiled for an ST or STE (68000). The original ran in 512 KB,
+and by the figures so does the release program under TOS 1.04 (STATUS.md "Room on a 520 ST"); its extras want 1 MB.
 Names come from `../names.txt`; each function's comment gives the original address it rebuilds.
 
 ## Build the game
@@ -72,7 +72,7 @@ distributions' Hatari packages use by default, is enough; a Hatari with no TOS o
 **On a hard disk**, put the game's files in a folder of their own (`C:\FMP`, say) and `FULL.PRG` beside them or in a
 folder under it (`C:\FMP\AUTO`, as the disk has it), then open `FULL.PRG` from the desktop. It looks for its files in the
 folder it starts in, then in the one above; a missing file is named and the desktop comes back. Low or medium
-resolution, a colour monitor, and 320 KB free beside the program (a 1 MB machine). Saved games and emblems go in the
+resolution, a colour monitor, and 303 KB free beside the program. Saved games and emblems go in the
 game's folder, with no disk asked for.
 
 **On floppies**, copy the files to a double-sided 720 KB disk (they total about 640 KB; `EMBLEMES.TOS` is no longer
@@ -84,8 +84,8 @@ for yes; any other key goes on with the game); in a computer's turn, it asks whe
 comes back as it was, as it does after the final scores. Started from the root's `AUTO` folder, the machine goes on booting.
 
 Checked in Hatari under EmuTOS with 1 MB (`python3 atari/splice/smoke.py --side release`, which needs the game's
-files in `../bin/`). A real floppy and an Atari TOS ROM are still untested (see "On target" below); a 512 KB
-machine is refused with a message.
+files in `../bin/`). A real floppy and an Atari TOS ROM are still untested (see "On target" below). It needs
+303 KB free in one block beside itself, and says so on less.
 
 **On an STE** the same program uses the STE's DMA sound and its blitter: each feature it finds at start-up is on, and
 three keys switch them while playing (the screen's colour 0 flashes green for on, red for off):
@@ -121,7 +121,8 @@ which the release build's dissolve now follows (STATUS.md "The STE's hardware sc
 `python3 atari/release/landing_check.py [ste|st]` plays a new game to round 1's landing and screenshots its edge
 scroll (STATUS.md "The STE's hardware scroll", phase 4).
 `python3 atari/release/memory_check.py` measures on a 1 MB machine what the program holds, and sets it against a
-520 ST (STATUS.md "Memory on a 512 KB machine").
+520 ST (STATUS.md "Memory on a 512 KB machine"). `python3 atari/release/tight.py intro`, or with another check's name and
+arguments in the place of `intro`, runs the game in just the memory a 520 ST leaves it (STATUS.md "Room on a 520 ST").
 
 ## How a function is verified
 
@@ -204,7 +205,7 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
 | Path | What |
 |---|---|
 | `src/`, `include/` | the C, compiled for the 68000 only (the kit's host library, `build/libfmp.so`, holds the kit's sources alone) |
-| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; `test_release.py`, its build and its font checked in `make test`; `emblem_cancel.py` and `editor_check.py`, the fixes' Hatari checks (the second: the in-process emblem editor against the original's two programs); `test_fixes_host.py` with `host/`, the fixes checked on the host (each fixed function cut out and run as the release and as the original), in `make test`; `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's and the smooth scroll's; `memory_check.py`, the memory they leave; `disk_check.py`, the saves on each medium; `desktop_check.py` with `launcher.S`, the start from the desktop and the exit) |
+| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; `test_release.py`, its build and its font checked in `make test`; `emblem_cancel.py` and `editor_check.py`, the fixes' Hatari checks (the second: the in-process emblem editor against the original's two programs); `test_fixes_host.py` with `host/`, the fixes checked on the host (each fixed function cut out and run as the release and as the original), in `make test`; `test_ai_plans.py` with `ai_plans_target.c`, the computer's planners with their shortcuts against the exhaustive ones on the 68000 emulator, in `make test`; `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's and the smooth scroll's; `memory_check.py`, the memory they leave; `disk_check.py`, the saves on each medium; `desktop_check.py` with `launcher.S`, the start from the desktop and the exit) |
 | `atari/standalone/` | the standalone FULL.PRG, from the C and the program's data alone: build (`standalone.py`), the data (`data.S`, not committed: written by `extract_data.py` from `bin/`), checks against the splice (`test_standalone.py`) |
 | `atari/splice/` | the spliced FULL.PRG: build (`splice.py`), the inherited-register analysis (`inherited.py`), the proof no original code runs (`reach.py`), Musashi check (`test_splice.py`), Hatari smoke (`smoke.py`) |
 | `test/test_*.py` | the catalog's and the oracle patch's checks |
@@ -243,6 +244,8 @@ says so where it is fixed, and has a Hatari check that fails without the fix:
   that a hard disk never brings, and left the keyboard's reset command half sent when it let go of it (src/ikbd.c,
   ikbd_remove_sv). The release starts from the desktop and goes back to it ("Quit" above), and a disk error is the
   game's own message, not the desktop's alert. Checked by `python3 atari/release/desktop_check.py`.
+- **The M key** (src/ikbd.c, scancode_remap_table): on a QWERTY keyboard the original took the comma's key for M, so M
+  opened no tide forecast and could not be typed in a name. Checked on the host by `test_fixes_host.py`.
 - **The emblem dialog's freeze** (src/setup.c, player_setup_screen): cancelling the emblem file selector on the set-up
   screen copied a never-filled buffer's sprite, sized by whatever memory held, over the program; the screen froze with
   a piece of the dialog left and the pointer gone. The buffer is now cleared when allocated.
@@ -327,13 +330,16 @@ cross toolchain. It is checked against the splice byte for byte, against the
 original on Musashi by the same `test_splice.py`, and in Hatari by the same smoke (`--side standalone`).
 
 **The release FULL.PRG** ([`atari/release/release.py`](atari/release/release.py), `make release`) is the program
-these builds verified, linked as an ordinary GEMDOS program: the same C, stubs and target files compiled without
+these builds verified, linked as an ordinary GEMDOS program: the same C and target files (and the few stubs the
+program itself names) compiled without
 `-DFMP_PINNED`, so no definition sits at an original address and the C holds no address of the original
 (`include/addrs.h`); the font is the C's own too (`include/text_font.h`, checked against the original's by
-`test_release.py`), so it builds with no file of the original. It loads and runs wherever TOS puts it, and is checked in Hatari by the same smoke
+`test_release.py`), so it builds with no file of the original.
+The sources' assembly is joined in one file, which makes most calls short (`atari/release/merge.py`).
+It loads and runs wherever TOS puts it, and is checked in Hatari by the same smoke
 (`--side release`).
 
 The smoke's run of the original (`--side original`, part of the default `both`) still needs the original
 disk for the original's own check: the `.stx` in the folder that holds `st-recreate/`. Under EmuTOS a 512 KB
 machine runs out of memory in `game_main` before the game starts (the original program too), so every Hatari
-run here uses 1 MB; the release refuses a 512 KB one.
+run here uses 1 MB; the release refuses a 512 KB one there, and tight.py gives it a 520 ST's room under TOS 1.04 instead.

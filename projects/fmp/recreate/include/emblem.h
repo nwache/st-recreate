@@ -72,7 +72,8 @@ extern const uint16_t pixel_bit_masks[PIXEL_MASKS];   /* $14D30: 0x8000 >> n, a 
 #endif
 
 extern uint8_t *editor_screen;                   /* $15716: screen_front when the editor starts: the one it shows */
-extern uint8_t *spare_screen;                    /* $1571A: screen_back then: its copy behind a dialog */
+extern uint8_t *spare_screen;                    /* $1571A: screen_back then: its copy behind a dialog, and
+                                                  * the release's flood_fill's seeds: nothing in it outlives a command */
 extern uint8_t *emblem_bank;                     /* $1571E: the emblem being edited, a 600-byte sprite bank */
 extern uint8_t *undo_bank;                       /* $15722: its copy for undo */
 

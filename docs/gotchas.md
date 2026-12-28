@@ -263,6 +263,10 @@ involved, are in [`projects/fmp/recreate/GOTCHAS.md`](../projects/fmp/recreate/G
 - **A big movem leaves a loop no registers.** A copy that moves ten longs a `movem` leaves few address registers for
   the loop around it; inlined beside other work, GCC may keep the loop counters on the stack. A `noinline` function
   of its own gives the copy the registers back. Time the hot path when a refactor changes what sits beside such a loop.
+- **A linked C program's calls between files are all `jsr` long.** The GNU linker does not shorten them. Joined into one
+  assembly file, with the names no other object needs left out of `.globl` (gas never shortens a call to a global symbol),
+  `jbsr` becomes `bsr.w` within 32 KB: 2 bytes, 2 cycles and a fixup less each, the compiler's code unchanged (FMP's
+  `atari/release/merge.py`).
 - **An STE's video registers go first in the VBL routine.** Writes to the video base and counter, HSCROLL and the
   line width that come late in the routine land lines into the frame (the top of each frame from the old picture),
   and a counter written a byte at a time while the video fetches gives whole frames of garbage. Write the registers

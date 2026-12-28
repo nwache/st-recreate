@@ -63,10 +63,7 @@ uint32_t terrain_class(int16_t terrain)
 /* $18C9E: an odd column has no row 0 and no row 23 (half hexes) */
 uint32_t hex_on_board(int16_t col, int16_t row)
 {
-    if (col < 0 || col >= BOARD_COLS)
-        return 0;
-    int16_t odd = col & 1;
-    return row >= odd && row < BOARD_ROWS - odd;
+    return on_board(col, row);
 }
 
 /* $18920: for kind 3 only, the reserve keeps at most 12 tanks, 3 crabs and 6 pontoons; the excess

@@ -1,14 +1,14 @@
 """Case generators for batches 34 and 35: the AI planners."""
 from recreate_kit.batch.cases import case
 from gen_batch8 import GRAPH_STRIDE, GRAPHS
-from gen_batch12 import _terrain, COST_MAP, FROM_MAP, QUEUE, PATH_COST_MAP_PTR, PATH_FROM_MAP_PTR, PATH_QUEUE_PTR
+from gen_batch12 import _terrain, LAND, OCCUPIED, OFF_BOARD, COST_MAP, FROM_MAP, QUEUE, PATH_COST_MAP_PTR, PATH_FROM_MAP_PTR, PATH_QUEUE_PTR
 import oracle_call
 from gen_batch7 import neighbours_of
 from world import BOARD_COLS, BOARD_ROWS, COL, FLAGS, HEX_FLAGS, OWNER, RECORD, ROW, TYPE, UNIT_MAP, UNIT_TABLE, long, word, world
 
 AI_GRAPH_LIST_ENDS, AI_GRAPH_NEIGHBOURS, ACTION_POINTS = 0x2b13e, 0x2b264, 0x2ac12
 PLAN = 0x54000
-DESTROYED, MOUNTAIN = 0x10, 0x04
+DESTROYED, STUCK, FREE, MOUNTAIN = 0x10, 0x01, 0x02, 0x04
 
 
 def _ai_maps(shift):
@@ -18,7 +18,24 @@ def _ai_maps(shift):
             AI_GRAPH_NEIGHBOURS + shift: b"".join(long(e + GRAPH_STRIDE) for e in ends)}
 
 
-@case("ai_plan_astronef_capture", count=40, poison=False, max_insns=200_000_000)
+def _open_race(rng, state, pokes, enemy):
+    """`enemy`'s astronef without a turret on open ground, and none to three of the player's units free to walk, near it: with
+    two or more, some reach it at the same cost, and the plan is then the first hex's, then the first shooter's"""
+    pokes[HEX_FLAGS] = b"".join(word(OFF_BOARD if col & 1 and row == BOARD_ROWS - 1 else LAND | (OCCUPIED if state.unit_map[col * BOARD_ROWS + row] else 0))
+                                for col in range(BOARD_COLS) for row in range(BOARD_ROWS))
+    table = bytearray(pokes[UNIT_TABLE])
+    for turret in state.turrets[enemy]:
+        table[turret * RECORD + FLAGS] |= DESTROYED
+    own = [u for u in range(1, 0x51) if table[u * RECORD + OWNER] == state.current_player and table[u * RECORD + TYPE] in (1, 2, 3)]
+    walkers = rng.sample(own, min(len(own), rng.choice((0, 1, 2, 3, 3, 3))))
+    for unit in own:
+        table[unit * RECORD + FLAGS] = FREE if unit in walkers else STUCK
+    pokes[UNIT_TABLE] = bytes(table)
+    astronef = state.records[state.astronef[enemy]]
+    _gather(rng, state, pokes, walkers, astronef[COL] % BOARD_COLS, astronef[ROW] % (BOARD_ROWS - 1), 5)
+
+
+@case("ai_plan_astronef_capture", count=90, poison=False, max_insns=200_000_000)
 def ai_plan_astronef_capture(rng, shift):
     while True:
         state, pokes = world(rng, shift)
@@ -37,6 +54,9 @@ def ai_plan_astronef_capture(rng, shift):
         own = [u for u in range(1, 0x51) if state.records[u][OWNER] == state.current_player and state.records[u][TYPE] in (1, 2, 3)]
         _gather(rng, state, pokes, rng.sample(own, min(len(own), 3)), astronef[COL] % BOARD_COLS, astronef[ROW] % (BOARD_ROWS - 1), 4)
         pokes[ACTION_POINTS + shift] = word(rng.choice((rng.randrange(0, 16), 15, 1, 0, 30)))
+        if rng.random() < 0.6:
+            _open_race(rng, state, pokes, enemy)
+            pokes[ACTION_POINTS + shift] = word(rng.choice((15, 15, 30, 6)))
         pokes[PLAN] = bytes(rng.randrange(256) for _ in range(26))
         yield [PLAN], pokes
 

@@ -324,17 +324,9 @@ static inline __attribute__((always_inline)) void copy_run(const uint8_t *from, 
 static uint8_t original_only;                    /* the self-test's: map_buffer_view answers 0, draw_terrain draws */
 #endif
 
-/* a block of `bytes` when `largest` (the largest free block) leaves the reserve beside it, else 0 */
-static uint8_t *alloc_leaving_reserve(int32_t largest, uint32_t bytes)
-{
-    if (largest < (int32_t)(bytes + MEMORY_RESERVE))
-        return 0;
-    return (uint8_t *)(uintptr_t)tos_malloc(bytes);
-}
-
 uint8_t *map_buffer_alloc(uint32_t bytes)
 {
-    return alloc_leaving_reserve(gemdos_malloc_largest(), bytes);
+    return malloc_leaving(MEMORY_RESERVE, gemdos_malloc_largest(), bytes);
 }
 
 /* the buffer, once, when it leaves the game its reserve: 1 when there is one */
@@ -353,7 +345,7 @@ static int take_buffer(void)
         if (pictures >= 0 && largest >= (int32_t)(BUFFER_BYTES(BUFFER_TALL_HEIGHT) + MEMORY_RESERVE) + pictures)
             buffer_height = BUFFER_TALL_HEIGHT;
 #endif
-        buffer = alloc_leaving_reserve(largest, BUFFER_BYTES(buffer_height));
+        buffer = malloc_leaving(MEMORY_RESERVE, largest, BUFFER_BYTES(buffer_height));
         no_memory = buffer == 0;
     }
     return !no_memory;
@@ -511,7 +503,7 @@ int16_t map_buffer_rows(void)
 #endif
 
 #if !defined(FMP_PINNED) && defined(FMP_MAP_SELFTEST)
-/* THE SELF-TEST (a test build only: release.py --map-selftest, run by game_main once the tiles and maps are loaded;
+/* THE SELF-TEST (a test build only: release.py --map-selftest, run by game_main once a saved game is on the board;
  * atari/release/scroll_check.py reads the answers and decides). Each view checked is drawn by draw_terrain's full
  * redraw twice -- over two different leftover buffers, which shows the pixels that depend on the buffer's last
  * contents (history) -- and by the terrain buffer, whose two copies (pak_screen_buffer, the back screen) must agree;

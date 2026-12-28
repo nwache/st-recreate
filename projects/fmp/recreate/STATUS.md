@@ -4819,7 +4819,7 @@ Measured with Hatari's profiler between two marker functions (docs/gotchas.md): 
 C took 460,000 cycles a view and the window's copy 437,000, against 45,000 for the whole tiles' asm.
 
 - **Checked in Hatari** by atari/release/scroll_check.py (a test build, `release.py --map-selftest`, runs map_selftest
-  in game_main once the tiles and maps are loaded). 245 views: on the normal, low and high tide maps, the overlay off and
+  in game_main once the saved game is on the board). 245 views: on the normal, low and high tide maps, the overlay off and
   on, a walk of 40 views; then, the buffer kept, the overlay switched, the tide's map switched, a map byte changed and
   put back (what changed() must see). Each drawn by the full redraw over two different leftovers and by the buffer.
   Passing: every view checked and the buffer taken; 0 history bytes; the buffer's two copies identical; 0 bytes differ
@@ -4933,7 +4933,8 @@ measurement):
   mask, ste_sound's 4 KB ring, their code: about 16 KB), the terrain buffer and the slide's code (about 4.6 KB), and
   the C's code larger than the original's asm (the rest). Not tried on a real TOS 1.x ROM; to settle it, run
   build/release/FULL.PRG under an original TOS image with 512 KB. Since 2026-12-27 the release refuses to start with
-  less than 320 KB free in one block ("Hard disk, steps 2 to 4"), which by these figures a 520 ST does not have.
+  less than 320 KB free in one block ("Hard disk, steps 2 to 4"), which by these figures a 520 ST does not have. These
+  figures are 2026-12-17's; "Room on a 520 ST" has the present ones: it fits, and the bound is 303 KB.
 
 ### The STE's hardware scroll (2026-12-17 to 2026-12-19)
 
@@ -5556,6 +5557,7 @@ Found on the way, and fixed after (the author's call, the same day; below, "A-D"
 | J | files.c list_save_files | more than 230 matches written past the names' block | fixed ("Hard disk, step 1") |
 | K | ikbd.c ikbd_remove_sv | the keyboard's reset sent as $80 alone, its $01 left out: no reset | fixed ("Hard disk, steps 2 to 4") |
 | L | scores.c end_of_game | the machine halted after the scores: no way back to TOS | fixed ("Hard disk, steps 2 to 4") |
+| M | ikbd.c scancode_remap_table | on a QWERTY keyboard the M key did nothing (no tide forecast, no M in a name): the comma's key had its place | fixed ("The M key") |
 | F | hex.c hex_step_on_board | bottom edge: (even, 22) -> (even, 23), a real hex, refused; four kinds of step onto a half hex allowed | fixed below |
 
 And the release's own: the 520 ST's memory, a real TOS ROM never tried, the ST tide sound.
@@ -5596,7 +5598,7 @@ makes 32-row emblems: main writes a 32-row header, but the stock emblem it copie
 the grid: a fill coloured column 27 and row 28, which the grid never shows and the game's emblem does. The release's
 stop at the grid's last column and row. flood_fill's seed list, two 50-word arrays in its frame, overflowed into its
 count (STATUS.md, editor batches 1-3, "flood_fill's seed stack"): the release keeps the same layout with room for
-2 x 21 x 25 + 1 seeds in a static frame (not 4 KB of stack), the guard kept. That is far past what a fill reaches --
+2 x 21 x 25 + 1 seeds outside the stack (since 2026-12-28 in the editor's spare screen), the guard kept. That is far past what a fill reaches --
 the review's search (20,000 random grids, then hill-climbed wall patterns) peaked at 122 seeds -- though not a proof
 that no pattern needs more; a full list stops the fill rather than overflow. Checked by test_fixes_host.py: a blank emblem filled from the middle, and 2,000 random
 patterns of walls (15-44 %) each filled and compared with a breadth-first fill of the same region within the
@@ -5813,7 +5815,7 @@ Release build only. The three steps share one module and one check, so they are 
 
 - **desktop_enter**, first in fmp_main, before the machine is touched: the AES's pointer hidden (appl_init leaves global[0] at 0
   when there is no AES, in the AUTO folder); etv_critic answered by `fmp_critical_error` (entry.S), which hands the BIOS
-  its error back; a monochrome monitor, or less than 320 KB in one block, refused with a message. That bound comes from
+  its error back; a monochrome monitor, or less than 320 KB in one block, refused with a message (303 KB since "Room on a 520 ST"). That bound comes from
   adding up the Mallocs, not from a run at the limit: 314,953 bytes for the intro with its music, about 318,000 for a new game with the
   set-up screen's emblem dialog open. Then the screen in low resolution.
 - **The files**: TOUTSPR.PAK in the current folder, then in its parent. On a hard disk each file the game loads is then
@@ -5848,3 +5850,141 @@ Release build only. The three steps share one module and one check, so they are 
 
 Judged by eye only: the desktop's pointer back after the exit. Not tried: an Atari TOS ROM, a real machine, a real
 hard disk's driver.
+
+## Less memory in the release (2026-12-28)
+
+The release's code, data and BSS took 165,634 bytes; they take 130,840 (FULL.PRG: 148,437 to 129,442 bytes). The pinned
+builds are byte for byte as before.
+
+- **The stubs** (18.4 KB). The link kept every catalog function's stub, and with them the functions only a stub calls;
+  the stubs are the tests' way into the C, and the program itself names 24 of the 476 (the start's in entry.S;
+  `FMP_ENTRY`: vectors, Supexec routines, movers). In the release each stub has a section of its own (splice.py
+  `stub_source`) and `--gc-sections` drops the others. test_release.py checks that every stub linked is one the program names.
+- **The STE's buffers** (12.3 KB of BSS): the sprites' mask (ste_blit.c) and the sound ring (ste_sound.c) are Malloc'd by
+  ste_detect, so a plain ST no longer pays for them. They come after desktop_enter's memory check, so `ste_buffer` takes
+  one only when the game's MEMORY_WANTED_KB stay free beside it; without it, the sprites are the 68000's or the sound the
+  PSG's (test_fixes_host.py: each fallback, at one byte under its threshold).
+- **The emblem fill's seeds** (4.2 KB of BSS) lie in the editor's spare_screen, which holds something only while a dialog
+  is open (written by save_editor_screen before restore_editor_screen reads it). test_fixes_host.py's fills now run in a
+  block of just the list's length, with a guard band past it, and editor_check.py compares a filled grid with the
+  original's.
+
+memory_check.py now measures at most 455,208 bytes held (TPA 139,288, the game's Mallocs 315,920). Against the 447,914 a
+520 ST under TOS 1.04 is reported to leave an AUTO program, the release lacks 7,294 bytes, where it lacked some 16 KB.
+
+## The computer's turn, faster (2026-12-28)
+
+The planners build the move graph and search it over and over; the figures are 68000 cycles on Musashi.
+
+**build_move_graph** (pathfind.c). Every step of every hex asked hex_step_on_board whether it stays on the board: most of
+the time. A hex away from the edges (rows INNER_ROW_FIRST..INNER_ROW_LAST, in every column but the first and the last) has
+six neighbours whatever the rule, the original's or the release's, so its list is six flag tests with constant deltas; the
+edge hexes still go through build_hex_list. The same C in the pinned builds, so compared with the original's. The release's
+board check (hex_step_on_board) is inlined (hex.h `on_board`). One graph: 4,822,000 cycles before in the release, 1,267,000
+now; the original's asm takes 2,192,000.
+Mutants: 26 of 31 killed. The five left are equivalent: a narrower inner region sends hexes through build_hex_list, with the
+same list (four), and build_graph_busy's value while it runs, cleared before the return. hex_on_board's body, now in hex.h,
+is unchanged.
+
+**path_search** (pathfind.c) by pointers, its maps cleared two words at a time: the same C in the pinned builds (which also
+clear the queue, as the original; nothing reads an entry it did not write). **ai_plan_astronef_capture** searched from every
+shooter again for every hex around the turrets, over the same graphs; now once a shooter, equal costs settled by the hex's
+place in the list, then the shooter's: the original's first. Compared with the original's, maps included.
+
+**The planners' shortcuts** (ai_tactics.c, AI_SHORTCUTS): the release's alone, since the pinned builds' maps are compared
+with the original's. Each skips work only where no plan can come of it. The first, TURN_REACH: a search whose caller rejects
+any move past this turn's points (the capture, the shot, the astronef capture, boarding) stops at those points; the hexes
+beyond stay COST_UNREACHED and are rejected all the same. The routes and the ore hauls still search the whole board.
+
+test_ai_plans.py (in `make test`) checks that no plan changes: the release linked as it ships and with
+-DFMP_AI_EXHAUSTIVE, both on Musashi over 240 boards made of the two saved problems (units moved into fights, turrets razed,
+points, tide and kind of computer drawn); after each planner the answer, the plan, the best scores, the unit table, the unit
+map and hex_flags must be equal. `.venv/bin/python atari/release/test_ai_plans.py [boards]` prints the cycles of both.
+
+The capture's cases (gen_batch34.py) now include races over open ground by none to three shooters: without them no case had
+two shooters at the same cost, and a mutant of the tie rule survived. Mutants left: path_search_within, 3 of 22 (the busy
+flag's value while it runs, the static assert's divisor, and `>=` for the limit, which differs at COST_UNREACHED or at the
+points themselves alone, a cost every caller rejects); ai_plan_astronef_capture, 2 of 38 (a byte more of frame; the list's
+terminator told by its row, which a listed hex never has negative).
+
+**Plans that cannot win** (AI_SHORTCUTS): ai_plan_capture and ai_plan_shot_at skip a first unit, a hex or a second unit whose
+best possible score (`cannot_win`: the target's worth and the two units', less the moves already counted) is below the best
+plan so far; an equal score still replaces it, as in the original. The shot's overlay and its three graphs
+(build_overlay_graphs) are built only once a first unit has a hex to shoot from, and ai_try_attack uses the graphs
+ai_try_capture has just built (`graphs_current`: ai_fight calls one after the other, and a trial move puts them back).
+
+All of this section together: the release before it against the release now, on test_ai_plans.py's 240 boards, every result equal; millions of
+cycles (8 a microsecond), median and worst:
+
+| | before | now |
+|---|---|---|
+| ai_try_attack | 167.1 / 1,797.5 | 26.2 / 238.3 |
+| ai_try_capture | 32.3 / 535.7 | 10.8 / 153.0 |
+| ai_plan_astronef_capture (mostly nothing to plan) | 0.001 / 80.0 | 0.001 / 5.6 |
+| ai_choose_astronef_move, its graphs included | 15.7 / 16.6 | 4.2 / 4.8 |
+
+Mutants of the shortcuts, judged by test_ai_plans.py: each bound one too low (four), `<=` for cannot_win's `<`, the search
+stopped short, and stale graphs taken for current, all caught -- the last by the boards that leave the player one shooter and
+its turrets (one in four), too few for a capture and enough for a shot.
+
+## Room on a 520 ST (2026-12-28)
+
+"Less memory in the release" left the program 8,068 bytes short of what TOS 1.04 is reported to leave an AUTO program on a
+520 ST (447,914), and it refused to start there anyway (320 KB wanted beside itself). It now fits, with nothing slower. The
+pinned builds are byte for byte as before: all of this is the release's.
+
+| | before | now |
+|---|---|---|
+| code, data and BSS | 131,614 | 126,690 |
+| its TPA (with 8,448 of stack and basepage) | 140,062 | 135,138 |
+| Malloc'd at most: the intro, with its music | 314,953 | 309,132 |
+| ...a game, the file dialog open | 311,486, and 7,410 more for a loaded one | 305,442 |
+| free on that 520 ST once the program is loaded | 307,852 | 312,776 |
+
+- **One assembly** (atari/release/merge.py). Linked object by object, every call to another file was `jsr` with a long
+  address. The sources' assemblies are now joined, each still compiled on its own, and the assembler makes `bsr.w` of a
+  call within 32 KB: 2 bytes and 2 cycles less, and no fixup. 1,390 of 1,662 calls by name are short, the files' order
+  searched for the most. merge.py also does --gc-sections' work.
+- **The harness's waits** (atari/release/include/sched.h). The release called sched_target.c's polls and case stops, with
+  the original's address of each wait in the arguments; they are now the bare reads, inlined.
+- **The start's memory** (include/start_memory.h). The emblem editor and desktop_enter's checks run from the menu or before
+  it, and the game never goes back to the menu: their 6,132 bytes of code hold the intro's sample, then the save buffer and
+  small tables. merge.py puts them in one piece, taking from emblem.c and desktop.c what nothing else reaches, and refuses
+  a build where another function calls emblem_editor or desktop_enter.
+- **A saved game chosen in the menu** is read into the full-screen buffer, which held the menu's picture, in the place of
+  a block of its own: freed under the game's blocks, that left a hole of 7,410 bytes.
+- **The path maps** (19.5 KB) are Malloc'd after the set-up screen, which has then freed its emblems (6.6 KB).
+- **MEMORY_WANTED_KB** is 303, the intro's need rounded up, and what the STE's extras leave.
+
+Not possible: the save buffer (5 KB) lent to something else, since it holds the turn's state from the turn's start for a save
+later in it; and every entry of toutspr.pak and sonful.pak is used.
+
+**Speed.** GCC's instructions are the same but for the inlined waits, and `bsr.w` is faster than `jsr`. The computer's
+planners against the release before, on 96 boards: the same plans, 0.3% fewer cycles, no board slower.
+
+**Checked in that room** (atari/release/tight.py: a 1 MB machine whose AUTO program takes the memory but for a given size,
+then runs the game; no Malloc may answer 0, and each run must be seen to have some):
+
+- in 447,914 bytes: a saved game loaded and a computer's turn (smoke), a save and a load on a hard disk (disk_check harddisk),
+  the emblem dialog with bad files (emblem_cancel);
+- in 445,710, 300 over what desktop_enter asks: the intro with its music, then the set-up screen; a new game to the landing;
+- in 444,686: refused, the menu never drawn. The watch's control: that check patched out and 439,710 bytes, the intro's Malloc
+  seen to fail.
+
+In 1 MB as before: make test 581, 26 and 2 passed; smoke, blit_check, scroll_check on both machines, ste_check, editor_check,
+emblem_cancel, disk_check, desktop_check, landing_check ste, memory_check. frame_bench on ST and STE: every figure the same as the
+release before. The self-test of scroll_check's build moved after restore_saved_game: it draws in pak_screen_buffer, where the
+chosen game now waits.
+
+Still open: a real TOS ROM. The 447,914 are a reported figure, for TOS 1.04 alone; a hard disk's driver, an accessory or the
+desktop takes from them, and 2,504 are left. TOS 1.6 (a 520 STE) has no figure here.
+
+## The M key (2026-12-28)
+
+Found by the author playing: M never brought the tide forecast. The game's keys are laid out for the French keyboard, and
+scancode_remap_table brings a QWERTY one's letters to the same scancodes; its last pair is one key off, $27 (French M) with $33
+(the comma) for $32 (M). So the comma opened the forecast, and M typed nothing in a name either. The release has the right pair;
+the pinned builds keep the original's. Checked by test_fixes_host.py (each letter of both keyboards; the original's wrong on M
+alone) and once in Hatari, PROBLEM2 loaded: the comma, then M, before and after the fix.
+
+The original's rule stays: with no weather layer that can work, or on the last turn, the key only redraws the board.

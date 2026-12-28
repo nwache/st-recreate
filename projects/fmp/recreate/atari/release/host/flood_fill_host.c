@@ -23,6 +23,10 @@
 #define WALL_COLOUR 1
 
 uint8_t *emblem_bank;
+#define GUARD_WORDS 64                           /* the editor's second screen, where the release keeps its seeds: just */
+#define GUARD_MARK  0x55aa                       /* the list's words, then a band that no fill may reach */
+static int16_t spare[FILL_FRAME_WORDS + GUARD_WORDS];
+uint8_t *spare_screen = (uint8_t *)spare;
 
 /* the game's pak_entry: entry n at the container's start plus its n-th offset long */
 uint8_t *pak_entry(uint8_t *container, int16_t index)
@@ -51,6 +55,8 @@ static uint32_t next_random(void)
 int main(void)
 {
     uint8_t *sprite = bank + 4;
+    for (int word = 0; word < GUARD_WORDS; word++)
+        spare[FILL_FRAME_WORDS + word] = GUARD_MARK;
     blank();
     flood_fill_emblem(16, 15, FILL_COLOUR);
     int outside = 0;
@@ -105,5 +111,8 @@ int main(void)
         wrong += differs;
     }
     printf("wrong %d of %d\n", wrong, PATTERNS);
+    for (int word = 0; word < GUARD_WORDS; word++)
+        if (spare[FILL_FRAME_WORDS + word] != GUARD_MARK)
+            return 1;
     return 0;
 }

@@ -65,9 +65,7 @@ static const uint8_t lmc_settings[][2] = {
 #define CUT_AHEAD           64                   /* a cut-in sound starts this far past the byte playing (the DMA reads
                                                   * a few bytes ahead) */
 
-#define RING_SPARE          2                    /* the DMA's end address (one past the ring) kept inside the program:
-                                                  * the release build's fixups may not point past it */
-static int8_t ring[RING_BYTES + RING_SPARE] __attribute__((aligned(2)));
+static int8_t *ring;                             /* RING_BYTES (ste_sound_alloc), before ste_present shows the feature */
 static uint16_t write_at;                        /* the next byte the fill writes */
 static uint32_t frac, step;                      /* the source position's fraction; the source per output byte */
 static uint16_t output_rate = 25033;             /* the DMA's rate for the sound playing (begin_sound) */
@@ -84,6 +82,13 @@ static void dma_address(volatile uint8_t *high, const void *at)
     high[0] = (uint8_t)(address >> 16);
     high[DMA_ADDRESS_STEP] = (uint8_t)(address >> 8);
     high[2 * DMA_ADDRESS_STEP] = (uint8_t)address;
+}
+
+/* at start-up on a machine with DMA sound: the ring, 0 when there is no memory for it (the PSG plays then) */
+int ste_sound_alloc(void)
+{
+    ring = (int8_t *)ste_buffer(RING_BYTES);
+    return ring != 0;
 }
 
 /* the ring's byte the DMA plays now */

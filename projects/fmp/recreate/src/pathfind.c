@@ -45,39 +45,61 @@ int16_t min_cost_hex(const int16_t *cost_map, const int16_t *hexes, int16_t *bes
     return best;
 }
 
-/* $16474 (asm): breadth-first from `start` over the move graph: every hex's cost (steps from start; COST_UNREACHED if
- * none) and from_map entry (the hex it was reached from; FROM_UNREACHED if none, the start 0). The queue (path_queue)
- * is cleared too; the start itself is never queued, its neighbours go from entry 1. Indices are word offsets
- * (`add.w`), as the original's. */
-void path_search(int16_t *cost_map, int16_t *from_map, int16_t start, int16_t *list_end, int16_t *neighbours)
+#define FILL_UNROLL         4                    /* fill_map's longs a pass */
+
+/* every word of a word-per-hex map set to `word` */
+static void fill_map(int16_t *map, uint16_t word)
+{
+    uint32_t pair = (uint32_t)word << 16 | word, *cells = (uint32_t *)map;
+    _Static_assert(BOARD_HEXES % (2 * FILL_UNROLL) == 0, "fill_map's loop covers the board");
+    for (int16_t n = BOARD_HEXES / (2 * FILL_UNROLL); n > 0; n--) {
+        *cells++ = pair;
+        *cells++ = pair;
+        *cells++ = pair;
+        *cells++ = pair;
+    }
+}
+
+/* path_search (below) to at most `most` steps from `start`: a hex farther stays COST_UNREACHED. Pointers for the original's
+ * word offsets, and two words cleared at a time: most of the computer's turn is spent here */
+void path_search_within(int16_t most, int16_t *cost_map, int16_t *from_map, int16_t start, const int16_t *list_end,
+                        const int16_t *neighbours)
 {
     path_search_busy = 1;
-    int16_t *queue = path_queue;
-    for (uint32_t cell = 0; cell < BOARD_HEXES; cell++) {
-        cost_map[cell] = COST_UNREACHED;
-        from_map[cell] = (int16_t)FROM_UNREACHED;
-        queue[cell] = 0;
-    }
-    int16_t hex = start, tail = 0, head = 0;
-    *word_at(cost_map, hex) = 0;
-    *word_at(from_map, hex) = 0;
+    fill_map(cost_map, COST_UNREACHED);
+    fill_map(from_map, FROM_UNREACHED);
+#ifdef FMP_PINNED
+    fill_map(path_queue, 0);                     /* the original's: nothing reads an entry it did not write */
+#endif
+    int16_t *head = path_queue + 1, *tail = head;    /* the start itself is never queued; entry 0 stays unused */
+    int16_t hex = start;
+    cost_map[hex] = 0;
+    from_map[hex] = 0;
     for (;;) {
-        int16_t end = *word_at(list_end, hex);
-        for (int16_t slot = (int16_t)(hex * GRAPH_SLOTS); slot < end; slot++) {
-            int16_t next = *word_at(neighbours, slot);
-            if (*word_at(from_map, next) >= 0)
-                continue;
-            *word_at(cost_map, next) = (int16_t)(*word_at(cost_map, hex) + 1);
-            *word_at(from_map, next) = hex;
-            tail++;
-            *word_at(queue, tail) = next;
-        }
-        head++;
-        if (head > tail)
+        int16_t next_cost = (int16_t)(cost_map[hex] + 1);
+        if (next_cost > most)                    /* the queue's costs only rise */
             break;
-        hex = *word_at(queue, head);
+        const int16_t *slot = neighbours + (int16_t)(hex * GRAPH_SLOTS), *end = neighbours + list_end[hex];
+        for (; slot < end; slot++) {
+            int16_t next = *slot, *from = &from_map[next];
+            if (*from >= 0)
+                continue;
+            *from = hex;
+            cost_map[next] = next_cost;
+            *tail++ = next;
+        }
+        if (head == tail)
+            break;
+        hex = *head++;
     }
     path_search_busy = 0;
+}
+
+/* $16474 (asm): breadth-first from `start` over the move graph: every hex's cost (steps from start; COST_UNREACHED if
+ * none) and from_map entry (the hex it was reached from; FROM_UNREACHED if none, the start 0), through path_queue */
+void path_search(int16_t *cost_map, int16_t *from_map, int16_t start, int16_t *list_end, int16_t *neighbours)
+{
+    path_search_within(COST_UNREACHED, cost_map, from_map, start, list_end, neighbours);
 }
 
 /* one hex's list of the move graph: its on-board neighbours whose hex_flags share no bit with block_mask, from slot
@@ -99,14 +121,40 @@ static void build_hex_list(int16_t col, int16_t row, int16_t hex, int16_t block_
     *word_at(list_end, hex) = slot;
 }
 
-/* $165A4 (asm): the move graph of the whole board; returns the hex count */
+/* the rows whose six steps all stay on the board, by the original's rule and by the release's (hex_step_on_board: they
+ * differ on the outer two rows only), in every column but the first and the last */
+#define INNER_ROW_FIRST     2
+#define INNER_ROW_LAST      (BOARD_ROWS - 3)
+
+/* build_hex_list for such a hex, `flags` its hex_flags word: no step to check. `d0`..`d5` are its parity's deltas by
+ * direction, neighbour_deltas_odd's or _even's as constants. `slot` is left after the list's last */
+#define INNER_NEIGHBOUR(delta)  do { if (!(flags[delta] & mask)) *slot++ = (int16_t)(hex + (delta)); } while (0)
+#define INNER_HEX_LIST(d0, d1, d2, d3, d4, d5)  do { INNER_NEIGHBOUR(d0); INNER_NEIGHBOUR(d1); INNER_NEIGHBOUR(d2); \
+                                                     INNER_NEIGHBOUR(d3); INNER_NEIGHBOUR(d4); INNER_NEIGHBOUR(d5); } while (0)
+
+/* $165A4 (asm): the move graph of the whole board; returns the hex count. The AI builds three at a time, several times
+ * a turn: the hexes away from the edges (INNER_ROW_FIRST) skip hex_step_on_board, which took most of the time */
 int16_t build_move_graph(int16_t block_mask, int16_t *list_end, int16_t *neighbours)
 {
     build_graph_busy = 1;
+    const uint16_t *flags = hex_flags;
+    uint16_t mask = (uint16_t)block_mask;
     int16_t hex = 0;
-    for (int16_t col = 0; col < BOARD_COLS; col++)
-        for (int16_t row = 0; row < BOARD_ROWS; row++, hex++)
-            build_hex_list(col, row, hex, block_mask, list_end, neighbours);
+    for (int16_t col = 0; col < BOARD_COLS; col++) {
+        int inner_col = col > 0 && col < BOARD_COLS - 1;
+        for (int16_t row = 0; row < BOARD_ROWS; row++, hex++, flags++) {
+            if (!inner_col || row < INNER_ROW_FIRST || row > INNER_ROW_LAST) {
+                build_hex_list(col, row, hex, block_mask, list_end, neighbours);
+                continue;
+            }
+            int16_t *list = neighbours + hex * GRAPH_SLOTS, *slot = list;
+            if (col & 1)
+                INNER_HEX_LIST(-24, 1, 24, 23, -1, -25);
+            else
+                INNER_HEX_LIST(-23, 1, 25, 24, -1, -24);
+            list_end[hex] = (int16_t)(hex * GRAPH_SLOTS + (slot - list));
+        }
+    }
     build_graph_busy = 0;
     return hex;
 }

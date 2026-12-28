@@ -30,6 +30,8 @@ uint8_t tide_schedule[TIDE_SCHEDULE_TURNS];
 int16_t player_astronef[MAX_PLAYERS + 1], player_turrets[MAX_PLAYERS + 1][TURRETS_PER_ASTRONEF], player_is_computer[MAX_PLAYERS + 1];
 char player_names[MAX_PLAYERS + 1][PLAYER_NAME_BYTES];
 uint8_t *emblem_sprites, *save_buffer;
+static uint8_t full_screen[1 << 15];
+uint8_t *pak_screen_buffer = full_screen;        /* the chosen game's place until restore_saved_game */
 char fmp_splice_gemdos_fcreate[1], fmp_splice_gemdos_fopen[1], fmp_splice_gemdos_fread[1], fmp_splice_gemdos_fwrite[1];
 unsigned char fmp_ghidra_zero[1];
 
@@ -90,9 +92,8 @@ static int list(void)
 #ifndef FMP_PINNED
 struct file_part { void *at; uint32_t bytes; };
 const struct file_part *game_parts(void);
-uint8_t *read_game_file(const char *name);
+int read_game_file(const char *name);
 void restore_saved_game(void);
-extern uint8_t *chosen_game;
 #define GAME_PARTS 10
 
 static int choose(int players, int turn)
@@ -103,8 +104,7 @@ static int choose(int players, int turn)
     bytes[0] = 0, bytes[1] = (uint8_t)players, bytes[2] = 0, bytes[3] = (uint8_t)turn;   /* the 68000's words */
     file_bytes = bytes;
     int right = 0;
-    chosen_game = read_game_file("A.FUL");
-    if (chosen_game) {
+    if (read_game_file("A.FUL")) {
         restore_saved_game();
         const uint8_t *from = bytes;
         for (const struct file_part *part = game_parts(); part < game_parts() + GAME_PARTS; from += part->bytes, part++)

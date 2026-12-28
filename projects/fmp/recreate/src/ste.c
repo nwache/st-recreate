@@ -4,6 +4,7 @@
 
 #ifdef FMP_STE
 #include "machine.h"
+#include "desktop.h"
 #include "tos.h"
 #include "ikbd.h"
 
@@ -73,19 +74,30 @@ static int32_t read_system_sv(void)
     return found;
 }
 
-/* at start-up: every feature the machine has, each turned on */
+/* the extras' buffers are Malloc'd, not in the BSS, so that a machine without the hardware does not pay for them; and
+ * only while the block they come from still leaves what desktop_enter checked for. GEMDOS frees them with the program */
+uint8_t *ste_buffer(uint32_t bytes)
+{
+    return malloc_leaving(MEMORY_WANTED_KB * 1024uL, gemdos_malloc_largest(), bytes);
+}
+
+/* at start-up: every feature the machine has (the DMA sound only with its ring), each turned on. The mixer is set
+ * wherever there is DMA hardware: the PSG goes through it too */
 void ste_detect(void)
 {
     int32_t system = tos_supexec((uint32_t)(uintptr_t)read_system_sv);
     uint8_t present = 0;
-    if (system & SYSTEM_DMA_SOUND)
-        present |= STE_DMA_SOUND;
-    if ((system & SYSTEM_BLITMODE) && (TOS_CALL(fmp_xbios, XBIOS_BLITMODE, BLITMODE_ASK) & BLITMODE_PRESENT))
+    if (system & SYSTEM_DMA_SOUND) {
+        tos_supexec((uint32_t)(uintptr_t)ste_sound_init_sv);
+        if (ste_sound_alloc())
+            present |= STE_DMA_SOUND;
+    }
+    if ((system & SYSTEM_BLITMODE) && (TOS_CALL(fmp_xbios, XBIOS_BLITMODE, BLITMODE_ASK) & BLITMODE_PRESENT)) {
         present |= STE_BLITTER;
+        ste_blit_alloc();
+    }
     if (system & SYSTEM_STE_VIDEO)
         present |= STE_VIDEO;
-    if (present & STE_DMA_SOUND)
-        tos_supexec((uint32_t)(uintptr_t)ste_sound_init_sv);
     ste_present = present;
     ste_enabled = present & STE_ALL;
 #ifdef FMP_STE_SELFTEST

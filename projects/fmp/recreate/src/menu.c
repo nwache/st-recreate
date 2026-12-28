@@ -21,6 +21,7 @@
 #include "regs.h"
 #include "text.h"
 #include "desktop.h"
+#include "start_memory.h"
 
 FMP_AT(0x28eae) const int16_t main_menu_buttons[MENU_CHOICES + 1][RECT_ENTRY_WORDS] = {
     {0, 24, 56, 163, 193}, {1, 72, 104, 163, 193}, {2, 120, 152, 163, 193}, {3, 168, 200, 163, 193},
@@ -179,7 +180,16 @@ void play_intro_sequence(void)
     intro_picture();
     swap_screens();
     load_music();
+#ifdef FMP_PINNED
     uint8_t *sample = load_file("maree3.son", 0);
+#else
+    /* the release's, in the start's memory when it fits (include/start_memory.h): the intro is when the program holds most */
+    static const char sample_file[] = "maree3.son";
+    int32_t sample_bytes = file_size(sample_file);
+    start_memory_open();
+    uint8_t *kept = sample_bytes > 0 ? start_memory((uint32_t)sample_bytes) : 0;
+    uint8_t *sample = load_file(sample_file, kept);
+#endif
     uint8_t *title_block = load_pak_resource("pondeuse", entries);
     uint8_t *title = entries[0];
     play_sample(sample, INTRO_SAMPLE_LENGTH, INTRO_SAMPLE_RATE, 1, INTRO_SAMPLE_REPEATS, 1, INTRO_SAMPLE_PITCH_STEP, 0);
@@ -195,7 +205,10 @@ void play_intro_sequence(void)
         return;
     clip_y_max = INTRO_SCREEN_CLIP_Y;
     gemdos_mfree(title_block);
-    gemdos_mfree(sample);
+#ifndef FMP_PINNED
+    if (!kept)
+#endif
+        gemdos_mfree(sample);
     start_music(music_steps);
     uint8_t *loop_block = load_pak_resource("generic", entries);
     uint8_t *sprite = entries[0];
