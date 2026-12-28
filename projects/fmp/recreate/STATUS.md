@@ -5905,3 +5905,23 @@ two shooters at the same cost, and a mutant of the tie rule survived. Mutants le
 flag's value while it runs, the static assert's divisor, and `>=` for the limit, which differs at COST_UNREACHED or at the
 points themselves alone, a cost every caller rejects); ai_plan_astronef_capture, 2 of 38 (a byte more of frame; the list's
 terminator told by its row, which a listed hex never has negative).
+
+**Plans that cannot win** (AI_SHORTCUTS): ai_plan_capture and ai_plan_shot_at skip a first unit, a hex or a second unit whose
+best possible score (`cannot_win`: the target's worth and the two units', less the moves already counted) is below the best
+plan so far; an equal score still replaces it, as in the original. The shot's overlay and its three graphs
+(build_overlay_graphs) are built only once a first unit has a hex to shoot from, and ai_try_attack uses the graphs
+ai_try_capture has just built (`graphs_current`: ai_fight calls one after the other, and a trial move puts them back).
+
+All of this section together: the release before it against the release now, on test_ai_plans.py's 240 boards, every result equal; millions of
+cycles (8 a microsecond), median and worst:
+
+| | before | now |
+|---|---|---|
+| ai_try_attack | 167.1 / 1,797.5 | 26.2 / 238.3 |
+| ai_try_capture | 32.3 / 535.7 | 10.8 / 153.0 |
+| ai_plan_astronef_capture (mostly nothing to plan) | 0.001 / 80.0 | 0.001 / 5.6 |
+| ai_choose_astronef_move, its graphs included | 15.7 / 16.6 | 4.2 / 4.8 |
+
+Mutants of the shortcuts, judged by test_ai_plans.py: each bound one too low (four), `<=` for cannot_win's `<`, the search
+stopped short, and stale graphs taken for current, all caught -- the last by the boards that leave the player one shooter and
+its turrets (one in four), too few for a capture and enough for a shot.

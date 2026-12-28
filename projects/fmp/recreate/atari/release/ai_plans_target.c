@@ -104,8 +104,23 @@ static void load_game(const uint8_t *at)
     unpack_game_state();
 }
 
+/* all but one of the player's shooters stuck, those aboard gone: with its turrets, enough for a shot and too few for a capture */
+static void leave_one_shooter(void)
+{
+    int kept = 0;
+    for (int16_t n = 1; n < UNIT_COUNT; n++) {
+        uint8_t *unit = unit_record_at(n);
+        if (unit[UNIT_OWNER] != (uint16_t)current_player || unit[UNIT_TYPE] < TANK || unit[UNIT_TYPE] > BOAT)
+            continue;
+        if (unit[UNIT_FLAGS] & FLAG_CARRIED)
+            unit[UNIT_OWNER] = 0;
+        else if (!(unit[UNIT_FLAGS] & FLAG_STUCK) && kept++)
+            unit[UNIT_FLAGS] = FLAG_STUCK;
+    }
+}
+
 /* the saved game's board, then by the seed: who plays, as which kind of computer, with how many points, at which tide;
- * units moved into fights, shots spent and turrets destroyed */
+ * units moved into fights, shots spent and turrets destroyed; one board in four with a single shooter free */
 void bench_board(struct bench *bench)
 {
     random_state = bench->seed;
@@ -133,6 +148,8 @@ void bench_board(struct bench *bench)
     apply_tide_to_board();
     for (int16_t player = 1; player <= num_players; player++)
         update_unit_stuck_flags(player);
+    if (!below(4))
+        leave_one_shooter();
 }
 
 /* ai_choose_astronef_move's mode 0 over the hexes around every astronef: ai_return_to_astronefs' call */
