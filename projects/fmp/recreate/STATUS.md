@@ -5557,6 +5557,7 @@ Found on the way, and fixed after (the author's call, the same day; below, "A-D"
 | J | files.c list_save_files | more than 230 matches written past the names' block | fixed ("Hard disk, step 1") |
 | K | ikbd.c ikbd_remove_sv | the keyboard's reset sent as $80 alone, its $01 left out: no reset | fixed ("Hard disk, steps 2 to 4") |
 | L | scores.c end_of_game | the machine halted after the scores: no way back to TOS | fixed ("Hard disk, steps 2 to 4") |
+| M | ikbd.c scancode_remap_table | on a QWERTY keyboard the M key did nothing (no tide forecast, no M in a name): the comma's key had its place | fixed ("The M key") |
 | F | hex.c hex_step_on_board | bottom edge: (even, 22) -> (even, 23), a real hex, refused; four kinds of step onto a half hex allowed | fixed below |
 
 And the release's own: the 520 ST's memory, a real TOS ROM never tried, the ST tide sound.
@@ -5977,3 +5978,13 @@ chosen game now waits.
 
 Still open: a real TOS ROM. The 447,914 are a reported figure, for TOS 1.04 alone; a hard disk's driver, an accessory or the
 desktop takes from them, and 2,504 are left. TOS 1.6 (a 520 STE) has no figure here.
+
+## The M key (2026-12-28)
+
+Found by the author playing: M never brought the tide forecast. The game's keys are laid out for the French keyboard, and
+scancode_remap_table brings a QWERTY one's letters to the same scancodes; its last pair is one key off, $27 (French M) with $33
+(the comma) for $32 (M). So the comma opened the forecast, and M typed nothing in a name either. The release has the right pair;
+the pinned builds keep the original's. Checked by test_fixes_host.py (each letter of both keyboards; the original's wrong on M
+alone) and once in Hatari, PROBLEM2 loaded: the comma, then M, before and after the fix.
+
+The original's rule stays: with no weather layer that can work, or on the last turn, the key only redraws the board.

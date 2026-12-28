@@ -388,6 +388,26 @@ def test_the_quit_question_takes_the_keyboards_own_y(tmp_path):
     assert yes(Y_AT_GERMAN, 1, W_AT_FRENCH) and not yes(Y_AT_GERMAN, 1, Y_AT_GERMAN)   # swapped by the driver: undone
 
 
+# a QWERTY keyboard's letters, each row's scancodes in a run, and the comma's key; the French one's by the same letters
+QWERTY_ROWS = {0x10: "QWERTYUIOP", 0x1e: "ASDFGHJKL", 0x2c: "ZXCVBNM,"}
+FRENCH_ROWS = {0x10: "AZERTYUIOP", 0x1e: "QSDFGHJKLM", 0x2c: "WXCVBN"}
+
+
+def test_every_letter_is_its_own_key_on_both_keyboards(tmp_path):
+    """bug M: on a QWERTY keyboard the original took the comma's key for M, and M for nothing"""
+    parts = [cut_table("files.c", "FMP_AT(0x29d54) const uint8_t key_ascii["),
+             "#ifdef FMP_PINNED" + cut_table("ikbd.c", "\n#define REMAP_RIGHT_OF_L 0x33"),
+             cut("ikbd.c", "static uint8_t scancode(uint8_t code)"), "uint8_t press(uint8_t code) { return scancode(code); }"]
+
+    def typed(pinned, remap, rows):
+        codes = [first + n for first, letters in rows.items() for n in range(len(letters))]
+        return build_and_run(tmp_path, "keyboard_host.c", parts, pinned, (), [str(remap), *map(str, codes)], ("ikbd.h", "text.h")).strip()
+    qwerty, french = "".join(QWERTY_ROWS.values()), "".join(FRENCH_ROWS.values())
+    assert typed(False, 1, QWERTY_ROWS) == qwerty.replace(",", ".")
+    assert typed(False, 0, FRENCH_ROWS) == french
+    assert typed(True, 1, QWERTY_ROWS) == qwerty.replace("M,", ".M")   # the original's
+
+
 SYSTEM_DMA_SOUND, SYSTEM_BLITMODE = 1, 2         # src/ste.c, what read_system_sv answers
 RING_BYTES, MASK_BYTES = 4096, (4096 + 1) * 2    # src/ste_sound.c; src/ste_blit.c, a word past the mask included
 

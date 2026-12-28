@@ -31,7 +31,7 @@
 #define SCANCODE_S          0x1f
 #define SCANCODE_D          0x20
 #define SCANCODE_J          0x24
-#define SCANCODE_TIDE       0x27                 /* the key right of L (M on the French keyboard) */
+#define SCANCODE_TIDE       0x27                 /* the key right of L: M on the French keyboard (ikbd.c's scancode_remap_table for the others) */
 #define SCANCODE_LSHIFT     0x2a
 #define SCANCODE_RSHIFT     0x36
 #define SCANCODE_SPACE      0x39

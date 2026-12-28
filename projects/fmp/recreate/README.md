@@ -244,6 +244,8 @@ says so where it is fixed, and has a Hatari check that fails without the fix:
   that a hard disk never brings, and left the keyboard's reset command half sent when it let go of it (src/ikbd.c,
   ikbd_remove_sv). The release starts from the desktop and goes back to it ("Quit" above), and a disk error is the
   game's own message, not the desktop's alert. Checked by `python3 atari/release/desktop_check.py`.
+- **The M key** (src/ikbd.c, scancode_remap_table): on a QWERTY keyboard the original took the comma's key for M, so M
+  opened no tide forecast and could not be typed in a name. Checked on the host by `test_fixes_host.py`.
 - **The emblem dialog's freeze** (src/setup.c, player_setup_screen): cancelling the emblem file selector on the set-up
   screen copied a never-filled buffer's sprite, sized by whatever memory held, over the program; the screen froze with
   a piece of the dialog left and the pointer gone. The buffer is now cleared when allocated.
