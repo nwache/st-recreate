@@ -18,6 +18,7 @@
 #include "sched.h"
 #include "board_view.h"
 #include "fmp_at.h"
+#include "desktop.h"
 
 /* the computer opponents' names, in TEXT between two functions, and the table of them in DATA */
 FMP_AT(0x19638) static const char name_iron_guts[] = "IRON GUTS MORLA";
@@ -301,6 +302,12 @@ void player_setup_screen(void)
             button = find_rect_at(mouse_x, mouse_y, setup_buttons[0]);
         } else {
             uint8_t key = last_key;
+#ifndef FMP_PINNED
+            if (quit_key(key)) {                 /* the release's way out (src/desktop.c) */
+                ask_quit();
+                continue;
+            }
+#endif
             if (key == SCANCODE_CONTROL)
                 compact = 0;
             button = setup_key_button(key, computers);

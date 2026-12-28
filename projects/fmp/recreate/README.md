@@ -1,7 +1,7 @@
 # Full Metal Planète — C reconstruction
 
-The goal: readable C that rebuilds the same game, compiled for a 520 ST/STE (68000, 512 KB;
-the release program with its extras may now need more: STATUS.md "Memory on a 512 KB machine").
+The goal: readable C that rebuilds the same game, compiled for an ST or STE (68000). The original ran in 512 KB;
+the release program with its extras wants 1 MB (STATUS.md "Memory on a 512 KB machine") and says so on less.
 Names come from `../names.txt`; each function's comment gives the original address it rebuilds.
 
 ## Build the game
@@ -24,7 +24,28 @@ cd projects/fmp/recreate
 make release
 ```
 
-The result is `build/release/FULL.PRG` (about 144 KB), an ordinary relocatable GEMDOS program.
+The result is `build/release/FULL.PRG` (about 145 KB), an ordinary relocatable GEMDOS program.
+
+### Which version to build
+
+The same C builds the game with improvements or close to the original. Two compiler defines choose, and the build
+scripts set them:
+
+| Version | Build it with | Defines | Result |
+|---|---|---|---|
+| Improved: the original's bugs fixed, hard disk, quit to TOS, the STE's extras | `make release` | `FMP_STE` | `build/release/FULL.PRG` |
+| Improved, without the STE's extras | `python3 atari/release/release.py --no-ste` | none | `build/release/FULL.PRG` too: the last one built |
+| Close to the original: its behaviour, bugs included, without the copy protection | `python3 atari/standalone/standalone.py` | `FMP_PINNED` | `build/standalone/FULL.PRG` |
+
+- **`FMP_PINNED`** keeps the original's behaviour and places the data at the original's addresses. It turns every fix off
+  at once; there is no switch for a single one. "Fixes of the original" below lists them. Adding it to the release build
+  does not work: this version has its own link (`atari/standalone/README.md`).
+- **`FMP_STE`** adds the blitter, the DMA sound and the hardware scroll ("On an STE" below, `include/ste.h`).
+
+Unlike the other two, the version close to the original needs the original game: its data file, `atari/standalone/data.S`,
+is not in the repository. To write it once, put the game's files in `../bin/`, export `../listing.asm` with Ghidra
+(`../run.sh`, then `../reapply.sh`), then run `python3 atari/splice/splice.py` and
+`python3 atari/standalone/extract_data.py`.
 
 ### Play it
 
@@ -47,10 +68,24 @@ hatari --memsize 1 --tos-res low --monitor rgb --harddrive ../fmp-disk          
 `stx_extract.py` warns about cylinder 79 (CRC errors) and exits with status 1: that is the copy protection's track,
 which holds no file; the image is written all the same. Give the emulator 1 MB (`--memsize 1`). EmuTOS, which the
 distributions' Hatari packages use by default, is enough; a Hatari with no TOS of its own takes one with `--tos`.
-On a real ST, copy the files to a double-sided 720 KB disk (they total about 640 KB), the new `FULL.PRG` in `\AUTO\`.
+
+**On a hard disk**, put the game's files in a folder of their own (`C:\FMP`, say) and `FULL.PRG` beside them or in a
+folder under it (`C:\FMP\AUTO`, as the disk has it), then open `FULL.PRG` from the desktop. It looks for its files in the
+folder it starts in, then in the one above; a missing file is named and the desktop comes back. Low or medium
+resolution, a colour monitor, and 320 KB free beside the program (a 1 MB machine). Saved games and emblems go in the
+game's folder, with no disk asked for.
+
+**On floppies**, copy the files to a double-sided 720 KB disk (they total about 640 KB; `EMBLEMES.TOS` is no longer
+needed), the new `FULL.PRG` in `\AUTO\` to start with the machine, or in the root to open from the desktop. Saved games
+and emblems go on a disk of their own, asked for as in the original.
+
+**Quit** with the QUIT button of the main menu, or Esc, Undo or K there. In the players' set-up and in a game, Undo or K asks first (Y
+for yes; any other key goes on with the game); in a computer's turn, it asks when that turn ends. The desktop
+comes back as it was, as it does after the final scores. Started from the root's `AUTO` folder, the machine goes on booting.
 
 Checked in Hatari under EmuTOS with 1 MB (`python3 atari/splice/smoke.py --side release`, which needs the game's
-files in `../bin/`). A real floppy, an Atari TOS ROM and a 512 KB machine are still untested (see "On target" below).
+files in `../bin/`). A real floppy and an Atari TOS ROM are still untested (see "On target" below); a 512 KB
+machine is refused with a message.
 
 **On an STE** the same program uses the STE's DMA sound and its blitter: each feature it finds at start-up is on, and
 three keys switch them while playing (the screen's colour 0 flashes green for on, red for off):
@@ -169,7 +204,7 @@ The first `make test` (or `make oracle`) builds the shared `liboracle.so` from M
 | Path | What |
 |---|---|
 | `src/`, `include/` | the C, compiled for the 68000 only (the kit's host library, `build/libfmp.so`, holds the kit's sources alone) |
-| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; `test_release.py`, its build and its font checked in `make test`; `emblem_cancel.py` and `editor_check.py`, the fixes' Hatari checks (the second: the in-process emblem editor against the original's two programs); `test_fixes_host.py` with `host/`, the fixes checked on the host (each fixed function cut out and run as the release and as the original), in `make test`; `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's and the smooth scroll's; `memory_check.py`, the memory they leave) |
+| `atari/release/` | the release FULL.PRG: the C linked as an ordinary program, no address of the original (`release.py`; `test_release.py`, its build and its font checked in `make test`; `emblem_cancel.py` and `editor_check.py`, the fixes' Hatari checks (the second: the in-process emblem editor against the original's two programs); `test_fixes_host.py` with `host/`, the fixes checked on the host (each fixed function cut out and run as the release and as the original), in `make test`; `ste_check.py`, `blit_check.py`, `blit_bench.py`, the STE's; `scroll_check.py`, the terrain buffer's and the smooth scroll's; `memory_check.py`, the memory they leave; `disk_check.py`, the saves on each medium; `desktop_check.py` with `launcher.S`, the start from the desktop and the exit) |
 | `atari/standalone/` | the standalone FULL.PRG, from the C and the program's data alone: build (`standalone.py`), the data (`data.S`, not committed: written by `extract_data.py` from `bin/`), checks against the splice (`test_standalone.py`) |
 | `atari/splice/` | the spliced FULL.PRG: build (`splice.py`), the inherited-register analysis (`inherited.py`), the proof no original code runs (`reach.py`), Musashi check (`test_splice.py`), Hatari smoke (`smoke.py`) |
 | `test/test_*.py` | the catalog's and the oracle patch's checks |
@@ -193,6 +228,21 @@ The pinned builds (the splice and the standalone program) keep the original's be
 differential compares them with it. The release build fixes a bug of the original when it is behind `#ifndef FMP_PINNED`,
 says so where it is fixed, and has a Hatari check that fails without the fix:
 
+- **Saving on a hard disk** (src/dialogs.c, prompt_save_disk; src/emblem.c): before a save the original asks for the
+  save disk until the game disk is gone, which on a hard disk is never. The release asks for no disk when it runs from
+  C: or up, where the saves go in the game's folder; on floppies the swaps are the original's.
+- **Loading cancelled** (src/disk.c, choose_saved_game; src/menu.c): the original started the game before it asked for
+  the saved one, and asked again after a cancel, for ever. The release asks from the menu, and a cancel goes back to it.
+- **A full disk** (src/disk.c, transfer_game_file; src/emblem.c, save_whole_file): a save that did not fit was called
+  saved, and a file cut short loaded. The release shows WRITE ERROR, deleting what was written, or READ ERROR. Saving over
+  a file still replaces it first: a failed save loses the old one.
+- **A folder of more than 230 saves** (src/files.c, list_save_files) was listed past the end of its memory; the release
+  lists the first 229. The first three: `python3 atari/release/disk_check.py` (a hard disk as a folder
+  and as a disk image, floppies swapped and write-protected); the last two: `test_fixes_host.py`.
+- **No way out** (src/desktop.c): the original ended by halting the machine after the scores, asked for ever for a disk
+  that a hard disk never brings, and left the keyboard's reset command half sent when it let go of it (src/ikbd.c,
+  ikbd_remove_sv). The release starts from the desktop and goes back to it ("Quit" above), and a disk error is the
+  game's own message, not the desktop's alert. Checked by `python3 atari/release/desktop_check.py`.
 - **The emblem dialog's freeze** (src/setup.c, player_setup_screen): cancelling the emblem file selector on the set-up
   screen copied a never-filled buffer's sprite, sized by whatever memory held, over the program; the screen froze with
   a piece of the dialog left and the pointer gone. The buffer is now cleared when allocated.
@@ -286,4 +336,4 @@ these builds verified, linked as an ordinary GEMDOS program: the same C, stubs a
 The smoke's run of the original (`--side original`, part of the default `both`) still needs the original
 disk for the original's own check: the `.stx` in the folder that holds `st-recreate/`. Under EmuTOS a 512 KB
 machine runs out of memory in `game_main` before the game starts (the original program too), so every Hatari
-run here uses 1 MB; testing the 520 ST target itself will need an original TOS ROM.
+run here uses 1 MB; the release refuses a 512 KB one.

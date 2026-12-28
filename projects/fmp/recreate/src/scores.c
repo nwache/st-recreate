@@ -18,6 +18,7 @@
 #include "panels.h"
 #include "menu.h"
 #include "tos.h"
+#include "desktop.h"
 
 FMP_AT(0x2bb20) int16_t score_rows[MAX_PLAYERS + 1][SCORE_ROW_WORDS];
 
@@ -164,7 +165,7 @@ void halt_reset_computer(void)
 
 /* $25E88: the end -- the game disk asked for, the scores computed, the fanfare (sfx_13) over the board, the trophy
  * picture (astrofin.spr) with "<winner> WINS !" over it, the fanfare waited out and played again; a press; the score
- * screen; a press; halt_reset_computer, which never returns */
+ * screen; a press; halt_reset_computer, which never returns (the release: desktop_leave, back to TOS) */
 void end_of_game(void)
 {
     prompt_game_disk();
@@ -193,5 +194,9 @@ void end_of_game(void)
     draw_scores();
     if (!input_released_polled() || !press_waited(END_SCORES_BUTTON_PC, END_SCORES_KEY_PC))
         return;
+#ifdef FMP_PINNED
     halt_reset_computer();
+#else
+    desktop_leave();                             /* the release goes back to TOS, where the original hangs (src/desktop.c) */
+#endif
 }

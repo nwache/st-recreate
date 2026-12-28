@@ -98,6 +98,8 @@ static inline int32_t tos_malloc(uint32_t size)
 { return TOS_CALL(fmp_gemdos, GEMDOS_MALLOC, TOS_LONG(size)); }
 static inline int32_t tos_mfree(uint32_t block)
 { return TOS_CALL(fmp_gemdos, GEMDOS_MFREE, TOS_LONG(block)); }
+#define GEMDOS_DGETDRV      0x19
+static inline int32_t tos_dgetdrv(void) { return TOS_CALL(fmp_gemdos, GEMDOS_DGETDRV); }   /* the release's: 0 is A: */
 static inline int32_t tos_fgetdta(void) { return TOS_CALL(fmp_gemdos, GEMDOS_FGETDTA); }
 static inline int32_t tos_fsfirst(uint32_t pattern, int16_t attr)
 { return TOS_CALL(fmp_gemdos, GEMDOS_FSFIRST, TOS_LONG(pattern), (uint16_t)attr); }

@@ -119,3 +119,27 @@ def test_the_build_reads_no_game_file(built, tmp_path):
                            str(HERE / "release.py"), "--out", str(out)], env=env, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     assert out.read_bytes() == built[0]
+
+
+GAME_FILE_USE = re.compile(r'"(\w+\.(?:pak|spr|son|dep))"')
+PAK_USE = re.compile(r'(?:load_pak_resource\(|editor_palette_pak\[\] = )"(\w+)"')
+
+
+def test_the_start_looks_for_every_file_the_game_loads():
+    """src/desktop.c's game_files, looked for on a hard disk before the game starts: the names the C loads, no other"""
+    sources = [path for folder in ("src", "include") for path in (splice.RECREATE / folder).glob("*.[ch]") if path.name != "desktop.c"]
+    text = "\n".join(path.read_text() for path in sources)
+    loaded = {name.upper() for name in GAME_FILE_USE.findall(text)} | {f"{name.upper()}.PAK" for name in PAK_USE.findall(text)}
+    desktop = (splice.RECREATE / "src" / "desktop.c").read_text()
+    table = desktop[desktop.index("game_files[] = {"):]
+    looked_for = set(re.findall(r'"([A-Z0-9]+\.[A-Z]+)"', table[:table.index("};")]))
+    assert "DEPLOI00.DEP" in loaded, "the scan found no deployment name: the pattern is stale"
+    assert looked_for == loaded - {"DEPLOI00.DEP"}   # the deployments, numbered, apart
+
+
+@pytest.mark.skipif(not (splice.RECREATE.parent / "bin" / "TOUTSPR.PAK").exists(), reason="bin/ holds no game")
+def test_the_start_counts_the_deployments():
+    desktop = (splice.RECREATE / "src" / "desktop.c").read_text()
+    count = int(re.search(r"#define DEPLOY_FILES\s+(\d+)", desktop).group(1))
+    names = sorted(path.name for path in (splice.RECREATE.parent / "bin").glob("DEPLOI*.DEP"))
+    assert names == [f"DEPLOI{n:02}.DEP" for n in range(1, count + 1)]

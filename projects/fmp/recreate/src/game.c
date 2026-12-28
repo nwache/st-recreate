@@ -28,6 +28,7 @@
 #include "fmp_at.h"
 #include "ste.h"
 #include "map_buffer.h"
+#include "desktop.h"
 
 /* per pair of player kinds (0 human, 1-6 a computer), whether they start allied */
 FMP_AT(0x28e7c) const uint8_t kind_alliances[PLAYER_KINDS][PLAYER_KINDS] = {
@@ -204,6 +205,10 @@ void timer_c_handler(void)
     timer_ticks = timer_ticks + 1;
     if (!timer_running)
         return;
+#ifndef FMP_PINNED
+    if (computer_view_shown && quit_key(last_key))
+        quit_requested = 1;                      /* the release's: play_round asks after the computer's turn */
+#endif
     uint16_t ticks = (uint16_t)(second_ticks + 1);
     second_ticks = (int16_t)ticks;
     if (ticks >= TIMER_C_RATE) {
@@ -475,11 +480,18 @@ static void pause_easter_egg(void)
 /* $14CB8: the turn loop's hotkeys -- R the scores, P pause (the timer stopped under a dimmed palette, or running
  * again; one pause in ten, with the game disk in, the easter egg), KEY_VIEW_* (G H B N) scroll the view a
  * hex, KEY_PANEL toggles the status panel, KEY_OVERLAY / KEY_OVERLAY_2 the hex overlay, KEY_OVERVIEW / _2 the
- * overview screen, KEY_LOOK a free look (the timer event set when it asks); each then waits for the key's
+ * overview screen, KEY_LOOK a free look (the timer event set when it asks); in the release Undo or K ask to quit
+ * (ask_quit), before the others; each then waits for the key's
  * release. 1 when the key was one that needs the board redrawn. It leaves d4 alone, so the overview's first redraw
  * flag is its caller's d4 (include/regs.h). */
 int32_t handle_hotkeys(void)
 {
+#ifndef FMP_PINNED
+    if (quit_key(last_key)) {                    /* the release's way out (src/desktop.c) */
+        ask_quit();
+        return 1;
+    }
+#endif
     switch (last_key) {
     case KEY_SCORES:
         draw_scores();
@@ -824,10 +836,10 @@ static void play_turns_from(int16_t from)
  * disk asked for, the sprites, sounds and dir.spr loaded; the save buffer, the board maps, the unit table (its
  * first record past unit 0), the path maps and each player's AI score map, unit list (cleared) and command list
  * allocated. The game state reset, the emblem bank allocated. A saved game: the save disk asked for until
- * save_or_load_dialog loads one, the hold counts recounted, the board set up, then the turns from the saved one. A
+ * save_or_load_dialog loads one (the release: the one the menu already read), the hold counts recounted, the board set up, then the turns from the saved one. A
  * new game: the set-up screen, the game disk, the alliances; each player active with one astronef and a new view
  * record, the unit table and lists, the board and the ore set up, then the turns from 1. Never returns: end_of_game
- * halts. */
+ * halts (the release goes back to TOS). */
 void game_main(void)
 {
     translate_rect_table(panel_x, panel_y, (uint8_t *)panel_buttons, (const uint8_t *)panel_buttons_template);
@@ -863,6 +875,7 @@ void game_main(void)
     emblem_sprites = allocate(EMBLEM_BANK_BYTES);
     int loading = loading_saved_game != 0;
     if (loading) {
+#ifdef FMP_PINNED
         do {
             set_mouse_hidden(1);
             xbios_setpalette(game_palette);
@@ -873,6 +886,9 @@ void game_main(void)
             set_mouse_hidden(0);
             wait_for_press();
         } while (save_or_load_dialog(0) < 0);
+#else
+        restore_saved_game();                    /* chosen from the menu, where it can be cancelled (disk.c) */
+#endif
         current_player = 1;
         for (int16_t player = 1; player <= num_players; player++)
             player_hold_counts[player] = count_unit_list(player_unit_lists[player]);
@@ -924,7 +940,7 @@ void game_main(void)
 
 /* $101BE: hex_overlay_bank allocated and made a one-tile bank -- the long 4, the bytes 1 and 0x20, then the tile
  * init_settings_record draws (colour 10), the hex outline draw_terrain lays over the board while the overlay is on --
- * then the game. Never returns (game_main halts in end_of_game) */
+ * then the game. Never returns (end_of_game) */
 void start_game(void)
 {
     uint8_t *bank = hex_overlay_bank = allocate(OVERLAY_RECORD_BYTES);
@@ -949,6 +965,9 @@ void start_game(void)
  * the clip rows the whole screen, the frame sprites loaded, no saved game and no intro, then the main menu, for ever */
 void fmp_main(void)
 {
+#ifndef FMP_PINNED
+    desktop_enter();                             /* the release's: the checks, the game's folder (src/desktop.c) */
+#endif
 #ifdef FMP_STE
     ste_detect();                                /* the release build's blitter and DMA sound (include/ste.h) */
 #endif

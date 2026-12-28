@@ -623,8 +623,8 @@ static int32_t shot_cost(const uint8_t *unit, int16_t *costs, const int16_t *ent
     return at ? 0 : NOT_FROM_HERE;
 }
 
-/* hex_flags copied to hex_flags_scratch, which hex_flags then points at, and `enemy`'s fire zone marked on it
- * (mark_fire_zone). A second call copies the overlay onto itself -- hex_flags already points there -- and marks it
+/* hex_flags copied to hex_flags_scratch, which hex_flags then points at, and the hexes `enemy`'s loss would
+ * open cleared of its owner's bit there (mark_fire_zone). A second call copies the overlay onto itself -- hex_flags already points there -- and marks it
  * again, as the original does */
 static void overlay_fire_zone(const uint8_t *enemy)
 {
@@ -844,8 +844,9 @@ void ai_move_unit_to(uint8_t *unit, int16_t from_col, int16_t from_row, int16_t 
     route_and_move(unit, 0, from_col, from_row, to_col, to_row);
 }
 
-/* $22566: ai_move_unit_to around `enemy`'s fire zone (when it can shoot), the hex flags put back after and the tide
- * redrawn */
+/* $22566: ai_move_unit_to for a shot's second unit: the hexes that `enemy`'s loss would open at its exact range (when
+ * it can shoot; overlay_fire_zone) may be entered, the manual's Second Arrival rule. The hex flags put back after and
+ * the tide redrawn */
 void ai_move_avoiding_fire(uint8_t *unit, const uint8_t *enemy, int16_t from_col, int16_t from_row, int16_t to_col, int16_t to_row)
 {
     uint16_t *flags = hex_flags;
@@ -883,7 +884,7 @@ void ai_exec_board_astronef(struct ai_plan *plan)
     ai_run_action(AI_ACT_LOAD, load);
 }
 
-/* $224B6: a shot plan carried out: the first shooter moved into place, the second around the target's fire zone,
+/* $224B6: a shot plan carried out: the first shooter moved into place, the second by ai_move_avoiding_fire,
  * both fire at the target (AI_ACT_FIRE), then the plan's leftover points spent */
 void ai_exec_fire(struct ai_plan *plan)
 {

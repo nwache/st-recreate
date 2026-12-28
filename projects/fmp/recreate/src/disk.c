@@ -98,27 +98,43 @@ static int32_t move_game_bytes(uint32_t io_fn, int16_t handle, void *buffer, uin
     return io_fn == GEMDOS_FWRITE_ENTRY ? gemdos_fwrite(handle, buffer, count) : gemdos_fread(handle, buffer, count);
 }
 
+/* the game file's parts, in its order. The emblem bank's and the packed state's pointers are read here, before any
+ * transfer, where the original reads each just before its own: the same unless a transfer overwrote one of them */
+struct file_part { void *at; uint32_t bytes; };
+#define GAME_FILE_PARTS { \
+        {&num_players, sizeof num_players}, {&turn_number, sizeof turn_number}, {tide_schedule, sizeof tide_schedule}, \
+        {player_astronef, sizeof player_astronef}, {player_turrets, sizeof player_turrets}, \
+        {player_names[1], MAX_PLAYERS * PLAYER_NAME_BYTES}, {&time_limit, sizeof time_limit}, \
+        {player_is_computer, sizeof player_is_computer}, {emblem_sprites, EMBLEM_BANK_BYTES}, {save_buffer, SAVE_BUFFER_BYTES}, \
+    }
+
 /* $1D510: one routine for saving and loading: the file opened by `open_fn`, then each part of the game moved by
  * `io_fn` -- the settings, the tide schedule, the astronefs and turrets, the players' names and kinds, the emblem bank
- * and the packed state. -1 when the open or a transfer fails (the file then left open), else 0. */
+ * and the packed state. -1 when the open or a transfer fails (the file then left open), else 0. The original takes a
+ * short transfer -- a full disk's, a truncated file's -- for a success; the release wants every byte moved, always
+ * closes the file, and deletes what a failed save left of it. */
 int32_t transfer_game_file(const char *name, uint32_t open_fn, uint32_t io_fn)
 {
     int16_t handle = open_game_file(open_fn, name);
     if (handle < 0)
         return -1;
-    /* the emblem bank's and the packed state's pointers are read here, before any transfer, where the original reads
-     * each just before its own: the same unless a transfer overwrote one of them */
-    const struct { void *at; uint32_t bytes; } parts[] = {
-        {&num_players, sizeof num_players}, {&turn_number, sizeof turn_number}, {tide_schedule, sizeof tide_schedule},
-        {player_astronef, sizeof player_astronef}, {player_turrets, sizeof player_turrets},
-        {player_names[1], MAX_PLAYERS * PLAYER_NAME_BYTES}, {&time_limit, sizeof time_limit},
-        {player_is_computer, sizeof player_is_computer}, {emblem_sprites, EMBLEM_BANK_BYTES}, {save_buffer, SAVE_BUFFER_BYTES},
-    };
+    const struct file_part parts[] = GAME_FILE_PARTS;
+#ifdef FMP_PINNED
     for (uint32_t i = 0; i < sizeof parts / sizeof parts[0]; i++)
         if (move_game_bytes(io_fn, handle, parts[i].at, parts[i].bytes) < 0)
             return -1;
     gemdos_fclose(handle);
     return 0;
+#else
+    int whole = 1;
+    for (uint32_t i = 0; whole && i < sizeof parts / sizeof parts[0]; i++)
+        whole = move_game_bytes(io_fn, handle, parts[i].at, parts[i].bytes) == (int32_t)parts[i].bytes;
+    if (gemdos_fclose(handle) >= 0 && whole)
+        return 0;
+    if (open_fn == GEMDOS_FCREATE_ENTRY)
+        gemdos_fdelete(name);
+    return -1;
+#endif
 }
 
 
@@ -161,6 +177,95 @@ int16_t save_or_load_dialog(int16_t saving)
     restore_dialog_screen();
     return result;
 }
+
+#ifndef FMP_PINNED
+/* ---- the release's load dialog ---- */
+/* THE FIX. The original starts the game first and then asks for a saved one until it gets one: no way back from a
+ * cancel. The release asks from the main menu, before the game takes its memory: the chosen file is read whole into a
+ * block (choose_saved_game), which game_main moves into place once its buffers exist (restore_saved_game). On
+ * floppies the save disk goes in here, and game_main's own prompt_game_disk asks for the game's back. */
+static uint8_t *chosen_game;                     /* the chosen file, Malloc'd; 0 none */
+
+static uint32_t game_file_bytes(void)
+{
+    const struct file_part parts[] = GAME_FILE_PARTS;
+    uint32_t bytes = 0;
+    for (uint32_t i = 0; i < sizeof parts / sizeof parts[0]; i++)
+        bytes += parts[i].bytes;
+    return bytes;
+}
+
+/* a file as the game saves them: its first words, the players and the turn, in range */
+static int game_file_valid(const uint8_t *file)
+{
+    int16_t players = (int16_t)be16(file), turn = (int16_t)be16(file + sizeof num_players);
+    return players >= 1 && players <= MAX_PLAYERS && turn >= 1 && turn <= LAST_TURN;
+}
+
+/* the file whole in a block, or 0: it does not open, is short, or is no saved game */
+static uint8_t *read_game_file(const char *name)
+{
+    uint32_t bytes = game_file_bytes();
+    int16_t handle = (int16_t)gemdos_fopen(name, 0);
+    if (handle < 0)
+        return 0;
+    uint8_t *block = (uint8_t *)(uintptr_t)gemdos_malloc(bytes);
+    int whole = block && gemdos_fread(handle, block, bytes) == (int32_t)bytes;
+    gemdos_fclose(handle);
+    if (whole && game_file_valid(block))
+        return block;
+    if (block)
+        gemdos_mfree(block);
+    return 0;
+}
+
+/* the main menu's "load a game": on floppies the save disk asked for, then the selector over *.FUL in the game's
+ * palette, again after a READ ERROR. 1 when a game was read, 0 when cancelled (the menu then redraws itself). The input
+ * that opened it is let go first and the one that closed it last: the menu would take a held click for a choice */
+int choose_saved_game(void)
+{
+    uint8_t *game_dir_sprites = dir_sprites;
+    uint8_t *selector_sprites = load_file("dir.spr", 0);
+    if (!selector_sprites)
+        return 0;
+    dir_sprites = selector_sprites;
+    wait_input_released();
+    set_mouse_hidden(1);
+    xbios_setpalette(game_palette);
+    xbios_vsync();
+    if (!on_hard_disk()) {
+        show_banner(SAVE_DISK_PROMPT);
+        wait_for_press();
+        wait_input_released();
+    }
+    const char *chosen;
+    do {
+        char *names = begin_file_dialog();
+        chosen = file_selector(SAVE_DIALOG_COL8, SAVE_DIALOG_Y, names, 0, save_extension, 0, 0, save_pattern);
+        chosen_game = chosen ? read_game_file(chosen) : 0;
+        if (chosen && !chosen_game)
+            show_message_wait("READ ERROR");
+        gemdos_mfree(names);
+        restore_dialog_screen();
+        wait_input_released();
+    } while (chosen && !chosen_game);
+    gemdos_mfree(selector_sprites);
+    dir_sprites = game_dir_sprites;
+    return chosen_game != 0;
+}
+
+/* the chosen game's parts to their places and its state unpacked; its block freed */
+void restore_saved_game(void)
+{
+    const struct file_part parts[] = GAME_FILE_PARTS;
+    uint8_t *from = chosen_game;
+    for (uint32_t i = 0; i < sizeof parts / sizeof parts[0]; from += parts[i].bytes, i++)
+        crt_memmove(from, parts[i].at, (uint16_t)parts[i].bytes);
+    unpack_game_state();
+    gemdos_mfree(chosen_game);
+    chosen_game = 0;
+}
+#endif
 
 /* ---- save_game_dialog ($1D328) ---- */
 #define SAVE_DIALOG_CURSOR_SHAPE 1               /* CURSOR_SHAPES' first, as the overview's */

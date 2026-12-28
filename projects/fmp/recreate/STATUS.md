@@ -4932,7 +4932,8 @@ measurement):
   point, the release program lacks some 16 KB. The release's 38,040 extra bytes of TPA: the STE's (ste_blit's 8 KB
   mask, ste_sound's 4 KB ring, their code: about 16 KB), the terrain buffer and the slide's code (about 4.6 KB), and
   the C's code larger than the original's asm (the rest). Not tried on a real TOS 1.x ROM; to settle it, run
-  build/release/FULL.PRG under an original TOS image with 512 KB. Not changed yet.
+  build/release/FULL.PRG under an original TOS image with 512 KB. Since 2026-12-27 the release refuses to start with
+  less than 320 KB free in one block ("Hard disk, steps 2 to 4"), which by these figures a 520 ST does not have.
 
 ### The STE's hardware scroll (2026-12-17 to 2026-12-19)
 
@@ -5549,6 +5550,12 @@ Found on the way, and fixed after (the author's call, the same day; below, "A-D"
 | B | emblem.c save_emblem | the name, saved at 0x202, covers a 32-row sprite's last 4 bytes: its bottom row in the game | fixed below |
 | C | files.c file_selector | F10's relist kept the pick: OK returned its slot, past the new list too | fixed below |
 | D | platform.c load_file | a failed Fseek sized the read; a failed Malloc read over low memory; a failed read left the file open | fixed below |
+| G | dialogs.c prompt_save_disk, emblem.c editor_prompt_save_disk | on a hard disk the save disk asked for for ever: no save | fixed ("Hard disk, step 1") |
+| H | game.c game_main | a cancelled load asked again for ever | fixed ("Hard disk, step 1") |
+| I | disk.c transfer_game_file, emblem.c save_whole_file | a full disk's short write, a cut file's short read, taken for a success; the file left open on an error | fixed ("Hard disk, step 1") |
+| J | files.c list_save_files | more than 230 matches written past the names' block | fixed ("Hard disk, step 1") |
+| K | ikbd.c ikbd_remove_sv | the keyboard's reset sent as $80 alone, its $01 left out: no reset | fixed ("Hard disk, steps 2 to 4") |
+| L | scores.c end_of_game | the machine halted after the scores: no way back to TOS | fixed ("Hard disk, steps 2 to 4") |
 | F | hex.c hex_step_on_board | bottom edge: (even, 22) -> (even, 23), a real hex, refused; four kinds of step onto a half hex allowed | fixed below |
 
 And the release's own: the 520 ST's memory, a real TOS ROM never tried, the ST tide sound.
@@ -5774,3 +5781,70 @@ the font 212 B earlier, so it differs from the extracted-font build in layout on
 back to a human) passes in Hatari, its text drawn with the thinned font; make test 561 + 26 passed (2 skipped) before
 the review's fixes, test_release.py 8 passed after them. Review (my-code-review, high): applied as listed; the
 no-game-file test was its suggestion.
+
+## Hard disk, step 1: the saves and the disk prompts (2026-12-26)
+
+The release ran from a hard disk but could not save there. The plan (the author's go-ahead, 2026-12-26), release build only:
+1 this; 2 the files found from the program's folder or its parent, a missing one named; 3 a clean exit to TOS (from the
+menu, from a game with a confirmation, after the scores); 4 a start from the desktop (medium resolution, a monochrome
+monitor, GEM's mouse, disk error alerts); 5 a real hard disk image in the checks; 6 the README's two installs. The
+author's choices: a cancelled load goes back to the menu; saves stay in the game's folder. Target: 1 MB or more.
+
+- **on_hard_disk** (dialogs.c): Dgetdrv, C: or up. The two save disk prompts then ask nothing. From A: or B: they are
+  unchanged.
+- **choose_saved_game / restore_saved_game** (disk.c): the menu's "load a game" picks the file and reads it whole into a
+  block before the game takes its memory, so a cancel only redraws the menu; game_main moves the block's parts into place.
+  Refused with READ ERROR: a short file, or one whose player count or turn is out of range. On floppies: the save disk,
+  then the game disk asked for again -- by game_main, or after a cancel, the menu's picture being on it.
+- **Whole transfers** (transfer_game_file, save_whole_file): every byte or an error; the file always closed, a failed
+  save deleted. A save over an old file still truncates that first (Fcreate): a full disk then loses both. Not changed: a
+  temporary file would need room for two on a floppy.
+- **list_save_files** stops at 229 names (the area holds 230; the list's drawing reads one slot past the last).
+
+Checks: `atari/release/disk_check.py` (new): in Hatari under EmuTOS, on C: (Hatari's folder drive) a cancelled load, a
+load, a save with no prompt and a second boot loading it; on 720 KB floppies the swaps, a save, a cancelled load, and
+WRITE ERROR on a full disk with nothing left there. test_fixes_host.py: short transfers and the long list, each wrong
+in the pinned build. editor_check.py's release run now saves without the prompt. Not tried: a hard disk image with a
+driver (step 5), a real TOS ROM, a real machine.
+
+## Hard disk, steps 2 to 4: the start, the exit, the desktop (`src/desktop.c`, 2026-12-27)
+
+Release build only. The three steps share one module and one check, so they are one change.
+
+- **desktop_enter**, first in fmp_main, before the machine is touched: the AES's pointer hidden (appl_init leaves global[0] at 0
+  when there is no AES, in the AUTO folder); etv_critic answered by `fmp_critical_error` (entry.S), which hands the BIOS
+  its error back; a monochrome monitor, or less than 320 KB in one block, refused with a message. That bound comes from
+  adding up the Mallocs, not from a run at the limit: 314,953 bytes for the intro with its music, about 318,000 for a new game with the
+  set-up screen's emblem dialog open. Then the screen in low resolution.
+- **The files**: TOUTSPR.PAK in the current folder, then in its parent. On a hard disk each file the game loads is then
+  looked for (test_release.py holds the list to the names in the sources) and the first missing one named. On a floppy
+  the disk is asked for, Esc quits. prompt_game_disk and the editor's return at once on a hard disk.
+- **desktop_leave**: the VBL slots, timers A and C, the MFP, the PSG, the STE's DMA and video, trap #13's swap, the keyboard
+  (its whole reset, $80 $01), the screen, palette, key click, disk error vector, current folder and pointer back, then
+  Pterm0. From the menu (its new button, Esc, Undo, K), ask_quit (Undo or K, then Y as this keyboard types it) in the
+  set-up, the landing, the deployment and a turn, and after the scores. In a computer's turn the timer's handler notes the
+  key and play_round asks after the turn.
+- Found by the check: **a key held across the start**. The Return that opened the program was let go under the game's
+  driver; TOS never saw it, and repeated it for ever after the exit. The start now waits until no key repeats, about
+  half a second at TOS's usual delay.
+- Found by the check: the parent's current folder. Hatari's GEMDOS leaves the program's Dsetpath to its parent; the exit
+  puts the folder back.
+
+## Hard disk, step 5: the checks (2026-12-27)
+
+- `atari/release/desktop_check.py` (new), EmuTOS, 1 MB: a parent program (launcher.S) opened from the desktop runs FULL.PRG twice from
+  C:\FMP\AUTO, and the vectors, etv_*, VBL queue, MFP enables, resolution, palette, screen address, key click and free
+  memory are compared before and after. Quit from the menu, by its button, in a turn, in the set-up, in a computer's
+  turn, after the scores with the fanfare playing, on an STE; a missing file, a monochrome monitor and 512 KB refused, the
+  message read off the program's stack; and from the image of a hard disk.
+- `atari/release/disk_check.py`: `acsi`, the hard disk's script on a FAT16 ACSI image (EmuTOS's own driver and file
+  system), and `protected`, a write-protected floppy opened from the desktop in a subfolder: WRITE ERROR, no alert; `other_disk`, the program on a floppy
+  without the game's files: their disk asked for until it is in, or Esc. A load is now cancelled with a click held over the
+  menu's first button.
+- editor_check.py: the pointer is back on the menu after the editor (the review found it left hidden on a hard disk).
+- test_fixes_host.py: the menu's load against a short file and one that is no saved game, each part of the file back in
+  its place, and the Y of the quit question on a German keyboard and a swapped French one.
+- editor_check.py's NO DIR.SPR run takes the file away once the menu is up: the release no longer starts without it.
+
+Judged by eye only: the desktop's pointer back after the exit. Not tried: an Atari TOS ROM, a real machine, a real
+hard disk's driver.

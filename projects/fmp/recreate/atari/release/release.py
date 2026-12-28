@@ -46,8 +46,8 @@ PINNED_FLAG = "-DFMP_PINNED"
 STE_FLAG = "-DFMP_STE"
 SELFTEST_FLAG = "-DFMP_STE_SELFTEST"             # --ste-selftest: the blitter's sprite self-test (blit_check.py)
 # the release build's own sources (not the pinned builds'), with or without the STE's
-# the terrain buffer (include/map_buffer.h), the smooth scroll (include/smooth_scroll.h)
-RELEASE_SOURCES = [splice.RECREATE / "src" / f for f in ("map_buffer.c", "smooth_scroll.c", "emblem.c")]   # emblem.c: the editor, in-process
+# the terrain buffer (include/map_buffer.h), the smooth scroll (include/smooth_scroll.h), the start and exit (include/desktop.h)
+RELEASE_SOURCES = [splice.RECREATE / "src" / f for f in ("map_buffer.c", "smooth_scroll.c", "emblem.c", "desktop.c")]   # emblem.c: the editor, in-process
 MAP_SELFTEST_FLAG = "-DFMP_MAP_SELFTEST"         # --map-selftest: the terrain buffer's self-test (scroll_check.py)
 STE_SOURCES = [splice.RECREATE / "src" / f for f in ("ste.c", "ste_sound.c", "ste_blit.c", "playfield.c")]
 TEXT_END, DATA_END = "fmp_text_end", "fmp_data_end"   # the link's marks: the PRG's TEXT, DATA, then its BSS

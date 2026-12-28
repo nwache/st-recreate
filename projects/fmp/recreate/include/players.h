@@ -73,7 +73,7 @@ void start_turn_timer(void);                                                    
 #define LAST_TURN_PANEL_ROWS 4                   /* begin_player_turn: a human's panel rows on the last turn */
 void begin_player_turn(int16_t player);                                                 /* $10888 */
 void draw_tide_banner(int16_t rising, const uint8_t *map);                              /* $1028E */
-/* handle_hotkeys' keys (Atari scancodes) */
+/* handle_hotkeys' keys (Atari scancodes); the release takes Undo and K too, to quit (include/desktop.h) */
 enum hotkey { KEY_SCORES = 0x13, KEY_PAUSE = 0x19, KEY_VIEW_UP = 0x22, KEY_VIEW_LEFT = 0x23, KEY_VIEW_RIGHT = 0x30,
               KEY_VIEW_DOWN = 0x31, KEY_PANEL = 0x38, KEY_OVERLAY = 0x3c, KEY_OVERVIEW = 0x40, KEY_LOOK = 0x44,
               KEY_OVERVIEW_2 = 0x6c, KEY_OVERLAY_2 = 0x6e };

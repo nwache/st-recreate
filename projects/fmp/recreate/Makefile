@@ -83,6 +83,8 @@ standalone: $(CAND) $(ORACLE)
 # (release.py is the standard library's; the venv's python when there is one). Checked by
 # the Hatari smoke run: python3 atari/splice/smoke.py --side release
 # and its fixes of the original (README "Fixes of the original"): python3 atari/release/emblem_cancel.py
+# and its saves, on a hard disk and on floppies (the same section): python3 atari/release/disk_check.py
+# and its start from the desktop and its exit (README "Quit"): python3 atari/release/desktop_check.py
 # and its STE extras (README "On an STE"): python3 atari/release/ste_check.py
 # and its terrain buffer (README, STATUS.md "The terrain buffer"): python3 atari/release/scroll_check.py
 # and the memory it holds (STATUS.md "Memory on a 512 KB machine"): python3 atari/release/memory_check.py

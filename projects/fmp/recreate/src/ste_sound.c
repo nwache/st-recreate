@@ -259,6 +259,13 @@ static void begin_sound(void)
     drain = DRAIN_FRAMES;
 }
 
+/* (supervisor) the DMA silent for good: the program ends (src/desktop.c) */
+void ste_sound_stop_sv(void)
+{
+    if (ste_present & STE_DMA_SOUND)
+        dma_stop();
+}
+
 /* Timer A's interrupt masked (the DMA plays) or unmasked (the PSG does) */
 static void timer_a_masked(int masked)
 {

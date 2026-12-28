@@ -322,3 +322,67 @@ def test_a_step_is_on_the_board_when_the_hex_it_lands_on_is(tmp_path):
                      | {(col, bottom - 1, 2) for col in even if col < BOARD_COLS - 1}
                      | {(col, bottom, 3) for col in even if col < BOARD_COLS - 1}
                      | {(col, bottom, 5) for col in even if col > 0}), sorted(wrong)
+
+
+GAME_FILE_BYTES, EMBLEM_FILE_BYTES = 7410, 0x222        # a saved game (PROBLEM1.FUL's size), an emblem as the editor saves it
+SAVE_NAME_SLOTS = 230                                   # list_save_files' area holds this many names
+
+
+def game_file_part():
+    """transfer_game_file with the parts and the two movers it uses, cut out of disk.c"""
+    text = (RECREATE / "src" / "disk.c").read_text()
+    parts = text[text.index("struct file_part {"):text.index("/* $1D510")]
+    return [parts, cut("disk.c", "static int16_t open_game_file("), cut("disk.c", "static int32_t move_game_bytes("),
+            cut("disk.c", "int32_t transfer_game_file("),
+            "\n".join(["#ifndef FMP_PINNED", "uint8_t *chosen_game;", cut("disk.c", "static uint32_t game_file_bytes("),
+                       cut("disk.c", "static int game_file_valid("), "uint8_t *read_game_file(const char *name);",
+                       cut("disk.c", "static uint8_t *read_game_file(").replace("static ", "", 1),
+                       cut("disk.c", "void restore_saved_game("), "const struct file_part *game_parts(void);",
+                       "const struct file_part *game_parts(void)", "{", "    static struct file_part all[10];",
+                       "    const struct file_part parts[] = GAME_FILE_PARTS;",
+                       "    _Static_assert(sizeof all == sizeof parts, \"the game file's parts\");",
+                       "    for (int i = 0; i < 10; i++)", "        all[i] = parts[i];", "    return all;", "}", "#endif"])]
+
+
+def test_a_save_on_a_full_disk_is_an_error(tmp_path):
+    """a full disk's Fwrite answers the bytes that fitted, no error: the original called the cut file saved (and a cut
+    file loaded). The release fails, the file closed, and deleted when it was being saved"""
+    parts = game_file_part() + [cut("emblem.c", "int32_t save_whole_file("), cut("files.c", "int16_t list_save_files(")]
+
+    def run(pinned, *args):
+        return build_and_run(tmp_path, "save_file_host.c", parts, pinned, ("-no-pie",), [str(arg) for arg in args],
+                             ("world_state.h", "players.h", "crt0.h"))
+    saved, cut_short, not_read = ("result 0, open handles 0, deleted 0\n", "result -1, open handles 0, deleted 1\n",
+                                  "result -1, open handles 0, deleted 0\n")
+    for what, size in (("game", GAME_FILE_BYTES), ("emblem", EMBLEM_FILE_BYTES)):
+        assert run(False, what, size) == saved
+        assert run(False, what, size - 1) == cut_short
+        assert run(True, what, size - 1) == saved       # the original's: a truncated file, no error
+    assert run(False, "load", GAME_FILE_BYTES) == saved
+    assert run(False, "load", GAME_FILE_BYTES - 1) == not_read
+    # the menu's load (read_game_file, restore_saved_game): a whole saved game, each part back in its place
+    for size, players, turn, answer in ((GAME_FILE_BYTES, 4, 25, "read, parts right 10 of 10"), (GAME_FILE_BYTES, 1, 1, "read, parts right 10 of 10"),
+                                        (GAME_FILE_BYTES - 1, 4, 25, "refused"), (0, 4, 25, "refused"), (GAME_FILE_BYTES, 0, 1, "refused"),
+                                        (GAME_FILE_BYTES, 5, 1, "refused"), (GAME_FILE_BYTES, 2, 0, "refused"), (GAME_FILE_BYTES, 2, 26, "refused")):
+        assert run(False, "choose", size, players, turn) == f"{answer}, open handles 0, blocks 0\n", (size, players, turn)
+    # the selector's list: a hard disk's folder can hold more files than its area
+    assert run(False, "list", 3) == "count 3, past the area 0\n"
+    assert run(False, "list", 2 * SAVE_NAME_SLOTS) == f"count {SAVE_NAME_SLOTS - 1}, past the area 0\n"
+    assert not run(True, "list", 2 * SAVE_NAME_SLOTS).endswith("past the area 0\n")
+
+
+Y_AT_US, Y_AT_GERMAN, W_AT_FRENCH = 0x15, 0x2c, 0x11    # scancodes: a German Y is where a French W is
+
+
+def test_the_quit_question_takes_the_keyboards_own_y(tmp_path):
+    """yes_key: the key that types a y, whatever the layout, with the game's scancode swap undone"""
+    parts = ["extern volatile uint8_t keyboard_remap;", "extern const uint8_t scancode_remap_table[];", "#define KEEP_ADDRESS 0xffffffffu",
+             "int32_t host_keytbl(uint32_t plain, uint32_t shifted, uint32_t capslock);", "#define tos_keytbl host_keytbl",
+             "int yes_key(uint8_t key);", cut("desktop.c", "static int yes_key(").replace("static ", "", 1)]
+
+    def yes(y_at, remap, key):
+        return build_and_run(tmp_path, "yes_key_host.c", parts, False, ("-no-pie",), [str(y_at), str(remap), str(key)]) == "yes\n"
+    assert yes(Y_AT_US, 0, Y_AT_US) and yes(Y_AT_US, 1, Y_AT_US)
+    assert not yes(Y_AT_US, 0, Y_AT_GERMAN)
+    assert yes(Y_AT_GERMAN, 0, Y_AT_GERMAN)
+    assert yes(Y_AT_GERMAN, 1, W_AT_FRENCH) and not yes(Y_AT_GERMAN, 1, Y_AT_GERMAN)   # swapped by the driver: undone

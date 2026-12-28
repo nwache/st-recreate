@@ -149,15 +149,40 @@ void prompt_insert_disk(const char *text, int16_t prompt_while)
     set_mouse_hidden(0);
 }
 
-/* $1D274: until the game disk is out (the save disk in its place) */
+#ifndef FMP_PINNED
+/* `text` as a banner over a copy of the shown screen, on the other one, which is then shown: swap_screens takes it away */
+void show_banner(const char *text)
+{
+    copy_32000_bytes(screen_front, screen_back);
+    show_message(text);
+    swap_screens();
+}
+
+/* 1 when the current drive is a hard disk's (C: or up): the game's files and the saves share its folder */
+int on_hard_disk(void)
+{
+    return tos_dgetdrv() >= FIRST_HARD_DRIVE;
+}
+#endif
+
+/* $1D274: until the game disk is out (the save disk in its place). The release asks nothing on a hard disk, where the
+ * game's files never go away and the original asked for ever (README "Fixes of the original") */
 void prompt_save_disk(void)
 {
+#ifndef FMP_PINNED
+    if (on_hard_disk())
+        return;
+#endif
     prompt_insert_disk(SAVE_DISK_PROMPT, 1);
 }
 
-/* $1D29E: until the game disk is in */
+/* $1D29E: until the game disk is in; the release asks nothing on a hard disk, as above */
 void prompt_game_disk(void)
 {
+#ifndef FMP_PINNED
+    if (on_hard_disk())
+        return;                                  /* every file was there at the start (src/desktop.c) */
+#endif
     prompt_insert_disk(GAME_DISK_PROMPT, 0);
 }
 

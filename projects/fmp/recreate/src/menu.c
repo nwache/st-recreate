@@ -19,6 +19,8 @@
 #include "scores.h"
 #include "board_view.h"
 #include "regs.h"
+#include "text.h"
+#include "desktop.h"
 
 FMP_AT(0x28eae) const int16_t main_menu_buttons[MENU_CHOICES + 1][RECT_ENTRY_WORDS] = {
     {0, 24, 56, 163, 193}, {1, 72, 104, 163, 193}, {2, 120, 152, 163, 193}, {3, 168, 200, 163, 193},
@@ -107,6 +109,22 @@ static void draw_layout_button(uint8_t *screen)
                 menu_sprites);
 }
 
+#ifndef FMP_PINNED
+/* THE RELEASE'S QUIT BUTTON, in the menu picture's top right corner: the word in a frame of the row's greys. A click on
+ * it, or Esc, Undo or K, goes back to TOS (src/desktop.c). */
+static const int16_t quit_button[2][RECT_ENTRY_WORDS] = {{0, QUIT_BUTTON_X, QUIT_BUTTON_RIGHT, QUIT_BUTTON_Y, QUIT_BUTTON_BOTTOM},
+                                                         {RECT_NONE, 0, 0, 0, 0}};
+
+static void draw_quit_button(void)
+{
+    static const uint8_t frame[] = {QUIT_EDGE_COLOUR, QUIT_RIM_COLOUR, QUIT_FACE_COLOUR};   /* from the outside in */
+    for (int16_t inset = 0; inset < (int16_t)sizeof frame; inset++)
+        fill_rect(QUIT_BUTTON_X + inset, QUIT_BUTTON_Y + inset, QUIT_BUTTON_RIGHT - inset, QUIT_BUTTON_BOTTOM - inset, frame[inset]);
+    uint16_t no_args[GPRINTF_LONG_ARG / 2];      /* the text reads none: an address to hand gprintf */
+    gprintf(QUIT_BUTTON_X + QUIT_TEXT_DX, QUIT_BUTTON_Y + QUIT_TEXT_DY, screen_back, QUIT_TEXT, no_args);
+}
+#endif
+
 /* $11828: the main menu -- ecran1.pak behind the buttons' sprites (sprite n at main_menu_buttons[n]'s top left), the
  * keyboard layout's sprite on the sixth rectangle, then the screens swapped */
 void draw_main_menu(void)
@@ -116,6 +134,9 @@ void draw_main_menu(void)
         draw_sprite(index, main_menu_buttons[index][RECT_X_MIN_WORD], main_menu_buttons[index][RECT_Y_MIN_WORD], screen_back,
                     menu_sprites);
     draw_layout_button(screen_back);
+#ifndef FMP_PINNED
+    draw_quit_button();
+#endif
     swap_screens();
 }
 
@@ -239,8 +260,9 @@ static void leave_menu(uint8_t *block)
  * Return / Enter -- the button under the pointer; a button chosen flashes. 0 the intro then a new game (intro_chosen
  * set), 1 a new game, 2 the credits, 3 the emblem editor (run_emblemes), 4 a saved game (loading_saved_game), 5 the
  * keyboard layout toggled and its sprite redrawn on the front screen, then every button and key released. The game
- * disk is asked for before 0 and 2-4. The game never comes back (end_of_game halts). The choice is the original's d6, which the game reads on
- * (the take-off marker's orientation, include/regs.h): a key's `moveq`, a click's `move.w`. */
+ * disk is asked for before 0 and 2-4. The game never comes back (end_of_game halts; the release goes back to TOS). In the
+ * release the quit button, Esc, Undo or K leave (desktop_leave), and a cancelled load redraws the menu. The choice is the
+ * original's d6, which the game reads on (the take-off marker's orientation, include/regs.h): a key's `moveq`, a click's `move.w`. */
 static void main_menu_loop(void);
 
 void main_menu(void)
@@ -257,6 +279,10 @@ static void main_menu_loop(void)
     draw_main_menu();
     set_mouse_hidden(0);
     for (;;) {
+#ifndef FMP_PINNED
+        if (last_key == SCANCODE_ESC || quit_key(last_key))
+            desktop_leave();
+#endif
         int16_t choice = menu_key_choice(last_key);
         if (choice != RECT_NONE)
             fmp_regs.d6 = (uint32_t)(int32_t)choice;
@@ -267,6 +293,10 @@ static void main_menu_loop(void)
             if (pressed != SELECT_LEFT)
                 continue;
             choice = find_rect_at(mouse_x, mouse_y, main_menu_buttons[0]);
+#ifndef FMP_PINNED
+            if (find_rect_at(mouse_x, mouse_y, quit_button[0]) != RECT_NONE)
+                desktop_leave();
+#endif
             reg_word(&fmp_regs.d6, choice);
         }
         if (choice >= 0)
@@ -286,6 +316,9 @@ static void main_menu_loop(void)
         case MENU_CREDITS:
             prompt_game_disk();
             show_credits();
+#ifndef FMP_PINNED
+            wait_input_released();               /* the press that ends them, no choice of the menu's (Esc would quit) */
+#endif
             draw_main_menu();
             break;
         case MENU_EMBLEMS:
@@ -299,6 +332,14 @@ static void main_menu_loop(void)
             break;
         case MENU_LOAD_GAME:
             prompt_game_disk();
+#ifndef FMP_PINNED
+            if (!choose_saved_game()) {          /* cancelled: back to the menu (disk.c), its picture on the game disk */
+                prompt_game_disk();
+                wait_input_released();           /* the prompt's press, no choice of the menu's */
+                draw_main_menu();
+                break;
+            }
+#endif
             loading_saved_game = 1;
             intro_chosen = 0;
             leave_menu(block);

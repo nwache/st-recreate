@@ -27,6 +27,7 @@
 #include "turn.h"
 #include "regs.h"
 #include "smooth_scroll.h"
+#include "desktop.h"
 
 /* human_turn_loop's own busy-waits: a key's release (last_key) after the key's action, each at the instruction
  * re-reading it; the take-off refusal's two sounds and its wait for a press; the time-out sound */
@@ -1200,6 +1201,12 @@ static void play_round(int16_t base_points)
             save_game_dialog();
             prompt_game_disk();
         }
+#ifndef FMP_PINNED
+        if (quit_requested) {                    /* the release's: Undo or K in the computer's turn (src/desktop.c) */
+            quit_requested = 0;
+            ask_quit();
+        }
+#endif
         reset_shots();
         check_mountain_tanks(current_player, 1);
         save_player_state(current_player);
