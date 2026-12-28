@@ -103,7 +103,7 @@ uint32_t hex_step_on_board(int16_t col, int16_t row, int16_t dir)
     if ((uint16_t)dir >= HEX_DIRECTIONS)
         return 0;
     hex_neighbour(&col, &row, dir);
-    return hex_on_board(col, row);
+    return on_board(col, row);
 #else
     int16_t odd = col & 1, last_col = BOARD_COLS - 1;
     switch ((uint16_t)dir) {

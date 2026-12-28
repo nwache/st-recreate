@@ -5870,3 +5870,17 @@ builds are byte for byte as before.
 
 memory_check.py now measures at most 455,208 bytes held (TPA 139,288, the game's Mallocs 315,920). Against the 447,914 a
 520 ST under TOS 1.04 is reported to leave an AUTO program, the release lacks 7,294 bytes, where it lacked some 16 KB.
+
+## The computer's turn, faster (2026-12-28)
+
+The planners build the move graph and search it over and over; the figures are 68000 cycles on Musashi.
+
+**build_move_graph** (pathfind.c). Every step of every hex asked hex_step_on_board whether it stays on the board: most of
+the time. A hex away from the edges (rows INNER_ROW_FIRST..INNER_ROW_LAST, in every column but the first and the last) has
+six neighbours whatever the rule, the original's or the release's, so its list is six flag tests with constant deltas; the
+edge hexes still go through build_hex_list. The same C in the pinned builds, so compared with the original's. The release's
+board check (hex_step_on_board) is inlined (hex.h `on_board`). One graph: 4,822,000 cycles before in the release, 1,267,000
+now; the original's asm takes 2,192,000.
+Mutants: 26 of 31 killed. The five left are equivalent: a narrower inner region sends hexes through build_hex_list, with the
+same list (four), and build_graph_busy's value while it runs, cleared before the return. hex_on_board's body, now in hex.h,
+is unchanged.

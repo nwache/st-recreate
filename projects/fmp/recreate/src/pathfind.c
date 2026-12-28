@@ -99,14 +99,40 @@ static void build_hex_list(int16_t col, int16_t row, int16_t hex, int16_t block_
     *word_at(list_end, hex) = slot;
 }
 
-/* $165A4 (asm): the move graph of the whole board; returns the hex count */
+/* the rows whose six steps all stay on the board, by the original's rule and by the release's (hex_step_on_board: they
+ * differ on the outer two rows only), in every column but the first and the last */
+#define INNER_ROW_FIRST     2
+#define INNER_ROW_LAST      (BOARD_ROWS - 3)
+
+/* build_hex_list for such a hex, `flags` its hex_flags word: no step to check. `d0`..`d5` are its parity's deltas by
+ * direction, neighbour_deltas_odd's or _even's as constants. `slot` is left after the list's last */
+#define INNER_NEIGHBOUR(delta)  do { if (!(flags[delta] & mask)) *slot++ = (int16_t)(hex + (delta)); } while (0)
+#define INNER_HEX_LIST(d0, d1, d2, d3, d4, d5)  do { INNER_NEIGHBOUR(d0); INNER_NEIGHBOUR(d1); INNER_NEIGHBOUR(d2); \
+                                                     INNER_NEIGHBOUR(d3); INNER_NEIGHBOUR(d4); INNER_NEIGHBOUR(d5); } while (0)
+
+/* $165A4 (asm): the move graph of the whole board; returns the hex count. The AI builds three at a time, several times
+ * a turn: the hexes away from the edges (INNER_ROW_FIRST) skip hex_step_on_board, which took most of the time */
 int16_t build_move_graph(int16_t block_mask, int16_t *list_end, int16_t *neighbours)
 {
     build_graph_busy = 1;
+    const uint16_t *flags = hex_flags;
+    uint16_t mask = (uint16_t)block_mask;
     int16_t hex = 0;
-    for (int16_t col = 0; col < BOARD_COLS; col++)
-        for (int16_t row = 0; row < BOARD_ROWS; row++, hex++)
-            build_hex_list(col, row, hex, block_mask, list_end, neighbours);
+    for (int16_t col = 0; col < BOARD_COLS; col++) {
+        int inner_col = col > 0 && col < BOARD_COLS - 1;
+        for (int16_t row = 0; row < BOARD_ROWS; row++, hex++, flags++) {
+            if (!inner_col || row < INNER_ROW_FIRST || row > INNER_ROW_LAST) {
+                build_hex_list(col, row, hex, block_mask, list_end, neighbours);
+                continue;
+            }
+            int16_t *list = neighbours + hex * GRAPH_SLOTS, *slot = list;
+            if (col & 1)
+                INNER_HEX_LIST(-24, 1, 24, 23, -1, -25);
+            else
+                INNER_HEX_LIST(-23, 1, 25, 24, -1, -24);
+            list_end[hex] = (int16_t)(hex * GRAPH_SLOTS + (slot - list));
+        }
+    }
     build_graph_busy = 0;
     return hex;
 }

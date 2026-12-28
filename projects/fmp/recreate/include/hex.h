@@ -54,6 +54,15 @@ uint32_t vector_octant(int16_t dx, int16_t dy);                                 
 extern const uint8_t terrain_classes[TERRAIN_VALUES];   /* $28FDE: the class of each terrain value (board_setup.c) */
 uint32_t terrain_class(int16_t terrain);                                               /* $1899A */
 uint32_t hex_on_board(int16_t col, int16_t row);                                       /* $18C9E */
+/* hex_on_board inlined, for the release's hex_step_on_board (six times a hex in a move graph): an odd column has no
+ * row 0 and no last row, half hexes */
+static inline uint32_t on_board(int16_t col, int16_t row)
+{
+    if (col < 0 || col >= BOARD_COLS)
+        return 0;
+    int16_t odd = col & 1;
+    return row >= odd && row < BOARD_ROWS - odd;
+}
 uint32_t hexes_adjacent(int16_t col_a, int16_t row_a, int16_t col_b, int16_t row_b);   /* $16756 */
 uint32_t hex_step_on_board(int16_t col, int16_t row, int16_t dir);                     /* $1685A */
 
