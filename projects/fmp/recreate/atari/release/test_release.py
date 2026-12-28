@@ -75,6 +75,17 @@ def test_a_well_formed_program(built):
     assert first == splice.JMP_ABS_L, "the program starts with entry.S's jump to the start stub"
 
 
+def test_only_the_stubs_the_program_names_are_linked(built):
+    """the stubs are the tests' way into the C: of them the program holds the start's and those whose address it takes
+    (FMP_ENTRY), each once in the C, and none of the others nor the functions only they call"""
+    _, _, (_, _, relocations, symbols) = built
+    linked = {name for name in symbols if name.startswith("fmp_splice_")}
+    named = {symbol for _, _, symbol in relocations}
+    assert linked and linked <= named, f"stubs nothing names: {sorted(linked - named)}"
+    assert len(linked) < len(splice.STUBBED) / 10
+    assert "fmp_splice_find_rect_at" not in symbols and "run_emblemes" not in symbols
+
+
 def test_the_smoke_globals_exist(built):
     _, _, (_, _, _, symbols) = built
     assert [name for name in SMOKE_GLOBALS if name not in symbols] == []

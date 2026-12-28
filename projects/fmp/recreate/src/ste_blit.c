@@ -105,7 +105,7 @@ static int32_t copy_sv(void)
                                                   * blitter drawing them: 16x16 0.68 aligned, 0.95 shifted; 32x32
                                                   * shifted 1.18), and only shifted (32x32 aligned 0.83: the 68000's
                                                   * unshifted loop is cheap) */
-static uint16_t mask[MASK_WORDS + 1];            /* + the word a shifted pass reads past the last row */
+static uint16_t *mask;                           /* ste_blit_alloc's; 0: the 68000 draws the sprites */
 #ifdef FMP_STE_SELFTEST
 extern volatile uint32_t ste_selftest_blits;
 #endif
@@ -173,6 +173,12 @@ static int32_t sprite_sv(void)
     return 0;
 }
 
+/* at start-up on a machine with a blitter */
+void ste_blit_alloc(void)
+{
+    mask = (uint16_t *)ste_buffer((MASK_WORDS + 1) * WORD_BYTES);   /* + the word a shifted pass reads past the last row */
+}
+
 /* blit_sprite by the blitter: rows last_row + 1 of last_group + 1 groups, the C's `shift` (the source shifted left by
  * it, its carry into the next group: the pixels right by (16 - shift) & 15), source_skip bytes after each row; only a
  * transparent sprite, shifted, of SPRITE_MIN_WORDS or more, without side clip masks (left and right all ones). 1 when
@@ -182,7 +188,7 @@ int ste_blit_sprite(uint8_t *dst, const uint8_t *src, int16_t shift, int16_t las
 {
     uint16_t groups = (uint16_t)(last_group + 1), rows = (uint16_t)(last_row + 1);
     uint32_t words = (uint32_t)groups * rows;
-    if (!ste_blitter_free() || opaque || !shift || words < SPRITE_MIN_WORDS || words > MASK_WORDS || left != ALL_BITS
+    if (!ste_blitter_free() || !mask || opaque || !shift || words < SPRITE_MIN_WORDS || words > MASK_WORDS || left != ALL_BITS
         || right != ALL_BITS || source_skip < 0 || (((uintptr_t)src | (uintptr_t)dst) & 1))
         return 0;
     sprite.src = src;

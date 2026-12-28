@@ -327,7 +327,8 @@ cross toolchain. It is checked against the splice byte for byte, against the
 original on Musashi by the same `test_splice.py`, and in Hatari by the same smoke (`--side standalone`).
 
 **The release FULL.PRG** ([`atari/release/release.py`](atari/release/release.py), `make release`) is the program
-these builds verified, linked as an ordinary GEMDOS program: the same C, stubs and target files compiled without
+these builds verified, linked as an ordinary GEMDOS program: the same C and target files (and the few stubs the
+program itself names) compiled without
 `-DFMP_PINNED`, so no definition sits at an original address and the C holds no address of the original
 (`include/addrs.h`); the font is the C's own too (`include/text_font.h`, checked against the original's by
 `test_release.py`), so it builds with no file of the original. It loads and runs wherever TOS puts it, and is checked in Hatari by the same smoke

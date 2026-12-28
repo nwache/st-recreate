@@ -6,7 +6,8 @@
  * below. A host build (Linux, BSD, later) has no FMP_STE either.
  *
  * WHAT IT DOES. At start-up ste_detect finds each feature (DMA sound: the _SND cookie's bit 1; the blitter: XBIOS
- * Blitmode, on a TOS that has it) and turns on every one found. DMA sound then plays the sample player's sounds
+ * Blitmode, on a TOS that has it) and turns on every one found, but for the DMA sound when its ring does not fit in
+ * memory (the PSG plays; without the memory for its mask, the blitter leaves the sprites to the 68000). DMA sound plays the sample player's sounds
  * (src/ste_sound.c); the blitter does the screen copies and the large shifted sprites, where it measured faster than
  * the 68000 (src/ste_blit.c; the rest stays the 68000's).
  * During the game the keys toggle the features, by the state logic in ste_key; a key for a feature the machine lacks
@@ -32,6 +33,7 @@ extern uint8_t ste_present;                      /* the features this machine ha
 extern volatile uint8_t ste_enabled;             /* ...and those in use: a subset of ste_present */
 extern volatile uint8_t ste_typing;              /* nonzero while a text field takes the keys (input_text_field) */
 void ste_detect(void);
+uint8_t *ste_buffer(uint32_t bytes);             /* a Malloc block that leaves the game its memory, else 0 */
 int ste_key(uint8_t code);                       /* the keyboard interrupt's raw scancode: 1 when it was one of ours */
 void ste_vbl(void);                              /* the flash's end and the DMA's refill, from the VBL routine */
 void ste_sound_started(void);                    /* src/ste_sound.c: start_timer_a's tail */
@@ -39,7 +41,9 @@ void ste_timer_rate(uint16_t rate);              /* ...set_timer_a_rate's word *
 void ste_sound_vbl(void);
 void ste_sound_stop_sv(void);                    /* ...the DMA stopped, at the program's end (supervisor) */
 int32_t ste_sound_init_sv(void);                 /* ...the LMC1992 set, at start-up (supervisor) */
+int ste_sound_alloc(void);                       /* ...the DMA's ring, at start-up: 0 when there is no room for it */
 /* src/ste_blit.c */
+void ste_blit_alloc(void);                       /* the sprites' mask, at start-up (without it the 68000 draws them) */
 int ste_blitter_free(void);                      /* 1: the blitter on, and no PSG sample needing its 65 us ticks */
 /* ...each 1 when the blitter did the drawing, 0 when the caller's 68000 code must */
 int ste_blit_window(const uint8_t *source, uint16_t row_bytes, uint16_t groups, uint16_t from, uint16_t skew, uint16_t rows,

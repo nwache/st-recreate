@@ -386,3 +386,41 @@ def test_the_quit_question_takes_the_keyboards_own_y(tmp_path):
     assert not yes(Y_AT_US, 0, Y_AT_GERMAN)
     assert yes(Y_AT_GERMAN, 0, Y_AT_GERMAN)
     assert yes(Y_AT_GERMAN, 1, W_AT_FRENCH) and not yes(Y_AT_GERMAN, 1, Y_AT_GERMAN)   # swapped by the driver: undone
+
+
+SYSTEM_DMA_SOUND, SYSTEM_BLITMODE = 1, 2         # src/ste.c, what read_system_sv answers
+RING_BYTES, MASK_BYTES = 4096, (4096 + 1) * 2    # src/ste_sound.c; src/ste_blit.c, a word past the mask included
+
+
+def source_defines(source, *names):
+    """the #define lines of `names` in src/`source`, without their comments"""
+    text = (RECREATE / "src" / source).read_text()
+    return "\n".join(re.search(rf"^#define {name}\b.*?(?=\s*/\*|$)", text, re.M).group(0) for name in names)
+
+
+def test_the_ste_extras_take_only_memory_the_game_can_spare(tmp_path):
+    """ste_detect: the DMA sound's ring and the blitter's mask are Malloc'd on the machines that have the hardware, when
+    MEMORY_WANTED_KB stays free beside them; else the PSG plays and the 68000 draws the sprites, the mixer set all the
+    same"""
+    blit = (RECREATE / "src" / "ste_blit.c").read_text()
+    sprite = blit[blit.index("static struct {\n    const uint8_t *src;\n    uint8_t *dst;\n    uint16_t groups, rows, skip"):]
+    parts = ["int32_t read_system_sv(void);", "int32_t sprite_sv(void);", "static int8_t *ring;", "static uint16_t *mask;",
+             sprite[:sprite.index("} sprite;") + 9],
+             source_defines("ste.c", "XBIOS_BLITMODE", "BLITMODE_ASK", "BLITMODE_PRESENT", "SYSTEM_DMA_SOUND", "SYSTEM_BLITMODE",
+                            "SYSTEM_STE_VIDEO"),
+             source_defines("ste_blit.c", "SKEW_BITS", "ALL_BITS", "WORD_BYTES", "MASK_WORDS", "SPRITE_MIN_WORDS"),
+             source_defines("ste_sound.c", "RING_BYTES"), cut("ste.c", "uint8_t *ste_buffer("), cut("ste_sound.c", "int ste_sound_alloc("),
+             cut("ste_blit.c", "void ste_blit_alloc("), cut("ste_blit.c", "int ste_blit_sprite("), cut("ste.c", "void ste_detect(")]
+
+    def detect(system, blitter, free):
+        return build_and_run(tmp_path, "ste_detect_host.c", parts, False, ("-no-pie", "-DFMP_STE", "-Wno-pointer-to-int-cast"),
+                             [str(system), str(blitter), str(free)], ("gfx.h", "desktop.h", "ste.h"))
+    wanted = header_define("desktop.h", "MEMORY_WANTED_KB") * 1024
+    ste, st = SYSTEM_DMA_SOUND | SYSTEM_BLITMODE, 0
+    assert detect(ste, 1, wanted + RING_BYTES + MASK_BYTES) == \
+        f"present 3 enabled 3 mixer 1 blocks {RING_BYTES} {MASK_BYTES} sprite by the blitter\n"
+    assert detect(ste, 1, wanted + RING_BYTES + MASK_BYTES - 1) == f"present 3 enabled 3 mixer 1 blocks {RING_BYTES} sprite by the 68000\n"
+    assert detect(ste, 1, wanted + RING_BYTES - 1) == "present 1 enabled 1 mixer 1 blocks sprite by the 68000\n"
+    assert detect(SYSTEM_BLITMODE, 1, wanted + MASK_BYTES) == f"present 1 enabled 1 mixer 0 blocks {MASK_BYTES} sprite by the blitter\n"
+    assert detect(st, 1, 2 * wanted) == "present 0 enabled 0 mixer 0 blocks sprite by the 68000\n"
+    assert detect(SYSTEM_BLITMODE, 0, 2 * wanted) == "present 0 enabled 0 mixer 0 blocks sprite by the 68000\n"

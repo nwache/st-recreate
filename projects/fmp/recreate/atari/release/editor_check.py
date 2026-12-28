@@ -26,8 +26,8 @@ for; the pointer and its button poked into the program that reads them -- EMBLEM
 original, the game's in the release):
   1. the menu, F4: the editor, once its loop runs (the original's pass read at $1007E; the release's editor_loop):
      screen A0;
-  2. F2 twice and F3 (the third stock emblem copied in), a palette swatch, three pen dots on the grid, F5 and a fill,
-     F7 (the fill undone), F6, F10 and "ABC" Return (the name): screen A;
+  2. F2 twice and F3 (the third stock emblem copied in), a palette swatch, three pen dots on the grid (screen D), F5 and
+     a fill (screen F), F7 (the fill undone), F6, F10 and "ABC" Return (the name): screen A;
   3. F8: the original asks for the save disk while the game disk is in -- TOUTSPR.PAK renamed on the host drive, a key
      (the release asks for none on a hard disk) -- then
      the file selector: F1 (FLAG001.EMB, the only *.EMB) and Return: the emblem written;
@@ -45,6 +45,8 @@ WHAT IS JUDGED:
   - the shown screen's 32000 bytes -- read through the program's screen_front: _v_bas_ad holds the BACK screen after
     a swap -- and the palette registers, at A0, A, B and C, the same in both runs (C but for the release's quit button); within each, B equal to A above
     the buttons' frames (rows 0-168: the save and the load round-trip the emblem and its name);
+  - at D and F, the grid alone (the original's fill also colours a column and a row past it): the fill changes it, and the
+    filled grid is the same in both;
   - FLAG001.EMB as written, the same 0x222 bytes from both;
   - the release alone: no key or button left down at C (nothing to clear there), the pointer shown there; the game's screen_front, screen_back,
     dir_sprites and emblem_choice_sprites back as they were before F4, and screen_back not the shown screen (the
@@ -96,6 +98,7 @@ def cell(column, row):
 
 PEN_DOTS = (cell(3, 4), cell(10, 12), cell(17, 20))
 FILL_AT = cell(1, 1)
+GRID_COLUMNS, GRID_ROWS = 21, 25                   # include/emblem.h
 TAP_SECONDS, STEP_SECONDS = 0.2, 1.0
 MENU_POINTER = (160, 100)
 KEYPAD_MINUS = 0x4a                                # the file selector's page down
@@ -114,6 +117,13 @@ QUIT_HOLD_SECONDS = 4.0                            # (24-56, 163-193): longer th
 def in_quit_button(at):
     row, column = divmod(at, SCREEN_BYTES // 200)
     return row in MENU_QUIT_ROWS and column in MENU_QUIT_BYTES
+
+
+def grid_bytes(screen):
+    """the zoomed grid's rows of a screen, the 16-pixel groups it covers"""
+    row_bytes = SCREEN_BYTES // 200
+    first, end = GRID_X // 16 * 8, ((GRID_X + CELL * GRID_COLUMNS - 1) // 16 + 1) * 8
+    return b"".join(screen[row * row_bytes + first:row * row_bytes + end] for row in range(GRID_Y, GRID_Y + CELL * GRID_ROWS))
 
 
 class Run:
@@ -233,8 +243,10 @@ class Run:
         self.tap(PALETTE_SWATCH)
         for dot in PEN_DOTS:
             self.tap(dot)
+        self.screen("D")
         self.keys(F5)
         self.tap(FILL_AT)
+        self.screen("F")
         self.keys(F7, F6, F10, *NAME_KEYS, RETURN)
         self.screen("A")
         # 3. save: the save disk prompt (the original's alone: the release asks for none on a hard disk), the selector,
@@ -458,6 +470,13 @@ def main():
         ok &= judge(f"screen {label} the same in both", not diff, f" ({diff} bytes differ)" if diff else "")
         ok &= judge(f"palette at {label} the same in both", original.palettes[label] == release.palettes[label],
                     f" ({original.palettes[label].hex()} / {release.palettes[label].hex()})")
+    if all(label in run.screens for run in (original, release) for label in "DF"):
+        drawn, filled = grid_bytes(release.screens["D"]), grid_bytes(release.screens["F"])
+        ok &= judge("the fill changes the grid", filled != drawn)
+        ok &= judge("the filled grid the same in both", filled == grid_bytes(original.screens["F"]))
+    else:
+        print("screens D, F: not taken in both runs")
+        ok = False
     if original.saved is None or release.saved is None:
         print(f"{SAVED_FILE}: not written in both runs")
         ok = False

@@ -4933,7 +4933,8 @@ measurement):
   mask, ste_sound's 4 KB ring, their code: about 16 KB), the terrain buffer and the slide's code (about 4.6 KB), and
   the C's code larger than the original's asm (the rest). Not tried on a real TOS 1.x ROM; to settle it, run
   build/release/FULL.PRG under an original TOS image with 512 KB. Since 2026-12-27 the release refuses to start with
-  less than 320 KB free in one block ("Hard disk, steps 2 to 4"), which by these figures a 520 ST does not have.
+  less than 320 KB free in one block ("Hard disk, steps 2 to 4"), which by these figures a 520 ST does not have. These
+  figures are 2026-12-17's; "Less memory in the release" has those of 2026-12-28.
 
 ### The STE's hardware scroll (2026-12-17 to 2026-12-19)
 
@@ -5596,7 +5597,7 @@ makes 32-row emblems: main writes a 32-row header, but the stock emblem it copie
 the grid: a fill coloured column 27 and row 28, which the grid never shows and the game's emblem does. The release's
 stop at the grid's last column and row. flood_fill's seed list, two 50-word arrays in its frame, overflowed into its
 count (STATUS.md, editor batches 1-3, "flood_fill's seed stack"): the release keeps the same layout with room for
-2 x 21 x 25 + 1 seeds in a static frame (not 4 KB of stack), the guard kept. That is far past what a fill reaches --
+2 x 21 x 25 + 1 seeds outside the stack (since 2026-12-28 in the editor's spare screen), the guard kept. That is far past what a fill reaches --
 the review's search (20,000 random grids, then hill-climbed wall patterns) peaked at 122 seeds -- though not a proof
 that no pattern needs more; a full list stops the fill rather than overflow. Checked by test_fixes_host.py: a blank emblem filled from the middle, and 2,000 random
 patterns of walls (15-44 %) each filled and compared with a breadth-first fill of the same region within the
@@ -5848,3 +5849,24 @@ Release build only. The three steps share one module and one check, so they are 
 
 Judged by eye only: the desktop's pointer back after the exit. Not tried: an Atari TOS ROM, a real machine, a real
 hard disk's driver.
+
+## Less memory in the release (2026-12-28)
+
+The release's code, data and BSS took 165,634 bytes; they take 130,840 (FULL.PRG: 148,437 to 129,442 bytes). The pinned
+builds are byte for byte as before.
+
+- **The stubs** (18.4 KB). The link kept every catalog function's stub, and with them the functions only a stub calls;
+  the stubs are the tests' way into the C, and the program itself names 24 of the 476 (the start's in entry.S;
+  `FMP_ENTRY`: vectors, Supexec routines, movers). In the release each stub has a section of its own (splice.py
+  `stub_source`) and `--gc-sections` drops the others. test_release.py checks that every stub linked is one the program names.
+- **The STE's buffers** (12.3 KB of BSS): the sprites' mask (ste_blit.c) and the sound ring (ste_sound.c) are Malloc'd by
+  ste_detect, so a plain ST no longer pays for them. They come after desktop_enter's memory check, so `ste_buffer` takes
+  one only when the game's MEMORY_WANTED_KB stay free beside it; without it, the sprites are the 68000's or the sound the
+  PSG's (test_fixes_host.py: each fallback, at one byte under its threshold).
+- **The emblem fill's seeds** (4.2 KB of BSS) lie in the editor's spare_screen, which holds something only while a dialog
+  is open (written by save_editor_screen before restore_editor_screen reads it). test_fixes_host.py's fills now run in a
+  block of just the list's length, with a guard band past it, and editor_check.py compares a filled grid with the
+  original's.
+
+memory_check.py now measures at most 455,208 bytes held (TPA 139,288, the game's Mallocs 315,920). Against the 447,914 a
+520 ST under TOS 1.04 is reported to leave an AUTO program, the release lacks 7,294 bytes, where it lacked some 16 KB.

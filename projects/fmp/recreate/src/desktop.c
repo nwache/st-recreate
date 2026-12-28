@@ -43,9 +43,6 @@
 
 extern char fmp_critical_error[];                /* atari/release/entry.S: etv_critic's handler, the error handed back */
 
-/* the free memory the game wants in one block once loaded, from its Mallocs (STATUS.md "Hard disk, steps 2 to 4"): the
- * intro holds 314,953 bytes with its music, a new game about 318,000 with the set-up screen's emblem dialog open */
-#define MEMORY_WANTED_KB    320
 #define TEXT_OF(number)     #number
 #define NUMBER_TEXT(name)   TEXT_OF(name)        /* a named number, in a message */
 
