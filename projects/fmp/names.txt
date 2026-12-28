@@ -1477,7 +1477,7 @@ cmt 0x0002219e (centre, out): the on-board hexes within 3 of the centre (37-entr
 cmt 0x00022228 (shooter, from_hex, target_hex): the hex_in_fire_range test with the shooter standing at from_hex: range 2, 3 for a tank on a mountain or a super tank.
 cmt 0x0002229c (player, out_count, with_turrets): lists the player's units that can shoot into shooter_units: tanks, super tanks and boats not stuck, a carried one from its transporter's hex, one in an astronef from each intact turret (two astronef shooters at most); turrets too when with_turrets. Returns the shooters, out_count = the entries.
 cmt 0x000224b6 (plan): carries out a planned shot: maps, danger marks, action 4, then spends the plan's action points.
-cmt 0x00022566 (unit, enemy, from_col, from_row, to_col, to_row): ai_move_unit_to, with the enemy's fire zone (mark_fire_zone, on a scratch copy of hex_flags) added to the blocked hexes for a combat unit.
+cmt 0x00022566 (unit, enemy, from_col, from_row, to_col, to_row): ai_move_unit_to for a shot's second unit; when the enemy is a combat unit, the hexes its loss would open at its exact range (mark_fire_zone, on a scratch copy of hex_flags) are no longer blocked: the manual's Second Arrival rule.
 cmt 0x00022762 (unit): the unit's worth as a target: its type's value in the computer kind's table (0x2babc), plus its cargo for a crab, barge or layer (5 per ore); 3000 for an astronef's last turret.
 cmt 0x00022808 One action point used: action_points - 1, action_points_spent + 1.
 cmt 0x00022818 Two of the player's tanks on adjacent mountains (has_adjacent_mountain_tank): one steps aside (ai_step_aside), repeated until no pair is left or no step helps.

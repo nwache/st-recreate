@@ -106,13 +106,14 @@ can colour pixels the grid never shows (`flood_fill_emblem`'s comment).
   `unit_map` value `>= 0xf0`. The board is drawn turned: a hex column runs across the screen. The tide
   (`NORMALE` / `BASSE` / `HAUTE`) picks one of three terrain maps and is drawn per turn in advance
   (`tide_schedule`); weather layers let a player see it coming (`tide_forecast_screen`).
-- **Rules in code.** A shot takes two units in range and 4 action points; unused action points carry
+- **Rules in code.** A shot takes two units in range and 2 action points; unused action points carry
   over in steps of 5 up to 10 (`human_turn`); two tanks on adjacent mountains are neutralised
   (`check_mountain_tanks` → "PENALTY"); a pontoon must touch land or another pontoon or it sinks with its
   load (`drop_unconnected_pontoons`); the super tank (type 2) shoots 3 hexes, a tank 3 from a mountain, else 2
   (`hex_in_fire_range`); the score is units + 2 × ore aboard the astronef (`compute_scores`).
 - **Computer players** run a byte-coded command list per player (`ai_commands`, interpreter
   `run_ai_command`) and read their turn-2 deployment from `deploiNN.dep` on the disk, NN = landing site.
+  How they decide what to attack, move and gather: `COMPUTER_PLAYER.md`.
 - **Sound** is digitised samples played through the YM2149 volume registers from an MFP Timer A
   interrupt (`play_sample`), the effects from `sonful.pak`, the music a sample sequence from `musique.pak`.
 - **Save / load** share one routine (`transfer_game_file`, given Fopen/Fread or Fcreate/Fwrite) and one
@@ -128,8 +129,9 @@ Found while reading the program, not checked against the manual, so a "hidden" k
   `BEST.PAK` in place of the dimmed board. `BEST.PAK` is a digitised greyscale photograph that nothing else
   loads, captioned "  PROGRAMMING" / "BY ROLAND MORLA". A key release and a new press bring the paused board
   back. To see it, pause and unpause until it shows (`tools/pak.py bin/BEST.PAK -o out --png` renders it).
-- **The computer opponents are the credits** (`computer_names` @ $2963C, `recreate/src/setup.c`). Five of the
-  twelve names point to people or companies in the credits (`CREDITS.PAK`):
+- **The default player names are the credits** (`computer_names` @ $2963C, `recreate/src/setup.c`). The first six
+  names go with the humans' page of the set-up screen, the last six with the computers' (CALVIN ROBOT INC, DELIRIUM
+  GALAXY, HEYWOOD CLARKE, DEREC CONSORTIUM, CHEATER HIJACKER, BLACK STAR). Five of the twelve point to people or companies in the credits (`CREDITS.PAK`):
   - IRON GUTS MORLA: Roland Morla, algorithms and programs;
   - WONDER NATHALIE: Nathalie Delance, graphics;
   - REBEL FRANK: Franck Drevon, graphics;
