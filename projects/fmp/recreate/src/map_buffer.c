@@ -503,7 +503,7 @@ int16_t map_buffer_rows(void)
 #endif
 
 #if !defined(FMP_PINNED) && defined(FMP_MAP_SELFTEST)
-/* THE SELF-TEST (a test build only: release.py --map-selftest, run by game_main once the tiles and maps are loaded;
+/* THE SELF-TEST (a test build only: release.py --map-selftest, run by game_main once a saved game is on the board;
  * atari/release/scroll_check.py reads the answers and decides). Each view checked is drawn by draw_terrain's full
  * redraw twice -- over two different leftover buffers, which shows the pixels that depend on the buffer's last
  * contents (history) -- and by the terrain buffer, whose two copies (pak_screen_buffer, the back screen) must agree;

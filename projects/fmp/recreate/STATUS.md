@@ -4819,7 +4819,7 @@ Measured with Hatari's profiler between two marker functions (docs/gotchas.md): 
 C took 460,000 cycles a view and the window's copy 437,000, against 45,000 for the whole tiles' asm.
 
 - **Checked in Hatari** by atari/release/scroll_check.py (a test build, `release.py --map-selftest`, runs map_selftest
-  in game_main once the tiles and maps are loaded). 245 views: on the normal, low and high tide maps, the overlay off and
+  in game_main once the saved game is on the board). 245 views: on the normal, low and high tide maps, the overlay off and
   on, a walk of 40 views; then, the buffer kept, the overlay switched, the tide's map switched, a map byte changed and
   put back (what changed() must see). Each drawn by the full redraw over two different leftovers and by the buffer.
   Passing: every view checked and the buffer taken; 0 history bytes; the buffer's two copies identical; 0 bytes differ
@@ -4934,7 +4934,7 @@ measurement):
   the C's code larger than the original's asm (the rest). Not tried on a real TOS 1.x ROM; to settle it, run
   build/release/FULL.PRG under an original TOS image with 512 KB. Since 2026-12-27 the release refuses to start with
   less than 320 KB free in one block ("Hard disk, steps 2 to 4"), which by these figures a 520 ST does not have. These
-  figures are 2026-12-17's; "Less memory in the release" has those of 2026-12-28.
+  figures are 2026-12-17's; "Room on a 520 ST" has the present ones: it fits, and the bound is 303 KB.
 
 ### The STE's hardware scroll (2026-12-17 to 2026-12-19)
 
@@ -5814,7 +5814,7 @@ Release build only. The three steps share one module and one check, so they are 
 
 - **desktop_enter**, first in fmp_main, before the machine is touched: the AES's pointer hidden (appl_init leaves global[0] at 0
   when there is no AES, in the AUTO folder); etv_critic answered by `fmp_critical_error` (entry.S), which hands the BIOS
-  its error back; a monochrome monitor, or less than 320 KB in one block, refused with a message. That bound comes from
+  its error back; a monochrome monitor, or less than 320 KB in one block, refused with a message (303 KB since "Room on a 520 ST"). That bound comes from
   adding up the Mallocs, not from a run at the limit: 314,953 bytes for the intro with its music, about 318,000 for a new game with the
   set-up screen's emblem dialog open. Then the screen in low resolution.
 - **The files**: TOUTSPR.PAK in the current folder, then in its parent. On a hard disk each file the game loads is then
@@ -5925,3 +5925,55 @@ cycles (8 a microsecond), median and worst:
 Mutants of the shortcuts, judged by test_ai_plans.py: each bound one too low (four), `<=` for cannot_win's `<`, the search
 stopped short, and stale graphs taken for current, all caught -- the last by the boards that leave the player one shooter and
 its turrets (one in four), too few for a capture and enough for a shot.
+
+## Room on a 520 ST (2026-12-28)
+
+"Less memory in the release" left the program 8,068 bytes short of what TOS 1.04 is reported to leave an AUTO program on a
+520 ST (447,914), and it refused to start there anyway (320 KB wanted beside itself). It now fits, with nothing slower. The
+pinned builds are byte for byte as before: all of this is the release's.
+
+| | before | now |
+|---|---|---|
+| code, data and BSS | 131,614 | 126,690 |
+| its TPA (with 8,448 of stack and basepage) | 140,062 | 135,138 |
+| Malloc'd at most: the intro, with its music | 314,953 | 309,132 |
+| ...a game, the file dialog open | 311,486, and 7,410 more for a loaded one | 305,442 |
+| free on that 520 ST once the program is loaded | 307,852 | 312,776 |
+
+- **One assembly** (atari/release/merge.py). Linked object by object, every call to another file was `jsr` with a long
+  address. The sources' assemblies are now joined, each still compiled on its own, and the assembler makes `bsr.w` of a
+  call within 32 KB: 2 bytes and 2 cycles less, and no fixup. 1,390 of 1,662 calls by name are short, the files' order
+  searched for the most. merge.py also does --gc-sections' work.
+- **The harness's waits** (atari/release/include/sched.h). The release called sched_target.c's polls and case stops, with
+  the original's address of each wait in the arguments; they are now the bare reads, inlined.
+- **The start's memory** (include/start_memory.h). The emblem editor and desktop_enter's checks run from the menu or before
+  it, and the game never goes back to the menu: their 6,132 bytes of code hold the intro's sample, then the save buffer and
+  small tables. merge.py puts them in one piece, taking from emblem.c and desktop.c what nothing else reaches, and refuses
+  a build where another function calls emblem_editor or desktop_enter.
+- **A saved game chosen in the menu** is read into the full-screen buffer, which held the menu's picture, in the place of
+  a block of its own: freed under the game's blocks, that left a hole of 7,410 bytes.
+- **The path maps** (19.5 KB) are Malloc'd after the set-up screen, which has then freed its emblems (6.6 KB).
+- **MEMORY_WANTED_KB** is 303, the intro's need rounded up, and what the STE's extras leave.
+
+Not possible: the save buffer (5 KB) lent to something else, since it holds the turn's state from the turn's start for a save
+later in it; and every entry of toutspr.pak and sonful.pak is used.
+
+**Speed.** GCC's instructions are the same but for the inlined waits, and `bsr.w` is faster than `jsr`. The computer's
+planners against the release before, on 96 boards: the same plans, 0.3% fewer cycles, no board slower.
+
+**Checked in that room** (atari/release/tight.py: a 1 MB machine whose AUTO program takes the memory but for a given size,
+then runs the game; no Malloc may answer 0, and each run must be seen to have some):
+
+- in 447,914 bytes: a saved game loaded and a computer's turn (smoke), a save and a load on a hard disk (disk_check harddisk),
+  the emblem dialog with bad files (emblem_cancel);
+- in 445,710, 300 over what desktop_enter asks: the intro with its music, then the set-up screen; a new game to the landing;
+- in 444,686: refused, the menu never drawn. The watch's control: that check patched out and 439,710 bytes, the intro's Malloc
+  seen to fail.
+
+In 1 MB as before: make test 581, 26 and 2 passed; smoke, blit_check, scroll_check on both machines, ste_check, editor_check,
+emblem_cancel, disk_check, desktop_check, landing_check ste, memory_check. frame_bench on ST and STE: every figure the same as the
+release before. The self-test of scroll_check's build moved after restore_saved_game: it draws in pak_screen_buffer, where the
+chosen game now waits.
+
+Still open: a real TOS ROM. The 447,914 are a reported figure, for TOS 1.04 alone; a hard disk's driver, an accessory or the
+desktop takes from them, and 2,504 are left. TOS 1.6 (a 520 STE) has no figure here.

@@ -88,6 +88,7 @@ standalone: $(CAND) $(ORACLE)
 # and its STE extras (README "On an STE"): python3 atari/release/ste_check.py
 # and its terrain buffer (README, STATUS.md "The terrain buffer"): python3 atari/release/scroll_check.py
 # and the memory it holds (STATUS.md "Memory on a 512 KB machine"): python3 atari/release/memory_check.py
+# and any of these in a 520 ST's memory (STATUS.md "Room on a 520 ST"): python3 atari/release/tight.py [ROOM] CHECK ...
 # and how fast the board feels, in VBLs (STATUS.md "The STE's hardware scroll"): python3 atari/release/frame_bench.py
 # and the tide's dissolve against its sound, in VBLs (the same section, step 2c): python3 atari/release/tide_bench.py
 .PHONY: release

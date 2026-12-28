@@ -334,9 +334,9 @@ def game_file_part():
     parts = text[text.index("struct file_part {"):text.index("/* $1D510")]
     return [parts, cut("disk.c", "static int16_t open_game_file("), cut("disk.c", "static int32_t move_game_bytes("),
             cut("disk.c", "int32_t transfer_game_file("),
-            "\n".join(["#ifndef FMP_PINNED", "uint8_t *chosen_game;", cut("disk.c", "static uint32_t game_file_bytes("),
-                       cut("disk.c", "static int game_file_valid("), "uint8_t *read_game_file(const char *name);",
-                       cut("disk.c", "static uint8_t *read_game_file(").replace("static ", "", 1),
+            "\n".join(["#ifndef FMP_PINNED", "extern uint8_t *pak_screen_buffer;", cut("disk.c", "static uint32_t game_file_bytes("),
+                       cut("disk.c", "static int game_file_valid("), "int read_game_file(const char *name);",
+                       cut("disk.c", "static int read_game_file(").replace("static ", "", 1),
                        cut("disk.c", "void restore_saved_game("), "const struct file_part *game_parts(void);",
                        "const struct file_part *game_parts(void)", "{", "    static struct file_part all[10];",
                        "    const struct file_part parts[] = GAME_FILE_PARTS;",
@@ -390,6 +390,22 @@ def test_the_quit_question_takes_the_keyboards_own_y(tmp_path):
 
 SYSTEM_DMA_SOUND, SYSTEM_BLITMODE = 1, 2         # src/ste.c, what read_system_sv answers
 RING_BYTES, MASK_BYTES = 4096, (4096 + 1) * 2    # src/ste_sound.c; src/ste_blit.c, a word past the mask included
+
+
+def test_the_starts_memory_is_handed_out_once(tmp_path):
+    """start_memory: nothing before the menu is left; then even blocks, one after the other, to the last byte; Malloc for
+    what does not fit, and the rest still there for a smaller one"""
+    text = (RECREATE / "src" / "game.c").read_text()
+    parts = [text[text.index("extern uint8_t fmp_start_only[]"):text.index("void start_memory_open(void)")],
+             cut("game.c", "void start_memory_open("), cut("game.c", "uint8_t *start_memory("),
+             "uint8_t *allocate(uint32_t bytes);", cut("game.c", "static uint8_t *allocate(").replace("static ", "", 1)]
+
+    def ask(*sizes):
+        return build_and_run(tmp_path, "start_memory_host.c", parts, False, ("-no-pie", '-DROOM_TEXT="100"', "-Wno-int-to-pointer-cast"),
+                             [str(size) for size in sizes], ("start_memory.h",))
+    assert ask(73, 20, 8, 6, 2) == " malloc 73 open 0 74 malloc 8 94 malloc 2 again 0\n"
+    assert ask(100, 1) == " malloc 100 open 0 malloc 1 again 0\n"
+    assert ask(101, 99) == " malloc 101 open malloc 101 0 again malloc 101\n"
 
 
 def source_defines(source, *names):

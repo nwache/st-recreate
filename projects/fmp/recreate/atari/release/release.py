@@ -18,9 +18,11 @@ original. This build is the program those tests verified, linked as an ordinary 
 
 One output section from GHIDRA_TEXT (a link address only, so the ELF's symbols read as the tools' runtime offsets: the
 program is relocated wherever GEMDOS loads it): the entry first, then the text, the read-only data, the data and the BSS
-(zeros in the file). Only what the entry reaches is linked (--gc-sections, a section per function and per stub): the
-stubs are the tests' way into the C, and the program needs the start's and the few that FMP_ENTRY names. Every absolute
-longword becomes a GEMDOS fixup (splice.make_fixups); the build refuses a reference to fmp_ghidra_zero, which this link does not define anyway.
+(zeros in the file). The sources' assembly is joined in one file first (merge.py), which keeps only what the
+entry reaches: the stubs are the tests' way into the C, and the program needs the start's and the few that FMP_ENTRY names. Every absolute
+longword becomes a GEMDOS fixup (splice.make_fixups); the build refuses a reference to fmp_ghidra_zero, which this
+link does not define anyway.
+The harness's waits are plain reads here (include/sched.h, found before the kit's).
 
 Verified by the Hatari smoke run (atari/splice/smoke.py --side release): boot, a saved game loaded, a computer turn and
 back to a human.
@@ -32,10 +34,12 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "splice"))
 sys.path.insert(0, str(HERE.parent / "standalone"))
 import splice                                    # noqa: E402  the compiler flags, the stubs, the ELF and PRG writers
 import standalone                                # noqa: E402  shadowed.txt (which stubs load the inherited registers)
+import merge                                     # noqa: E402  every source's assembly joined
 from prg_relayout import encode_reloc_table      # noqa: E402
 
 BUILD = splice.RECREATE / "build" / "release"
@@ -45,6 +49,7 @@ BASE = splice.GHIDRA_TEXT
 PINNED_FLAG = "-DFMP_PINNED"
 # the STE's extras (include/ste.h): the release build's alone, unless --no-ste
 STE_FLAG = "-DFMP_STE"
+RELEASE_INCLUDE = f"-I{HERE / 'include'}"         # before the kit's: the test harness's waits as plain reads (sched.h)
 SELFTEST_FLAG = "-DFMP_STE_SELFTEST"             # --ste-selftest: the blitter's sprite self-test (blit_check.py)
 # the release build's own sources (not the pinned builds'), with or without the STE's
 # the terrain buffer (include/map_buffer.h), the smooth scroll (include/smooth_scroll.h), the start and exit (include/desktop.h)
@@ -83,24 +88,28 @@ def refuse_increment_hazards(objects):
                          + "\n  ".join(found))
 
 
+def assembly(flags, source):
+    """a source's assembly: the C compiled, a .S preprocessed"""
+    return splice.run([splice.CROSS + "gcc", *flags, *(["-S"] if source.suffix == ".c" else ["-E", "-P"]), source, "-o", "-"])
+
+
 def compile_and_link(build, ste=True, selftest=False, map_selftest=False, defines=(), extra=(), roots=()):
     """release.elf in `build`; for a test, with more -D flags, `extra` C sources and the functions they are entered by"""
     build.mkdir(parents=True, exist_ok=True)
-    flags = [flag for flag in splice.CFLAGS if flag != PINNED_FLAG] + ([STE_FLAG] if ste else []) \
+    flags = [RELEASE_INCLUDE, *(flag for flag in splice.CFLAGS if flag != PINNED_FLAG)] + ([STE_FLAG] if ste else []) \
         + ([SELFTEST_FLAG] if ste and selftest else []) + ([MAP_SELFTEST_FLAG] if map_selftest else []) + list(defines)
     (build / "stubs.S").write_text(splice.stub_source(splice.STUBBED, standalone.shadowed(), release=True))
-    objects = []
-    sources = [*splice.C_SOURCES, *RELEASE_SOURCES, *(STE_SOURCES if ste else []), *splice.TARGET_SOURCES, *extra,
-               build / "stubs.S", ENTRY_S]
-    for source in sources:
-        obj = build / (source.stem + ("_s" if source.suffix == ".S" and source.stem == "entry" else "") + ".o")
-        splice.run([splice.CROSS + "gcc", *flags, "-c", source, "-o", obj])
-        objects.append(obj)
-    refuse_increment_hazards([obj for obj, source in zip(objects, sources) if Path(source).suffix == ".c"])
+    sources = [*splice.C_SOURCES, *RELEASE_SOURCES, *(STE_SOURCES if ste else []),
+               *(source for source in splice.TARGET_SOURCES if source.name != "sched_target.c"), *extra, build / "stubs.S", ENTRY_S]
+    if len({source.stem for source in sources}) < len(sources):
+        raise SystemExit("two sources of one name: merge.py tells them apart by it")
+    joined, obj = build / "merged.s", build / "merged.o"
+    joined.write_text(merge.merge({source.stem: assembly(flags, source) for source in sources}, roots))
+    splice.run([splice.CROSS + "gcc", "-mcpu=68000", "-c", joined, "-o", obj])
+    refuse_increment_hazards([obj])
     (build / "release.ld").write_text(linker_script())
     elf = build / "release.elf"
-    splice.run([splice.CROSS + "ld", "-q", "-nostdlib", "--gc-sections", *(f"--undefined={root}" for root in roots), "-T", build / "release.ld",
-                "-Map", build / "release.map", "-o", elf, *objects])
+    splice.run([splice.CROSS + "ld", "-q", "-nostdlib", "-T", build / "release.ld", "-Map", build / "release.map", "-o", elf, obj])
     return elf
 
 

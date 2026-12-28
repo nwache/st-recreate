@@ -4,10 +4,9 @@ between (include/map_buffer.h, include/smooth_scroll.h; STATUS.md "The terrain b
 
     python3 atari/release/scroll_check.py [--machine st|ste]     # exit status 0 = every check passed
 
-A test build (release.py's --map-selftest, built here into out/scroll_check/build) runs, when a game starts
-(game_main, once the tiles and maps are loaded), the self-test of src/map_buffer.c (its comment says what it draws).
-The game started here is PROBLEM2, loaded as smoke.py loads it; once its board is set up, game_main runs the smooth
-scroll's self-test (src/smooth_scroll.c, slide_selftest: its comment says what it draws).
+A test build (release.py's --map-selftest, built here into out/scroll_check/build) loads PROBLEM2 as smoke.py does; once
+its board is set up, game_main runs the self-test of src/map_buffer.c, then the smooth scroll's (src/smooth_scroll.c,
+slide_selftest): their comments say what they draw.
 
 Passing:
 - every view checked (the walks' and the changes changed() must see), the buffer taken (else every view is the full

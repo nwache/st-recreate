@@ -181,10 +181,11 @@ int16_t save_or_load_dialog(int16_t saving)
 #ifndef FMP_PINNED
 /* ---- the release's load dialog ---- */
 /* THE FIX. The original starts the game first and then asks for a saved one until it gets one: no way back from a
- * cancel. The release asks from the main menu, before the game takes its memory: the chosen file is read whole into a
- * block (choose_saved_game), which game_main moves into place once its buffers exist (restore_saved_game). On
- * floppies the save disk goes in here, and game_main's own prompt_game_disk asks for the game's back. */
-static uint8_t *chosen_game;                     /* the chosen file, Malloc'd; 0 none */
+ * cancel. The release asks from the main menu, before the game takes its memory: the chosen file is read whole into
+ * the full-screen buffer (choose_saved_game; 7,410 of its 32,350 bytes), from which game_main moves it into place once
+ * its buffers exist (restore_saved_game). Until then nothing else uses that buffer: it held the menu's picture, already on the screen,
+ * which draw_main_menu unpacks again after a cancel. On floppies the save disk goes in here, and game_main's own
+ * prompt_game_disk asks for the game's back. */
 
 static uint32_t game_file_bytes(void)
 {
@@ -202,21 +203,16 @@ static int game_file_valid(const uint8_t *file)
     return players >= 1 && players <= MAX_PLAYERS && turn >= 1 && turn <= LAST_TURN;
 }
 
-/* the file whole in a block, or 0: it does not open, is short, or is no saved game */
-static uint8_t *read_game_file(const char *name)
+/* the file whole into pak_screen_buffer: 0 when it does not open, is short, or is no saved game */
+static int read_game_file(const char *name)
 {
     uint32_t bytes = game_file_bytes();
     int16_t handle = (int16_t)gemdos_fopen(name, 0);
     if (handle < 0)
         return 0;
-    uint8_t *block = (uint8_t *)(uintptr_t)gemdos_malloc(bytes);
-    int whole = block && gemdos_fread(handle, block, bytes) == (int32_t)bytes;
+    int whole = gemdos_fread(handle, pak_screen_buffer, bytes) == (int32_t)bytes;
     gemdos_fclose(handle);
-    if (whole && game_file_valid(block))
-        return block;
-    if (block)
-        gemdos_mfree(block);
-    return 0;
+    return whole && game_file_valid(pak_screen_buffer);
 }
 
 /* the main menu's "load a game": on floppies the save disk asked for, then the selector over *.FUL in the game's
@@ -239,31 +235,30 @@ int choose_saved_game(void)
         wait_input_released();
     }
     const char *chosen;
+    int read;
     do {
         char *names = begin_file_dialog();
         chosen = file_selector(SAVE_DIALOG_COL8, SAVE_DIALOG_Y, names, 0, save_extension, 0, 0, save_pattern);
-        chosen_game = chosen ? read_game_file(chosen) : 0;
-        if (chosen && !chosen_game)
+        read = chosen && read_game_file(chosen);
+        if (chosen && !read)
             show_message_wait("READ ERROR");
         gemdos_mfree(names);
         restore_dialog_screen();
         wait_input_released();
-    } while (chosen && !chosen_game);
+    } while (chosen && !read);
     gemdos_mfree(selector_sprites);
     dir_sprites = game_dir_sprites;
-    return chosen_game != 0;
+    return read;
 }
 
-/* the chosen game's parts to their places and its state unpacked; its block freed */
+/* the chosen game's parts to their places and its state unpacked */
 void restore_saved_game(void)
 {
     const struct file_part parts[] = GAME_FILE_PARTS;
-    uint8_t *from = chosen_game;
+    const uint8_t *from = pak_screen_buffer;
     for (uint32_t i = 0; i < sizeof parts / sizeof parts[0]; from += parts[i].bytes, i++)
         crt_memmove(from, parts[i].at, (uint16_t)parts[i].bytes);
     unpack_game_state();
-    gemdos_mfree(chosen_game);
-    chosen_game = 0;
 }
 #endif
 
