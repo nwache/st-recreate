@@ -3,6 +3,16 @@
 From an Atari ST game binary to C source that compiles and recreates the same program, verified function by
 function against the original instructions.
 
+## Purpose
+
+I got my Atari 520 STE around 1990, when I was a teenager. I really enjoyed the games and I was fascinated by some of them.
+The quality of what the developers of that era were able to produce deserves to be remembered and we must preserve this heritage.
+
+Keeping the original versions is fundamental but being able to read the code is, from my point of view, as important.
+Obviously these games were not necessarily written in C, but this language makes it possible to reconstruct the algorithms and understand what was written at that time.
+
+## Architecture
+
 ```
 disk image ──extract──> GAME.PRG ──Ghidra──> names.txt, decomp.c, listing.asm ──batch loop──> src/*.c
                                                                               │
@@ -22,7 +32,7 @@ disk image ──extract──> GAME.PRG ──Ghidra──> names.txt, decomp.c
 [`docs/workflow.md`](docs/workflow.md) walks through each phase; [`docs/README.md`](docs/README.md) indexes the
 rest.
 
-Note that Claude was used at every step. Once the original program is decompiled and the "functions" identified, the conversion is done iteratively in batches of several functions until everything is converted. In your own project you can choose to strictly stick to the original or to enhance it.
+Claude was used at every step. Once the original program is decompiled and the "functions" identified, the conversion is done iteratively in batches of several functions until everything is converted. In your own project you can choose to strictly stick to the original or to enhance it.
 
 ## Projects
 
@@ -31,6 +41,10 @@ Note that Claude was used at every step. Once the original program is decompiled
 | [`projects/fmp`](projects/fmp/README.md) | Full Metal Planète (1989): the game, `FULL.PRG`, and its emblem editor, `EMBLEMES.TOS` | `FULL.PRG`: all 482 functions named; 476 reconstructed and verified (the copy protection's 6 removed), 452 spliced ([STATUS](projects/fmp/recreate/STATUS.md)). `EMBLEMES.TOS`: all 198 functions named (`projects/fmp/emblemes/`) |
 
 ### Build Full Metal Planète from the C
+
+Avec cette reconstruction en C je voulais rendre hommage aux développeurs de ce jeu qui a occupé de nombreuses après-midi de ma jeune adolescence. Encore merci !
+
+That game was one of my favourites. I always wanted to understand how the computer player was able to play and this quest finally has its answer.
 
 The reconstructed C compiles into a new `FULL.PRG` with `make`, Python 3 and the cross compiler `m68k-linux-gnu-gcc`
 with its binutils alone: no game file, no Ghidra, no emulator.
@@ -97,7 +111,6 @@ Needed for the analysis (`run.sh`, `reapply.sh`, the naming loop), not to build 
    folder (`docs/ghidra-gui.md`).
 
 This kit was initially based on the [atari_reverse](https://github.com/geogeo28/atari_reverse) project.
-Full Metal Planète (`projects/fmp`) is the worked example.
 
 ## License
 
