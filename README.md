@@ -44,6 +44,8 @@ Claude was used at every step. Once the original program is decompiled and the "
 
 Avec cette reconstruction en C je voulais rendre hommage aux développeurs de ce jeu qui a occupé de nombreuses après-midi de ma jeune adolescence. Encore merci !
 
+With this reconstruction in C I wanted to pay tribute to the developers of this game, which filled many afternoons of my early teens. Thank you again!
+
 That game was one of my favourites. I always wanted to understand how the computer player was able to play and this quest finally has its answer.
 
 The reconstructed C compiles into a new `FULL.PRG` with `make`, Python 3 and the cross compiler `m68k-linux-gnu-gcc`
