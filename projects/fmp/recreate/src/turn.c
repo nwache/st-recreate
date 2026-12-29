@@ -62,7 +62,7 @@ struct turn_loop {
     int16_t redraw;               /* the view moved, draw_terrain redraws it in full (check_fire_* set it too) */
     int16_t capturer;             /* the slot count_*_combat_units names */
     int16_t x, y;                 /* the pointer on the board (mouse_x/y + the board scroll), kept across passes */
-    int16_t animate;              /* the move is carried out at once (a right click), not stepped */
+    int16_t animate;              /* the move is shown, the unit turning and sliding (a right click); 0: put at the path's end at once */
     int16_t move_mask;            /* the hex_flags bits that bar the selected unit's move */
     int16_t saved_x, saved_y;     /* where the pointer goes back to when a path step is refused */
     int16_t target_no, target2_no, shooter_no, shooter2_no;   /* mode 3's picks */
@@ -759,7 +759,7 @@ static enum next board_click(struct turn_loop *t)
     return NEXT_DRAW;
 }
 
-/* every pass after its key and click: a refused click beeped, then a right click -- mode 0's path carried out at once
+/* every pass after its key and click: a refused click beeped, then a right click -- mode 0's path carried out, animated
  * (and the poll again), or mode 2's barge or astronef panel in its right-button variant. 0 when the kit's cap ran out */
 static int right_click(struct turn_loop *t)
 {
