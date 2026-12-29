@@ -1,7 +1,16 @@
 # Full Metal Planète (Infogrames / HiTEC Software, 1989)
 
+Avec cette reconstruction en C je voulais rendre hommage aux développeurs de ce jeu qui a occupé de nombreuses après-midi de ma jeune adolescence. Encore merci !
+
+With this reconstruction in C I wanted to pay tribute to the developers of this game, which filled many afternoons of my early teens. Thank you again!
+
 Reverse-engineering in progress: every function of `FULL.PRG` is named (482; `# ctx` marks a name
 inferred from context, not a full body read), split into 39 source modules (`modules.txt`).
+
+I've added a few enhancements to the original:
+
+- STE optimisations for audio and video
+- it can be installed on and run from a hard drive
 
 ## One application, two executables
 
